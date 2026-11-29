@@ -26,6 +26,7 @@ import { resolveFeatureSymbol } from '../thematic/thematicSymbolResolver.js';
 import { hexToCssFilter } from '../utils/hexToCssFilter.js';
 import { createLeafletBaseMapLayer, getLeafletBaseMapCatalog } from './leaflet/LeafletBasemapCatalog.js';
 import { ensureLeafletPixelFilter } from './leaflet/LeafletPixelFilter.js';
+import { animateLeafletLayer } from './leaflet/LeafletLayerAnimation.js';
 
 // Leaflet's default URL guessing cannot work reliably after Vite has split and
 // renamed assets. Importing the images makes them part of the application build
@@ -834,6 +835,21 @@ export class LeafletMapAdapter extends MapEngineAdapter {
   }
 
   /**
+   * One animation step on a rendered layer (story map, plan 27q4 §5.2): fade, style, draw the line, follow the path,
+   * morph. A layer that is not registered (removed meanwhile) is skipped.
+   *
+   * @param {string|number} layerId Runtime layer identifier.
+   * @param {object} step `{action, duration?, style?, target?}`.
+   * @param {{signal?: AbortSignal|null}} [options] An abort jumps to the end state.
+   * @returns {Promise<boolean>} False when the step did not run.
+   */
+  async animateLayer(layerId, step, options = {}) {
+    const entry = this.layers.get(layerId);
+    if (!entry || !this.map) return false;
+    return animateLeafletLayer(entry, step, options);
+  }
+
+  /**
    * Return geographic bounds for a rendered layer.
    *
    * @param {string|number} layerId Runtime layer identifier.
@@ -1102,7 +1118,7 @@ export class LeafletMapAdapter extends MapEngineAdapter {
     const selectionBaseStyles = new WeakMap();
 
     const geoJsonLayer = L.geoJSON(definition.data, {
-      style: (feature) => createPathStyle(resolveSymbol(feature), paneName),
+      style: (feature) => createPathStyle(resolveSymbol(feature), paneName, feature?.geometry?.type),
       pointToLayer,
       onEachFeature: (feature, nativeLayer) => {
         const metadata = getFeatureSelectionMetadata(feature);
@@ -1500,9 +1516,12 @@ function createPointLayerFactory(resolveSymbol, { markerClustering = false, icon
  *
  * @param {Object} [symbol={}] Effective symbol for the path feature.
  * @param {?string} [paneName=null] Leaflet pane to render the path into.
+ * @param {?string} [geometryType=null] GeoJSON geometry type: a line is never filled (a curved line, e.g. the arc of a
+ *        story map, would be filled as a closed shape; plan 27q4).
  * @returns {Object} Compact Leaflet path style options.
  */
-function createPathStyle(symbol = {}, paneName = null) {
+function createPathStyle(symbol = {}, paneName = null, geometryType = null) {
+  const line = geometryType === 'LineString' || geometryType === 'MultiLineString';
   return compactOptions({
     pane: paneName,
     color: symbol.color,
@@ -1510,7 +1529,7 @@ function createPathStyle(symbol = {}, paneName = null) {
     opacity: symbol.opacity,
     fillColor: symbol.fillColor,
     fillOpacity: symbol.fillOpacity,
-    fill: symbol.fill,
+    fill: line ? false : symbol.fill,
     stroke: symbol.stroke,
     dashArray: symbol.dashArray
   });
@@ -1997,7 +2016,8 @@ function applyNativeSelection(layer, selected, storage, opacityMultiplier = 1, s
       fillColor: symbol.fillColor ?? '#ffff00',
       fillOpacity: finiteOpacity(selectedFillOpacity, 0.35) * opacityMultiplier,
       dashArray: symbol.dashArray,
-      fill: symbol.fill,
+      // a line is never filled (plan 27q4)
+      fill: layer instanceof L.Polyline && !(layer instanceof L.Polygon) ? false : symbol.fill,
       stroke: symbol.stroke
     }) : restoredStyle);
     if (base.radius != null && typeof layer.setRadius === 'function') {

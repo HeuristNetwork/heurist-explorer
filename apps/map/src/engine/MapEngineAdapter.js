@@ -107,6 +107,11 @@ export class MapEngineAdapter {
     throw new Error('MapEngineAdapter.setLayerOpacity() is not implemented');
   }
 
+  /** One animation step on a rendered layer (story map, plan 27q4 §5.2); false when the engine has none. */
+  async animateLayer() {
+    return false;
+  }
+
   /** Return engine-neutral bounds for a rendered layer when available. */
   async getLayerBounds() {
     return null;

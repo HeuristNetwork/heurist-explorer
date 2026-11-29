@@ -106,3 +106,8 @@
     transition: none;
   }
 }
+
+/* the start / end cards (ids -1 / -2) are not records: no pen (plan 27q4 §6) */
+.h-storymap button[data-record-action="edit"][data-record-id^="-"] {
+  display: none;
+}

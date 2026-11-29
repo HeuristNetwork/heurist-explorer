@@ -535,6 +535,17 @@ export class HeuristMapPublicApi extends HeuristModulePublicApi {
   flyTo(bounds, options = {}) { return this.application.flyTo(bounds, options); }
 
   /**
+   * One animation step on a layer (story map, plan 27q4 §5.2).
+   *
+   * @param {string|number} layerId Layer id (from addLayer).
+   * @param {{action: string, scope?: string, duration?: number, style?: object, target?: object}} step `hide`, `show`,
+   *        `fade_in`, `fade_out`, `style`, `draw_line`, `follow_path`, `morph` (`target`: the polygon geometry).
+   * @param {{signal?: AbortSignal|null}} [options] An abort jumps to the end state.
+   * @returns {Promise<boolean>} Resolves when the step has run.
+   */
+  animateLayer(layerId, step, options = {}) { return this.application.animateLayer(layerId, step, options); }
+
+  /**
    * Request host editing of a persisted MapDocument record.
    *
    * @param {*} documentId MapDocument id.

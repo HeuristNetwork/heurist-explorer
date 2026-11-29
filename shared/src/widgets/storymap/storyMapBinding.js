@@ -1,10 +1,11 @@
 /**
  * @file storyMapBinding.js
- * @brief The map of a story map (plan 27q1 §6, §15): the background map document, the places of the story and of the
- *        current element as inline GeoJSON layers (places and lines apart, each with its symbology), and the flight to
- *        the current element. The layers go into the active map document (only its layers are drawn). Works over the
+ * @brief The map of a story map (plan 27q1 §6, §15; plan 27q4 §5): the background map document, the places of the story
+ *        and of the current element as inline GeoJSON layers (one layer per role — begin, transition, end, line — each
+ *        with its symbology), and the animation of the current element: the flight, then the steps of its preset
+ *        (fade, style, draw the line, follow the path, morph), each run by the Map module (`animateLayer`). The layers go into the active map document (only its layers are drawn). Works over the
  *        public API of a Map module (HeuristMapPublicApi): `addLayer`, `removeLayer`, `getActiveMapDocument`,
- *        `loadMapDocuments`, `activateMapDocument`, `flyTo`; the caller gives a function that returns that API (the Map
+ *        `loadMapDocuments`, `activateMapDocument`, `flyTo`, `animateLayer` (without it: the flight only); the caller gives a function that returns that API (the Map
  *        module of Explorer, or the map instance chosen on a website page), so a map mounted later is found too.
  *
  * @project     Heurist academic knowledge management system
@@ -19,6 +20,28 @@
 
 import { $HR } from '../../ui/i18n/HResource.js';
 import { boundsNearlyEqual, featureBounds } from './storyMapModel.js';
+import { animationSteps, hiddenScopes } from './storyMapPatterns.js';
+
+/** The layers of the current element: one per role (`place` = the element's own geometry, part of the begin scope). */
+const ELEMENT_LAYERS = Object.freeze(['line', 'begin', 'transition', 'end', 'place']);
+
+/** The layers of a step scope. */
+const SCOPE_LAYERS = Object.freeze({
+  begin: ['begin', 'place'], transition: ['transition'], end: ['end'], line: ['line'], all: ELEMENT_LAYERS
+});
+
+/** Wait, or stop at once when the animation is aborted. */
+const wait = (ms, signal) => new Promise((resolve) => {
+  if (!(ms > 0) || signal?.aborted) {
+    resolve();
+    return;
+  }
+  const timer = setTimeout(resolve, ms);
+  signal?.addEventListener('abort', () => {
+    clearTimeout(timer);
+    resolve();
+  }, { once: true });
+});
 
 /** Line of a path when the settings have no line symbology. */
 export const DEFAULT_LINE_STYLE = Object.freeze({ color: '#d7301f', weight: 3, opacity: 0.9 });
@@ -45,7 +68,9 @@ export class StoryMapBinding {
     this.getMap = getMap;
     this.map = settings?.map || {};
     this.title = title;
-    this.layers = { story: null, places: null, lines: null };
+    this.layers = { story: null, line: null, begin: null, transition: null, end: null, place: null };
+    // the animation of the current element: aborted by the next element or by clear
+    this._animation = null;
     // the bounds of the last flight: the same place again is not flown to
     this._flown = null;
   }
@@ -89,31 +114,62 @@ export class StoryMapBinding {
   }
 
   /**
-   * The current element: its places and lines; the map flies to them.
+   * The current element: its places by role and its line; then its animation (plan 27q4 §5): the flight and the steps
+   * of the preset. A new element stops a running animation (its layers are replaced).
    *
    * @param {Array<object>} features elementFeatures of the element.
    * @param {object} [options]
-   * @param {number} [options.duration] Duration of the flight (ms); 0 jumps.
-   * @returns {Promise<void>}
+   * @param {number} [options.duration] Duration of the flight (ms); 0 jumps. Default: the fly step, else `map.duration`.
+   * @param {object} [options.animation] The element's own animation (`{preset, steps?}`, plan 27q4 §10), else
+   *        `map.animation`.
+   * @returns {Promise<void>} Resolves when the animation has run (or was stopped).
    */
-  async showElement(features, { duration = this.map.duration ?? 1500 } = {}) {
+  async showElement(features, { duration, animation: own = null } = {}) {
+    this._animation?.abort();
+    const animation = new AbortController();
+    this._animation = animation;
     const api = await this._api();
     if (!api) return;
-    await Promise.all([this._remove(api, 'places'), this._remove(api, 'lines')]);
-    const lines = (features || []).filter((feature) => feature.properties?.role === 'line');
-    const places = (features || []).filter((feature) => feature.properties?.role !== 'line');
-    // the lines below the places
-    if (lines.length) this.layers.lines = await this._add(api, `${this._title()} (${$HR('path')})`, inline(lines), this.map.lineSymbology || DEFAULT_LINE_STYLE);
-    if (places.length) this.layers.places = await this._add(api, this._title(), inline(places), this.map.elementSymbology || DEFAULT_ELEMENT_STYLE);
-    const bounds = featureBounds(features);
-    // no flight to the same place (27q3 §13): e.g. Start and End, or elements at one place
-    if (!bounds || boundsNearlyEqual(bounds, this._flown) || typeof api.flyTo !== 'function') return;
-    this._flown = bounds;
-    await api.flyTo(bounds, { duration });
+    await Promise.all(ELEMENT_LAYERS.map((key) => this._remove(api, key)));
+    if (animation.signal.aborted) return;
+    const animated = typeof api.animateLayer === 'function';
+    const steps = animationSteps(own || this.map.animation);
+    const byRole = (role) => (features || []).filter((feature) => {
+      const own = feature.properties?.role || 'place';
+      return role === 'line' ? own === 'line' || own === 'arrow' : own === role;
+    });
+    // the line below the places
+    for (const role of ELEMENT_LAYERS) {
+      const found = byRole(role);
+      if (!found.length) continue;
+      const style = role === 'line' ? this.map.lineSymbology || DEFAULT_LINE_STYLE : this.map.elementSymbology || DEFAULT_ELEMENT_STYLE;
+      const title = role === 'line' ? `${this._title()} (${$HR('path')})` : this._title();
+      this.layers[role] = await this._add(api, title, inline(found), style);
+      if (animation.signal.aborted) return;
+    }
+    // the scopes that appear later start hidden
+    if (animated) {
+      const hidden = [...hiddenScopes(steps)].flatMap((scope) => this._scopeLayers(scope));
+      await Promise.all(hidden.map((layer) => this._animate(api, layer, { action: 'hide' })));
+    }
+    for (const step of steps) {
+      if (animation.signal.aborted) return;
+      if (step.action === 'fly') {
+        await this._fly(api, features, duration ?? step.duration ?? this.map.duration ?? 1500, animated && steps.length > 1 ? animation.signal : null);
+        continue;
+      }
+      if (!animated) continue;
+      if (step.action === 'morph') {
+        await this._morph(api, features, step, animation.signal);
+        continue;
+      }
+      await Promise.all(this._scopeLayers(step.scope || 'all').map((layer) => this._animate(api, layer, step, animation.signal)));
+    }
   }
 
   /** Remove every layer of the story map. */
   async clear() {
+    this._animation?.abort();
     this._flown = null;
     const api = await this._api();
     if (!api) return;
@@ -122,10 +178,54 @@ export class StoryMapBinding {
 
   /** Remove the layers of the story (the background map stays). */
   async clearStory() {
+    this._animation?.abort();
     this._flown = null;
     const api = await this._api();
     if (!api) return;
-    await Promise.all(['story', 'places', 'lines'].map((key) => this._remove(api, key)));
+    await Promise.all(['story', ...ELEMENT_LAYERS].map((key) => this._remove(api, key)));
+  }
+
+  /**
+   * @private The flight to the element; with more steps it waits until the map is there (the Map module resolves when
+   * the flight starts). No flight to the same place (27q3 §13): e.g. Start and End, or elements at one place.
+   */
+  async _fly(api, features, duration, signal) {
+    const bounds = featureBounds(features);
+    if (!bounds || boundsNearlyEqual(bounds, this._flown) || typeof api.flyTo !== 'function') return;
+    this._flown = bounds;
+    await api.flyTo(bounds, { duration });
+    if (signal) await wait(duration, signal);
+  }
+
+  /**
+   * @private Morph (plan 27q4 §5.2): the begin polygon takes the shape of the end polygon, then the end polygons are
+   * shown and the begin ones hidden. Without polygons at both ends: the end fades in.
+   */
+  async _morph(api, features, step, signal) {
+    const target = (features || []).find((feature) => feature.properties?.role === 'end' && /Polygon$/.test(feature.geometry?.type || ''));
+    const begin = this.layers.begin;
+    if (target && begin) {
+      await this._animate(api, begin, { ...step, target: target.geometry }, signal);
+      await this._animate(api, this.layers.end, { action: 'show' });
+      await this._animate(api, begin, { action: 'hide' });
+      return;
+    }
+    await this._animate(api, this.layers.end, { action: 'fade_in', duration: step.duration }, signal);
+  }
+
+  /** @private The layers of a step scope that the current element has. */
+  _scopeLayers(scope) {
+    return (SCOPE_LAYERS[scope] || SCOPE_LAYERS.all).map((key) => this.layers[key]).filter(Boolean);
+  }
+
+  /** @private One step on one layer by the Map module; a failure does not stop the story. */
+  async _animate(api, layer, step, signal = null) {
+    if (!layer || typeof api.animateLayer !== 'function') return;
+    try {
+      await api.animateLayer(layer.id, step, { signal });
+    } catch (error) {
+      console.warn('Story map: animation step failed', step.action, error);
+    }
   }
 
   /** @private The map API, or null. */

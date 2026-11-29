@@ -8,7 +8,7 @@
  *   const settings = normalizeStoryMapSettings(JSON.parse(configuration));
  *   const query = storyQuery(settings, personId);            // → /records?q=…
  *   const elements = sortStoryElements(found, settings.story.order, { sourceId: personId });
- *   const features = elementFeatures(element, { connect: settings.map.places.connect });
+ *   const features = elementFeatures(element, { connect: settings.map.connect });
  *
  * The server checks the same form in srv/Presentations/StoryMapSettings.php.
  *
@@ -23,6 +23,7 @@
  */
 
 import { expansionLevelQuery, ruleDepth, ruleTargetTypes } from '../../data/expansionRules.js';
+import { ARROW_CONNECTS, arrowHeads, connectGeometry, normalizeAnimation, normalizeConnect } from './storyMapPatterns.js';
 
 /** Layouts of the story elements: Vertical, Horizontal, Carousel, Tabs (review 1, 2026-11-20). */
 export const STORY_LAYOUTS = Object.freeze(['list', 'horizontal', 'carousel', 'tabs']);
@@ -96,7 +97,10 @@ function manualOrders(value) {
   return result;
 }
 
-/** The places of the stored settings; the older `patterns` (a path) give their geo paths and `connect`. */
+/**
+ * The places of the stored settings; the older `patterns` (a path) give their geo paths. `connect`: the older boolean
+ * (`map.places.connect`, a `path` pattern), read once by normalizeConnect (plan 27q4 §4).
+ */
 function places(map) {
   const own = isObject(map.places);
   const stored = own ? map.places : (Array.isArray(map.patterns) ? map.patterns.find((item) => item?.type === 'path') : null);
@@ -159,7 +163,10 @@ export function normalizeStoryMapSettings(raw) {
       background: positiveId(background.mapDocument)
         ? { mapDocument: positiveId(background.mapDocument), timeFilter: background.timeFilter === true }
         : null,
-      places: places(map),
+      places: (({ connect, ...roles }) => roles)(places(map)),
+      // the pattern of the places of an element and the animation (plan 27q4 §4, §5)
+      connect: normalizeConnect(map, places(map).connect),
+      animation: normalizeAnimation(map.animation),
       elementSymbology: isObject(map.elementSymbology) ? structuredClone(map.elementSymbology) : null,
       lineSymbology: isObject(map.lineSymbology) ? structuredClone(map.lineSymbology) : null,
       duration: Number.isFinite(duration) && duration >= 0 ? duration : 1500,
@@ -388,24 +395,27 @@ function anchorOf(geometry) {
 
 /**
  * GeoJSON features of one story element: its places by role (`begin`, `transition`, `end`; `place` for the element's
- * own geometry when no place was found) and, with `connect`, the line begin → transition → end (`role: 'line'`).
- * Polygons stay polygons (morphing later, §6.1); a line starts at their centre. Every feature has `rec_ID` =
- * `story_ID` = the element.
+ * own geometry when no place was found) and the line of its pattern (`role: 'line'`, plan 27q4 §4) with arrow heads
+ * (`role: 'arrow'`) for path, arc and pairs. A line starts at the centre of a polygon; `change` draws no line when
+ * both ends are polygons (they morph). Every feature has `rec_ID` = `story_ID` = the element.
  *
  * @param {object} element `{id, places: {begin: [geometry], transition, end}, geo: [geometry]}`.
- * @param {{connect?: boolean}} [options]
+ * @param {{connect?: string|boolean}} [options] One of STORY_CONNECTS (`true` of older callers = auto).
  * @returns {Array<object>} Features.
  */
-export function elementFeatures(element, { connect = false } = {}) {
+export function elementFeatures(element, { connect = 'none' } = {}) {
   const storyId = positiveId(element?.id);
   const feature = (geometry, role) => ({ type: 'Feature', geometry, properties: { rec_ID: storyId, story_ID: storyId, role } });
   const features = [];
   const anchors = {};
+  const polygons = {};
   for (const role of PATH_ROLES) {
     anchors[role] = [];
+    polygons[role] = false;
     for (const geometry of element?.places?.[role] || []) {
       if (!geometry) continue;
       features.push(feature(geometry, role));
+      if (/Polygon$/.test(geometry.type || '')) polygons[role] = true;
       const point = anchorOf(geometry);
       if (point) anchors[role].push(point);
     }
@@ -413,9 +423,12 @@ export function elementFeatures(element, { connect = false } = {}) {
   if (!features.length) {
     for (const geometry of element?.geo || []) if (geometry) features.push(feature(geometry, 'place'));
   }
-  if (connect) {
-    const line = pathGeometry(anchors.begin, anchors.transition, anchors.end);
-    if (line) features.push(feature(line, 'line'));
+  const type = connect === true ? 'auto' : (connect === false ? 'none' : connect);
+  const line = connectGeometry(type, anchors.begin, anchors.transition, anchors.end,
+    { beginPolygons: polygons.begin, endPolygons: polygons.end });
+  if (line) {
+    features.push(feature(line, 'line'));
+    if (ARROW_CONNECTS.includes(type)) for (const head of arrowHeads(line)) features.push(feature(head, 'arrow'));
   }
   return features;
 }

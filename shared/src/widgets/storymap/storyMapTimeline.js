@@ -39,7 +39,8 @@ export function storyTimelineSync(getTimeline) {
           .catch((error) => console.warn('Story map: timeline', error));
       }
       const id = item?.kind === 'element' ? Number(item.element?.id) || 0 : 0;
-      void Promise.resolve(id ? timeline.setSelection?.([id]) : timeline.clearSelection?.()).catch(() => {});
+      // the current element in the middle of the timeline, its neighbours beside it (plan 27q4 §5.3)
+      void Promise.resolve(id ? timeline.setSelection?.([id], { scroll: true }) : timeline.clearSelection?.()).catch(() => {});
     }
   };
 }
@@ -90,7 +91,7 @@ export function storyTimelineLayer(getTimeline, getTitle) {
       }
       // the current element; the selection of the timeline stays between the elements
       const id = item?.kind === 'element' ? Number(item.element?.id) || 0 : 0;
-      if (id && added) void Promise.resolve(timeline.setSelection?.([id])).catch(() => {});
+      if (id && added) void Promise.resolve(timeline.setSelection?.([id], { scroll: true })).catch(() => {});
     }
   };
 }

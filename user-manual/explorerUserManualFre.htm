@@ -53,8 +53,23 @@
     de l'information de début et de fin ; les textes affichés avant le choix d'un sujet et quand un sujet n'a pas de
     récit.</li>
     <li><strong>Cartographie</strong> : le document cartographique de fond ; les lieux d'un élément (début, transition,
-    fin) ; une ligne entre eux ; les lieux de tout le récit gardés sur la carte ; la durée du déplacement ; la
-    symbologie.</li>
+    fin) ; comment ils sont reliés ; l'animation ; les lieux de tout le récit gardés sur la carte ; la durée du
+    déplacement ; la symbologie.</li>
+    <li><strong>Relier les lieux</strong> (chaque élément à part) : <em>Automatique</em> (un chemin, une étoile ou des
+    paires selon le nombre de lieux), <em>Chemin</em> (début → transitions → fin, avec une flèche), <em>Arc</em> (la même
+    chose avec des courbes légères), <em>Étoile</em> (du début unique, ou vers la fin unique, vers chaque autre lieu),
+    <em>Paires</em> (chaque début vers sa fin, avec des flèches), <em>Changement</em> (un polygone de début devient le
+    polygone de fin, p. ex. un territoire avant et après).</li>
+    <li><strong>Animation</strong> quand un élément devient courant : <em>Aucune</em> (la carte saute), <em>Voler</em>,
+    <em>Voler et apparaître</em> (les lieux et la ligne apparaissent l'un après l'autre), <em>Tracer le chemin</em> (la
+    ligne est tracée du début à la fin), <em>Suivre le chemin</em> (un marqueur se déplace le long de la ligne),
+    <em>Changement (morphose)</em> (le polygone de début prend la forme du polygone de fin). La frise chronologique se
+    déplace vers l'élément courant.</li>
+    <li>Un élément peut avoir sa propre forme et sa propre animation : les écrire dans son champ <em>Animation and
+    Styles</em>, p. ex. <code>connect: arc; animation: draw_path</code> (noms : none, auto, path, arc, star, pairs, change ;
+    none, fly, fly_fade, draw_path, follow_path, morph). Les autres éléments utilisent ceux de la carte narrative.</li>
+    <li>Dans l'éditeur, le crayon d'un élément du récit (ou un double clic) l'ouvre dans l'éditeur d'enregistrement ;
+    après Enregistrer, le récit est affiché de nouveau.</li>
   </ul>
   <p>La plupart des changements sont affichés aussitôt. Une nouvelle requête, règle ou carte de fond est appliquée avec
   <strong>Appliquer</strong>. Les changements ne sont gardés qu'après <strong>Enregistrer</strong>.</p>

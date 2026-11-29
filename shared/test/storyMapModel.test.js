@@ -16,7 +16,9 @@ test('settings: defaults for empty, invalid and draft configurations', () => {
     assert.equal(settings.end.mode, 'none');
     assert.deepEqual(settings.presentation, { layout: 'list', distinct: 'highlight', messages: { intro: {}, empty: {} } });
     assert.equal(settings.map.background, null);
-    assert.deepEqual(settings.map.places, { begin: [], transition: [], end: [], connect: false });
+    assert.deepEqual(settings.map.places, { begin: [], transition: [], end: [] });
+    assert.equal(settings.map.connect, 'none');
+    assert.deepEqual(settings.map.animation, { preset: 'fly' });
     assert.equal(settings.map.duration, 1500);
     assert.equal(settings.map.keep, false);
     assert.equal(settings.actions, null);
@@ -46,7 +48,8 @@ test('settings: given values are kept, wrong ones fall back', () => {
   assert.equal(settings.end.mode, 'none', 'header is not a mode of the end info');
   assert.deepEqual(settings.presentation, { layout: 'tabs', distinct: 'veil', messages: { intro: { def: 'Pick' }, empty: {} } });
   assert.deepEqual(settings.map.background, { mapDocument: 7, timeFilter: true });
-  assert.deepEqual(settings.map.places, { begin: ['48:28', '48:lt134:12:28'], transition: [], end: ['48:lt864:12:28'], connect: true },
+  assert.equal(settings.map.connect, 'auto', 'the older connect: true');
+  assert.deepEqual(settings.map.places, { begin: ['48:28', '48:lt134:12:28'], transition: [], end: ['48:lt864:12:28'] },
     'a concept code is no geo path');
   assert.equal(settings.map.duration, 0);
   assert.equal(settings.map.keep, true);
@@ -62,7 +65,8 @@ test('settings: the form of 2026-11-18 is converted', () => {
   assert.equal(settings.presentation.layout, 'carousel');
   assert.deepEqual(settings.presentation.messages.intro, { def: 'Select' });
   assert.equal(settings.map.background, null, 'an overview query is not a map document');
-  assert.deepEqual(settings.map.places, { begin: ['48:lt134:12:28'], transition: [], end: [], connect: true });
+  assert.deepEqual(settings.map.places, { begin: ['48:lt134:12:28'], transition: [], end: [] });
+  assert.equal(settings.map.connect, 'auto', 'a path pattern');
 });
 
 test('geo paths as in Query sources', () => {

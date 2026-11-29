@@ -1404,7 +1404,6 @@
 #Carousel#Carrousel
 #Changing the record type of the story elements will distort the presentation configuration. Continue?#Changer le type d'enregistrement des éléments du récit faussera la configuration de la présentation. Continuer ?
 #Choose the story elements first#Choisissez d'abord les éléments du récit
-#Connect the places: begin → transition → end#Relier les lieux : début → transition → fin
 #Content#Contenu
 #Continue#Continuer
 #Current element#Élément courant
@@ -1413,7 +1412,6 @@
 #Deleted#Supprimé
 #Descending#Décroissant
 #Direction#Sens
-#Draw a line begin → transition → end.#Tracer une ligne début → transition → fin.
 #Duration of the smooth move of the map to the current element, in milliseconds. 0 = jump.#Durée du déplacement progressif de la carte vers l'élément courant, en millisecondes. 0 = saut.
 #Edit symbology#Modifier la symbologie
 #Element symbology#Symbologie de l'élément
@@ -1781,3 +1779,19 @@
 #hide without records#masquer sans enregistrements
 #Record types by their groups#Types d'enregistrement par groupe
 #Record types without records are not offered (the chosen ones stay)#Les types d'enregistrement sans enregistrements ne sont pas proposés (ceux choisis restent)
+#Connect the places#Relier les lieux
+#No line#Pas de ligne
+#Path#Chemin
+#Arc#Arc
+#Star#Étoile
+#Pairs#Paires
+#Change (polygons)#Changement (polygones)
+#Animation#Animation
+#None (jump)#Aucune (saut)
+#Fly#Voler
+#Fly and fade in#Voler et apparaître
+#Draw the path#Tracer le chemin
+#Follow the path#Suivre le chemin
+#Change (morph)#Changement (morphose)
+#How the places of one element are connected. Automatic: a path, a star or pairs by the numbers of places; Path: begin → transitions → end; Arc: the same with light curves; Star: from the single begin (or to the single end) to every other place; Pairs: each begin to its end; Change: a begin polygon becomes the end polygon.#Comment les lieux d’un élément sont reliés. Automatique : un chemin, une étoile ou des paires selon le nombre de lieux ; Chemin : début → transitions → fin ; Arc : la même chose avec des courbes légères ; Étoile : du début unique (ou vers la fin unique) vers chaque autre lieu ; Paires : chaque début vers sa fin ; Changement : un polygone de début devient le polygone de fin.
+#What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. An element can have its own pattern and animation in its field Animation and Styles, e.g. connect: arc; animation: draw_path.#Ce qui se passe sur la carte quand un élément devient courant : le vol, puis les lieux apparaissent, la ligne est tracée, un marqueur suit le chemin, ou le polygone de début se change en polygone de fin. Un élément peut avoir sa propre forme et sa propre animation dans son champ Animation and Styles, p. ex. connect: arc; animation: draw_path.

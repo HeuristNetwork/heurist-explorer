@@ -21,6 +21,7 @@
 import {
   PATH_ROLES, normalizeStoryMapSettings, sortStoryElements, storyQuery, temporalSortValue
 } from './storyMapModel.js';
+import { ELEMENT_MAP_FIELD, elementMapSettings } from './storyMapPatterns.js';
 
 /** Concept codes of the fields of a Presentation set (2-1112). */
 export const PRESENTATION_FIELDS = Object.freeze({
@@ -194,6 +195,9 @@ export class StoryMapService {
     const fieldId = (code) => (byCode.has(String(code)) ? byCode.get(String(code)) : (Number(code) > 0 ? Number(code) : null));
     const elements = sortStoryElements((found?.records || []).map((record) => storyElement(record, types)), settings.story.order,
       { fieldId, sourceId });
+    // the pattern and the animation of an element from its field Animation and Styles (plan 27q4 §10)
+    const mapField = byCode.get(ELEMENT_MAP_FIELD);
+    for (const element of elements) element.map = mapField ? elementMapSettings(element.fields[mapField]) : {};
     await this._loadPlaces(elements, settings.map?.places || {});
     const sourceTitle = String(head?.records?.[0]?.rec_Title ?? '');
     return { source: { id: Number(sourceId), title: sourceTitle }, elements, fieldId };

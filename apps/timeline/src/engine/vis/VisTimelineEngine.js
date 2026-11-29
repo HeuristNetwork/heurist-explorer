@@ -114,7 +114,9 @@ export class VisTimelineEngine {
    * Selects the supplied record IDs within the timeline.
    *
    * @param {Array<number>} recordIds - Record IDs to select.
-   * @param {{ zoom?: boolean }} [options={}] - Optional selection behavior.
+   * @param {{ zoom?: boolean, scroll?: boolean }} [options={}] - Optional selection behavior: `zoom` fits the
+   *        selection; `scroll` moves it to the centre and keeps the zoom, so its neighbours stay visible (story map,
+   *        plan 27q4 §5.3).
    * @returns {Promise<void>}
    */
   async setSelection(recordIds, options = {}) {
@@ -126,6 +128,7 @@ export class VisTimelineEngine {
 
     this.timeline.setSelection(itemIds, { focus: false });
     if (options.zoom && itemIds.length) this.zoomToSelection();
+    else if (options.scroll && itemIds.length) this.timeline.focus(itemIds, { zoom: false, animation: { duration: 500 } });
   }
 
   getRange() {

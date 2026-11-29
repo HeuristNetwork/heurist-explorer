@@ -54,6 +54,8 @@ export class HStoryMap extends HBaseWidget {
    * @param {*} [options.sourceQuery] Query of the source records: with one result its story is shown at once.
    * @param {string} [options.language] Language of the cards and texts.
    * @param {(index: number, item: object) => void} [options.onCurrent] The current element changed.
+   * @param {(recordId: number) => Promise<{saved?: boolean}|*>} [options.editRecord] Edit a story element (the Story map
+   *        editor of Explorer, plan 27q4 §6): the pen and a double click on its card; the story is read again after a save.
    * @param {() => object} [options.createList] The list widget (an HRecordList by default; tests give a stand-in).
    * @returns {HStoryMap}
    */
@@ -224,7 +226,8 @@ export class HStoryMap extends HBaseWidget {
   featuresOf(item) {
     if (!this.story) return [];
     if (item?.kind !== 'element') return this._allFeatures();
-    return elementFeatures(item.element, { connect: this.settings.map.places.connect });
+    // the element's own pattern (field Animation and Styles, plan 27q4 §10), else the one of the story map
+    return elementFeatures(item.element, { connect: item.element.map?.connect ?? this.settings.map.connect });
   }
 
   /** @returns {Promise<void>} */
@@ -333,7 +336,7 @@ export class HStoryMap extends HBaseWidget {
       viewTemplate: 'story',
       emptyResultMessage: '',
       controls: { pageSize: false, search: false, counter: false, pagination: false, viewMode: false, selectionActions: false },
-      interaction: { editEnabled: false, selectionEnabled: false, persistentSelectionEnabled: false, popupEnabled: false, adminInfoEnabled: false }
+      interaction: { editEnabled: typeof this.options.editRecord === 'function', selectionEnabled: false, persistentSelectionEnabled: false, popupEnabled: false, adminInfoEnabled: false }
     };
     if (this.list) {
       await this.list.applyConfiguration(options);
@@ -347,9 +350,18 @@ export class HStoryMap extends HBaseWidget {
       container: host,
       options,
       onRecordContentRequest: (request) => this._content(request),
-      onCurrentRecordChange: (id, index) => this._setCurrent(index, { fromList: true })
+      onCurrentRecordChange: (id, index) => this._setCurrent(index, { fromList: true }),
+      // the editor (27q4 §6): a story element, not the start / end cards (ids -1 / -2)
+      onEditRecord: (id) => void this._editRecord(id)
     });
     await this.list?.setData({ querySource: null, records });
+  }
+
+  /** @private Edit a story element; after a save the story is read again with fresh cards. */
+  async _editRecord(id) {
+    if (!(Number(id) > 0) || typeof this.options.editRecord !== 'function') return;
+    const result = await this.options.editRecord(Number(id));
+    if (result?.saved) await this.refresh();
   }
 
   /** @private A record of the list: the element as found, the start (the topic) or the end. */
@@ -424,7 +436,9 @@ export class HStoryMap extends HBaseWidget {
       const record = this._recordOf(item);
       this.list?.setCurrentRecord?.(record.rec_ID, { scroll });
     }
-    void this.options.binding?.showElement?.(this.featuresOf(item)).catch((error) => console.warn('Story map: element', error));
+    const animation = item?.kind === 'element' ? item.element?.map?.animation : null;
+    void this.options.binding?.showElement?.(this.featuresOf(item), animation ? { animation } : {})
+      .catch((error) => console.warn('Story map: element', error));
     this.options.onCurrent?.(index, item);
   }
 }

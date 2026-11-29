@@ -1404,7 +1404,6 @@
 #Carousel#Carousel
 #Changing the record type of the story elements will distort the presentation configuration. Continue?#Changing the record type of the story elements will distort the presentation configuration. Continue?
 #Choose the story elements first#Choose the story elements first
-#Connect the places: begin → transition → end#Connect the places: begin → transition → end
 #Content#Content
 #Continue#Continue
 #Current element#Current element
@@ -1413,7 +1412,6 @@
 #Deleted#Deleted
 #Descending#Descending
 #Direction#Direction
-#Draw a line begin → transition → end.#Draw a line begin → transition → end.
 #Duration of the smooth move of the map to the current element, in milliseconds. 0 = jump.#Duration of the smooth move of the map to the current element, in milliseconds. 0 = jump.
 #Edit symbology#Edit symbology
 #Element symbology#Element symbology
@@ -1761,3 +1759,19 @@
 #hide without records#hide without records
 #Record types by their groups#Record types by their groups
 #Record types without records are not offered (the chosen ones stay)#Record types without records are not offered (the chosen ones stay)
+#Connect the places#Connect the places
+#No line#No line
+#Path#Path
+#Arc#Arc
+#Star#Star
+#Pairs#Pairs
+#Change (polygons)#Change (polygons)
+#Animation#Animation
+#None (jump)#None (jump)
+#Fly#Fly
+#Fly and fade in#Fly and fade in
+#Draw the path#Draw the path
+#Follow the path#Follow the path
+#Change (morph)#Change (morph)
+#How the places of one element are connected. Automatic: a path, a star or pairs by the numbers of places; Path: begin → transitions → end; Arc: the same with light curves; Star: from the single begin (or to the single end) to every other place; Pairs: each begin to its end; Change: a begin polygon becomes the end polygon.#How the places of one element are connected. Automatic: a path, a star or pairs by the numbers of places; Path: begin → transitions → end; Arc: the same with light curves; Star: from the single begin (or to the single end) to every other place; Pairs: each begin to its end; Change: a begin polygon becomes the end polygon.
+#What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. An element can have its own pattern and animation in its field Animation and Styles, e.g. connect: arc; animation: draw_path.#What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. An element can have its own pattern and animation in its field Animation and Styles, e.g. connect: arc; animation: draw_path.
