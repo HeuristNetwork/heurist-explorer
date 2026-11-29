@@ -53,7 +53,8 @@ import { openNewRecordPageForm, recordPageTerms, sitePageTerms } from './recordP
 import { filterPageTerms, recordFilterFieldTerms } from './savedFilterField.js';
 import { cmsFilterHref } from '#shared/site/cmsSavedFilter.js';
 import { QuerySource } from '#shared/data/QuerySource.js';
-import { cmsInstanceRecords } from '#shared/site/cmsRecords.js';
+import { moduleLinkRows, moduleLinksTable } from './moduleLinks.js';
+import { showDomForm } from './panelForms.js';
 import { resolveCmsFilterItem } from '#shared/site/cmsFilterWidget.js';
 import { LegacySavedFilterConverter } from '#shared/data/legacy/LegacySavedFilterConverter.js';
 import { QuerySourceProvider } from '#shared/data/QuerySourceProvider.js';
@@ -670,14 +671,16 @@ export class CmsDesigner {
       paste: barButton('fa-paste', 'Paste the copied element into the selected group or after the selected element', () => this._paste()),
       // header and footer: their position, orientation and theme, and the fields of the website (plan 27f §13)
       layout: barButton('fa-sliders', 'Position, orientation, theme and fields of the header and footer', () => this._styles({ tab: 'layout' }), 'Layout'),
+      // all links between the modules of the page in one table (plan 27l1 §3.9)
+      links: barButton('fa-link', 'Links between the modules of the page: records, Show data and selection', () => void this._openModuleLinks(), 'Module links'),
       save: barButton('fa-floppy-disk', 'Save the page (Ctrl+S)', () => this.save(), 'Save Page')
     };
     this.buttons.saveTop = barButton('fa-floppy-disk', 'Save the page (Ctrl+S)', () => this.save(), 'Save Page');
     this.buttons.save.classList.add('h-btn-primary');
     this.buttons.saveTop.classList.add('h-btn-primary');
-    const { style, undo, redo, discard, copy, paste, layout, save, saveTop } = this.buttons;
+    const { style, undo, redo, discard, copy, paste, layout, links, save, saveTop } = this.buttons;
     this.pageTopBar = element('div', 'h-cms-pane-bar h-cms-pane-bar-top');
-    this.pageTopBar.append(copy, paste, layout, element('span', 'h-cms-toolbar-spacer'), saveTop);
+    this.pageTopBar.append(copy, paste, layout, links, element('span', 'h-cms-toolbar-spacer'), saveTop);
     bar.append(style, undo, redo, discard, element('span', 'h-cms-toolbar-spacer'), save);
     return bar;
   }
@@ -2086,6 +2089,8 @@ export class CmsDesigner {
       createRecordBrowser: typeof this.bridge?.createRecordBrowser === 'function' ? (request) => this._recordBrowser(request) : undefined,
       editQuery: typeof this.bridge?.editQuery === 'function' ? (query, filterForm, options) => this.bridge.editQuery(query, filterForm, options) : null,
       describeQuery: typeof this.bridge?.describeQuery === 'function' ? (query) => this.bridge.describeQuery(query) : null,
+      // the expansion rules of an action On selection (plan 27l1 §3.8)
+      editRules: typeof this.bridge?.editRules === 'function' ? (rules, options) => this.bridge.editRules(rules, options) : null,
       // the card templates of Record cards (plan 27e §29): reports marked "Single record (card)"
       cardTemplates: async () => {
         const response = await this.apiClient.get('/presentation', { query: { fields: 'rec_ID', limit: 5000 } });
@@ -2397,6 +2402,8 @@ export class CmsDesigner {
         presets,
         maps: this._pageInstanceTerms('map'),
         timelines: this._pageInstanceTerms('timeline'),
+        // the topic by the selection of a module of the page (27l1 §11)
+        modules: this._pageRecordSources(instanceId).selections.map(({ id, label }) => ({ id: id.slice(7), label })),
         onEdit: (id) => this._openStoryMapEditor(id),
         // a story map changed in Explorer: the list and the preview again
         onRefresh: () => {
@@ -3145,6 +3152,7 @@ export class CmsDesigner {
       instance,
       instances: page.instances,
       sources: page.sources,
+      selections: page.selections,
       services: this._formServices(),
       apiClient: this.apiClient,
       dbdefs: this.options.dbdefs,
@@ -3226,12 +3234,74 @@ export class CmsDesigner {
   }
 
   /**
+   * The dialog *Module links* (plan 27l1 §3.9): the record modules of the open page (or of the header and footer) with
+   * their sources, actions On selection and selection sharing. A pen opens the section *Records and selection* of that
+   * module in a popup; its result is applied as Apply of the configuration does (one undo step) and the table is shown
+   * again. Explorer: in its own configuration (its filters belong to the section).
+   */
+  async _openModuleLinks() {
+    const record = this._currentRecord();
+    if (!record) return;
+    const items = [];
+    const listItems = (instances) => {
+      items.length = 0;
+      for (const part of record.doc.partNames()) {
+        const visit = (list) => {
+          for (const item of list || []) {
+            if (item.instance) {
+              items.push({ instanceId: item.instance, nodeId: item.id, name: `${item.label || instances[item.instance]?.type || ''} (${item.id})` });
+            }
+            visit(item.children);
+          }
+        };
+        visit(record.doc.tree(part));
+      }
+      return items;
+    };
+    const wrapper = element('div', 'h-cms-module-links-dialog');
+    const render = () => {
+      const page = this._pageRecordSources(null);
+      const rows = moduleLinkRows(listItems(page.instances), page.instances, page.sources);
+      wrapper.replaceChildren(moduleLinksTable(rows, this.readOnly ? null : (row) => void edit(row)));
+    };
+    const edit = async (row) => {
+      if (row.type === 'explorer') {
+        HMsg.showMsgFlash?.($HR('Explorer: Records and selection are in its configuration'), { showDelay: 2500 });
+        return;
+      }
+      const instance = record.doc.instance(row.instanceId);
+      if (!instance) return;
+      const own = this._pageRecordSources(row.instanceId);
+      const section = createRecordsSection({
+        instance,
+        instances: own.instances,
+        sources: own.sources,
+        selections: own.selections,
+        services: this._formServices(),
+        apiClient: this.apiClient,
+        dbdefs: this.options.dbdefs
+      });
+      const result = await showDomForm(section.element, `${$HR('Records and selection')}: ${row.name}`, () => section.read(),
+        { cleanup: () => section.destroy() });
+      if (!result) return;
+      const { records, selection, dataSource } = result;
+      if (this._applyEdit((doc) => doc.setInstance(row.instanceId, { records, selection, dataSource }))) {
+        HMsg.showMsgFlash?.($HR('Applied: Save Page saves it'), { showDelay: 1500 });
+      }
+      render();
+    };
+    render();
+    await showDomForm(wrapper, $HR('Module links'), () => ({}), { className: 'h-cms-module-links-popup' });
+  }
+
+  /**
    * The instances of the page shown now (its own and those of the website parts) and the sources of records a module of
    * it may take (plan 27l §12): Saved filter links, each Filter widget, each story map (its source records, plan 27q1),
-   * each other module with its own query (not Explorer, not Record View).
+   * each other module (not Explorer, not Record View: what it shows and its Show data, plan 27l1 §3.3). `selections`:
+   * the selection of each of those modules (`select:<id>`, plan 27l1 §3.5; the record modules only).
    *
    * @param {string} instanceId The module of the form (not a source of itself).
-   * @returns {{instances: object, sources: Array<{id: string, label: string}>}}
+   * @returns {{instances: object, sources: Array<{id: string, label: string}>, selections: Array<{id: string, label: string}>}}
    */
   _pageRecordSources(instanceId) {
     const current = this._currentRecord();
@@ -3239,6 +3309,7 @@ export class CmsDesigner {
     const records = [current, site !== current ? site : null].filter(Boolean);
     const instances = Object.assign({}, ...records.slice().reverse().map((record) => record.doc.config.instances || {}));
     const sources = [{ id: 'links', label: $HR('Saved filter by Action link') }];
+    const selections = [];
     const seen = new Set();
     for (const record of records) {
       for (const part of record === current ? record.doc.partNames() : ['header', 'footer']) {
@@ -3256,9 +3327,10 @@ export class CmsDesigner {
               } else if (instance.kind === 'widget' && instance.type === 'crosstabs' && item.instance !== instanceId) {
                 // the records of a clicked count (plan 27q2 §9)
                 sources.push({ id: `module:${item.instance}`, label: `${$HR('Crosstabs')}: ${name}` });
-              } else if (instance.kind === 'module' && item.instance !== instanceId && !['explorer', 'recordview'].includes(instance.type)
-                && cmsInstanceRecords(instance, instances).own) {
+              } else if (instance.kind === 'module' && item.instance !== instanceId && !['explorer', 'recordview'].includes(instance.type)) {
+                // what it shows and what its visitor sends with Show data (plan 27l1 §3.3); its selection (§3.5)
                 sources.push({ id: `module:${item.instance}`, label: `${$HR('Module')}: ${name}` });
+                selections.push({ id: `select:${item.instance}`, label: name });
               }
             }
             visit(item.children);
@@ -3267,7 +3339,7 @@ export class CmsDesigner {
         visit(record.doc.tree(part));
       }
     }
-    return { instances, sources };
+    return { instances, sources, selections };
   }
 
   /**

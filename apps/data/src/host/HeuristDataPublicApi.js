@@ -182,6 +182,15 @@ export class HeuristDataPublicApi extends HeuristModulePublicApi {
   }
 
   /**
+   * Show data (plan 27l1): send the DataSource of the main list to the host (a website page).
+   *
+   * @returns {*} The host's result, or false when unavailable.
+   */
+  showDataSource() {
+    return this.application.showDataSource();
+  }
+
+  /**
    * Restore a state of getState(): the DataSource (or the query) and the selection.
    *
    * @param {object} [state] State.

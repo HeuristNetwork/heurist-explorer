@@ -25,7 +25,9 @@
  * @since       8.0
  */
 
-import { CMS_RECORDS_TOKEN, CMS_SOURCE_MODULES, cmsInstanceDataSource } from './cmsDocument.js';
+import { CMS_RECORDS_TOKEN, CMS_SOURCE_MODULES, cmsInstanceDataSource, cmsSelectAction } from './cmsDocument.js';
+import { ownQuery } from '../data/presentationSource.js';
+import { expansionLevelQuery } from '../data/expansionRules.js';
 
 /** Modules that take part in Records and selection. */
 export const CMS_RECORDS_MODULES = Object.freeze(['explorer', ...CMS_SOURCE_MODULES]);
@@ -61,15 +63,15 @@ export function cmsInstanceRecords(instance, instances = {}) {
     // crosstabs (plan 27q2 §10): `settings.from` (a widget has no `records`); own = the query of the crosstab
     const stored = instance.settings?.from;
     const from = Array.isArray(stored)
-      ? [...new Set(stored.filter((token) => typeof token === 'string' && CMS_RECORDS_TOKEN.test(token)))]
+      ? [...new Set(stored.filter((token) => typeof token === 'string' && CMS_RECORDS_TOKEN.test(token) && !token.startsWith('select:')))]
       : ['own', ...cmsDefaultRecordsFrom(type, instances)];
-    return { from, selection: false, own: null };
+    return { from, selection: false, own: null, select: {} };
   }
   const own = cmsInstanceDataSource(instance?.dataSource, type);
   if (type === 'recordview') {
     // its own record, or the selected record
     const record = own?.record ? own : null;
-    return { from: record ? ['own'] : [], selection: !record && instance?.selection !== false && instance?.sync !== 'none', own: record };
+    return { from: record ? ['own'] : [], selection: !record && instance?.selection !== false && instance?.sync !== 'none', own: record, select: {} };
   }
   let from;
   if (Array.isArray(instance?.records?.from)) {
@@ -80,9 +82,35 @@ export function cmsInstanceRecords(instance, instances = {}) {
     from = cmsDefaultRecordsFrom(type, instances);
   }
   if (type === 'explorer') from = from.filter((token) => token === 'own' || token === 'links');
-  from = [...new Set(from)];
+  // records found from the selection of another module (plan 27l1 §3.5): only with a valid action
+  const select = {};
+  from = [...new Set(from)].filter((token) => {
+    if (!token.startsWith('select:')) return true;
+    const action = cmsSelectAction(instance?.records?.select?.[token.slice(7)]);
+    if (action) select[token.slice(7)] = action;
+    return Boolean(action);
+  });
   const selection = type !== 'explorer' && instance?.selection !== false && instance?.sync !== 'none';
-  return { from, selection, own: type !== 'explorer' && from.includes('own') ? own : null };
+  return { from, selection, own: type !== 'explorer' && from.includes('own') ? own : null, select };
+}
+
+/**
+ * The query a target runs on the selection of a source module (plan 27l1 §3.5): the query with `$SELECTED$` = the
+ * selected ids, or the expansion rules from the selected records to the level (levels 1..n not cumulative: what the
+ * last step reaches, as the level pane of Data).
+ *
+ * @param {{query: Array}|{rules: Array, level: number}} action cmsSelectAction.
+ * @param {number[]} ids The selected record ids (not empty).
+ * @returns {*} The query, or null when it can not be built.
+ */
+export function cmsSelectQuery(action, ids) {
+  const selection = (ids || []).map(Number).filter((id) => Number.isInteger(id) && id > 0);
+  if (!action || !selection.length) return null;
+  if (action.query) {
+    const { q, missing } = ownQuery(action.query, { selection });
+    return missing.length ? null : q;
+  }
+  return expansionLevelQuery(null, action.rules, action.level, { parentIds: selection });
 }
 
 /**

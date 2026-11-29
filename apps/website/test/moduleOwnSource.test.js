@@ -42,20 +42,20 @@ test('setInstance: records and selection replace sync; the default is not writte
 
 test('the section values: sources, own query (query source or query), selection; Record View own or selected record', () => {
   const instances = { f1: { kind: 'widget', type: 'filter' } };
-  assert.deepEqual(recordsValues({ type: 'data', sync: 'none', dataSource: { filter: 4 } }, instances),
-    { from: ['own'], source: 'filter:4', query: '', selection: false, shows: 'selection', record: null });
-  assert.deepEqual(recordsValues({ type: 'map' }, instances).from, ['links', 'filter:f1'], 'the default');
-  assert.deepEqual(recordsResult({ from: ['links', 'filter:f1'], selection: true }, 'data', instances),
+  const own = recordsValues({ type: 'data', sync: 'none', dataSource: { filter: 4 } }, instances);
+  assert.deepEqual([own.recordsFrom, own.source, own.query, own.selection], ['own', 'filter:4', '', false]);
+  assert.equal(recordsValues({ type: 'map' }, instances).recordsFrom, 'page', 'the default');
+  assert.deepEqual(recordsResult({ recordsFrom: 'page', selection: true }, 'data', instances),
     { records: null, selection: true, dataSource: null }, 'the default is not written');
-  assert.deepEqual(recordsResult({ from: ['own', 'filter:f1'], source: 'source:9', query: '[{"t":"1"}]', selection: false }, 'data', instances),
-    { records: { from: ['own', 'filter:f1'] }, selection: false, dataSource: { source: 9 } }, 'the query source wins');
-  assert.deepEqual(recordsResult({ from: ['own'], source: '', query: '[{"t":"1"}]', selection: true }, 'map').dataSource, { query: [{ t: '1' }] });
-  assert.equal(recordsResult({ from: ['links'], source: 'source:9' }, 'data').dataSource, null, 'no own query: none kept');
+  assert.deepEqual(recordsResult({ recordsFrom: 'page', source: 'source:9', query: '[{"t":"1"}]', selection: false }, 'data', instances),
+    { records: { from: ['own', 'links', 'filter:f1'] }, selection: false, dataSource: { source: 9 } }, 'the query source wins');
+  assert.deepEqual(recordsResult({ recordsFrom: 'own', source: '', query: '[{"t":"1"}]', selection: true }, 'map').dataSource, { query: [{ t: '1' }] });
+  assert.equal(recordsResult({ recordsFrom: 'page', source: '', query: '' }, 'data').dataSource, null, 'no own query: none kept');
   assert.deepEqual(recordsResult({ shows: 'own', record: [15] }, 'recordview'), { records: null, selection: false, dataSource: { record: 15 } });
   assert.deepEqual(recordsResult({ shows: 'selection', record: 15 }, 'recordview'), { records: null, selection: true, dataSource: null });
-  assert.equal(recordsIssues({ from: ['own'], source: '', query: 'not json' }, 'data').length, 1);
-  assert.equal(recordsIssues({ from: ['own'], source: '', query: '' }, 'data')[0].field, 'query');
-  assert.equal(recordsIssues({ from: ['links'], query: 'not json' }, 'data').length, 0);
+  assert.equal(recordsIssues({ recordsFrom: 'own', source: '', query: 'not json' }, 'data').length, 1);
+  assert.equal(recordsIssues({ recordsFrom: 'own', source: '', query: '' }, 'data')[0].field, 'query');
+  assert.equal(recordsIssues({ recordsFrom: 'page', query: '' }, 'data').length, 0);
   assert.equal(recordsIssues({ shows: 'own', record: null }, 'recordview')[0].field, 'record');
 });
 

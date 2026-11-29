@@ -809,6 +809,17 @@ export class DataApplication extends EventTarget {
     return this.host.getCapabilities?.() || {};
   }
 
+  /**
+   * Show data (plan 27l1 §3.4): send the DataSource of the main list to the host (a website page gives it to the
+   * modules that take their records from this one). Only with the host capability `pageDataset`.
+   *
+   * @returns {*} The host's result, or false without a DataSource or the capability.
+   */
+  showDataSource() {
+    if (!this.dataSource || this.getCapabilities().pageDataset !== true) return false;
+    return this.host.showDatasource(cloneValue(this.dataSource));
+  }
+
   /** Whether this instance is running as Explorer's main data view, with workspace/source actions enabled. */
   _isExplorerMain() {
     const runtimeMain =

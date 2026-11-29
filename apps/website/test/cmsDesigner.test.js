@@ -569,10 +569,10 @@ test('designer: west pane with the tabs Site | Page, the preview alone in the ce
   assert.ok(designer.buttons.save.classList.contains('h-btn-primary'), 'Save is the primary button');
   const topBar = container.querySelector('.h-cms-pane-bar-top');
   const bottomBar = designer.pageBar;
-  // above the tree: Copy, Paste, Layout ... Save Page; below it: the panel (gear), Undo, Redo, Discard ... Save Page (2026-11-14)
-  const { style, undo, redo, discard, copy, paste, layout, save, saveTop } = designer.buttons;
+  // above the tree: Copy, Paste, Layout, Module links (plan 27l1) ... Save Page; below it: the panel (gear), Undo, Redo, Discard ... Save Page (2026-11-14)
+  const { style, undo, redo, discard, copy, paste, layout, links, save, saveTop } = designer.buttons;
   assert.ok(topBar.classList.contains('h-cms-pane-bar-top'));
-  assert.deepEqual([...topBar.querySelectorAll('button')], [copy, paste, layout, saveTop]);
+  assert.deepEqual([...topBar.querySelectorAll('button')], [copy, paste, layout, links, saveTop]);
   assert.deepEqual([...bottomBar.querySelectorAll('button')], [style, undo, redo, discard, save]);
   assert.equal(save.textContent.trim(), 'Save Page');
   assert.equal(saveTop.textContent.trim(), 'Save Page');

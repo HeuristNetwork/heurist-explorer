@@ -34,14 +34,14 @@ const records = (calls) => calls.filter(([, kind]) => kind === 'records');
 
 test('instanceLinks: the default sources (links and every Filter widget), own query, an older sync, Record View, Explorer', () => {
   const instances = { f1: { kind: 'widget', type: 'filter' }, m1: { kind: 'widget', type: 'menu' } };
-  assert.deepEqual(instanceLinks({ type: 'data' }, instances), { from: ['links', 'filter:f1'], selection: true, own: null });
+  assert.deepEqual(instanceLinks({ type: 'data' }, instances), { from: ['links', 'filter:f1'], selection: true, own: null, select: {} });
   assert.deepEqual(instanceLinks({ type: 'map', records: { from: ['own', 'module:d1'] }, selection: false, dataSource: { source: 3 } }),
-    { from: ['own', 'module:d1'], selection: false, own: { source: 3 } });
+    { from: ['own', 'module:d1'], selection: false, own: { source: 3 }, select: {} });
   assert.deepEqual(instanceLinks({ type: 'data', sync: 'selection', dataSource: { source: 3 } }).from, ['own'], 'sync of round 1');
   assert.equal(instanceLinks({ type: 'data', sync: 'none' }).selection, false);
-  assert.deepEqual(instanceLinks({ type: 'recordview', dataSource: { record: 5 } }), { from: ['own'], selection: false, own: { record: 5 } });
-  assert.deepEqual(instanceLinks({ type: 'recordview' }), { from: [], selection: true, own: null });
-  assert.deepEqual(instanceLinks({ type: 'explorer', records: { from: ['links', 'filter:f1'] } }), { from: ['links'], selection: false, own: null });
+  assert.deepEqual(instanceLinks({ type: 'recordview', dataSource: { record: 5 } }), { from: ['own'], selection: false, own: { record: 5 }, select: {} });
+  assert.deepEqual(instanceLinks({ type: 'recordview' }), { from: [], selection: true, own: null, select: {} });
+  assert.deepEqual(instanceLinks({ type: 'explorer', records: { from: ['links', 'filter:f1'] } }), { from: ['links'], selection: false, own: null, select: {} });
 });
 
 test('a search goes to the modules that take its origin; Explorer takes Saved filter links with the whole request', async () => {
@@ -164,4 +164,106 @@ test('the requests of the modules report to the page monitor: stopAll stops them
   child.abortAll = () => { aborted += 1; return ['r1']; };
   sync.stopAll();
   assert.equal(aborted, 1);
+});
+
+test('Show data (plan 27l1): only a module that others take from gets it; its data goes to them, not back to it', async () => {
+  const instances = {
+    m1: { kind: 'module', type: 'map' },
+    d1: { kind: 'module', type: 'data', records: { from: ['links', 'module:m1'] } },
+    d2: { kind: 'module', type: 'data' }
+  };
+  const sync = new PageSync();
+  assert.equal(sync.bridge('d2', instances).showDatasource, undefined, 'nobody takes from d2');
+  const bridge = sync.bridge('m1', instances);
+  assert.equal(bridge.pageDataset, true);
+  assert.equal(typeof bridge.registerRequestMonitor, 'function');
+  const calls = [];
+  sync.register('m1', 'map', fakeApi('map', calls), instanceLinks(instances.m1, instances));
+  sync.register('d1', 'data', fakeApi('data', calls), instanceLinks(instances.d1, instances));
+  sync.register('d2', 'data', fakeApi('other', calls), instanceLinks(instances.d2, instances));
+  assert.equal(await bridge.showDatasource({ reference: { type: 'query' }, title: 'Layer', request: { q: { t: '40' } } }), true);
+  assert.deepEqual(records(calls), [['data', 'records', '40']]);
+  assert.equal(await bridge.showDatasource({ title: 'nothing' }), false);
+});
+
+test('On selection (plan 27l1): a query with $SELECTED$ and expansion rules; empty selection keeps the records', async () => {
+  const instances = {
+    d1: { kind: 'module', type: 'data', selection: false },
+    d2: { kind: 'module', type: 'data', selection: false, records: { from: ['select:d1'], select: { d1: { query: [{ t: '10' }, { 'lf:15': { ids: '$SELECTED$' } }] } } } },
+    g1: { kind: 'module', type: 'graph', selection: false, records: { from: ['select:d1'], select: { d1: { rules: [{ query: { t: '5', 'lt:15': [] }, levels: [] }], level: 1 } } } },
+    m1: { kind: 'module', type: 'map', selection: false, records: { from: ['module:d2'] } }
+  };
+  const sync = new PageSync({ selectDelay: 0 });
+  const queries = [];
+  const api = (type) => ({ ...fakeApi(type, []), setDataSource: async (source) => queries.push([type, source.request.q]),
+    setDynamicDataSources: async ({ currentDataSource }) => queries.push([type, currentDataSource.request.q]) });
+  const source = api('source');
+  for (const id of ['d1', 'd2', 'g1', 'm1']) sync.register(id, instances[id].type, id === 'd1' ? source : api(id), instanceLinks(instances[id], instances));
+  source.events.dispatchEvent(new CustomEvent('heurist-data-selection-changed', { detail: { selection: [7, 8] } }));
+  await tick();
+  await tick();
+  assert.deepEqual(queries.find(([type]) => type === 'd2'), ['d2', [{ t: '10' }, { 'lf:15': { ids: '7,8' } }]]);
+  assert.deepEqual(queries.find(([type]) => type === 'g1'), ['g1', { t: '5', 'lt:15': [{ all: { ids: [7, 8] } }] }]);
+  assert.ok(queries.some(([type]) => type === 'm1'), 'd2 sends its records on');
+  queries.length = 0;
+  source.events.dispatchEvent(new CustomEvent('heurist-data-selection-changed', { detail: { selection: [] } }));
+  await tick();
+  assert.deepEqual(queries, [], 'the targets keep their last records');
+  // a target mounted later runs the last selection
+  sync.register('d3', 'data', api('late'), instanceLinks({ type: 'data', records: { from: ['select:d1'], select: { d1: { query: [{ ids: '$SELECTED$' }] } } } }));
+  await tick();
+  assert.deepEqual(queries, [['late', [{ ids: '7,8' }]]]);
+});
+
+test('On selection: a selection shared by the group runs the targets of every module in it; the delay keeps the last', async () => {
+  const sync = new PageSync({ selectDelay: 5 });
+  const queries = [];
+  const map = fakeApi('map', []);
+  sync.register('m1', 'map', map, { from: ['links'] });
+  sync.register('d1', 'data', fakeApi('d1', []), { from: ['links'] });
+  sync.register('d2', 'data', { ...fakeApi('d2', []), setDataSource: async (s) => queries.push(s.request.q) },
+    { from: ['select:d1'], selection: false, select: { d1: { query: [{ ids: '$SELECTED$' }] } } });
+  map.events.dispatchEvent(new CustomEvent('heurist-map-selection-changed', { detail: { selection: [1] } }));
+  map.events.dispatchEvent(new CustomEvent('heurist-map-selection-changed', { detail: { selection: [2] } }));
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.deepEqual(queries, [[{ ids: '2' }]]);
+});
+
+test('On selection: a target that shares the selection with its source does not run on its own selection (27l1 §10)', async () => {
+  const sync = new PageSync({ selectDelay: 0 });
+  const queries = [];
+  const parent = fakeApi('d1', []);
+  const child = { ...fakeApi('d2', []), setDataSource: async (s) => queries.push(s.request.q) };
+  sync.register('d1', 'data', parent, { from: ['links'] });
+  sync.register('d2', 'data', child, { from: ['select:d1'], select: { d1: { query: [{ ids: '$SELECTED$' }] } } });
+  child.events.dispatchEvent(new CustomEvent('heurist-data-selection-changed', { detail: { selection: [5] } }));
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(queries, [], 'its own selection');
+  parent.events.dispatchEvent(new CustomEvent('heurist-data-selection-changed', { detail: { selection: [3] } }));
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(queries, [[{ ids: '3' }]], 'the selection of the source');
+});
+
+test('story map: the topic follows the selection made in its module, of any module, or of none (27l1 §11)', async () => {
+  const sync = new PageSync({ selectDelay: 0 });
+  const calls = [];
+  const d1 = fakeApi('d1', []);
+  const d2 = fakeApi('d2', []);
+  sync.register('d1', 'data', d1, { from: ['links'] });
+  sync.register('d2', 'data', d2, { from: ['links'] });
+  const story = (name) => ({ setSelection: async (ids) => calls.push([name, ids]) });
+  sync.register('s1', 'storymap', story('one'), instanceLinks({ type: 'storymap', kind: 'widget', settings: { topicFrom: 'd1' } }));
+  sync.register('s2', 'storymap', story('any'), instanceLinks({ type: 'storymap', kind: 'widget', settings: { topicFrom: 'any' } }));
+  sync.register('s3', 'storymap', story('none'), instanceLinks({ type: 'storymap', kind: 'widget', settings: {} }));
+  d2.events.dispatchEvent(new CustomEvent('heurist-data-selection-changed', { detail: { selection: [4] } }));
+  await tick();
+  assert.deepEqual(calls, [['any', [4]]], 'a selection in another module (shared with d1) does not count');
+  calls.length = 0;
+  d1.events.dispatchEvent(new CustomEvent('heurist-data-selection-changed', { detail: { selection: [7] } }));
+  await tick();
+  assert.deepEqual(calls.sort(), [['any', [7]], ['one', [7]]]);
+  calls.length = 0;
+  sync.register('s4', 'storymap', story('late'), { from: [], topicFrom: 'd1' });
+  await tick();
+  assert.deepEqual(calls, [['late', [7]]], 'mounted later: the last selection in its module');
 });

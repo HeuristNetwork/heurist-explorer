@@ -3,10 +3,12 @@
  * @brief Configuration entry of the story map element (plan 29 shape; 27q3 §12, §13): its publication from Explorer and
  *        the fields of the CMS element form. Settings of the website element Story map (siteStoryMap.js):
  *
- *        `{preset, topic, topicSelect, topicRange, query, map, timeline, ui}`
+ *        `{preset, topic, topicSelect, topicRange, topicFrom, query, map, timeline, ui}`
  *        - `topic`: the story shown first; `topicSelect`: visitors choose the topic from `topicRange`:
  *          `story` (the Story topics query), `any` (all records of the topic type), `current` (the query of Explorer's
  *          result kept in `query`, publication only), `links` (Saved filter by Action, website only);
+ *        - `topicFrom`: the topic follows the selection of that module of the page (its instance), or of any module
+ *          (`any`, the shared selection of the page); not set: no page selection (27l1 §11, website only);
  *        - `map`, `timeline`: a Map / Timeline element of the page (its instance) or `none` (27q3 review 7: the own map
  *          and timeline of the element are gone; older `own` / `ownMap: true` are `none`). Publish adds the elements
  *          (`companions` of preparePublication, written by the server with the page);
@@ -122,11 +124,13 @@ function normalize(value) {
   const range = String(one(input.topicRange) ?? '');
   const map = geoValue(input.map);
   const timeline = geoValue(input.timeline);
+  const topicFrom = String(one(input.topicFrom) ?? '').trim();
   const settings = {
     preset: preset > 0 ? preset : null,
     ...(topic > 0 ? { topic } : {}),
     topicSelect: one(input.topicSelect) === true,
     topicRange: STORYMAP_TOPIC_RANGES.includes(range) ? range : 'story',
+    ...(topicFrom ? { topicFrom } : {}),
     map,
     timeline
   };
@@ -153,6 +157,7 @@ function serialize(settings) {
     preset: value.preset,
     ...(value.topic ? { topic: value.topic } : {}),
     ...(value.topicSelect ? { topicSelect: true, topicRange: value.topicRange } : {}),
+    ...(value.topicFrom ? { topicFrom: value.topicFrom } : {}),
     ...(value.query != null ? { query: value.query } : {}),
     ...(value.map !== GEO_NONE ? { map: value.map } : {}),
     ...(value.timeline !== GEO_NONE ? { timeline: value.timeline } : {}),

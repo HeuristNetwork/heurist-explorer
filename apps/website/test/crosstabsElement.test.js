@@ -16,7 +16,7 @@ const INSTANCES = {
 };
 
 test('sources: own query, Saved filter links and the Filter widgets by default; settings.from when stored', () => {
-  assert.deepEqual(cmsInstanceRecords(INSTANCES.x1, INSTANCES), { from: ['own', 'links', 'filter:f1'], selection: false, own: null });
+  assert.deepEqual(cmsInstanceRecords(INSTANCES.x1, INSTANCES), { from: ['own', 'links', 'filter:f1'], selection: false, own: null, select: {} });
   const stored = { ...INSTANCES.x1, settings: { preset: 5, from: ['filter:f1', 'bad token', 'filter:f1'] } };
   assert.deepEqual(cmsInstanceRecords(stored, INSTANCES).from, ['filter:f1']);
 });

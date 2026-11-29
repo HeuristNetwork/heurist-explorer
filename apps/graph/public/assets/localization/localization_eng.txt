@@ -257,3 +257,6 @@
 #hide without records#hide without records
 #Record types by their groups#Record types by their groups
 #Record types without records are not offered (the chosen ones stay)#Record types without records are not offered (the chosen ones stay)
+#Show data#Show data
+#Graph#Graph
+#levels#levels

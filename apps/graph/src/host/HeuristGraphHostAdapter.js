@@ -73,6 +73,8 @@ export class HeuristGraphHostAdapter extends HostAdapter {
       graphPreferences: Boolean(this.baseUrl && this.database),
       graphPublishing: Boolean(this.baseUrl && this.database),
       ...(showDatasource ? { showDatasource: true } : {}),
+      // a website page (plan 27l1 §3.4): Show data sends the records of the shown levels
+      ...(showDatasource && this.bridge?.pageDataset === true ? { pageDataset: true } : {}),
       ...(rulesEditing ? { rulesEditing: true } : {}),
       ...(rulesExpansion ? { rulesExpansion: true } : {}),
     };

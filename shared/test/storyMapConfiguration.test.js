@@ -127,3 +127,11 @@ test('story topic picker: one form, the range as query and Browse filter (27q3 r
   assert.equal(all.showBrowse, false);
   assert.equal(all.browseFilter, null);
 });
+
+test('story map element: the topic by the selection of one module or of any (27l1 §11), not published', () => {
+  assert.deepEqual(storyMapConfiguration.serialize({ preset: 5, topicFrom: 'd1' }), { preset: 5, topicFrom: 'd1' });
+  assert.deepEqual(storyMapConfiguration.serialize({ preset: 5, topicFrom: ['any'] }), { preset: 5, topicFrom: 'any' });
+  assert.deepEqual(storyMapConfiguration.serialize({ preset: 5, topicFrom: '' }), { preset: 5 });
+  const { settings } = storyMapConfiguration.preparePublication({ settings: { preset: 5, topicFrom: 'd1' }, values: { preset: ['5'] } });
+  assert.equal(settings.topicFrom, undefined);
+});

@@ -594,7 +594,6 @@
 #Or a query without parameters#Or a query without parameters
 #Choose the record#Choose the record
 #Choose a query source or write a query#Choose a query source or write a query
-#The first records come from the own query; a later search from the other sources replaces them.#The first records come from the own query; a later search from the other sources replaces them.
 #The chosen filter shows its records in the modules of the page that take their records from this widget (Records and selection of the module); a filter with parameters shows its form first.#The chosen filter shows its records in the modules of the page that take their records from this widget (Records and selection of the module); a filter with parameters shows its form first.
 #Search engines#Search engines
 #Allowed#Allowed
@@ -857,7 +856,6 @@
 #The name of the story map above it#The name of the story map above it
 #The map that shows the current element#The map that shows the current element
 #The timeline that shows the elements of the story#The timeline that shows the elements of the story
-#The story shown first (else the selection of the page, or the only record of the range)#The story shown first (else the selection of the page, or the only record of the range)
 #all places#all places
 #path#path
 #Add a Map element#Add a Map element
@@ -880,3 +878,42 @@
 #Edit website record#Edit website record
 #Edit page record#Edit page record
 #Help#Help
+#Linked records#Linked records
+#Selection in#Selection in
+#Expansion rule#Expansion rule
+#Expansion rules#Expansion rules
+#Level#Level
+#level#level
+#Module links#Module links
+#Links between the modules of the page: records, Show data and selection#Links between the modules of the page: records, Show data and selection
+#On selection#On selection
+#Shares selection#Shares selection
+#Edit records and selection#Edit records and selection
+#This page has no modules#This page has no modules
+#A link is defined in the module that receives: its records from other modules (Show data) and its action on their selection.#A link is defined in the module that receives: its records from other modules (Show data) and its action on their selection.
+#Explorer: Records and selection are in its configuration#Explorer: Records and selection are in its configuration
+#Own query only#Own query only
+#Page search#Page search
+#Data of a module#Data of a module
+#Selection in a module#Selection in a module
+#Data of#Data of
+#All#All
+#Choose the module#Choose the module
+#Define the expansion rule with Edit#Define the expansion rule with Edit
+#Only the records of the own query. The module does not react to searches on the page.#Only the records of the own query. The module does not react to searches on the page.
+#Searches of this page: a Filter widget, or a saved filter sent by a link (the action Saved filter in a menu, Record field, Media gallery or Record cards, on this page or another page).#Searches of this page: a Filter widget, or a saved filter sent by a link (the action Saved filter in a menu, Record field, Media gallery or Record cards, on this page or another page).
+#The same records as the chosen module. When that module shows several datasets (Map layers, Timeline bands, Graph levels), the visitor chooses one with the Show data button.#The same records as the chosen module. When that module shows several datasets (Map layers, Timeline bands, Graph levels), the visitor chooses one with the Show data button.
+#When the visitor selects records in the chosen module, this module runs the expansion rule from them and shows the records found. An empty selection keeps the last records.#When the visitor selects records in the chosen module, this module runs the expansion rule from them and shows the records found. An empty selection keeps the last records.
+#The records the module shows. A query without parameters.#The records the module shows. A query without parameters.
+#Optional: the records shown at start, until the source sends records. A query without parameters.#Optional: the records shown at start, until the source sends records. A query without parameters.
+#Which Filter widget of the page this module listens to#Which Filter widget of the page this module listens to
+#The module of this page that sends the records#The module of this page that sends the records
+#The module of this page whose selection is used#The module of this page whose selection is used
+#Steps from the selected records to the records to show, e.g. Person → born in → Place#Steps from the selected records to the records to show, e.g. Person → born in → Place
+#The step of the rule whose records are shown#The step of the rule whose records are shown
+#Selecting records here selects the same records in the other modules that share the selection, and the other way. Untick it for a module that follows the selection in another module, if its own selection should stay separate.#Selecting records here selects the same records in the other modules that share the selection, and the other way. Untick it for a module that follows the selection in another module, if its own selection should stay separate.
+#The story shown first (else the selected record of the chosen module, or the only record of the range)#The story shown first (else the selected record of the chosen module, or the only record of the range)
+#Select the topic by selection in module#Select the topic by selection in module
+#The story of the record the visitor selects in the module (records of the topic type only)#The story of the record the visitor selects in the module (records of the topic type only)
+#Any module#Any module
+#Any module: the selection of every module that shares the selection#Any module: the selection of every module that shares the selection

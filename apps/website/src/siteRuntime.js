@@ -933,7 +933,8 @@ export async function mountInstance(host, id, config, loaders) {
     const api = await mount({
       container,
       bootstrap: { runtime: { ...(config.runtime || {}) }, settings, state },
-      bridge: sync ? sync.bridge() : null,
+      // with Show data when another module of the page takes its records from this one (plan 27l1 §3.4)
+      bridge: sync ? sync.bridge(id, config.instances) : null,
       assetBaseUrl: config.runtime?.moduleBaseUrl ? `${config.runtime.moduleBaseUrl}heurist-${instance.type}/` : null
     });
     MODULES.push({ id, type: instance.type, api, host });

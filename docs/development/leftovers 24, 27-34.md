@@ -54,7 +54,7 @@ rounds). 27i-27m and 34: reviewed by Artem in rounds; a separate browser check i
 | 27g Phase 4 | HTTP caching, RecordView element, field popup source *Record of the page URL*. | later |
 | 27h | A built ZIP website hosted elsewhere can not send email (by design). | limit |
 | 27i §11.3 | Where to keep the sample images: in the bundle now (about 0.6 MB); option 2 (banners on the reference server, copied as registered files) recommended. | to decide |
-| 27l §2.7 | Phase D: bindings between modules (selection → search), Explorer selection on the page (§2.5), records from the selection of another module ("mixed", §12.1.4), a module that gives its own source to the page. | later |
+| 27l §2.7 | Phase D: bindings between modules (selection → search), Explorer selection on the page (§2.5), records from the selection of another module ("mixed", §12.1.4), a module that gives its own source to the page. | later; bindings, Show data and records from a selection: plan `27l1 Page-Module-Links-Plan.md` (proposal 2026-11-28) |
 | 27m §6 | Slugs with redirects, language in the path, browse pages with pagination, filter landing pages, crawler check, Open Graph, structured data, rebuild after save. | later |
 | 27m §9 | The records of a record page are not rebuilt when a record changes (Generate again). Documentation of the `"site"` mapping for server admins. | later / docs |
 | 27q3 §12.1 | ~~Story map element: a *Select* action (any record of the story topic record type)~~ — done 2026-11-27 as the topic list of the element (27q3 §13 items 4B, 8). Open: *Selection by Action* as a topic range. | later |

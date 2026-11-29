@@ -1291,6 +1291,35 @@
   border: 0;
 }
 
+/* the dialog Module links (plan 27l1 §3.9): one row per module of the page */
+.h-cms-module-links {
+  min-width: 560px;
+  max-width: 900px;
+}
+
+.h-cms-module-links-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--h-font-size);
+}
+
+.h-cms-module-links-table th,
+.h-cms-module-links-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--h-color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.h-cms-module-links-table th {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.h-cms-module-links .h-cms-style-note {
+  margin-top: 8px;
+}
+
 .h-cms-form-actions {
   display: flex;
   align-items: center;

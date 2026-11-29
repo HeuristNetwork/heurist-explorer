@@ -2216,6 +2216,8 @@ export class ExplorerApplication {
       recordFieldServices: () => this.recordEditing.fieldServices(),
       editQuery: (query, filterForm, options) => this._editQueryWithBuilder(query, filterForm, undefined, options),
       describeQuery: (query) => this._describeQuery(query),
+      // the expansion rules of an action On selection of a page module (plan 27l1 §3.8)
+      editRules: (rules, options) => this._editRulesWithBuilder(rules, options),
       // the map extent of a Filter Form (Saved filter of the CMS designer, review 2026-11-15)
       ...(this.config.moduleUrls?.map ? { selectExtent: (current) => this.selectFilterExtent(current) } : {}),
       canEditRecords: () => this.canEditRecordType('RT_CMS_PAGE'),
@@ -3061,6 +3063,26 @@ export class ExplorerApplication {
     const rules = await builder.setRules(current).open({ dataSource: cloneDataSource(source) });
     if (rules == null || JSON.stringify(rules) === JSON.stringify(current)) return null;
     return this.updateDataSourceRules(rules);
+  }
+
+  /**
+   * The Expansion rules dialog for rules that are not of the active DataSource (the CMS designer: an action On
+   * selection of a page module, plan 27l1 §3.8). Nothing is applied here.
+   *
+   * @param {Array<object>} [rules] The rules to edit.
+   * @param {{recordTypes?: number[]}} [options] Record types listed first (a new rule starts from them).
+   * @returns {Promise<Array<object>|null>} The described rules, or null on Cancel.
+   */
+  async _editRulesWithBuilder(rules = [], { recordTypes = null } = {}) {
+    const dbdefs = await this._ensureDbDefs();
+    const current = Array.isArray(rules) ? rules : [];
+    const builder = new HRuleBuilder({ dbdefs, lang: this.config.language });
+    const result = await builder.setRules(current).open({
+      ...(Array.isArray(recordTypes) && recordTypes.length ? { recordTypes } : {}),
+      newRule: !current.length
+    });
+    if (result == null) return null;
+    return result.map((rule) => (rule?.name ? rule : { ...rule, ...describeExpansionRule(rule, dbdefs) }));
   }
 
   /**

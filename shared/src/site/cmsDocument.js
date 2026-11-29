@@ -22,24 +22,52 @@ import { SYNC_MODES } from '../sync/SyncEngine.js';
 import { cmsFilterProblem } from './cmsSavedFilter.js';
 import { resolveFileUrls } from '../data/fileUrls.js';
 import { hasQueryParameters } from '../data/queryParameters.js';
+import { MAX_RULE_DEPTH } from '../data/expansionRules.js';
 
 /** Record modules with their own records on a page (plan 27l §11.3): instance key `dataSource`. */
 export const CMS_SOURCE_MODULES = Object.freeze(['data', 'map', 'timeline', 'graph', 'recordview']);
 
-/** A source of the records of a module (plan 27l §12, cmsRecords.js): own, links, filter:<id>, module:<id>. */
-export const CMS_RECORDS_TOKEN = /^(own|links|filter:[A-Za-z0-9_-]+|module:[A-Za-z0-9_-]+)$/;
+/**
+ * A source of the records of a module (plan 27l §12, cmsRecords.js): own, links, filter:<id>, module:<id>; select:<id>
+ * = records found from the selection of another module (plan 27l1 §3.5, with an entry in `records.select`).
+ */
+export const CMS_RECORDS_TOKEN = /^(own|links|filter:[A-Za-z0-9_-]+|module:[A-Za-z0-9_-]+|select:[A-Za-z0-9_-]+)$/;
 
 /**
- * Whether `records` / `selection` of an instance have the stored form (plan 27l §12): `records: {from: [tokens]}`,
- * `selection` true or false.
+ * The action of a target on the selection of a source module (plan 27l1 §3.5): `{query: [...]}` a query with
+ * `$SELECTED$` (the selected ids), or `{rules: [...], level: 1-4}` expansion rules run from the selected records.
+ *
+ * @param {*} value Stored entry of `records.select`.
+ * @returns {{query: Array}|{rules: Array, level: number}|null}
+ */
+export function cmsSelectAction(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  if (value.query != null) {
+    const query = Array.isArray(value.query) ? value.query : (typeof value.query === 'object' ? [value.query] : null);
+    return query?.length ? { query } : null;
+  }
+  if (!Array.isArray(value.rules) || !value.rules.length || !value.rules.every((rule) => rule && typeof rule === 'object')) return null;
+  const level = value.level == null ? 1 : value.level;
+  return Number.isInteger(level) && level >= 1 && level <= MAX_RULE_DEPTH ? { rules: value.rules, level } : null;
+}
+
+/**
+ * Whether `records` / `selection` of an instance have the stored form (plan 27l §12): `records: {from: [tokens],
+ * select?: {<id>: action}}` (every `select:<id>` with a valid action, plan 27l1), `selection` true or false.
  *
  * @param {object} settings Instance configuration.
  * @returns {boolean}
  */
 export function cmsRecordsValid(settings) {
   const records = settings?.records;
-  if (records != null && (typeof records !== 'object' || Array.isArray(records) || !Array.isArray(records.from)
-    || !records.from.every((token) => typeof token === 'string' && CMS_RECORDS_TOKEN.test(token)))) return false;
+  if (records != null) {
+    if (typeof records !== 'object' || Array.isArray(records) || !Array.isArray(records.from)
+      || !records.from.every((token) => typeof token === 'string' && CMS_RECORDS_TOKEN.test(token))) return false;
+    const select = records.select;
+    if (select != null && (typeof select !== 'object' || Array.isArray(select)
+      || !Object.values(select).every((action) => cmsSelectAction(action)))) return false;
+    if (!records.from.filter((token) => token.startsWith('select:')).every((token) => cmsSelectAction(select?.[token.slice(7)]))) return false;
+  }
   return settings?.selection == null || typeof settings.selection === 'boolean';
 }
 
@@ -338,7 +366,7 @@ export function cmsInstanceProblem(settings) {
   }
   // records and selection (plan 27l §12)
   if ((settings.records != null || settings.selection != null) && (kind !== 'module' || !cmsRecordsValid(settings))) {
-    return ['records', 'records must be {from: [own | links | filter:<id> | module:<id>]} and selection true or false'];
+    return ['records', 'records must be {from: [own | links | filter:<id> | module:<id> | select:<id>], select: {<id>: {query} | {rules, level}}} and selection true or false'];
   }
   return null;
 }

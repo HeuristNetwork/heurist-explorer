@@ -40,9 +40,10 @@ import {
 } from './recordPageField.js';
 import { cmsFilterSettings, cmsFilterTarget } from '#shared/site/cmsSavedFilter.js';
 import { CMS_FILTER_WIDGET_MODES, cmsFilterItemKey, cmsFilterWidgetSettings, storedCmsFilterWidget } from '#shared/site/cmsFilterWidget.js';
-import { cmsInstanceDataSource } from '#shared/site/cmsDocument.js';
+import { cmsInstanceDataSource, cmsSelectAction } from '#shared/site/cmsDocument.js';
 import { cmsTabsLook } from '#shared/site/cmsEdit.js';
 import { cmsDefaultRecordsFrom, cmsInstanceRecords } from '#shared/site/cmsRecords.js';
+import { rulesDepth } from '#shared/data/expansionRules.js';
 import { attachSavedFilter, queryRecordTypes, recordFilterFieldTerms, recordTypesOf, storedSavedFilter } from './savedFilterField.js';
 
 /** Width and height of a new gallery: thumbnails. */
@@ -649,26 +650,94 @@ function queryText(query) {
   return typeof query === 'string' ? query : JSON.stringify(query);
 }
 
-/** Note of a module with its own query and other sources (plan 27l §12.1). */
-export const RECORDS_MIXED_NOTE = 'The first records come from the own query; a later search from the other sources replaces them.';
+/** The choices of *Records from* (plan 27l1 review 1, §10): one source of a module; their help. */
+export const RECORDS_FROM_HELP = Object.freeze({
+  own: 'Only the records of the own query. The module does not react to searches on the page.',
+  page: 'Searches of this page: a Filter widget, or a saved filter sent by a link (the action Saved filter in a menu, Record field, Media gallery or Record cards, on this page or another page).',
+  module: 'The same records as the chosen module. When that module shows several datasets (Map layers, Timeline bands, Graph levels), the visitor chooses one with the Show data button.',
+  select: 'When the visitor selects records in the chosen module, this module runs the expansion rule from them and shows the records found. An empty selection keeps the last records.'
+});
+
+/** Help of the own query: the only source, or the records shown at start. */
+export const OWN_QUERY_HELP = Object.freeze({
+  required: 'The records the module shows. A query without parameters.',
+  optional: 'Optional: the records shown at start, until the source sends records. A query without parameters.'
+});
+
+/** The levels of the expansion rule of *Selection in a module* (MAX_RULE_DEPTH). */
+const SELECT_LEVELS = [1, 2, 3, 4];
+
+/** Expansion rules stored as text in the form (a JSON array); null when they can not be read. */
+function parseSelectRules(text) {
+  try {
+    const rules = JSON.parse(String(text ?? ''));
+    return Array.isArray(rules) && rules.length && rules.every((rule) => rule && typeof rule === 'object') ? rules : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
- * The form of the section *Records and selection* of a module on a website page (plan 27l §12.3): where its records come
- * from (own query, Saved filter links, Filter widgets, other modules with an own query; any of them: the latest search
- * wins), its own query (by value; ▾ copies a query source or saved filter without parameters, plan 27n1 §4) and whether it
- * shares the selection. Record View: its own record or the selected record. Explorer: own filters and Saved filter links
- * (its filters are in its own form, phase E2).
+ * The rules field of *Selection in a module*: the Expansion rules dialog of Explorer (Edit, `services.editRules`); the
+ * names of the rules as its description.
+ *
+ * @param {object} services `editRules(rules)`.
+ * @returns {object} HEditField `special`.
+ */
+function selectRulesSpecial(services) {
+  const actions = [];
+  if (typeof services.editRules === 'function') {
+    actions.push({ label: 'Edit', icon: 'fa-hexagon-nodes', title: 'Expansion rules', primary: true, run: async (value) => {
+      const rules = await services.editRules(parseSelectRules(value) || []);
+      return Array.isArray(rules) ? (rules.length ? JSON.stringify(rules) : '') : undefined;
+    } });
+  }
+  return {
+    json: false,
+    describe: (value) => (parseSelectRules(value) || []).map((rule) => rule.name).filter(Boolean).join('; '),
+    actions
+  };
+}
+
+/**
+ * The page sources of a form by kind: Filter widgets (`filter:<id>`), modules (`module:<id>`) and module selections
+ * (`select:<id>`), with a stored one that is not on the page any more.
+ *
+ * @param {Array<{id: string, label: string}>} sources `links`, `filter:<id>`, `module:<id>`.
+ * @param {Array<{id: string, label: string}>} selections `select:<id>`.
+ * @param {string[]} [from] The stored sources.
+ * @returns {{filters: Array, modules: Array, selections: Array}}
+ */
+function recordsTerms(sources = [], selections = [], from = []) {
+  const withStored = (list, prefix) => {
+    const known = new Set(list.map((term) => term.id));
+    return [...list, ...from.filter((token) => token.startsWith(prefix) && !known.has(token)).map((token) => ({ id: token, label: token }))];
+  };
+  return {
+    filters: sources.filter((term) => term.id.startsWith('filter:')),
+    modules: withStored(sources.filter((term) => term.id.startsWith('module:')), 'module:'),
+    selections: withStored(selections, 'select:')
+  };
+}
+
+/**
+ * The form of the section *Records and selection* of a module on a website page (plan 27l §12.3, plan 27l1 review 1
+ * §10): one source in *Records from* — Own query only, Page search (Saved filter links and Filter widgets, the default),
+ * Data of a module, Selection in a module (its expansion rule) — the own query (required for Own query only, else the
+ * records shown at start) and whether it shares the selection. Record View: its own record or the selected record.
+ * Explorer: own filters and Saved filter links (its filters are in its own form, phase E2).
  *
  * @param {object} options
  * @param {string} options.type Module type.
  * @param {Array<{id: string, label: string}>} [options.sources] The other sources of the page: `links`,
- *        `filter:<id>`, `module:<id>` (Own query is added here).
- * @param {object} [options.services] `editQuery`, `describeQuery`, `querySources`, `savedFilters` ... (the query field).
+ *        `filter:<id>`, `module:<id>`.
+ * @param {Array<{id: string, label: string}>} [options.selections] `select:<id>`: the modules whose selection runs an
+ *        expansion rule here (not Explorer, not Record View).
+ * @param {object} [options.services] `editQuery`, `describeQuery`, `editRules`, `querySources`, `savedFilters` ... (the query field).
  * @param {boolean} [options.legend=true] The legend of the fieldset (Explorer: its filters fieldset has it, phase E2).
  * @returns {object} Form JSON: one group, a fieldset with its legend as the other sections.
  */
-export function recordsForm({ type, sources = [], services = {}, legend = true }) {
-  const own = { from: 'own' };
+export function recordsForm({ type, sources = [], selections = [], services = {}, legend = true }) {
   let children;
   if (type === 'recordview') {
     children = [
@@ -683,17 +752,54 @@ export function recordsForm({ type, sources = [], services = {}, legend = true }
         terms: [{ id: 'own', label: 'Own filters' }, ...sources.filter((term) => term.id === 'links')] }
     ];
   } else {
+    const terms = recordsTerms(sources, selections);
+    const choices = [{ id: 'own', label: 'Own query only' }, { id: 'page', label: 'Page search' },
+      ...(terms.modules.length ? [{ id: 'module', label: 'Data of a module' }] : []),
+      ...(terms.selections.length ? [{ id: 'select', label: 'Selection in a module' }] : [])];
     children = [
-      { name: 'from', type: 'enum', label: 'Records from', mode: 'checkbox', max: 0,
-        terms: [{ id: 'own', label: 'Own query' }, ...sources],
-        help: 'Any of them: the module shows the latest search' },
+      { name: 'recordsFrom', type: 'enum', label: 'Records from', mode: 'select', max: 1, terms: choices,
+        help: RECORDS_FROM_HELP.page },
+      // a Filter widget only when the page has several (Artem 2026-11-29)
+      ...(terms.filters.length > 1 ? [{ name: 'filterWidget', type: 'enum', label: 'Filter widget', mode: 'select', max: 1,
+        terms: [{ id: 'all', label: 'All' }, ...terms.filters], showWhen: { recordsFrom: 'page' },
+        help: 'Which Filter widget of the page this module listens to' }] : []),
+      ...(terms.modules.length ? [{ name: 'dataModule', type: 'enum', label: 'Module', mode: 'select', max: 1,
+        terms: terms.modules, showWhen: { recordsFrom: 'module' }, help: 'The module of this page that sends the records' }] : []),
+      ...(terms.selections.length ? [
+        { name: 'selectModule', type: 'enum', label: 'Module', mode: 'select', max: 1, terms: terms.selections,
+          showWhen: { recordsFrom: 'select' }, help: 'The module of this page whose selection is used' },
+        { name: 'selRules', type: 'freetext', label: 'Expansion rule', max: 1, special: selectRulesSpecial(services),
+          showWhen: { recordsFrom: 'select' },
+          help: 'Steps from the selected records to the records to show, e.g. Person → born in → Place' },
+        { name: 'selLevel', type: 'enum', label: 'Level', mode: 'select', max: 1,
+          terms: SELECT_LEVELS.map((level) => ({ id: String(level), label: String(level) })), showWhen: { recordsFrom: 'select' },
+          help: 'The step of the rule whose records are shown' }
+      ] : []),
       // one query (plan 27n1 §4): ▾ copies a query source or a saved filter of "Website filters" (by value)
-      { name: 'query', type: 'freetext', label: 'Query', max: 1, special: cardsQuerySpecial(services), showWhen: own,
-        help: 'A query without parameters' },
-      { name: 'selection', type: 'boolean', label: 'Share selection with other modules', mode: 'checkbox', max: 1 }
+      { name: 'query', type: 'freetext', label: 'Own query', max: 1, special: cardsQuerySpecial(services),
+        help: OWN_QUERY_HELP.optional },
+      { name: 'selection', type: 'boolean', label: 'Share selection with other modules', mode: 'checkbox', max: 1,
+        help: 'Selecting records here selects the same records in the other modules that share the selection, and the other way. Untick it for a module that follows the selection in another module, if its own selection should stay separate.' }
     ];
   }
   return { groups: [{ id: 'records', ...(legend ? { label: 'Records and selection' } : {}), children }] };
+}
+
+/**
+ * The one source of stored sources: the first selection, else the first module, else the page searches, else the own
+ * query only (several sources are not offered, Artem 2026-11-29).
+ *
+ * @param {string[]} from cmsInstanceRecords `from`.
+ * @returns {{recordsFrom: string, token: string}} `token`: the module (`module:<id>`, `select:<id>`) or Filter widget.
+ */
+function recordsChoice(from) {
+  const select = from.find((token) => token.startsWith('select:'));
+  if (select) return { recordsFrom: 'select', token: select };
+  const module = from.find((token) => token.startsWith('module:'));
+  if (module) return { recordsFrom: 'module', token: module };
+  const filters = from.filter((token) => token.startsWith('filter:'));
+  if (from.includes('links') || filters.length) return { recordsFrom: 'page', token: filters.length === 1 ? filters[0] : '' };
+  return { recordsFrom: 'own', token: '' };
 }
 
 /**
@@ -701,19 +807,37 @@ export function recordsForm({ type, sources = [], services = {}, legend = true }
  *
  * @param {object} instance Instance configuration.
  * @param {object} [instances] The instances of the page.
- * @returns {{from: string[], source: string, query: string, selection: boolean, shows: string, record: number|null}}
+ * @returns {object} `recordsFrom`, `filterWidget`, `dataModule`, `selectModule`, `selRules`, `selLevel`, `source` (a stored
+ *          query source / saved filter), `query`, `selection`; Record View `shows`, `record`; Explorer `from`.
  */
 export function recordsValues(instance = {}, instances = {}) {
   const links = cmsInstanceRecords(instance, instances);
   const source = cmsInstanceDataSource(instance.dataSource, instance.type) || {};
+  const { recordsFrom, token } = recordsChoice(links.from);
+  const pageFilters = cmsDefaultRecordsFrom(instance.type, instances).filter((item) => item.startsWith('filter:'));
+  const action = recordsFrom === 'select' ? links.select?.[token.slice(7)] || null : null;
+  const rules = action?.rules || null;
   return {
     from: links.from,
-    source: source.source ? `source:${source.source}` : (source.filter ? `filter:${source.filter}` : ''),
-    query: source.query ? JSON.stringify(source.query) : '',
+    recordsFrom,
+    filterWidget: recordsFrom === 'page' && token && pageFilters.length > 1 ? token : 'all',
+    dataModule: recordsFrom === 'module' ? token : null,
+    selectModule: recordsFrom === 'select' ? token : null,
+    selRules: rules ? JSON.stringify(rules) : '',
+    selLevel: String(action?.level || (rules ? Math.min(rulesDepth(rules), SELECT_LEVELS.length) : 1)),
+    source: links.from.includes('own') && source.source ? `source:${source.source}`
+      : (links.from.includes('own') && source.filter ? `filter:${source.filter}` : ''),
+    query: links.from.includes('own') && source.query ? JSON.stringify(source.query) : '',
     selection: links.selection,
     shows: source.record ? 'own' : 'selection',
     record: Number(source.record) > 0 ? Number(source.record) : null
   };
+}
+
+/** @returns {string} The one value of an enum field. */
+function oneValue(value) {
+  const first = [value].flat()[0];
+  return first === null || first === undefined ? '' : String(first);
 }
 
 /**
@@ -721,8 +845,8 @@ export function recordsValues(instance = {}, instances = {}) {
  *
  * @param {object} values
  * @param {string} type Module type.
- * @param {object} [instances] The instances of the page (the default sources).
- * @returns {{records: {from: string[]}|null, selection: boolean, dataSource: object|null}}
+ * @param {object} [instances] The instances of the page (the default sources, its Filter widgets).
+ * @returns {{records: {from: string[], select?: object}|null, selection: boolean, dataSource: object|null}}
  */
 export function recordsResult(values = {}, type = '', instances = {}) {
   if (type === 'recordview') {
@@ -730,23 +854,42 @@ export function recordsResult(values = {}, type = '', instances = {}) {
     const own = values.shows === 'own' && record > 0;
     return { records: null, selection: !own, dataSource: own ? { record } : null };
   }
-  const from = [...new Set([values.from].flat().filter((token) => typeof token === 'string' && token))];
   const fallback = cmsDefaultRecordsFrom(type, instances);
-  const same = from.length === fallback.length && fallback.every((token) => from.includes(token));
-  const records = same ? null : { from };
-  if (type === 'explorer') return { records, selection: true, dataSource: null };
-  let dataSource = null;
-  if (from.includes('own')) {
-    const [kind, id] = String(values.source || '').split(':');
-    if (['source', 'filter'].includes(kind) && Number(id) > 0) dataSource = { [kind]: Number(id) };
-    else if (String(values.query ?? '').trim()) dataSource = parseCardsQuery(values.query) ? { query: parseCardsQuery(values.query) } : null;
+  const sameAsDefault = (from) => from.length === fallback.length && fallback.every((token) => from.includes(token));
+  if (type === 'explorer') {
+    const from = [...new Set([values.from].flat().filter((token) => typeof token === 'string' && token))];
+    return { records: sameAsDefault(from) ? null : { from }, selection: true, dataSource: null };
   }
+  const choice = oneValue(values.recordsFrom) || 'page';
+  // the own query: required for Own query only, else the records shown at start when it is given
+  let dataSource = null;
+  const [kind, id] = String(values.source || '').split(':');
+  if (['source', 'filter'].includes(kind) && Number(id) > 0) dataSource = { [kind]: Number(id) };
+  else if (String(values.query ?? '').trim()) dataSource = parseCardsQuery(values.query) ? { query: parseCardsQuery(values.query) } : null;
+  let from = [];
+  let select = null;
+  if (choice === 'page') {
+    const widget = oneValue(values.filterWidget);
+    from = ['links', ...(widget && widget !== 'all' ? [widget] : fallback.filter((token) => token.startsWith('filter:')))];
+  } else if (choice === 'module' && oneValue(values.dataModule)) {
+    from = [oneValue(values.dataModule)];
+  } else if (choice === 'select' && oneValue(values.selectModule)) {
+    const token = oneValue(values.selectModule);
+    const action = cmsSelectAction({ rules: parseSelectRules(values.selRules), level: Number(oneValue(values.selLevel)) || 1 });
+    if (action) {
+      from = [token];
+      select = { [token.slice(7)]: action };
+    }
+  }
+  if (choice === 'own' || dataSource) from = ['own', ...from];
+  if (choice !== 'own' && !from.includes('own')) dataSource = null;
+  const records = sameAsDefault(from) ? null : { from, ...(select ? { select } : {}) };
   return { records, selection: values.selection !== false, dataSource };
 }
 
 /**
- * Problems of recordsForm values: a query that can not be used, Own query without a query source or query, a Record
- * View without its record.
+ * Problems of recordsForm values: Own query only without a query, a query that can not be used, a module not chosen, a
+ * selection without an expansion rule, a Record View without its record.
  *
  * @param {object} values
  * @param {string} type Module type.
@@ -756,23 +899,33 @@ export function recordsIssues(values = {}, type = '') {
   if (type === 'recordview') {
     return values.shows === 'own' && !(Number([values.record].flat()[0]) > 0) ? [{ field: 'record', message: $HR('Choose the record') }] : [];
   }
-  if (type === 'explorer' || ![values.from].flat().includes('own')) return [];
+  if (type === 'explorer') return [];
+  const choice = oneValue(values.recordsFrom) || 'page';
+  const issues = [];
+  if (choice === 'module' && !oneValue(values.dataModule)) issues.push({ field: 'dataModule', message: $HR('Choose the module') });
+  if (choice === 'select') {
+    if (!oneValue(values.selectModule)) issues.push({ field: 'selectModule', message: $HR('Choose the module') });
+    if (!parseSelectRules(values.selRules)) issues.push({ field: 'selRules', message: $HR('Define the expansion rule with Edit') });
+  }
   const text = String(values.query ?? '').trim();
-  if (!values.source && !text) return [{ field: 'query', message: $HR('Write a query or copy one with the arrow') }];
-  return !values.source && !parseCardsQuery(text) ? [{ field: 'query', message: $HR('A query in JSON without parameters') }] : [];
+  if (values.source) return issues;
+  if (!text) return choice === 'own' ? [...issues, { field: 'query', message: $HR('Write a query or copy one with the arrow') }] : issues;
+  return parseCardsQuery(text) ? issues : [...issues, { field: 'query', message: $HR('A query in JSON without parameters') }];
 }
 
 /**
  * The section *Records and selection* of the configuration form of a module on a website page (plan 27l §12.3): an
  * inline HEditForm (a fieldset with its legend, as the other sections) above the module form, applied with its Apply.
- * A stored query source or saved filter (by id, before plan 27n1 §4) becomes its query when the form opens; a note with an
- * own query and other sources.
+ * A stored query source or saved filter (by id, before plan 27n1 §4) becomes its query when the form opens. The help of
+ * *Records from* and of the own query follows the chosen source; Level only for a rule with several steps.
  *
  * @param {object} options
  * @param {object} options.instance Instance configuration.
  * @param {object} [options.instances] The instances of the page.
  * @param {Array<{id: string, label: string}>} [options.sources] recordsForm `sources`.
- * @param {object} [options.services] The services of the designer forms (`editQuery`, `describeQuery`, `browseRecords`,
+ * @param {Array<{id: string, label: string}>} [options.selections] recordsForm `selections` (plan 27l1); offered only
+ *        with `services.editRules` (the rule can not be made without it) or when one is stored.
+ * @param {object} [options.services] The services of the designer forms (`editQuery`, `describeQuery`, `editRules`, `browseRecords`,
  *        `createRecordBrowser`, `valueLimit`, `querySources`, `querySourceDefinition`, `savedFilters`, `savedFilterDefinition`).
  * @param {object} [options.apiClient]
  * @param {object} [options.dbdefs]
@@ -784,25 +937,33 @@ export function recordsIssues(values = {}, type = '') {
  *          from: () => string[], destroy: () => Promise<void>}} `read()`: null while a value can not be used (shown
  *          beside the field).
  */
-export function createRecordsSection({ instance, instances = {}, sources = [], services = {}, apiClient = null,
+export function createRecordsSection({ instance, instances = {}, sources = [], selections = [], services = {}, apiClient = null,
   dbdefs = null, inline = false, onFromChange = null }) {
   const values = recordsValues(instance, instances);
+  // Selection in a module: the record modules only, and only when the rule can be edited (or one is stored)
+  const onSelection = ['explorer', 'recordview'].includes(instance.type) || (typeof services.editRules !== 'function' && values.recordsFrom !== 'select')
+    ? [] : selections;
   // a stored query source / saved filter: kept until its query is read (or when it can not be read)
   let stored = values.source || '';
-  // a source of the page that is not there any more (a widget removed): kept until it is unchecked
-  const known = new Set(['own', ...sources.map((term) => term.id)]);
-  const terms = [...sources, ...values.from.filter((token) => !known.has(token)).map((token) => ({ id: token, label: token }))];
+  const terms = recordsTerms(sources, onSelection, values.from);
   const element = document.createElement('div');
   element.className = `h-cms-config-records${inline ? ' is-inline' : ''}`;
-  const note = document.createElement('div');
-  note.className = 'h-cms-style-note';
-  note.textContent = $HR(RECORDS_MIXED_NOTE);
-  const showNote = (current) => {
-    const from = [current.from].flat();
-    note.hidden = !(from.includes('own') && from.length > 1);
+  let shownChoice = null;
+  // the help of the chosen source and of the own query; Level for a rule with several steps
+  const follow = (edit, current) => {
+    const choice = oneValue(current.recordsFrom) || 'page';
+    if (choice !== shownChoice) {
+      shownChoice = choice;
+      void edit.updateField('recordsFrom', { help: RECORDS_FROM_HELP[choice] || '' });
+      void edit.updateField('query', { help: choice === 'own' ? OWN_QUERY_HELP.required : OWN_QUERY_HELP.optional });
+    }
+    const rules = parseSelectRules(current.selRules);
+    edit.showField?.('selLevel', Boolean(rules && rulesDepth(rules) > 1));
   };
+  const typed = !['explorer', 'recordview'].includes(instance.type);
   const form = new HEditForm().attach(element, {
-    form: recordsForm({ type: instance.type, sources: terms, services, legend: !inline }),
+    form: recordsForm({ type: instance.type, sources: [...sources.filter((term) => term.id === 'links'), ...terms.filters, ...terms.modules],
+      selections: terms.selections, services, legend: !inline }),
     values,
     apiClient,
     dbdefs,
@@ -812,10 +973,7 @@ export function createRecordsSection({ instance, instances = {}, sources = [], s
     createRecordBrowser: services.createRecordBrowser,
     validate: (current) => recordsIssues({ ...current, source: stored }, instance.type),
     onReady: (edit) => {
-      // the note in the fieldset, after the sources
-      const fieldset = element.querySelector('fieldset') || element;
-      fieldset.append(note);
-      showNote(edit.getValues());
+      if (typed) follow(edit, edit.getValues());
       // the stored query source becomes its query (plan 27n1 §4)
       if (stored) {
         void storedQuery(stored, services).then((text) => {
@@ -826,15 +984,17 @@ export function createRecordsSection({ instance, instances = {}, sources = [], s
       }
     },
     onChange: (edit, change) => {
-      if (change.name === 'from') {
-        showNote(edit.getValues());
-        onFromChange?.([edit.getValues().from].flat().filter(Boolean));
+      if (change.name === 'from') onFromChange?.([edit.getValues().from].flat().filter(Boolean));
+      if (typed && change.name === 'selRules') {
+        // a new rule: its deepest level
+        const rules = parseSelectRules(change.value);
+        if (rules) edit.setValue('selLevel', String(Math.min(rulesDepth(rules), SELECT_LEVELS.length)));
       }
+      if (typed && ['recordsFrom', 'selRules'].includes(change.name)) follow(edit, edit.getValues());
       // a query typed or copied replaces the stored query source
       if (change.name === 'query' && String(change.value ?? '').trim()) stored = '';
     }
   }).render();
-  if (instance.type === 'recordview' || instance.type === 'explorer') note.hidden = true;
   return {
     element,
     read: () => (form.validate().length ? null : recordsResult({ ...form.getValues(), source: stored }, instance.type, instances)),
@@ -1726,6 +1886,8 @@ function presentationActions(edit, { editLabel, onEdit = null, onRefresh = null 
  * @param {Array<{id: number, title: string, public?: boolean}>} options.presets
  * @param {Array<{id: string, label: string}>} options.maps Map instances of the page.
  * @param {Array<{id: string, label: string}>} [options.timelines] Timeline instances of the page.
+ * @param {Array<{id: string, label: string}>} [options.modules] The record modules of the page with a selection: the topic
+ *        may follow the selection of one of them, or of any (`topicFrom`, 27l1 §11).
  * @param {object} [options.apiClient] The topic picker.
  * @param {object} [options.dbdefs]
  * @param {object} [options.services] `browseRecords`, `createRecordBrowser` (the topic picker).
@@ -1734,7 +1896,7 @@ function presentationActions(edit, { editLabel, onEdit = null, onRefresh = null 
  *        preview loaded again.
  * @returns {Promise<object|null>} The settings (storyMapConfiguration.serialize).
  */
-export function openStoryMapForm({ settings = {}, presets = [], maps = [], timelines = [], apiClient = null, dbdefs = null,
+export function openStoryMapForm({ settings = {}, presets = [], maps = [], timelines = [], modules = [], apiClient = null, dbdefs = null,
   services = {}, onEdit = null, onRefresh = null, inline = null } = {}) {
   const value = storyMapConfiguration.normalize(settings);
   // Selected topic: a record of the topic type of the chosen story map (27q3 review 6)
@@ -1746,11 +1908,22 @@ export function openStoryMapForm({ settings = {}, presets = [], maps = [], timel
   // None or a Map / Timeline element of the page (27q3 review 7: no own map / timeline in the element)
   const geoTerms = (items, stored) => [{ id: 'none', label: 'None' }, ...items.map((item) => ({ id: item.id, label: item.label })),
     ...(stored === 'none' || items.some((item) => item.id === stored) ? [] : [{ id: stored, label: stored }])];
+  // the topic by the selection of a module of the page, or of any (27l1 §11); the module select only with several
+  const storedFrom = value.topicFrom || '';
+  const topicModules = [...modules.map((item) => ({ id: item.id, label: item.label })),
+    ...(storedFrom && storedFrom !== 'any' && !modules.some((item) => item.id === storedFrom) ? [{ id: storedFrom, label: storedFrom }] : [])];
+  const topicChoice = topicModules.length > 0 || Boolean(storedFrom);
+  const topicSelector = topicModules.length > 1 || storedFrom === 'any';
   const children = [
     ...storyMapFormFields('website', { storyMapPresets: storyMapTerms(presets, settings.preset), topicRanges: storyMapTopicRangeTerms('website') })
       .map((field) => (field.name === 'preset' && !presets.length ? { ...field, help: 'Make a story map in Explorer first (tool Story map)' } : field)),
     { name: 'topic', type: 'resource', label: 'Selected topic', max: 1, targetTypes: topicTypes(value.preset), pointerMode: 'dropdown', showAdd: false,
-      help: 'The story shown first (else the selection of the page, or the only record of the range)' },
+      help: 'The story shown first (else the selected record of the chosen module, or the only record of the range)' },
+    ...(topicChoice ? [{ name: 'topicBySelection', type: 'boolean', label: 'Select the topic by selection in module', mode: 'checkbox',
+      max: 1, help: 'The story of the record the visitor selects in the module (records of the topic type only)' }] : []),
+    ...(topicSelector ? [{ name: 'topicFrom', type: 'enum', label: 'Module', mode: 'select', max: 1, clearable: false,
+      terms: [{ id: 'any', label: 'Any module' }, ...topicModules], showWhen: { topicBySelection: true },
+      help: 'Any module: the selection of every module that shares the selection' }] : []),
     { name: 'map', type: 'enum', label: 'Map', mode: 'select', max: 1, clearable: false,
       terms: geoTerms(maps, value.map), help: 'The Map element of the page that shows the current element' },
     { name: 'timeline', type: 'enum', label: 'Timeline', mode: 'select', max: 1, clearable: false,
@@ -1765,6 +1938,8 @@ export function openStoryMapForm({ settings = {}, presets = [], maps = [], timel
       topicSelect: value.topicSelect,
       topicRange: value.topicRange === 'current' ? 'story' : value.topicRange,
       topic: value.topic || null,
+      topicBySelection: Boolean(storedFrom),
+      topicFrom: storedFrom || 'any',
       map: value.map,
       timeline: value.timeline,
       ui: { showSourceHeader: value.ui?.showSourceHeader === true }
@@ -1785,13 +1960,18 @@ export function openStoryMapForm({ settings = {}, presets = [], maps = [], timel
     if (!values) return null;
     // the query and the language of a publication stay; Current result only from Explorer (its query is kept)
     const range = [values.topicRange].flat()[0];
+    // the chosen module, or the one module of the page when there is no select
+    const bySelection = [values.topicBySelection].flat()[0] === true;
+    const topicFrom = !bySelection ? '' : (topicSelector ? [values.topicFrom].flat()[0] || 'any' : topicModules[0]?.id || 'any');
+    const { topicBySelection, ...rest } = values;
     return storyMapConfiguration.serialize({
       ...settings,
-      ...values,
+      ...rest,
+      topicFrom,
       topicRange: range === 'story' && value.topicRange === 'current' ? 'current' : range,
       ui: { ...settings.ui, showSourceHeader: values.ui?.showSourceHeader === true }
     });
-  }, { inline, sections: { source: ['preset', 'topicSelect', 'topicRange', 'topic'], behaviour: ['map', 'timeline'] } });
+  }, { inline, sections: { source: ['preset', 'topicSelect', 'topicRange', 'topic', 'topicBySelection', 'topicFrom'], behaviour: ['map', 'timeline'] } });
 }
 
 /** Help of the crosstabs form (plan 27q2 §10). */

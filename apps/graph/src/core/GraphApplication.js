@@ -18,7 +18,7 @@ import { buildGexf } from "./gexfWriter.js";
 import { GraphExpansions } from './GraphExpansions.js';
 import { QuerySource } from "#shared/data/QuerySource.js";
 import { $HR } from "#shared/ui";
-import { appendQuickStep, quickStepReachQuery } from "#shared/data/expansionRules.js";
+import { appendQuickStep, expansionLevelQuery, quickStepReachQuery } from "#shared/data/expansionRules.js";
 import { normalizeGraphConfigurationSettings } from "../ui/config/graphConfigurationSchema.js";
 import { RecordPopupContent, normalizePopupMode } from "#shared/recordview/RecordPopupContent.js";
 
@@ -525,7 +525,31 @@ export class GraphApplication extends EventTarget {
    */
   async showDataSource() {
     if (!this.dataSource || typeof this.host?.showDatasource !== "function") return false;
+    // a website page (plan 27l1 §3.4): what the graph shows, levels 0..n; Explorer: the DataSource as before
+    if (this.getHostCapabilities().pageDataset === true) return this.host.showDatasource(this.levelDataSource());
     return this.host.showDatasource(this.dataSource);
+  }
+
+  /**
+   * The records of levels 0..n of the current expansion as one query (plan 27l1 §3.4, the same rule as the level pane
+   * of Data, plan 09 D2): `{any: [Q, levels 1..n]}` of the enabled rules. Level 0: the DataSource itself. The graph
+   * starts from its loaded seed page, the query from the whole result (plan 09 D9).
+   *
+   * @returns {object} A DataSource.
+   */
+  levelDataSource() {
+    const source = structuredClone(this.dataSource);
+    const depth = this.getExpansionState().depth;
+    const query = source?.request?.q;
+    if (!depth || query == null || query === "") return source;
+    const rules = (this.expansions?.rules || []).filter((rule) => rule.enabled).map((rule) => rule.definition);
+    const levels = expansionLevelQuery(query, rules, depth, { cumulative: true });
+    if (!levels) return source;
+    return {
+      reference: { type: "query" },
+      title: `${source.title || $HR("Graph")} (${$HR("levels")} 0-${depth})`,
+      request: { q: { any: [{ all: query }, levels] } },
+    };
   }
 
   /**

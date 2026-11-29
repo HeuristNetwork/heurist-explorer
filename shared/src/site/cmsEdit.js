@@ -1101,7 +1101,12 @@ export class CmsRecordDocument {
     // records and selection of a module (plan 27l §12): `records` null = the default (not written); `selection` true =
     // the default; they replace the `sync` of round 1
     if (records !== undefined) {
-      if (records && Array.isArray(records.from)) instance.records = { from: [...records.from] };
+      // with the actions On selection of its `select:<id>` sources (plan 27l1 §3.6)
+      if (records && Array.isArray(records.from)) {
+        instance.records = { from: [...records.from] };
+        const select = records.select && typeof records.select === 'object' ? records.select : null;
+        if (select && Object.keys(select).length) instance.records.select = structuredClone(select);
+      }
       else delete instance.records;
       delete instance.sync;
     }

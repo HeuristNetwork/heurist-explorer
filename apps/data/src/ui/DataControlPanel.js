@@ -85,7 +85,11 @@ export class DataControlPanel {
     this.expansionButton = expansion.button;
     this.angleToggle = iconButton("fa-solid fa-angle-up", "Show or hide panels", () => this.toggleBody());
     this.angleToggle.classList.add("heurist-module-panel-angle-toggle");
-    header.append(this.angleToggle, this.actions, expansion.button);
+    // Show data (plan 27l1 §3.4): only on a website page whose other modules take records from this one
+    this.showDataButton = iconButton("fa-solid fa-table", "Show data", () => this.api.showDataSource());
+    this.showDataButton.classList.add("heurist-data-show-data");
+    this.showDataButton.hidden = true;
+    header.append(this.angleToggle, this.actions, this.showDataButton, expansion.button);
 
     this.collapseToggle = iconButton(
       "fa-solid fa-layer-group",
@@ -236,8 +240,8 @@ export class DataControlPanel {
     this.element.classList.toggle("main-mode", this.main === true && bodyShown);
     // without the body: one button (Expansion, else the collapse toggle) until the pointer
     // is over the panel; with neither the actions stay
-    const pinned = [this.expansionButton, this.collapseToggle].find((button) => button && !button.hidden) || null;
-    for (const button of [this.expansionButton, this.collapseToggle])
+    const pinned = [this.showDataButton, this.expansionButton, this.collapseToggle].find((button) => button && !button.hidden) || null;
+    for (const button of [this.showDataButton, this.expansionButton, this.collapseToggle])
       button?.classList.toggle("heurist-panel-pinned", button === pinned);
     this.element.classList.toggle("is-shrunk", !bodyShown && !fullyCollapsed && pinned !== null);
     this.reserveSpace();
@@ -348,6 +352,8 @@ export class DataControlPanel {
         readonly || this.options.runtimeMode !== "main" || this.options.showPublish === false
         || (this.api.canPublish?.() !== true && this.api.application?.host?.supportsHostedPublishDialog?.() !== true);
     if (this.helpButton) this.helpButton.hidden = this.options.showHelp === false;
+    if (this.showDataButton)
+      this.showDataButton.hidden = this.api.getCapabilities?.()?.pageDataset !== true;
     this.expansionBar?.setEnabled(this.options.showExpansion !== false);
     if (this.sourceHeader)
       this.sourceHeader.hidden = this.options.showSourceHeader !== true;
@@ -380,6 +386,7 @@ export class DataControlPanel {
       this.helpButton,
       this.optionsButton,
       this.publishButton,
+      this.showDataButton,
       this.expansionButton,
     ].some((button) => button && !button.hidden);
     this.element.hidden = !hasVisibleToolButton;

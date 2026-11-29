@@ -594,7 +594,6 @@
 #Or a query without parameters#Ou une requête sans paramètres
 #Choose the record#Choisissez la fiche
 #Choose a query source or write a query#Choisissez une source de requête ou écrivez une requête
-#The first records come from the own query; a later search from the other sources replaces them.#Les premières fiches viennent de la requête propre ; une recherche ultérieure des autres sources les remplace.
 #The chosen filter shows its records in the modules of the page that take their records from this widget (Records and selection of the module); a filter with parameters shows its form first.#Le filtre choisi affiche ses fiches dans les modules de la page qui prennent leurs fiches de ce widget (Fiches et sélection du module) ; un filtre avec paramètres affiche d’abord son formulaire.
 #Search engines#Moteurs de recherche
 #Allowed#Autorisés
@@ -873,7 +872,6 @@
 #The name of the story map above it#Le nom de la carte narrative au-dessus
 #The map that shows the current element#La carte qui montre l’élément courant
 #The timeline that shows the elements of the story#La frise qui montre les éléments de l’histoire
-#The story shown first (else the selection of the page, or the only record of the range)#L’histoire affichée d’abord (sinon la sélection de la page, ou le seul enregistrement du choix)
 #all places#tous les lieux
 #path#chemin
 #Add a Map element#Ajouter un élément Carte
@@ -896,3 +894,42 @@
 #Edit website record#Modifier l'enregistrement du site
 #Edit page record#Modifier l'enregistrement de la page
 #Help#Aide
+#Linked records#Enregistrements liés
+#Selection in#Sélection dans
+#Expansion rule#Règle d'expansion
+#Expansion rules#Règles d'expansion
+#Level#Niveau
+#level#niveau
+#Module links#Liens entre modules
+#Links between the modules of the page: records, Show data and selection#Liens entre les modules de la page : enregistrements, Afficher les données et sélection
+#On selection#À la sélection
+#Shares selection#Partage la sélection
+#Edit records and selection#Modifier enregistrements et sélection
+#This page has no modules#Cette page n'a pas de modules
+#A link is defined in the module that receives: its records from other modules (Show data) and its action on their selection.#Un lien est défini dans le module qui reçoit : ses enregistrements venant d'autres modules (Afficher les données) et son action sur leur sélection.
+#Explorer: Records and selection are in its configuration#Explorer : Enregistrements et sélection sont dans sa configuration
+#Own query only#Requête propre seulement
+#Page search#Recherche de la page
+#Data of a module#Données d’un module
+#Selection in a module#Sélection dans un module
+#Data of#Données de
+#All#Tous
+#Choose the module#Choisissez le module
+#Define the expansion rule with Edit#Définissez la règle d’expansion avec Modifier
+#Only the records of the own query. The module does not react to searches on the page.#Seulement les fiches de la requête propre. Le module ne réagit pas aux recherches de la page.
+#Searches of this page: a Filter widget, or a saved filter sent by a link (the action Saved filter in a menu, Record field, Media gallery or Record cards, on this page or another page).#Les recherches de cette page : un widget Filtre, ou un filtre enregistré envoyé par un lien (l’action Filtre enregistré d’un menu, d’un Champ de fiche, d’une Galerie de médias ou de Cartes de fiches, sur cette page ou une autre).
+#The same records as the chosen module. When that module shows several datasets (Map layers, Timeline bands, Graph levels), the visitor chooses one with the Show data button.#Les mêmes fiches que le module choisi. Quand ce module montre plusieurs jeux de données (couches de carte, bandes de frise, niveaux du graphe), le visiteur en choisit un avec le bouton Afficher les données.
+#When the visitor selects records in the chosen module, this module runs the expansion rule from them and shows the records found. An empty selection keeps the last records.#Quand le visiteur sélectionne des fiches dans le module choisi, ce module applique la règle d’expansion à partir d’elles et montre les fiches trouvées. Une sélection vide garde les dernières fiches.
+#The records the module shows. A query without parameters.#Les fiches que le module montre. Une requête sans paramètres.
+#Optional: the records shown at start, until the source sends records. A query without parameters.#Facultatif : les fiches montrées au départ, jusqu’à ce que la source envoie des fiches. Une requête sans paramètres.
+#Which Filter widget of the page this module listens to#Le widget Filtre de la page que ce module écoute
+#The module of this page that sends the records#Le module de cette page qui envoie les fiches
+#The module of this page whose selection is used#Le module de cette page dont la sélection est utilisée
+#Steps from the selected records to the records to show, e.g. Person → born in → Place#Étapes des fiches sélectionnées vers les fiches à montrer, p. ex. Personne → née à → Lieu
+#The step of the rule whose records are shown#L’étape de la règle dont les fiches sont montrées
+#Selecting records here selects the same records in the other modules that share the selection, and the other way. Untick it for a module that follows the selection in another module, if its own selection should stay separate.#Sélectionner des fiches ici sélectionne les mêmes fiches dans les autres modules qui partagent la sélection, et inversement. Décochez-le pour un module qui suit la sélection d’un autre module, si sa propre sélection doit rester séparée.
+#The story shown first (else the selected record of the chosen module, or the only record of the range)#Le récit montré d’abord (sinon la fiche sélectionnée dans le module choisi, ou la seule fiche de la plage)
+#Select the topic by selection in module#Choisir le sujet par la sélection dans un module
+#The story of the record the visitor selects in the module (records of the topic type only)#Le récit de la fiche que le visiteur sélectionne dans le module (seulement les fiches du type du sujet)
+#Any module#N’importe quel module
+#Any module: the selection of every module that shares the selection#N’importe quel module : la sélection de chaque module qui partage la sélection

@@ -13,6 +13,11 @@
  * document. A story map (plan 27q1 §8) takes the selection only and sends its source records on as `module:<id>`. Explorer on a page is one member: it takes `links` through `applyPageRequest`, its own modules stay in its
  * own SyncEngine (no page selection yet, phase D).
  *
+ * Links between modules (plan 27l1): *Show data* of a module (a Map layer, a Timeline band, the Data list, the Graph
+ * levels) goes as `module:<id>` to the modules that take from it (only those modules get the bridge method). *On
+ * selection*: a target with `select:<id>` runs its query (`$SELECTED$`) or expansion rules on the selection of that
+ * module and shows the result; an empty selection changes nothing.
+ *
  * The page RequestMonitor collects the requests of all modules (their monitors register through the small host bridge
  * given to direct mounts), so the page can stop them (Stop of the Filter widget).
  *
@@ -27,19 +32,42 @@
  */
 
 import { RequestMonitor } from '#shared/api';
+import { $HR } from '#shared/ui';
+import { normalizeDataSource } from '#shared/data/DataSource.js';
 import { SyncEngine } from '#shared/sync/SyncEngine.js';
 import { ModuleHandle, SYNC_MODULE_TYPES } from '#shared/sync/ModuleHandle.js';
-import { cmsInstanceRecords, cmsTakesRecords } from '#shared/site/cmsRecords.js';
+import { cmsInstanceRecords, cmsSelectQuery, cmsTakesRecords } from '#shared/site/cmsRecords.js';
+
+/** Milliseconds a selection waits before the targets run their query (plan 27l1 §3.7). */
+export const SELECT_DELAY = 300;
 
 /**
  * Records and selection of an instance (cmsInstanceRecords with the instances of its page).
  *
  * @param {object|null} instance Instance configuration.
  * @param {object} [instances] The instances of the page.
- * @returns {{from: string[], selection: boolean, own: object|null}}
+ * @returns {{from: string[], selection: boolean, own: object|null, select: object, topicFrom?: string}} A story map:
+ *          `topicFrom` — its topic follows the selection of that module, or of any (`any`), 27l1 §11.
  */
 export function instanceLinks(instance, instances = {}) {
-  return cmsInstanceRecords(instance || {}, instances);
+  const links = cmsInstanceRecords(instance || {}, instances);
+  if (instance?.type !== 'storymap') return links;
+  return { ...links, topicFrom: String(instance.settings?.topicFrom ?? '').trim() };
+}
+
+/**
+ * The instances of the page that take their records from a module (`module:<id>` in their sources): the targets of
+ * its *Show data* (plan 27l1 §3.4).
+ *
+ * @param {string} instanceId
+ * @param {object} [instances] The instances of the page.
+ * @returns {string[]} Their ids.
+ */
+export function pageDatasetTakers(instanceId, instances = {}) {
+  const origin = `module:${instanceId}`;
+  return Object.entries(instances || {})
+    .filter(([id, instance]) => id !== instanceId && instance && cmsTakesRecords(cmsInstanceRecords(instance, instances).from, origin))
+    .map(([id]) => id);
 }
 
 /**
@@ -47,7 +75,12 @@ export function instanceLinks(instance, instances = {}) {
  * (the Filter widget marks its item for `links`).
  */
 export class PageSync extends EventTarget {
-  constructor() {
+  /**
+   * @param {object} [options]
+   * @param {number} [options.selectDelay=300] Milliseconds a selection waits before the targets run their query
+   *        (plan 27l1 §3.7: only the last one of fast clicks runs).
+   */
+  constructor({ selectDelay = SELECT_DELAY } = {}) {
     super();
     this.engine = new SyncEngine();
     this.monitor = new RequestMonitor({ source: 'page' });
@@ -57,18 +90,55 @@ export class PageSync extends EventTarget {
     this._requests = new Map();
     this._seq = 0;
     this._members = new Map();
+    this.selectDelay = selectDelay;
+    // source module id => its last selection that was not empty (a target mounted later runs it)
+    this._selections = new Map();
+    // module id => the last selection made in that module itself (a story map with `topicFrom`, 27l1 §11)
+    this._ownSelections = new Map();
+    // target id => timer of its waiting selection query
+    this._selectTimers = new Map();
   }
 
   /**
-   * The host bridge of a module mounted directly: only its request monitor reports to the page (the modules guard
-   * every other bridge method, so they behave as without a host).
+   * The host bridge of a module mounted directly: its request monitor reports to the page (the modules guard every
+   * other bridge method, so they behave as without a host). A module that another module of the page takes its records
+   * from (`module:<id>`) also gets *Show data* (plan 27l1 §3.4): `showDatasource` and the flag `pageDataset` (Data and
+   * Graph show their button only with it; Explorer's bridge never has it).
    *
-   * @returns {{registerRequestMonitor: Function}}
+   * @param {string|null} [instanceId] The module.
+   * @param {object} [instances] The instances of the page.
+   * @returns {{registerRequestMonitor: Function, showDatasource?: Function, pageDataset?: boolean}}
    */
-  bridge() {
-    return {
+  bridge(instanceId = null, instances = {}) {
+    const bridge = {
       registerRequestMonitor: (monitor) => this.monitor.attachChild(monitor)
     };
+    if (instanceId && pageDatasetTakers(instanceId, instances).length) {
+      bridge.pageDataset = true;
+      bridge.showDatasource = (source) => this.showData(instanceId, source);
+    }
+    return bridge;
+  }
+
+  /**
+   * Show data of a module (plan 27l1 §3.4): a layer, band, the result list or the graph levels go to the modules that
+   * take their records from it (origin `module:<id>`, as a clicked count of Crosstabs). The module itself is not given
+   * it back (path).
+   *
+   * @param {string} instanceId The module that sends.
+   * @param {object} source A DataSource.
+   * @returns {Promise<boolean>} False without a DataSource.
+   */
+  async showData(instanceId, source) {
+    let dataSource = null;
+    try {
+      dataSource = source?.request ? normalizeDataSource(source) : null;
+    } catch (error) {
+      console.warn(`Show data: ${instanceId} sent no records`, error);
+    }
+    if (!dataSource) return false;
+    await this._send({ dataSource, values: {}, missing: [] }, `module:${instanceId}`, [instanceId]);
+    return true;
   }
 
   /**
@@ -81,18 +151,21 @@ export class PageSync extends EventTarget {
    * @param {object|null} [start] The search it started with (sent on to the modules that take from it).
    * @returns {object|null} The member, null for a module that does not take part.
    */
-  register(instanceId, type, api, { from = [], selection = true } = {}, start = null) {
+  register(instanceId, type, api, { from = [], selection = true, select = {}, topicFrom = '' } = {}, start = null) {
     this.unregister(instanceId);
     if (!api) return null;
     let member = null;
     if (type === 'explorer') {
       member = new ExplorerMember(instanceId, api, from);
     } else if (type === 'storymap') {
-      member = new StoryMapMember(instanceId, api, from);
+      member = new StoryMapMember(instanceId, api, from, topicFrom);
     } else if (type === 'crosstabs') {
       member = new CrosstabsMember(instanceId, api, from);
     } else if (SYNC_MODULE_TYPES.includes(type)) {
-      member = new ModuleMember(instanceId, type, api, from, selection);
+      member = new ModuleMember(instanceId, type, api, from, selection, select);
+      // On selection (plan 27l1 §3.7): its selection goes to the modules that run a query on it, shared or not
+      member._onSelect = (event) => this._selectionChanged(instanceId, event.detail?.selection);
+      member.addEventListener('selectionchange', member._onSelect);
     }
     if (!member) return null;
     this._members.set(instanceId, member);
@@ -100,6 +173,15 @@ export class PageSync extends EventTarget {
       this.engine.register(member);
       // a module mounted later: the current selection (its records came with its start state)
       if (this.engine.selection.length) void member.setSelection(this.engine.selection);
+    }
+    // a story map mounted later: the last selection made in its module
+    if (member.topicFrom && member.topicFrom !== 'any' && this._ownSelections.get(member.topicFrom)?.length) {
+      void member.setSelection(this._ownSelections.get(member.topicFrom));
+    }
+    // a target mounted later: the last selection of its sources
+    for (const sourceId of Object.keys(member.select || {})) {
+      const ids = this._selections.get(sourceId);
+      if (ids?.length) this._scheduleSelect(member, sourceId, ids);
     }
     if (start?.dataSource) void this._send(start, `module:${instanceId}`, [instanceId]);
     // a search sent while it was mounting (modules mount side by side): the newest one of its sources
@@ -113,8 +195,78 @@ export class PageSync extends EventTarget {
     const member = this._members.get(instanceId);
     if (!member) return;
     if (member.selection) this.engine.unregister(instanceId);
+    if (member._onSelect) member.removeEventListener('selectionchange', member._onSelect);
+    clearTimeout(this._selectTimers.get(instanceId));
+    this._selectTimers.delete(instanceId);
     member.destroy();
     this._members.delete(instanceId);
+  }
+
+  /**
+   * The selection of a module changed (plan 27l1 §3.7): the modules with an action on it run their query. When it
+   * shares the selection, the other modules of that group have it too, so their targets run as well — except the module
+   * where the selection was made (a child sharing the selection with its parent does not run on its own selection). An empty
+   * selection changes nothing (the targets keep their last records, Artem 2026-11-28).
+   *
+   * @private
+   * @param {string} sourceId
+   * @param {number[]} ids
+   */
+  _selectionChanged(sourceId, ids) {
+    const selection = Array.isArray(ids) ? ids : [];
+    if (!selection.length) return;
+    // a story map with this module as its topic source (27l1 §11): only a selection made in that module
+    this._ownSelections.set(sourceId, selection);
+    for (const member of this._members.values()) {
+      if (member.type === 'storymap' && member.topicFrom === sourceId) void member.setSelection(selection);
+    }
+    const sources = new Set([sourceId]);
+    if (this._members.get(sourceId)?.selection) {
+      for (const member of this._members.values()) if (member.selection) sources.add(member.id);
+    }
+    for (const id of sources) this._selections.set(id, selection);
+    for (const target of this._members.values()) {
+      // a target that shares the selection with its source: its own selection does not run its rule (27l1 §10)
+      if (target.id === sourceId) continue;
+      const sourceIdOfTarget = Object.keys(target.select || {}).find((id) => id !== target.id && sources.has(id));
+      if (sourceIdOfTarget) this._scheduleSelect(target, sourceIdOfTarget, selection);
+    }
+  }
+
+  /**
+   * Run the action of a target on a selection after the delay; a newer selection replaces a waiting one.
+   *
+   * @private
+   */
+  _scheduleSelect(target, sourceId, ids) {
+    clearTimeout(this._selectTimers.get(target.id));
+    const run = () => {
+      this._selectTimers.delete(target.id);
+      if (this._members.get(target.id) === target) void this._runSelect(target, sourceId, ids);
+    };
+    if (this.selectDelay > 0) this._selectTimers.set(target.id, setTimeout(run, this.selectDelay));
+    else run();
+  }
+
+  /**
+   * The query of a target on the selection of a source: given to the target, then sent on as `module:<target>` (path
+   * source → target stops loops).
+   *
+   * @private
+   * @returns {Promise<boolean>} False when the query could not be built.
+   */
+  async _runSelect(target, sourceId, ids) {
+    const q = cmsSelectQuery(target.select?.[sourceId], ids);
+    if (q == null) return false;
+    let dataSource = null;
+    try {
+      dataSource = normalizeDataSource({ reference: { type: 'query' }, title: $HR('Linked records'), request: { q } });
+    } catch (error) {
+      console.warn(`On selection: no query for ${target.id}`, error);
+      return false;
+    }
+    await this._deliver(target, { dataSource, values: {}, missing: [] }, [sourceId]);
+    return true;
   }
 
   /**
@@ -171,6 +323,8 @@ export class PageSync extends EventTarget {
 
   /** Unregister every module. */
   destroy() {
+    for (const timer of this._selectTimers.values()) clearTimeout(timer);
+    this._selectTimers.clear();
     for (const id of [...this._members.keys()]) this.unregister(id);
   }
 
@@ -201,12 +355,14 @@ export class PageSync extends EventTarget {
 
 /** A record module of the page (a ModuleHandle with an id, its sources and whether it shares the selection). */
 class ModuleMember extends EventTarget {
-  constructor(id, type, api, from, selection) {
+  constructor(id, type, api, from, selection, select = {}) {
     super();
     this.id = id;
     this.type = type;
     this.from = from;
     this.selection = Boolean(selection);
+    // source module id => its action on the selection there (plan 27l1 §3.5)
+    this.select = select && typeof select === 'object' ? select : {};
     // the SyncEngine of the page gives it selection and map document only (PageSync gives the records)
     this.syncMode = 'all';
     this.handle = new ModuleHandle({ type, api }).bind();
@@ -250,17 +406,20 @@ class ModuleMember extends EventTarget {
 }
 
 /**
- * A story map on the page (plan 27q1 §8): the selection; its own records come with its start. With the topic range
+ * A story map on the page (plan 27q1 §8): its own records come with its start. Its topic follows the selection of one
+ * module (`topicFrom` = its id: PageSync gives it the selections made there), of any module (`any`: a member of the
+ * shared selection, as before 27l1 §11) or of none (not set). With the topic range
  * *Saved filter by Action* (27q3 §13, the widget has `setPageRecords`) it takes the records of the page as the range
  * of its topic list.
  */
 class StoryMapMember extends EventTarget {
-  constructor(id, widget, from = []) {
+  constructor(id, widget, from = [], topicFrom = '') {
     super();
     this.id = id;
     this.type = 'storymap';
     this.from = typeof widget?.setPageRecords === 'function' ? from.filter((origin) => origin !== 'own') : [];
-    this.selection = true;
+    this.topicFrom = String(topicFrom || '');
+    this.selection = this.topicFrom === 'any';
     this.syncMode = 'selection';
     this.widget = widget;
   }

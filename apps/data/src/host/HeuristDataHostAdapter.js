@@ -118,6 +118,9 @@ export class HeuristDataHostAdapter extends HostAdapter {
       hostedPreferencesDialog: this.supportsHostedPreferencesDialog(),
       hostedPublishDialog: this.supportsHostedPublishDialog(),
       explorerDataSources: this.supportsExplorerDataSources(),
+      // a website page whose other modules take records from this one (plan 27l1 §3.4): the Show data button
+      ...(this.bridge?.pageDataset === true && typeof this.bridge?.showDatasource === "function"
+        ? { pageDataset: true } : {}),
     };
   }
 
@@ -219,7 +222,7 @@ export class HeuristDataHostAdapter extends HostAdapter {
    * @returns {*} Result of the host action, or `undefined` when unsupported.
    */
   showDatasource(source) {
-    return this.bridge.showDatasource?.(source);
+    return this.bridge?.showDatasource?.(source);
   }
 
   /**
