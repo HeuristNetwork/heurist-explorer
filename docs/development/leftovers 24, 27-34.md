@@ -1,4 +1,8 @@
-# Leftovers of plans 14a, 24, 27a-27n, 29, 30, 32, 33, 34
+# Leftovers of plans 14a, 24, 27a-27n, 27n1, 27q1-27q3, 27l1, 29, 30, 32, 33, 34
+
+2026-11-29: plans 27n1, 27q1, 27q2, 27q3 and 27l1 are DONE (files renamed; committed, explorer `3faca23`, heurist
+`8b675b53b`). Two items moved here (rows 27q1 §15.8 and 27q2 §16.4 below); story map animation and place patterns
+(27q1 phase F) get their own plan.
 
 Review 2026-11-18 (first issued 2026-11-12 as *leftovers 27-33*). The code of all these plans is committed (explorer
 `e1d54de`, heurist `97008004b`). Plans 14a, 24, 27a-27n, 28a, 29, 30, 32, 33 and 34 are DONE (files renamed 2026-11-18);
@@ -54,12 +58,14 @@ rounds). 27i-27m and 34: reviewed by Artem in rounds; a separate browser check i
 | 27g Phase 4 | HTTP caching, RecordView element, field popup source *Record of the page URL*. | later |
 | 27h | A built ZIP website hosted elsewhere can not send email (by design). | limit |
 | 27i §11.3 | Where to keep the sample images: in the bundle now (about 0.6 MB); option 2 (banners on the reference server, copied as registered files) recommended. | to decide |
-| 27l §2.7 | Phase D: bindings between modules (selection → search), Explorer selection on the page (§2.5), records from the selection of another module ("mixed", §12.1.4), a module that gives its own source to the page. | later; bindings, Show data and records from a selection: plan `27l1 Page-Module-Links-Plan.md` (proposal 2026-11-28) |
+| 27l §2.7 | Phase D: bindings between modules (selection → search), Explorer selection on the page (§2.5), records from the selection of another module ("mixed", §12.1.4), a module that gives its own source to the page. | later; bindings, Show data and records from a selection: plan `27l1 DONE Page-Module-Links-Plan.md` (proposal 2026-11-28) |
 | 27m §6 | Slugs with redirects, language in the path, browse pages with pagination, filter landing pages, crawler check, Open Graph, structured data, rebuild after save. | later |
 | 27m §9 | The records of a record page are not rebuilt when a record changes (Generate again). Documentation of the `"site"` mapping for server admins. | later / docs |
 | 27q3 §12.1 | ~~Story map element: a *Select* action (any record of the story topic record type)~~ — done 2026-11-27 as the topic list of the element (27q3 §13 items 4B, 8). Open: *Selection by Action* as a topic range. | later |
 | 27q3 §12 review 3 | ~~Story map element form: *Own map* and a fixed *topic*~~ — done 2026-11-27 (27q3 §13 item 8: Map / Timeline selectors, Selected topic). | done |
 | 27q3 §13 | ~~Separate Map / Timeline elements written by Publish (4A)~~ — done 2026-11-27 (27q3 §15). Open: the Report editor opened from the CMS (10). | later |
+| 27q1 §15.8 | Time filter of the background map of a story map: the new Map has no time filter. Proposal: Map public API `setTimeFilter({start, end} \| null)`; the checkbox is stored now, the filter is done when agreed. | later |
+| 27q2 §16.4 | Heat map chart for Crosstabs (Chart.js plugin `chartjs-chart-matrix`); removed from the allowed chart types on both sides until then. | later |
 | 27 §9 | Phase 7: API for an AI agent. Phase 8: legacy conversion of old websites (the last step). | later phases |
 
 ## 3. Reports (30)

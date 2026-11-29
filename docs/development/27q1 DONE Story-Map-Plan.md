@@ -1,5 +1,7 @@
 # 27q1 Story map
 
+**DONE 2026-11-29** (Artem): all phases and reviews committed (explorer `3faca23`, heurist `8b675b53b`). The time filter of the background map (§15.8) is in `leftovers 24, 27-34.md`; animation and place patterns (phase F) get their own plan. Status lines below that say *not committed* are older.
+
 **Status.** Agreed with Artem 2026-11-18 (discussion of his notes, decisions in §11). Phases A-E done 2026-11-18 (§13,
 §14), committed. Review 1 (Artem, 2026-11-20, §15) implemented 2026-11-20 (§16), not committed, no browser check.
 Next: browser check; decision on the time filter of the background map (§15.8); test data for begin / end places.

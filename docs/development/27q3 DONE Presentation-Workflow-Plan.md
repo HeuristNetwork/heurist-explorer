@@ -1,5 +1,7 @@
 # 27q3 Presentation workflow: List, Viewer, Editor
 
+**DONE 2026-11-29** (Artem): all phases and reviews committed (explorer `3faca23`, heurist `8b675b53b`). Status lines below that say *not committed* are older.
+
 **Status.** Proposal of Artem 2026-11-24, review round 1 answered the same day (§2-§5). **Phases 1-7 implemented
 2026-11-24 (§7), not committed, no browser check** (explorer, reports, website deployed). Back link = field 2-1204;
 reports are Presentation sets of kind Card Report 2-10645 / List Report 2-10646, only `/presentation/{id}` (§5). Open

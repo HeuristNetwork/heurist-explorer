@@ -1,5 +1,7 @@
 # 27l1 Links between modules of a page: Show data and On selection
 
+**DONE 2026-11-29** (Artem): all phases and reviews committed (explorer `3faca23`, heurist `8b675b53b`). Status lines below that say *not committed* are older.
+
 **Status: agreed 2026-11-28 (open points §8 answered); phases A-D implemented 2026-11-28 (§9), both repos, not
 committed, not deployed, no browser check. Review 1 (§10, one source per module, simpler *Records and selection*) and §11 (story map topic by
 the selection of one module) implemented 2026-11-29, not committed, no browser check.** Phase D of 27l (§2.7, §12.1.4; `leftovers 24, 27-34.md`, row 27l §2.7).

@@ -1,5 +1,7 @@
 # 27q2 Crosstabs
 
+**DONE 2026-11-29** (Artem): all phases and reviews committed (explorer `3faca23`, heurist `8b675b53b`). The Heat map chart is in `leftovers 24, 27-34.md`. Status lines below that say *not committed* are older.
+
 **Status.** Agreed with Artem 2026-11-20 (answers in §13: Chart.js, DataTables, `op=crosstab`, default level
 `display`, first value, no `.cfg` conversion, no drill-down in Explorer, 50 000, reuse of the thematic map code, fields
 of linked records included). **Phases A-F implemented 2026-11-20** (§15 server, §16 client, Explorer tool, website

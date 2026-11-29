@@ -1,0 +1,238 @@
+# 27q4 Story map: place patterns, animation, test data
+
+**Status: proposal 2026-11-29; open points answered by Artem the same day (§8); phases A-E implemented 2026-11-29 (§9), both repos, not committed, not deployed, no browser check.** Phase F of `27q1 DONE Story-Map-Plan.md`
+(§6.1 place patterns, §15.7 animation).
+
+## 1. Context
+
+27q1 shows the places of a story element as markers and, with *Connect the places*, one line begin → transitions →
+end. The kind of line is guessed from the number of places (`pathGeometry`, `shared/src/widgets/storymap/storyMapModel.js`):
+one begin + one end = path, one begin + several ends = star, equal numbers without transitions = pairs. There is no
+animation besides the flight to the element (`StoryMapBinding.showElement` → Map `flyTo`).
+
+Phase F adds:
+
+1. **Test data** for every pattern: points, path, arc, star, pairs, change.
+2. **Patterns and animation**: `fly | fade_in | fade_out | style | draw_line | follow_path` and the morph of a begin
+   polygon into an end polygon.
+3. **Editing in the Story map editor**: the pen on the story elements of the preview list (HRecordList
+   `interaction.editEnabled`).
+
+## 2. What exists
+
+| What | Where |
+|---|---|
+| Places by role `begin` / `transition` / `end` (geo field paths, `map.places`), `connect`, `keep`, `duration`, `elementSymbology`, `lineSymbology` | `storyMapModel.js` `normalizeStoryMapSettings`, `elementFeatures`, `pathGeometry` |
+| Map side: one layer for the places, one for the line, flight to the bounds | `storyMapBinding.js` `showElement`, `showStory` (keep), `clear` |
+| Map module | Leaflet 1.9 (`apps/map`), public API `addLayer`, `removeLayer`, `setLayerStyle`, `flyTo` |
+| Story element list | `HStoryMap` over `HRecordList`, `interaction.editEnabled: false` (`HStoryMap.js` `_layout`) |
+| Editor | `apps/explorer/src/tools/storymap/StoryMapTool.js` (`this.tool.editRecord` = Explorer's record editor) |
+| Legacy animation | `heurist/hclient/widgets/viewers/app_storymap.js` ~2200: JSON in field 2-1090 of each element, `[{scope, range, actions: [{action, duration, steps, style}]}]`. Read for ideas only (27q1 §9) |
+| Record types in `osmak_mapping` | **Story element** 100 (1414-100): Start place 1087 (1414-1092), Transition places 1088 (1414-1090), End place 864 (2-864), dates 10 / 11, *Animation and Styles* 1090 (2-1090) — **0 records**. **Life event** 48: places 134, 864, 1088 — 11 records (Person topics). **Place** 12: *Location* 28 (point or polygon) |
+
+## 3. Test data (part 1)
+
+One topic per pattern, so each can be opened with *Show for*. The topic type **Person** (10) and the existing element
+type **Life event** (48), which already points to Persons (§8.4). Its places: *Place(s)* 134 = begin, *Transition
+places* 1088, *End place (if different)* 864. Places are **Place** (12) records with *Location* 28: points for most,
+polygons for *change*.
+
+| Topic (Person) | Elements (Life event) | Places |
+|---|---|---|
+| Test story: points | 4 elements, one Start place each | 4 cities |
+| Test story: path | 1 element: start, 3 transition places, end | a journey (e.g. Lisbon → Madrid → Lyon → Milan → Vienna) |
+| Test story: arc | 2 elements, start and end far apart | Sydney → London; Paris → New York |
+| Test story: star | 2 elements: one start + 4 ends; 4 starts + one end | a capital and provinces |
+| Test story: pairs | 1 element: 3 starts, 3 ends, no transition | three advances |
+| Test story: change | 2 elements: start place = small polygon, end place = larger polygon | a territory before / after |
+
+Dates on every element (for the order and the timeline). Made by a script in the git-ignored `heurist/tests/` folder
+over the srv write API (`POST /records/0`), so the data can be made again in another database; the records get the tag
+*StoryMap test*. One Presentation set *Test patterns* (kind StoryMap) with the rule and the places of Story element.
+
+## 4. Patterns (part 2a)
+
+A pattern is drawn **per story element** (§8.1): each element has its own places and its own line, and `follow_path`
+moves along the line of the current element. No line across the elements of a story (a whole journey) in this plan.
+
+Replace the boolean `map.places.connect` with **`map.connect`** (one value for the story map, used for every element):
+
+| Value | Line | Notes |
+|---|---|---|
+| `none` | no line | old `connect: false` |
+| `auto` | as now (path / star / pairs by the numbers of places) | old `connect: true` |
+| `path` | begin → transitions → end, one polyline | |
+| `arc` | as `path`, each segment a light curve (a quadratic bezier, always; §8.5) | computed in the model (points along the curve), no library |
+| `star` | one centre (the single begin or end) and spokes | |
+| `pairs` | begin *i* → end *i*, with an arrow head | |
+| `change` | no line: begin polygon → end polygon | needs polygons; points fall back to `path` |
+
+Arrows: an arrow head at the end of each line for `path`, `arc` and `pairs` (an option of the line symbology,
+`lineSymbology.arrow`). The model stays pure (`storyMapModel.js`): `connectGeometry(type, begin, transition, end)`
+replaces `pathGeometry`; tests in `shared/test`.
+
+## 5. Animation (part 2b)
+
+### 5.1 Format
+
+```json
+"map": {
+  "animation": {
+    "preset": "fly_fade",
+    "steps": [
+      { "action": "fly", "duration": 1500 },
+      { "action": "fade_in", "scope": "begin", "duration": 500 },
+      { "action": "draw_line", "duration": 1500 },
+      { "action": "fade_in", "scope": "end", "duration": 500 }
+    ]
+  }
+}
+```
+
+- `action`: `fly` (to the bounds of the element; today's behaviour), `fade_in`, `fade_out`, `style` (a symbology
+  for the scope, e.g. the begin red), `draw_line` (the line grows from begin to end), `follow_path` (a marker moves
+  along the line), `morph` (begin polygon → end polygon).
+- `scope`: `begin | transition | end | line | all` (default `all`).
+- Steps run one after the other when the element becomes current; a new current element stops a running animation
+  and shows the end state.
+- **Presets only** in the form (§8.2; one select and the duration, no new input control): *None*, *Fly* (default, as
+  now), *Fly and fade in*, *Draw the path*, *Follow the path*, *Change (morph)*. A preset writes its `steps`; the
+  stored format allows own steps, so a step builder can come later without a format change.
+- Not taken from legacy: `hide` / `show` (= fade with 0 ms), `blink` (buggy), `gradient`, `range` chunks, JSON per
+  element record (2-1090).
+
+### 5.2 Where it runs
+
+The Map module owns the Leaflet layers, so the animation runs there: **one new Map public API method**
+`animateLayer(layerId, steps, {signal})` (contract first in `shared/src/contracts/moduleContracts.js`, then the host
+adapter and the public API; no legacy wrapper). The binding adds one layer per role (begin, transition, end, line)
+instead of one for all places, so each scope is one layer, and calls `animateLayer` per step.
+
+| Action | Leaflet |
+|---|---|
+| fade_in / fade_out | opacity / fillOpacity tween (requestAnimationFrame); markers: icon opacity |
+| style | `setStyle` of the scope layer |
+| draw_line | SVG `stroke-dasharray` / `stroke-dashoffset` of the polyline path |
+| follow_path | a marker moved along the line by distance (pure function `pointAlong(line, t)` in the model) |
+| morph | shape morph with **`flubber`** (MIT, ~20 KB, §8.3): `interpolate(beginRing, endRing)` gives the polygon at *t*; the begin polygon layer is reshaped frame by frame (`setLatLngs`), lazy chunk of the Map module. Multi-polygons: the largest rings are paired; points fall back to fade |
+
+### 5.3 Other parts of phase F
+
+- **Timeline scroll**: the timeline shows the current element with its neighbours (27q1 §6). Already partly done by
+  `storyMapTimeline.js` (`sync`); check and finish.
+- **Keep the current time** when the topic changes: later, only if Artem wants it.
+- Website: the same animation (the binding is shared; the Map element has the new API).
+
+## 6. Editing in the Story map editor (part 3)
+
+- `HStoryMap` option `editRecord(id)`: with it, the list gets `interaction.editEnabled: true` and `onEditRecord`
+  calls it — the standard HRecordList behaviour: the pen and a double click on the card (§8.6); without it (the View
+  pane, websites) nothing changes.
+- `StoryMapTool`: the **editor** (not the View pane) gives `editRecord: (id) => this.tool.editRecord(id)`; after a save
+  the story is read again (`story.setSettings(settings, {reload: true})`). The start / end cards (ids −1 / −2) get no
+  pen.
+
+## 7. Phases
+
+| Phase | Content |
+|---|---|
+| A | Edit in the editor (§6) — small, independent |
+| B | Test data script and Presentation set (§3) |
+| C | Patterns: `map.connect`, `connectGeometry`, arc, arrows, form; conversion of `connect: true/false`; server check `StoryMapSettings.php` |
+| D | Map API `animateLayer`, layers per role, actions fly / fade / style / draw_line / follow_path, presets, stop on change |
+| E | Morph with `flubber`, timeline scroll, manuals |
+
+## 8. Open points — answered by Artem 2026-11-29
+
+1. **Path per element only.** A story may be one journey or a path per element; this plan draws the pattern per
+   element, and `follow_path` moves along the path of the element. One `map.connect` per story map.
+2. **Presets only** (a ready-made list of step sequences); own steps / a step builder later if needed.
+3. **Morph with `flubber`.**
+4. **Test data: the existing Life event** (48) elements of Persons, not Story element (100).
+5. **Arc: always a light curve.**
+6. **Edit: the standard behaviour** of HRecordList (pen and double click).
+
+Questions as they were asked:
+
+1. **Patterns per story map or per element type?** Proposal: one `map.connect` per story map (simple). A story with
+   mixed element types (journeys and battles) would need one per element type later.
+2. **Own animation steps**: presets only, or presets + an *Advanced* JSON field for own steps?
+3. **Morph**: cross fade (no library) or a real shape morph with `flubber`?
+4. **Test data link**: which link from the topic (Person) to the Story elements — a new pointer field on Story element
+   (e.g. *Story topic*), a relationship, or the existing Life event (48) instead of Story element (it already points to
+   Persons, but has only one start place field 134)?
+5. **Arc**: great circle only for long distances (> 1000 km) and a light curve otherwise — or always a light curve?
+6. **Edit in the editor**: the pen only, or also a double click on the card (HRecordList does that when edit is on)?
+
+## 9. Implementation (2026-11-29, phases A-E, both repos, not committed, no browser check)
+
+**A — Edit in the editor.** `HStoryMap` option `editRecord(id)`: the list gets `interaction.editEnabled` (pen and double
+click, the standard HRecordList behaviour) and `onEditRecord`; after a save the story is read again (`refresh()`). The
+start / end cards (ids −1 / −2) have no pen (CSS in `HStoryMap.css`). `StoryMapTool` gives it only in the editor.
+
+**B — Test data.** `heurist/tests/StoryMapTestData.php --db=… --user=… [--write | --delete]` (git-ignored folder):
+definitions by concept code; Places (points, three Muscovy polygons), one Person *Test story, <pattern>* per pattern
+with its Life events, and one Presentation set *Story map test: <pattern>* per pattern with its `connect` and
+animation preset (points: none + fly_fade, path: follow_path, arc: draw_path, star: fly_fade, pairs: draw_path,
+change: morph). All records public and marked `rec_ScratchPad = storymap-test-27q4`; `--write` deletes an earlier run
+first. Made in `osmak_mapping` (story maps 210192, 210195, 210199, 210203, 210206, 210210). **Deviations:** the end
+place 864 of Life event takes one value, so the several ends of *pairs* are points in *Geo End* 1201 (777-1201, as in
+STORY MAP #1); the *star* topic has one element with four begins → one end and one with one begin and four transitions.
+One story map per pattern instead of one *Test patterns* (the pattern is a setting of the story map).
+
+**C — Patterns.** New pure module `shared/src/widgets/storymap/storyMapPatterns.js`: `STORY_CONNECTS`,
+`normalizeConnect` (older `places.connect` true = auto), `connectGeometry` (path, arc, star, pairs, change, auto =
+the 27q1 rule), `curvePoints` (quadratic Bézier, always a light curve), `arrowHeads`, `lineLength`, `pointAlong`.
+Model: `map.connect` replaces `map.places.connect`; `elementFeatures` adds the line (`role: line`) and arrow heads
+(`role: arrow`) for path, arc and pairs; `change` with polygons at both ends has no line. **Deviation:** arrows are
+always drawn for path / arc / pairs (no `lineSymbology.arrow` option: the symbology editor has no such field). Explorer
+form: *Connect the places* is a select (No line, Automatic, Path, Arc, Star, Pairs, Change (polygons)). Server
+`StoryMapSettings.php`: `map.connect`, `map.animation` (`PresentationEntityTest` 59 checks).
+
+**D — Animation.** `map.animation {preset}` (`normalizeAnimation`, `ANIMATION_PRESETS`, `animationSteps`,
+`hiddenScopes`; own steps only with `preset: custom`, kept by the form but not offered). Explorer form: *Animation*
+select. Binding: one layer per role (line + arrows, begin, transition, end, place), the scopes that appear later start
+hidden, then the steps in order; the flight waits its duration when more steps follow; a new element or clear aborts
+the running animation (`AbortController`). Map module: `animateLayer(layerId, step, {signal})` on
+HeuristMapPublicApi → MapApplication → MapEngineAdapter (default: false) → LeafletMapAdapter →
+`apps/map/src/engine/leaflet/LeafletLayerAnimation.js` (hide / show, fade in / out by opacity, style, draw_line by
+SVG stroke dash — Canvas: a fade, follow_path by a circle marker added to the layer, morph). No contract change was
+needed: the story map uses the public API object directly (`docs/integration.md` updated).
+
+**E — Morph, timeline, manuals.** Morph with **flubber 0.4.2** (MIT, dependency added; a lazy chunk of ~53 KB in the
+map, explorer and website bundles): the outer ring of the begin polygon is interpolated into the outer ring of the end
+polygon (a multi-polygon: its largest part), then the end layer is shown and the begin layer hidden. Timeline:
+`setSelection(ids, {scroll: true})` (VisTimelineEngine: `focus` without zoom, 500 ms) used by both story map timeline
+syncs, so the current element is in the middle with its neighbours. Explorer manual (eng / fre): Connect the places,
+Animation, editing in the editor. Localization explorer eng / fre.
+
+**Tests:** `shared/test/storyMapPatterns.test.js` (new, 7: patterns, arc, arrows, pointAlong, presets, hidden scopes,
+element features, binding steps and morph), `storyMapModel.test.js` updated (`map.connect`), heurist
+`PresentationEntityTest.php` (+3). `npm test` 1,993 pass; `build:all` passes. The Leaflet part is not unit tested
+(the map tests do not load Leaflet).
+
+**Review 1 (Artem 2026-11-29):** the arc was filled (Leaflet fills a curved line with the fill of the style as a closed
+shape). Fix in the Map module for every layer: a LineString / MultiLineString is never filled (`createPathStyle`, and
+the selection style); polygons (the arrow heads) keep their fill.
+
+**Next:** deploy, browser check with the six test story maps (each pattern and preset, a new element during an
+animation, the website page with a Map element, Canvas renderer fallback).
+
+## 10. Review 2 (Artem 2026-11-29): pattern and animation per element — implemented, not committed
+
+Decision: the story map keeps its *Connect the places* and *Animation* as the default; **one element can have its own**
+in its field **Animation and Styles (2-1090)** (way 2 of the discussion; the legacy story map stored its animation there
+as JSON actions).
+
+- Value of 2-1090: `connect: arc; animation: draw_path` (parts separated by `;`, `,` or new lines; `=` also works) or
+  JSON `{"connect": "arc", "animation": "draw_path"}` (`animation` may be `{preset: "custom", steps}`). The names are
+  those of the selects (`none auto path arc star pairs change`; `none fly fly_fade draw_path follow_path morph`).
+  Unknown names and the legacy JSON (a list of actions) are ignored: the element uses the story map's settings.
+- `storyMapPatterns.js` `elementMapSettings(value)`; `StoryMapService.loadStory` reads the field by concept code
+  (`ELEMENT_MAP_FIELD`) into `element.map`; `HStoryMap.featuresOf` uses `element.map.connect`, and gives
+  `element.map.animation` to `binding.showElement(features, {animation})`.
+- Form help of *Animation* and the Explorer manual (eng / fre) explain the field.
+- Test data: `StoryMapTestData.php` makes a story *mixed* (path / follow_path, arc / draw_path, change / morph, pairs /
+  draw_path in one story) **only when Life event (48) has field 2-1090 in its structure** — it has not in
+  `osmak_mapping` (only Story element 100 has it). To add by Artem, then run the script with `--write` again.
+- Tests: `storyMapPatterns.test.js` +2 (the parser, the element animation in the binding). `npm test` 1,995 pass.

@@ -1,5 +1,7 @@
 # 27n1 CMS editor simplification
 
+**DONE 2026-11-29** (Artem): all phases and reviews committed (explorer `3faca23`, heurist `8b675b53b`). Status lines below that say *not committed* are older.
+
 **Status:** agreed 2026-11-20 (Artem's review after 27n / 27l / 27q1); §1-7 implemented 2026-11-20, tests and builds pass,
 not committed, no browser check, bundles not deployed.
 
