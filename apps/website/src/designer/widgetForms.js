@@ -45,6 +45,7 @@ import { cmsTabsLook } from '#shared/site/cmsEdit.js';
 import { cmsDefaultRecordsFrom, cmsInstanceRecords } from '#shared/site/cmsRecords.js';
 import { rulesDepth } from '#shared/data/expansionRules.js';
 import { attachSavedFilter, queryRecordTypes, recordFilterFieldTerms, recordTypesOf, storedSavedFilter } from './savedFilterField.js';
+import { FORM_FIELD_CLASS, FORM_LABEL_CLASS } from '#shared/widgets/form/formLayout.js';
 
 /** Width and height of a new gallery: thumbnails. */
 const NEW_GALLERY_SIZE = '190px';
@@ -1577,17 +1578,34 @@ export async function openReportForm({ settings = {}, languages = [], services, 
  * @param {object} options
  * @param {object} [options.settings]
  * @param {Array<object>} options.choices The filters that can be offered (listQueryChoices, scope website).
+ * @param {Array<object>} [options.privateChoices] Query sources the user can read that are not public: listed after the
+ *        others, disabled, with the mark *not public* (visitors can not read them; plan 21a review).
+ * @param {() => Promise<{choices: Array<object>, privateChoices?: Array<object>}|null>} [options.onManageSources] Opens
+ *        the Query Source manager of Explorer and gives the filters again (plan 21a review): the button *Query Source
+ *        manager* in the Source section.
  * @returns {Promise<object|null>} The stored settings (storedCmsFilterWidget).
  */
-export function openFilterWidgetForm({ settings = {}, choices = [], inline = null } = {}) {
+export function openFilterWidgetForm({ settings = {}, choices = [], privateChoices = [], inline = null, onManageSources = null } = {}) {
   const current = cmsFilterWidgetSettings(settings);
-  // a filter of the widget that is not public any more stays offered (it can be removed)
-  const all = [...choices.map((choice) => ({ kind: choice.kind, id: choice.id, title: choice.label, key: cmsFilterItemKey(choice.kind, choice.id) }))];
-  for (const item of current.items) if (!all.some((choice) => choice.key === item.key)) all.push(item);
-  // the one list (review 7): names with the marks [filter] [parametrized]; a filter no longer listed by its stored title
-  const terms = [...queryChoiceTerms(choices),
-    ...all.filter((item) => !choices.some((choice) => cmsFilterItemKey(choice.kind, choice.id) === item.key))
-      .map((item) => ({ id: item.key, label: item.title || item.key, marks: item.kind === 'filter' ? ['filter'] : [] }))];
+  let all = [];
+  let terms = [];
+  // the filters offered; made again after the Query Source manager
+  const offer = (list, hidden = []) => {
+    // a filter of the widget that is not public any more stays offered (it can be removed)
+    all = list.map((choice) => ({ kind: choice.kind, id: choice.id, title: choice.label, key: cmsFilterItemKey(choice.kind, choice.id) }));
+    for (const item of current.items) if (!all.some((choice) => choice.key === item.key)) all.push(item);
+    const notPublic = new Set(hidden.map((choice) => cmsFilterItemKey(choice.kind, choice.id)));
+    // the one list (review 7): names with the marks [filter] [parametrized]; a filter no longer listed by its stored title
+    terms = [...queryChoiceTerms(list),
+      ...all.filter((item) => !list.some((choice) => cmsFilterItemKey(choice.kind, choice.id) === item.key))
+        .map((item) => ({ id: item.key, label: item.title || item.key,
+          marks: [...(item.kind === 'filter' ? ['filter'] : []), ...(notPublic.has(item.key) ? ['not public'] : [])] })),
+      // the query sources that are not public (plan 21a review): shown, not chosen; the stored ones are above
+      ...hidden.filter((choice) => !all.some((item) => item.key === cmsFilterItemKey(choice.kind, choice.id)))
+        .map((choice) => ({ id: cmsFilterItemKey(choice.kind, choice.id), label: choice.label, marks: ['not public'],
+          disabled: true, title: 'Not public: visitors can not read it. Make it public in the Query Source manager.' }))];
+  };
+  offer(choices, privateChoices);
   const modeLabels = { buttons: 'Buttons', list: 'List', select: 'Select' };
   return showEditForm({
     title: 'Filter',
@@ -1606,8 +1624,17 @@ export function openFilterWidgetForm({ settings = {}, choices = [], inline = nul
       }]
     },
     values: { items: current.items.map((item) => item.key), active: current.active, mode: current.mode },
-    onReady: (edit) => addFormHelp(edit, 'The chosen filter shows its records in the modules of the page that take their records'
-      + ' from this widget (Records and selection of the module); a filter with parameters shows its form first.')
+    onReady: (edit) => {
+      addFormHelp(edit, 'The chosen filter shows its records in the modules of the page that take their records'
+        + ' from this widget (Records and selection of the module); a filter with parameters shows its form first.');
+      if (typeof onManageSources === 'function') manageSourcesButton(edit, 'items', async () => {
+        const fresh = await onManageSources();
+        if (!Array.isArray(fresh?.choices)) return;
+        offer(fresh.choices, fresh.privateChoices || []);
+        await edit.updateField('items', { terms });
+        await edit.updateField('active', { terms });
+      });
+    }
   }, (values) => {
     if (!values) return null;
     const keys = [values.items].flat().filter(Boolean).map(String);
@@ -1618,6 +1645,64 @@ export function openFilterWidgetForm({ settings = {}, choices = [], inline = nul
     }
     return storedCmsFilterWidget({ items, active: values.active ? String(values.active) : null, mode: values.mode });
   }, { inline, sections: { source: ['items', 'active'] } });
+}
+
+/**
+ * The button *Query Source manager* below a field of a form (the Source section, plan 21a review): opens the manager of
+ * Explorer; `run` reads the choices again afterwards.
+ *
+ * @param {HEditForm} edit
+ * @param {string} field The field the button follows.
+ * @param {() => Promise<void>} run
+ * @returns {void}
+ */
+function manageSourcesButton(edit, field, run) {
+  const cell = fieldButtonRow(edit, field, 'h-cms-manage-sources');
+  if (!cell) return;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'h-btn h-compact';
+  const glyph = document.createElement('i');
+  glyph.className = 'fa-solid fa-table-list';
+  glyph.setAttribute('aria-hidden', 'true');
+  button.append(glyph, document.createTextNode(` ${$HR('Query Source manager')}`));
+  button.title = $HR('Add, edit or delete Query Sources; the list of filters is read again when the manager is closed');
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      await run();
+    } catch (error) {
+      HMsg.showMsgErr?.(error?.message || String(error));
+    } finally {
+      button.disabled = false;
+    }
+  });
+  cell.append(button);
+}
+
+/**
+ * A row of the form layout with an empty label after a field: buttons under the inputs, aligned with them
+ * (Artem 2026-11-30). Without the field the row goes to the end of the form.
+ *
+ * @param {HEditForm} edit
+ * @param {string} field The field the row follows.
+ * @param {string} className Class of the row.
+ * @returns {HTMLElement|null} The cell for the buttons.
+ */
+function fieldButtonRow(edit, field, className) {
+  // the element of the field (getField gives its definition)
+  const after = edit.getFieldWidget?.(field)?.container;
+  if (!after && !edit.container) return null;
+  const bar = document.createElement('div');
+  bar.className = `${FORM_FIELD_CLASS} h-cms-form-buttons ${className}`;
+  const label = document.createElement('span');
+  label.className = FORM_LABEL_CLASS;
+  label.setAttribute('aria-hidden', 'true');
+  const cell = document.createElement('div');
+  bar.append(label, cell);
+  if (after) after.after(bar);
+  else edit.container.append(bar);
+  return cell;
 }
 
 /**
@@ -1841,9 +1926,9 @@ export function storyMapTerms(presets, stored = null) {
  * @returns {void}
  */
 function presentationActions(edit, { editLabel, onEdit = null, onRefresh = null }) {
-  if (!edit.container || (!onEdit && !onRefresh)) return;
-  const bar = document.createElement('div');
-  bar.className = 'h-cms-storymap-actions';
+  if (!onEdit && !onRefresh) return;
+  const bar = fieldButtonRow(edit, 'preset', 'h-cms-storymap-actions');
+  if (!bar) return;
   const action = (icon, text, run) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -1872,7 +1957,6 @@ function presentationActions(edit, { editLabel, onEdit = null, onRefresh = null 
       }
     });
   }
-  edit.container.append(bar);
 }
 
 /**

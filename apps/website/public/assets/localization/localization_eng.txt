@@ -917,3 +917,7 @@
 #The story of the record the visitor selects in the module (records of the topic type only)#The story of the record the visitor selects in the module (records of the topic type only)
 #Any module#Any module
 #Any module: the selection of every module that shares the selection#Any module: the selection of every module that shares the selection
+
+#Query Source manager#Query Source manager
+#Add, edit or delete Query Sources; the list of filters is read again when the manager is closed#Add, edit or delete Query Sources; the list of filters is read again when the manager is closed
+#Not public: visitors can not read it. Make it public in the Query Source manager.#Not public: visitors can not read it. Make it public in the Query Source manager.

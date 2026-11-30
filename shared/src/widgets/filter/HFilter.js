@@ -7,6 +7,7 @@
  * The Filter Form has Close (back to the list only). One item only: no list. A
  * parameterized single item shows its Filter Form alone, without Close; the
  * host does not show the pane at all for a single item without parameters (`needsPane`).
+ * The Filter widget of a website page calls `showSingle()`: the form, else one button.
  * The items are references: the host resolves each one when it is chosen (`resolve`), so
  * the latest version of the filter is used. Also the Filter widget of a website page (plan 27l §3).
  *
@@ -147,6 +148,34 @@ export class HFilter extends HBaseWidget {
       return true;
     }
     await this.options.onRun(source);
+    return true;
+  }
+
+  /**
+   * One item only, on a website page (plan 21a review, Artem 2026-11-30: a single filter was not visible): a
+   * parameterized item shows its Filter Form at once, without Close; any other item (also one that can not be read
+   * now) is one button that runs it. The published Explorer leaves the pane out instead (`needsPane`).
+   *
+   * @returns {Promise<boolean>} True when something is shown.
+   */
+  async showSingle() {
+    if (this.items.length !== 1 || this.listElement) return false;
+    const item = this.items[0];
+    const run = ++this._run;
+    let source = null;
+    try {
+      source = await this.options.resolve(item);
+    } catch (error) {
+      this.options.onError?.(error);
+    }
+    if (run !== this._run || this.form) return false;
+    if (source?.request?.q && hasQueryParameters(source.request.q)) {
+      this._showForm(source);
+      return true;
+    }
+    this.listElement = this.mode === 'select' ? this._renderSelect() : this._renderList();
+    this.container.append(this.listElement);
+    this._markSelected();
     return true;
   }
 

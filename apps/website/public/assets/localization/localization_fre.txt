@@ -933,3 +933,7 @@
 #The story of the record the visitor selects in the module (records of the topic type only)#Le récit de la fiche que le visiteur sélectionne dans le module (seulement les fiches du type du sujet)
 #Any module#N’importe quel module
 #Any module: the selection of every module that shares the selection#N’importe quel module : la sélection de chaque module qui partage la sélection
+
+#Query Source manager#Gestionnaire des sources de requête
+#Add, edit or delete Query Sources; the list of filters is read again when the manager is closed#Ajouter, modifier ou supprimer des sources de requête ; la liste des filtres est relue à la fermeture du gestionnaire
+#Not public: visitors can not read it. Make it public in the Query Source manager.#Non publique : les visiteurs ne peuvent pas la lire. Rendez-la publique dans le gestionnaire des sources de requête.

@@ -126,6 +126,8 @@ export async function mountPageFilter(host, instance, config, { id, sync, pageRe
     onError: (error) => console.warn('Filter', error?.message || error),
     requestMonitor: sync?.monitor || null
   }).render();
+  // one filter only: its Filter Form at once, else one button (HFilter shows no list for one item)
+  await filter.showSingle();
   if (!sync) return filter;
   const showRequest = (request) => {
     const key = filterKey(request?.dataSource);

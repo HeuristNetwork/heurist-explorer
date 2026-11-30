@@ -58,7 +58,7 @@ import { showDomForm } from './panelForms.js';
 import { resolveCmsFilterItem } from '#shared/site/cmsFilterWidget.js';
 import { LegacySavedFilterConverter } from '#shared/data/legacy/LegacySavedFilterConverter.js';
 import { QuerySourceProvider } from '#shared/data/QuerySourceProvider.js';
-import { listQueryChoices } from '#shared/data/queryChoices.js';
+import { clearQueryChoiceCache, listQueryChoices } from '#shared/data/queryChoices.js';
 import { ITEM_COLOR_LABELS, TAB_STYLE_LABELS, openActionMenuForm, openSocialForm, sitePageList } from './actionForms.js';
 import { buildBadgesHtml, openBadgesForm } from './badgesForm.js';
 import {
@@ -2120,6 +2120,23 @@ export class CmsDesigner {
   }
 
   /**
+   * The filters of the Filter element: the ones visitors can read (`_queryChoices`), and the query sources the user
+   * reads that are not public, shown disabled (plan 21a review).
+   *
+   * @returns {Promise<{choices: Array<object>, privateChoices: Array<object>}>}
+   */
+  _filterWidgetChoices() {
+    return Promise.all([
+      this._queryChoices().catch(() => []),
+      // the query sources the user reads; those not in the website list are not public (plan 21a review)
+      listQueryChoices({ apiClient: this.apiClient, dbdefs: this.options.dbdefs, scope: 'user' }).catch(() => [])
+    ]).then(([choices, readable]) => {
+      const offered = new Set(choices.map((choice) => choice.value));
+      return { choices, privateChoices: readable.filter((choice) => choice.kind === 'source' && !offered.has(choice.value)) };
+    });
+  }
+
+  /**
    * The query sources and saved filters visitors can read (the one list, review 7): public query sources and the saved
    * filters of "Website filters", by their names. Read once per designer.
    *
@@ -2386,8 +2403,16 @@ export class CmsDesigner {
       await run((extra) => openBreadcrumbsForm({ ...common, ...extra }), setSettings);
     } else if (instance.type === 'filter') {
       // the Filter widget (plan 27l §3): public saved filters and query sources
-      const choices = await this._queryChoices().catch(() => []);
-      await run((extra) => openFilterWidgetForm({ settings: instance.settings || {}, choices, ...extra }), setSettings);
+      const { choices, privateChoices } = await this._filterWidgetChoices();
+      // the Query Source manager of Explorer (plan 21a review): the filters are read again when it is closed
+      const onManageSources = typeof this.bridge?.manageQuerySources === 'function' ? async () => {
+        await this.bridge.manageQuerySources();
+        this._choices = null;
+        clearQueryChoiceCache(this.apiClient);
+        return this._filterWidgetChoices();
+      } : null;
+      await run((extra) => openFilterWidgetForm({ settings: instance.settings || {}, choices, privateChoices, onManageSources, ...extra }),
+        setSettings);
     } else if (instance.type === 'email') {
       // the email form (plan 27h): inline or a button, the caption of the button in the languages of the website
       await run((extra) => openEmailForm({ settings: instance.settings || {}, languages: this.site?.languages || [],

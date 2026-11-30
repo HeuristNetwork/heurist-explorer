@@ -2272,7 +2272,9 @@ export class ExplorerApplication {
       websiteDefaults: (request) => this._websiteDefaults(request),
       createReportOutputsPanel: (options) => this._reportOutputsPanel(options),
       // the full screen editor of a crosstab or a story map over the designer (27q3 §13)
-      openPresentationEditor: (kind, presetId) => this._openPresentationEditor(kind, presetId)
+      openPresentationEditor: (kind, presetId) => this._openPresentationEditor(kind, presetId),
+      // the Query Source manager (the Filter element of the CMS designer, plan 21a review)
+      manageQuerySources: () => this.manageQuerySources()
     };
   }
 

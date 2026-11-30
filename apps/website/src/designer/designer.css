@@ -1796,3 +1796,12 @@
 .is-simple .h-cms-advanced-only {
   display: none;
 }
+
+/* the button "Query Source manager" under "Available filters" of the Filter element (plan 21a): in the input column */
+.h-cms-form-buttons {
+  margin: 2px 0 6px;
+}
+
+.h-cms-form-buttons .h-btn {
+  margin-left: 20px;
+}

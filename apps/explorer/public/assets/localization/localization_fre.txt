@@ -1829,3 +1829,5 @@
 #Delete this Query Source?#Supprimer cette source de requête ?
 #Other records refer to this Query Source#D’autres enregistrements font référence à cette source de requête
 #Delete it and remove these references?#La supprimer et retirer ces références ?
+#not public#non publique
+#Not public: visitors can not read it. Make it public in the Query Source manager.#Non publique : les visiteurs ne peuvent pas la lire. Rendez-la publique dans le gestionnaire des sources de requête.

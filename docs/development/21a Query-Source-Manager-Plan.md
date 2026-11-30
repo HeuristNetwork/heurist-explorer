@@ -1,6 +1,6 @@
 # 21a Query Source manager and Quick editor
 
-**Status: agreed with Artem 2026-11-30 (§2); phases A-B implemented 2026-11-30 (§6), not committed, explorer, website and reports deployed, no browser check; tree presentation deferred (§5).**
+**Status: agreed with Artem 2026-11-30 (§2); phases A-B implemented 2026-11-30 (§6), not committed, explorer, website and reports deployed, no browser check; review 1 (§7, website Filter element) done 2026-11-30, explorer and website deployed; tree presentation deferred (§5).**
 Roadmap stage A row *Saved filters manager*. Builds on `21 DONE Record-Manager-and-Pointer-Modes-Plan.md` (HRecordManager,
 built-in filter forms) and `14 DONE Record-Editing-Plan.md` (Query Sources in HRecordEditor).
 
@@ -102,3 +102,35 @@ No List / Tree toggle until then.
 
 **Next:** browser check (§3, §4). Website and reports bundles deployed too (shared HRecordManager / HRecordEditor changed,
 compatible).
+
+## 7. Review 1 (Artem, 2026-11-30): Filter element of a website page
+
+1. **One filter only was not visible** (HFilter shows no list for one item; the published Explorer leaves the pane
+   out). Now `HFilter.showSingle()`, called by `apps/website/src/siteFilter.js` after render: a parameterized filter shows
+   its Filter Form at once (no Close), any other one button that runs it.
+2. **Button *Query Source manager* in the Source section** of the Filter element (after *Available filters*,
+   `manageSourcesButton` in `apps/website/src/designer/widgetForms.js`): opens the manager of Explorer through the new
+   website bridge method `manageQuerySources()` (`ExplorerApplication._websiteBridge`, `docs/integration.md`); when it is
+   closed the filters are read again (`clearQueryChoiceCache`) and the lists *Available filters* / *Active on start*
+   are updated. Without the bridge method (the designer outside Explorer) there is no button.
+
+Test: `shared/test/hfilter.test.js` (showSingle). Explorer and website deployed, no browser check.
+
+**Fix 2026-11-30 (Artem: the button was not shown):** the button was looked up with `HEditForm.getField` (the field
+definition); now `getFieldWidget(...).container`. Also (reports, not this plan): the toolbar button *Template files
+without a record* did nothing — `HPresentationList.select` keeps an item already shown (27q3 review 6), so
+`ReportManager.toggleUnregistered` (and the redraws after Close of the editor and after a generation) now select with
+`force: true`. Explorer, website and reports deployed, no browser check.
+
+**Review 2 (Artem, 2026-11-30): refresh of *Available filters* / *Active on start*.** The refresh after the manager
+worked (test `apps/website/test/filterWidgetForm.test.js`), but the website lists show only public Query Sources, and a
+new one is not public. Decision: show the non-public ones too, after the others, disabled, mark *not public*, tooltip
+"make it public in the Query Source manager" (`CmsDesigner._filterWidgetChoices`: readable sources of scope `user` that
+are not in the website list; `openFilterWidgetForm` option `privateChoices`); a stored one stays choosable (to be
+removed) with the mark. `HEditForm.updateField` keeps `marks`, `disabled` and `title` of terms (they were lost: the
+[filter] marks after a refresh).
+
+**Button rows (Artem, 2026-11-30):** the buttons under the inputs of the element forms are one form-layout row with an
+empty label (`fieldButtonRow` in `apps/website/src/designer/widgetForms.js`, class `h-cms-form-buttons`, buttons
+`margin-left: 20px`): *Query Source manager* after *Available filters*, *Edit story map / Edit crosstab* and *Refresh*
+after the presentation field (`preset`; before they were at the end of the form). Website deployed, no browser check.

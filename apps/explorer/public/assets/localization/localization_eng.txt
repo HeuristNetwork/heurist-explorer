@@ -1809,3 +1809,5 @@
 #Delete this Query Source?#Delete this Query Source?
 #Other records refer to this Query Source#Other records refer to this Query Source
 #Delete it and remove these references?#Delete it and remove these references?
+#not public#not public
+#Not public: visitors can not read it. Make it public in the Query Source manager.#Not public: visitors can not read it. Make it public in the Query Source manager.

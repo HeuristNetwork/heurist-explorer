@@ -316,7 +316,8 @@ export class ReportManager extends HBaseWidget {
   /** Unregistered: the template files without a record on the right, or the selected report again. */
   async toggleUnregistered() {
     this.showUnregistered = !this.showUnregistered;
-    await this.list?.select(this.list.selectedId);
+    // the same report: shown again (select keeps an item already shown, 27q3 review 6)
+    await this.list?.select(this.list.selectedId, { force: true });
   }
 
   // ------------------------------------------------------------------ the selected report
@@ -529,7 +530,7 @@ export class ReportManager extends HBaseWidget {
     this.followingId = null;
     if (this.app.generateJob?.id === job.id) this.app.setGenerateJob(null);
     if (final?.status === 'done') HMsg.showMsgFlash($HR('The report file is ready'), { showDelay: 2500 });
-    await this.list?.select(this.list.selectedId);
+    await this.list?.select(this.list.selectedId, { force: true });
   }
 
   /**
@@ -817,7 +818,7 @@ export class ReportManager extends HBaseWidget {
     this.editor = null;
     this.editorHost.hidden = true;
     this.editorHost.replaceChildren();
-    await this.list?.select(this.list.selectedId);
+    await this.list?.select(this.list.selectedId, { force: true });
     return true;
   }
 

@@ -143,3 +143,31 @@ test('mark and showSource with a key: the item of a Saved filter of the page URL
   assert.equal(widget.selectedKey, 'filter:1');
   assert.equal(runs.length, 1, 'no parameters: run at once');
 });
+
+test('one filter on a website page: one button, or its Filter Form at once (showSingle)', async () => {
+  const runs = [];
+  const plain = document.createElement('div');
+  const button = new HFilter().attach(plain, {
+    items: [items[0]],
+    resolve: async () => ({ request: { q: [{ t: '10' }] } }),
+    onRun: (source) => runs.push(source.request.q)
+  }).render();
+  assert.equal(plain.querySelector('.h-filter-buttons'), null);
+  assert.equal(await button.showSingle(), true);
+  assert.equal(plain.querySelectorAll('.h-filter-item').length, 1);
+  assert.equal(runs.length, 0, 'not run before it is chosen');
+  assert.equal(await button.showSingle(), false, 'shown once');
+
+  const parameterized = document.createElement('div');
+  const form = new HFilter().attach(parameterized, {
+    items: [items[1]],
+    resolve: async () => ({ request: { q: [{ title: '$NAME$' }] }, presentation: { filterForm: null } }),
+    onRun: () => {}
+  }).render();
+  assert.equal(await form.showSingle(), true);
+  assert.equal(parameterized.querySelector('.h-filter-form-host').hidden, false);
+  assert.equal(parameterized.querySelector('.h-filter-buttons'), null, 'the form alone');
+
+  const several = new HFilter().attach(document.createElement('div'), { items, resolve: async () => null, onRun: () => {} }).render();
+  assert.equal(await several.showSingle(), false);
+});

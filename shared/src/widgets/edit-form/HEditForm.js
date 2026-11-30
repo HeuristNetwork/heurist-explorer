@@ -475,7 +475,10 @@ export class HEditForm extends HBaseWidget {
     }
     if (Array.isArray(next.terms)) {
       next.terms = next.terms.map((term) => (term && typeof term === 'object'
-        ? { id: term.id, label: String(term.label ?? term.id), depth: Number(term.depth) || 1 }
+        // marks, disabled and the tooltip are kept, as HEditField keeps them (the query choices, plan 21a review)
+        ? { id: term.id, label: String(term.label ?? term.id), depth: Number(term.depth) || 1,
+          ...(term.marks?.length ? { marks: term.marks } : {}), ...(term.disabled ? { disabled: true } : {}),
+          ...(term.title ? { title: term.title } : {}) }
         : { id: term, label: String(term), depth: 1 }));
     }
     Object.assign(field, next);
