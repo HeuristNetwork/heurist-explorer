@@ -50,6 +50,7 @@ import { mediaTag } from '#shared/widgets/rich-text/mediaTag.js';
 import { querySourceAction } from '#shared/widgets/edit-form/querySourceChooser.js';
 import { listQueryChoices, queryChoiceDefinition } from '#shared/data/queryChoices.js';
 import { STORY_STYLES_FIELD, storyStylesSpecial } from '../tools/storymap/storyStylesEditors.js';
+import { quickEditStructure } from './querySourceRecord.js';
 
 /** Id prefix of the record editor dialogs (a numbered id each: a pointed record opens over its editor). */
 const DIALOG_ID = 'h-record-editor-dialog';
@@ -202,6 +203,54 @@ export class RecordEditorHost {
   }
 
   /**
+   * Quick editor of a Query Source (plan 21a, Add and pen of Explorer's Query Source list): HRecordEditor
+   * with the essential fields only (`quickEditStructure`), no Record summary, Structure pane, New or Dupe;
+   * the values of the other fields are kept on save. *Full editor* saves or drops the changes and opens
+   * the whole record (or a new one, when the new record was not saved).
+   *
+   * @param {number|string} [recordId] Query Source record; 0 = a new one.
+   * @returns {Promise<{saved: boolean, recordId: number, record: object|null}|*>} Result of the last editor.
+   */
+  async quickEditQuerySource(recordId = 0) {
+    if (!this.options.isLoggedIn()) throw new Error($HR('Record editor is not available'));
+    const id = Number(recordId) || 0;
+    const rectypeId = await this._rectypeId('RT_QUERY_SOURCE');
+    if (!(rectypeId > 0)) throw new Error($HR('Query Sources are not defined in this database'));
+    let full = null;
+    const fullEditor = {
+      label: 'Full editor',
+      title: 'Edit all fields of this record',
+      run: async (editor, button) => {
+        if (!(await editor.confirmLeave($HR('Save the changes before you open the full editor?'), button))) return;
+        full = Number(editor.record?.rec_ID) || 0;
+        await editor.close({ confirm: false });
+      }
+    };
+    const result = await this._single(id > 0 ? `edit:${id}` : `quick:${rectypeId}`, { whileOpen: id > 0 }, async (onShown) => this.open({
+      recordId: id,
+      rectypeId: id > 0 ? 0 : rectypeId,
+      access: id > 0 ? null : await this._addDefaults(rectypeId),
+      title: id > 0 ? $HR('Edit Query Source') : $HR('New Query Source'),
+      onShown,
+      editorOptions: {
+        structure: () => this._quickQuerySourceStructure(rectypeId),
+        structurePane: false,
+        summary: false,
+        footerActions: [fullEditor]
+      }
+    }));
+    if (full === null) return result;
+    return full > 0 ? this.editRecord(full, { recordType: rectypeId }) : this.addRecord(rectypeId);
+  }
+
+  /** @returns {Promise<object>} The short edit structure of the Quick editor (plan 21a). */
+  async _quickQuerySourceStructure(rectypeId) {
+    const dbdefs = await this.options.ensureDbDefs();
+    const structure = await this.structures.editStructure(rectypeId, { dbdefs, multilangIds: multilangFieldIds(dbdefs, rectypeId) });
+    return quickEditStructure(structure, dbdefs);
+  }
+
+  /**
    * Create a record of a type in Explorer's editor (logged-in user), else in the host editor.
    * Without a type (an unconstrained pointer field, plan 21) the Add record dialog asks for
    * the type and the owner / visibility first. A new record starts with the remembered
@@ -250,22 +299,23 @@ export class RecordEditorHost {
    * @param {{recordId?: number, rectypeId?: number, domain?: 'records'|'files', access?: object, relation?: object}} target
    *        Record to edit, or record type of a new record (`access`: its owner and visibility); `files`: a
    *        registered file (plan 20); `relation`: constraints of a relationship record (HRecordEditor);
-   *        `pageIds`: the list page to step through (HRecordEditor); `onShown`: called when the dialog is shown.
+   *        `pageIds`: the list page to step through (HRecordEditor); `onShown`: called when the dialog is shown;
+   *        `editorOptions`: more HRecordEditor options (the Quick editor, plan 21a: no New or Dupe); `title`: of the dialog.
    * @returns {Promise<{saved: boolean, recordId: number, record: object|null}>} When the dialog closes.
    */
-  async open({ recordId = 0, rectypeId = 0, domain = 'records', access = null, relation = null, parentContext = null, pageIds = null, values = null, onShown = null } = {}) {
+  async open({ recordId = 0, rectypeId = 0, domain = 'records', access = null, relation = null, parentContext = null, pageIds = null, values = null, onShown = null, editorOptions = null, title = '' } = {}) {
     const isFile = domain === 'files';
     const dialogId = `${DIALOG_ID}-${++dialogCount}`;
     const host = document.createElement('div');
     host.className = 'h-record-editor-host';
-    // New (not for files, relationships and children made from a parent's field)
-    const offersNew = !isFile && !relation && !parentContext;
+    // New (not for files, relationships, children made from a parent's field and the Quick editor)
+    const offersNew = !isFile && !relation && !parentContext && !editorOptions;
     let first = null;
     let dialog = null;
     let settled = false;
     let replace = null;
     // Dupe in the same cases as New
-    const create = (target) => this._createEditor(host, { ...target, domain, duplicate: offersNew, onNew: offersNew ? (state) => void replace(state) : null });
+    const create = (target) => this._createEditor(host, { ...target, domain, editorOptions, duplicate: offersNew, onNew: offersNew ? (state) => void replace(state) : null });
     let editor = await create({ recordId, rectypeId, access, relation, parentContext, pageIds, values });
     // New: a record of the same type with the owner and visibility of the current one (no dialog, 2026-11-10)
     replace = async ({ rectypeId: current, access: currentAccess = null }) => {
@@ -300,7 +350,7 @@ export class RecordEditorHost {
       host.addEventListener('h-record-editor-close', () => void finish());
       dialog = HMsg.showMsgDlg(host, {
         dialogId,
-        title: isFile ? $HR('File details') : (recordId > 0 ? $HR('Edit record') : $HR('New record')),
+        title: title || (isFile ? $HR('File details') : (recordId > 0 ? $HR('Edit record') : $HR('New record'))),
         hideFooter: true,
         preventClose: true,
         maximize: true
@@ -348,7 +398,7 @@ export class RecordEditorHost {
   }
 
   /** HRecordEditor with the services of this host; saves are reported and remembered. */
-  async _createEditor(host, { recordId = 0, rectypeId = 0, domain = 'records', access = null, relation = null, parentContext = null, values = null, onNew = null, pageIds = null, duplicate = false } = {}) {
+  async _createEditor(host, { recordId = 0, rectypeId = 0, domain = 'records', access = null, relation = null, parentContext = null, values = null, onNew = null, pageIds = null, duplicate = false, editorOptions = null } = {}) {
     const isFile = domain === 'files';
     const dbdefs = await this.options.ensureDbDefs();
     this._dbdefs = dbdefs;
@@ -394,7 +444,8 @@ export class RecordEditorHost {
       translator: new TranslationClient({ apiClient: this.options.apiClient, available: Boolean(dbdefs?.translator?.()) }),
       // a registered file (plan 20 §10.11): hard-coded structure by its type, no Structure pane,
       // the summary without Private and Tags, Linked records = the records that refer to the file
-      ...(isFile ? this._fileEditorOptions(dbdefs) : {})
+      ...(isFile ? this._fileEditorOptions(dbdefs) : {}),
+      ...(editorOptions || {})
     });
     const listeners = new AbortController();
     hostListeners.set(editor, listeners);
@@ -889,6 +940,136 @@ export class RecordEditorHost {
     const fileType = Number(dbdefs?.dbconst?.('RT_REGISTERED_FILE')) || 0;
     if (!(fileType > 0)) throw new Error($HR('This database has no record type for registered files'));
     await this.browseRecords({ selectMode: 'manager', recordTypes: [fileType], title: $HR('Registered files') });
+  }
+
+  /**
+   * The Query Source manager (plan 21a): the record manager of RT_QUERY_SOURCE with its built-in filter
+   * (name, owner, parameterized, geo, time, expansion rules), Sort and Show owners; on each row the Filter
+   * Builder at once (fa-sliders), the full record editor (pen) and delete.
+   *
+   * @param {{onChanged?: Function}} [options] `onChanged`: called after a save or delete (the host reloads its lists).
+   * @returns {Promise<void>} Resolved when the manager closes.
+   */
+  async manageQuerySources({ onChanged = null } = {}) {
+    const dbdefs = await this.options.ensureDbDefs();
+    const rectypeId = Number(dbdefs?.dbconst?.('RT_QUERY_SOURCE')) || 0;
+    if (!(rectypeId > 0)) throw new Error($HR('Query Sources are not defined in this database'));
+    const changed = () => {
+      try {
+        onChanged?.();
+      } catch (error) {
+        console.warn('Query Source lists could not be reloaded', error);
+      }
+    };
+    const canEdit = this.canEditRecordType(rectypeId);
+    const options = await this._managerOptions({ selectMode: 'manager', recordTypes: [rectypeId], title: $HR('Query Sources') });
+    const { openRecordManager } = await import('#shared/widgets/record-manager/openRecordManager.js');
+    await openRecordManager({
+      ...options,
+      allowAddition: canEdit,
+      // the same nativeControls as the file manager: Sort and Show owners
+      listOptions: { controls: { sort: true, showOwner: true } },
+      recordTools: canEdit ? (record, list) => this._querySourceTools(record, dbdefs, async () => {
+        await list.reload();
+        changed();
+      }) : undefined,
+      // a save in the record editor is reported by onSaved (the host reloads its lists)
+      editRecord: canEdit ? (id) => this.editRecord(id, { recordType: rectypeId }) : undefined,
+      deleteRecord: canEdit ? async (id) => {
+        const deleted = await this._deleteQuerySource(id);
+        if (deleted) changed();
+        return deleted;
+      } : undefined
+    });
+  }
+
+  /**
+   * Row tool of the Query Source manager: the Filter Builder at once (plan 21a); the query and the filter
+   * form are written by PATCH, the other fields stay as they are.
+   *
+   * @param {object} record List record (`rec_ID`).
+   * @param {object} dbdefs HDbDefs.
+   * @param {Function} saved Called after a save.
+   * @returns {HTMLElement}
+   */
+  _querySourceTools(record, dbdefs, saved) {
+    const id = Number(record?.rec_ID) || 0;
+    const box = document.createElement('span');
+    box.className = 'h-record-manager-row-tools';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'heurist-icon-button';
+    button.title = $HR('Open the Filter Builder');
+    button.setAttribute('aria-label', button.title);
+    button.innerHTML = '<span class="fa-solid fa-sliders" aria-hidden="true"></span>';
+    // not the selection of the row
+    button.addEventListener('dblclick', (event) => event.stopPropagation());
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      this._editQuerySourceQuery(id, dbdefs)
+        .then((done) => (done ? saved() : null))
+        .catch((error) => HMsg.showMsgErr?.(error?.message || String(error)));
+    });
+    box.append(button);
+    return box;
+  }
+
+  /**
+   * Edit the query and filter form of a Query Source in the Filter Builder and save them (PATCH).
+   *
+   * @param {number} id Record id.
+   * @param {object} dbdefs HDbDefs.
+   * @returns {Promise<boolean>} True when saved.
+   */
+  async _editQuerySourceQuery(id, dbdefs) {
+    if (!(id > 0) || typeof this.options.editQuery !== 'function') return false;
+    const query = Number(dbdefs?.dbconst?.('DT_QUERY_STRING')) || 0;
+    const form = Number(dbdefs?.dbconst?.('DT_FILTER_FORM')) || 0;
+    if (!(query > 0)) return false;
+    const { record } = await this.client.load(id);
+    if (!record) throw new Error($HR('The record does not exist or you cannot see it'));
+    const first = (field) => {
+      const values = record.details?.[field] ?? record.details?.[String(field)];
+      const value = Array.isArray(values) ? values[0] : values;
+      return value && typeof value === 'object' ? value.value ?? null : value ?? null;
+    };
+    const queryText = first(query);
+    const definition = await this.options.editQuery(parseJson(queryText) ?? queryText ?? [],
+      form > 0 ? parseJson(first(form)) : null, { allowParameters: form > 0 });
+    if (!definition) return false;
+    const details = { [query]: [JSON.stringify(definition.query ?? [])] };
+    if (form > 0) details[form] = definition.filterForm ? [JSON.stringify(definition.filterForm)] : [];
+    await this.client.patch(id, { details }, { fields: 'rec_ID' });
+    HMsg.showMsgFlash?.($HR('Saved'), { showDelay: 1500 });
+    return true;
+  }
+
+  /**
+   * Delete a Query Source after a question; a source that other records refer to (pages, presentations)
+   * is deleted only when the user agrees to remove those references too.
+   *
+   * @param {number|string} recordId Record id.
+   * @returns {Promise<boolean>} True when deleted.
+   */
+  async _deleteQuerySource(recordId) {
+    const id = Number(recordId) || 0;
+    if (!(id > 0)) return false;
+    const { askChoice } = await import('#shared/ui/askChoice.js');
+    const answer = await askChoice($HR('Delete this Query Source?'), $HR('Delete'), [['delete', $HR('Delete')]]);
+    if (answer !== 'delete') return false;
+    try {
+      await this.client.remove(id);
+    } catch (error) {
+      if (!error?.hasReferences) throw error;
+      const count = (value) => (Array.isArray(value) ? value.length : Number(value) || 0);
+      const total = count(error.references?.pointers) + count(error.references?.relationships);
+      const again = await askChoice(`${$HR('Other records refer to this Query Source')} (${total}). `
+        + $HR('Delete it and remove these references?'), $HR('Delete'), [['delete', $HR('Delete')]]);
+      if (again !== 'delete') return false;
+      await this.client.remove(id, { force: true });
+    }
+    HMsg.showMsgFlash?.($HR('Deleted'), { showDelay: 1500 });
+    return true;
   }
 
   /** Media item of a registered file (record of /files): as in Record View. */

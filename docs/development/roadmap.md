@@ -17,7 +17,7 @@ of about 20 %.
 | | Blog / news template | website page template (the name 27q3 is used by the Presentation workflow) | 27i | 30 Nov |
 | | 27o Multilevel layout | Map or another module as the background of a page, content over it | 27l | 30 Nov |
 | | Story map *Animation and styles* dialog | inline in the story map editor, pop-up for a story element in HRecordEditor | 27q4 | 1 Dec |
-| | Saved filters manager | like the managers of the other system record types (files, users, reports) | 21, 20 | 1 Dec |
+| | 21a Query Source manager | like the managers of the other system record types (files, users); Quick editor, kind filter in the list; folder tree deferred to 28b | 21, 20 | 1 Dec |
 | | Demo database and website | a database and a website in it that show the new presentation features | 27q1-27q4, 27l1 | 2–3 Dec |
 | | 27p Conversion of three websites | MapOfTheAbsentees, PFC, DigitalHarlem rebuilt by hand in the designer; every manual step written down as a rule for the converter (input for 27s) | 27o | 4–12 Dec |
 | | (ongoing) | polishing of converted websites, review rounds | | buffer |

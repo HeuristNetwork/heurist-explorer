@@ -120,6 +120,8 @@ export class HRecordEditor extends HBaseWidget {
    * @param {number[]} [options.pageIds] Ordered record ids of the list page the record was opened from:
    *        the footer steps through them (this editor loads the other record).
    * @param {boolean} [options.duplicate] Dupe button of the footer: copy a saved record and open the copy.
+   * @param {Array<{label: string, title?: string, run: function(HRecordEditor, HTMLElement): void}>} [options.footerActions]
+   *        Buttons of the host on the left of the footer, after New (the Quick editor's *Full editor*, plan 21a).
    * @param {boolean} [options.readOnly] Display only.
    * @param {'inline'|'above'|'auto'} [options.labelPos='auto'] Labels beside or above the inputs
    *        (auto: beside when the form is wide enough), see formLayout.js.
@@ -574,6 +576,17 @@ export class HRecordEditor extends HBaseWidget {
   }
 
   /**
+   * Unsaved changes before the host leaves the record (a footer action): Save, Don't save or Cancel.
+   *
+   * @param {string} question The question.
+   * @param {HTMLElement} [anchor] The clicked button: the question is shown above it.
+   * @returns {Promise<boolean>} True when the record can be left (saved, dropped or unchanged).
+   */
+  confirmLeave(question, anchor = null) {
+    return this._saveOrDrop(question, anchor);
+  }
+
+  /**
    * Unsaved changes before the record is left: Save, Don't save or Cancel.
    *
    * @param {string} question The question.
@@ -762,6 +775,11 @@ export class HRecordEditor extends HBaseWidget {
     this.newButton = button('New', 'h-record-editor-new', () => void this.newRecord());
     this.newButton.title = $HR('Add a new record');
     this.newButton.hidden = typeof this.options.onNew !== 'function';
+    // buttons of the host (plan 21a)
+    for (const action of this.options.footerActions || []) {
+      const element = button(action.label, 'h-record-editor-host-action', () => action.run(this, element));
+      if (action.title) element.title = $HR(action.title);
+    }
     const spacer = document.createElement('span');
     spacer.className = 'h-record-editor-footer-spacer';
     footer.append(spacer);

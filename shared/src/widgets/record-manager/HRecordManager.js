@@ -42,7 +42,7 @@ import { HFilterForm } from '../filter/HFilterForm.js';
 import { HCardinalLayout } from '../layout/HCardinalLayout.js';
 import { builtinRecordFilter } from '../../data/recordManagerFilters.js';
 import { aggregate, rectypeCounts } from '../../data/aggregate.js';
-import { RectypeSource } from '../../data/valueSources/localSources.js';
+import { RectypeSource, StaticSource } from '../../data/valueSources/localSources.js';
 import { RECORD_LIST_FIELDS, RecordListLoader } from '../../data/RecordListLoader.js';
 import { recordTypesDomain, userDataRecordTypeIds } from '../../data/recordDomains.js';
 import { recordTypeIconUrl } from '../record-list/recordAdminInfo.js';
@@ -111,7 +111,8 @@ export class HRecordManager extends HBaseWidget {
    *        with `editRecord`, in select modes it is the selection.
    * @param {Function} [options.editRecord] Host: `(id) → Promise<{saved}>` (pen button; double-click in `manager` mode).
    * @param {Function} [options.viewRecord] Host: `(id)` ("i" button).
-   * @param {Function} [options.deleteRecord] Host: `(id)` (the trash beside the pen, shown on mouse over).
+   * @param {Function} [options.deleteRecord] Host: `(id)` (the trash beside the pen, shown on mouse over); when it
+   *        gives (or resolves to) `true` the list is loaded again (plan 21a).
    * @param {Function} [options.activateRecord] Host: `(id)`, double-click in `manager` mode instead of `editRecord`
    *        (the List of the presentations opens the Editor, the pen the record editor; 27q3 review 1).
    * @param {{store: object}} [options.relations] `relations` mode: the relation store of the field
@@ -125,8 +126,9 @@ export class HRecordManager extends HBaseWidget {
    * @param {object} [options.listOptions] HRecordList options (view mode, page size...).
    * @param {Array<number|string>} [options.listFields] Extra fields loaded with the list records (detail ids),
    *        e.g. for `recordTools`.
-   * @param {(record: object) => HTMLElement|null} [options.recordTools] Tools of a record in `manager` and the
-   *        select modes (the Website manager, plan 27b); the relations mode has its own.
+   * @param {(record: object, list: {reload: Function}) => HTMLElement|null} [options.recordTools] Tools of a record in
+   *        `manager` and the select modes (the Website manager, plan 27b); `reload` loads the list again after a
+   *        change (plan 21a); the relations mode has its own.
    * @param {string} [options.baseUrl] Heurist base URL (record type icons).
    * @param {string} [options.database] Database name (record type icons).
    * @returns {HRecordManager} This manager.
@@ -212,14 +214,15 @@ export class HRecordManager extends HBaseWidget {
       onSelectionChange: (ids) => this._selectionChanged(ids),
       onEditRecord: (id) => void this._edit(id),
       onViewRecord: (id) => this.options.viewRecord?.(id),
-      onDeleteRecord: (id) => this.options.deleteRecord?.(id),
+      onDeleteRecord: (id) => void this._delete(id),
       // the Extended view: the built-in record renderer (the records of the list's domain)
       onRecordContentRequest: (request) => this._recordContent(request, path),
       // select modes: double-click selects that record and finishes (plan 21 §3.2)
       onRecordActivate: this.isSelectMode() ? (id) => this._finish([id])
         : (typeof this.options.activateRecord === 'function' ? (id) => this.options.activateRecord(id) : undefined),
       recordTools: this.store ? (record) => this._relationTools(record)
-        : (typeof this.options.recordTools === 'function' ? this.options.recordTools : undefined)
+        // the host's tools may load the list again after a change (plan 21a)
+        : (typeof this.options.recordTools === 'function' ? (record) => this.options.recordTools(record, { reload: () => this.reload() }) : undefined)
     });
     const bar = this.store ? this._renderRelationsBar() : this._renderAddBar();
     if (bar) this.list.setTopBarContent(bar);
@@ -325,9 +328,12 @@ export class HRecordManager extends HBaseWidget {
       apiClient: null,
       // Record type of an unconstrained manager: the types of the list (those with records at first, review
       // 2026-11-09; the switch of the shared picker, 27q3 §17.4)
-      valueSourceFactory: (parameter) => (parameter.predicate === 't'
-        ? new RectypeSource(this.dbdefs, { ids: this.types, hideEmpty: this.unconstrained })
-        : null),
+      // fixed lists of the filter (`choices` by parameter: Yes / No of the Query Source filter, plan 21a)
+      valueSourceFactory: (parameter, { id } = {}) => {
+        if (parameter.predicate === 't') return new RectypeSource(this.dbdefs, { ids: this.types, hideEmpty: this.unconstrained });
+        const choices = definition.choices?.[id];
+        return Array.isArray(choices) ? new StaticSource(choices.map(([value, label]) => [value, $HR(label)])) : null;
+      },
       onSubmit: ({ query }) => this.applyFilter(query?.q || [])
     }).render();
     this.listen(pane, 'h-filter-form-reset', () => void this.applyFilter([]));
@@ -744,6 +750,15 @@ export class HRecordManager extends HBaseWidget {
   async _edit(id) {
     const result = await this.options.editRecord?.(id);
     if (result?.saved) await this.reload();
+  }
+
+  /** The trash of a row: the host deletes; `true` = deleted, the list is loaded again (plan 21a). */
+  async _delete(id) {
+    try {
+      if ((await this.options.deleteRecord?.(id)) === true) await this.reload();
+    } catch (error) {
+      this._dispatch('h-record-manager-error', { error });
+    }
   }
 
   /** Keep the selection and tell the host (the dialog enables Select). */

@@ -528,6 +528,10 @@ own planning session. Section numbers in brackets are plan 20.
 - Definitions first: the Saved filter record type and its filter-type vocabulary (§10.3 "Later").
 - HEditForm editor on a hard-coded structure (as `systemEntities.js`); the legacy query formats → request + filter form
   (memory note *saved filter legacy conversion*).
+- **Folder tree of Query Sources and saved filters** (plan 21a §5, deferred by Artem 2026-11-30 until all system
+  record types have their own `sysRecords` / `sysRecDetails` pair): folders per user and per group, kept with the user
+  / group records; carry the legacy `ugr_NavigationTree` trees over in the conversion; decide where the tree of
+  Everyone (owner 0, no `sysUGrps` row) is kept.
 
 ### 11.2 The switch to the new tables (plan 20 §2.1, §7 "end")
 

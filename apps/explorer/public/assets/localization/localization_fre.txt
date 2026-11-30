@@ -1813,3 +1813,19 @@
 #style#style
 #styles#styles
 #Own animation steps#Étapes d'animation propres
+#Edit Query Source#Modifier la source de requête
+#New Query Source#Nouvelle source de requête
+#Add new Query Source#Ajouter une source de requête
+#Query Source manager#Gestionnaire des sources de requête
+#Manage query sources#Gérer les sources de requête
+#All kinds#Tous les types
+#Parameterized#Paramétrée
+#Geo enabled#Géographique
+#Time enabled#Temporelle
+#Full editor#Éditeur complet
+#Edit all fields of this record#Modifier tous les champs de cet enregistrement
+#Save the changes before you open the full editor?#Enregistrer les modifications avant d’ouvrir l’éditeur complet ?
+#Query Sources are not defined in this database#Les sources de requête ne sont pas définies dans cette base de données
+#Delete this Query Source?#Supprimer cette source de requête ?
+#Other records refer to this Query Source#D’autres enregistrements font référence à cette source de requête
+#Delete it and remove these references?#La supprimer et retirer ces références ?

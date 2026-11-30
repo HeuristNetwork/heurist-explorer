@@ -395,6 +395,28 @@ test('built-in filters: files for RT_REGISTERED_FILE (fields by concept code), g
   assert.deepEqual(resolveQueryParameters(any.query, { RECTYPE: '10' }, any.filterForm).q, [{ t: '10' }]);
 });
 
+test('built-in filter of Query Sources: name, owner, Yes / No by field value (plan 21a)', async () => {
+  const { builtinRecordFilter } = await import('../src/data/recordManagerFilters.js');
+  const { resolveQueryParameters } = await import('../src/data/queryParameters.js');
+  const ids = { DT_FILTER_FORM: 81, DT_GEO_FIELDS: 82, DT_TIMELINE_FIELDS: 83, DT_EXPANSION_RULES: 84 };
+  const defs = { ...dbdefs, dbconst: (code) => ids[code] ?? dbdefs.dbconst(code) };
+  const filter = builtinRecordFilter(defs, [70]);
+  assert.equal(filter.id, 'querySources');
+  assert.deepEqual(filter.query, [
+    { title: '$NAME$' }, { owner: '$OWNER$' },
+    { 'f:81': '$PARAMETERIZED$' }, { 'f:82': '$GEO$' }, { 'f:83': '$TIME$' }, { 'f:84': '$RULES$' }
+  ]);
+  assert.deepEqual(filter.filterForm.groups[0].children.map((child) => child.input),
+    ['NAME', 'OWNER', 'PARAMETERIZED', 'GEO', 'TIME', 'RULES']);
+  assert.deepEqual(filter.choices.GEO, [['-NULL', 'Yes'], ['NULL', 'No']]);
+  // Yes = has a value, No = has none; empty ones are left out
+  assert.deepEqual(resolveQueryParameters(filter.query, { NAME: 'map', GEO: '-NULL', TIME: 'NULL' }, filter.filterForm).q,
+    [{ title: 'map' }, { 'f:82': '-NULL' }, { 'f:83': 'NULL' }]);
+  // a field the database lacks is left out
+  const fewer = builtinRecordFilter({ ...dbdefs, dbconst: (code) => (code === 'DT_GEO_FIELDS' ? 82 : dbdefs.dbconst(code)) }, [70]);
+  assert.deepEqual(fewer.query.map((item) => Object.keys(item)[0]), ['title', 'owner', 'f:82']);
+});
+
 test('filter of the manager: the built-in one; none with a browse filter or filter: false', () => {
   assert.equal(manager({ recordTypes: [10] }).widget.filterDefinition().id, 'generic');
   assert.equal(manager({ recordTypes: [10] }).widget.filterDefinition().query.length, 2, 'constrained: no record type');

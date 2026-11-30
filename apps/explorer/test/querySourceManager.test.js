@@ -19,7 +19,7 @@ test('loads RT_QUERY_SOURCE records and resolves all presentation profiles', asy
     apiClient,
     recordTypeProvider: { getIdByConceptCode: async (code) => (code === '3-1021' ? 77 : null) }
   });
-  assert.deepEqual(await manager.load(), [{ id: 8, title: 'Places source', ownerGroupId: null, parametrized: false, hasRules: false, names: [] }]);
+  assert.deepEqual(await manager.load(), [{ id: 8, title: 'Places source', ownerGroupId: null, parametrized: false, hasRules: false, hasGeo: false, hasTime: false, names: [] }]);
   assert.deepEqual(calls[0][1].query.q, [{ t: '77' }]);
   const source = await manager.resolveDataSource(8);
   assert.equal(source.reference.key, 'source:8');
@@ -87,4 +87,30 @@ test('loads only the owner scope, with owner, parameter and rules marks', async 
   assert.equal(calls[0].fields, 'rec_OwnerUGrpID,12,1172');
   assert.deepEqual(list.map(({ id, ownerGroupId, parametrized, hasRules }) => [id, ownerGroupId, parametrized, hasRules]),
     [[2, 6, true, false], [1, 0, false, false], [3, 2, false, true]]);
+});
+
+test('list marks geo and time sources and filters by every chosen kind (plan 21a)', async () => {
+  const rows = [
+    { rec_ID: 1, rec_Title: 'Plain', details: {} },
+    { rec_ID: 2, rec_Title: 'Map', details: { 61: ['["2-28"]'] } },
+    { rec_ID: 3, rec_Title: 'Map and time', details: { 61: ['["2-28"]'], 62: ['["2-10"]'], 13: ['[{"query":"lt:15"}]'] } }
+  ];
+  const ids = { DT_NAME: 1, DT_GEO_FIELDS: 61, DT_TIMELINE_FIELDS: 62 };
+  const calls = [];
+  const manager = new QuerySourceManager({
+    apiClient: { async get(path, options) { calls.push(options); return { items: rows }; } },
+    recordTypeProvider: { getIdByConceptCode: async () => 77 },
+    dbDefsProvider: async () => ({
+      dbconst: (code) => ids[code] ?? null,
+      localId: (kind, code) => ({ '2-12': 12, '2-1163': 13 })[code] ?? null
+    })
+  });
+  await manager.load();
+  assert.equal(calls[0].query.fields, 'rec_OwnerUGrpID,12,13,1,61,62');
+  const titles = (options) => manager.list(options).map((item) => item.title);
+  assert.deepEqual(titles({}), ['Map', 'Map and time', 'Plain']);
+  assert.deepEqual(titles({ kinds: ['geo'] }), ['Map', 'Map and time']);
+  assert.deepEqual(titles({ kinds: ['geo', 'time'] }), ['Map and time']);
+  assert.deepEqual(titles({ kinds: ['rules'], text: 'time' }), ['Map and time']);
+  assert.deepEqual(titles({ kinds: ['unknown'] }), ['Map', 'Map and time', 'Plain']);
 });

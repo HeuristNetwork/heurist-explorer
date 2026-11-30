@@ -4,6 +4,11 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-11-30: `21a Query-Source-Manager-Plan.md`** (agreed 2026-11-30; roadmap stage A *Saved filters manager*):
+Query Source manager on HRecordManager (filter form, Sort / Show owners, Filter Builder at once, full editor, delete),
+Quick editor (short HRecordEditor) for Add / pen in the Explorer list, kind filter, header buttons. Tree presentation
+deferred to 28b (plan 28 §11.1). Phases A-B implemented 2026-11-30 (§6), not committed, explorer, website and reports deployed, no browser check.
+
 **2026-11-30: 27q4 review 3 — *Animation and styles* dialog** (roadmap stage A item 3; plan 27q4 §11): one form
 (`storyMapStyles.js`) inline in the Story map editor and as the popup of field 2-1090 of a story element in the record
 editor; symbology by role (begin, transition, end, moving symbol, line); element places / flight / symbology replace the

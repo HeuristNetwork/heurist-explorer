@@ -15,6 +15,7 @@
 
 import { $HR, applyI18n, HMsg, InlineHelp } from '#shared/ui';
 import { ownerSections } from '#shared/utils/ownerSections.js';
+import { createHInput } from '#shared/widgets/form/inputs/createHInput.js';
 import { isModuleUsed, MODULE_TYPES, moduleTypesInOrder } from '../core/ExplorerUiConfig.js';
 import { ExplorerRail } from './ExplorerRail.js';
 import { ExplorerConfigurationDialog } from './config/ExplorerConfigurationDialog.js';
@@ -42,7 +43,7 @@ export class ExplorerControlPanel {
     // owner sections the user collapsed, per list ('filters' | 'sources')
     this._collapsedOwners = { filters: new Set(), sources: new Set() };
     this._recordTypeView = { sort: 'usage', groups: false };
-    this._querySourceView = { text: '' };
+    this._querySourceView = { text: '', kinds: [] };
     this._onDocumentPointerDown = (event) => this._handleOutsidePointer(event);
     this._onWindowBlur = () => {
       setTimeout(() => {
@@ -201,7 +202,7 @@ export class ExplorerControlPanel {
       'Query Sources',
       this._buildQuerySourcesPanel(),
       anchor || this.leftRail?.getButtonElement('query-sources'),
-      { fullHeight: true }
+      { fullHeight: true, headerActions: this._querySourceHeaderActions() }
     );
   }
 
@@ -361,7 +362,7 @@ export class ExplorerControlPanel {
     });
     const actions = document.createElement('div');
     actions.className = 'h-explorer-tool-panel-actions';
-    actions.append(close);
+    actions.append(...(definition.actions?.call(this) || []), close);
     header.append(heading, actions);
 
     const body = document.createElement('div');
@@ -698,9 +699,13 @@ export class ExplorerControlPanel {
     close.innerHTML = '<span class="fa-solid fa-xmark" aria-hidden="true"></span>';
     close.addEventListener('click', () => this.closeToolPanel());
 
+    // buttons of one list (Query Sources: Add, manager; plan 21a)
+    this.flyoutExtra = document.createElement('span');
+    this.flyoutExtra.className = 'h-explorer-tool-panel-extra';
+
     const actions = document.createElement('div');
     actions.className = 'h-explorer-tool-panel-actions';
-    actions.append(help, pin, close);
+    actions.append(this.flyoutExtra, help, pin, close);
 
     header.append(this.flyoutTitle, actions);
 
@@ -1100,6 +1105,19 @@ export class ExplorerControlPanel {
     search.placeholder = $HR('Search sources');
     search.value = this._querySourceView.text;
     controls.append(search);
+    // kinds of sources (plan 21a): nothing chosen = all, else the sources with every chosen kind
+    const kindHost = document.createElement('div');
+    kindHost.className = 'h-explorer-source-kinds';
+    controls.append(kindHost);
+    const kinds = createHInput('enum', kindHost, {
+      suppressLabel: true,
+      multiple: true,
+      numeric: false,
+      // button text when nothing is chosen
+      emptyLabel: $HR('All kinds'),
+      terms: QUERY_SOURCE_KINDS.map(([id, label]) => ({ id, label: $HR(label), depth: 1 })),
+      value: this._querySourceView.kinds
+    });
     const list = document.createElement('div');
     list.className = 'h-explorer-source-list h-explorer-owner-list';
     const render = () => {
@@ -1113,6 +1131,11 @@ export class ExplorerControlPanel {
     };
     search.addEventListener('input', () => {
       this._querySourceView.text = search.value;
+      render();
+    });
+    kindHost.addEventListener('h-input-change', () => {
+      const value = kinds.getValue();
+      this._querySourceView.kinds = (Array.isArray(value) ? value : value ? [value] : []).map(String);
       render();
     });
     panel.append(controls, list);
@@ -1144,7 +1167,6 @@ export class ExplorerControlPanel {
     select.type = 'button';
     select.className = 'h-explorer-source-select';
     select.title = source.title;
-    select.innerHTML = '<span class="fa-solid fa-database" aria-hidden="true"></span>';
     const title = document.createElement('span');
     title.className = 'h-explorer-source-title';
     title.textContent = source.title;
@@ -1153,7 +1175,7 @@ export class ExplorerControlPanel {
     const edit = document.createElement('button');
     edit.type = 'button';
     edit.className = 'heurist-icon-button h-explorer-filter-edit';
-    edit.title = $HR('Edit Query Source record');
+    edit.title = $HR('Edit Query Source');
     edit.setAttribute('aria-label', edit.title);
     edit.innerHTML = '<span class="fa-solid fa-pen" aria-hidden="true"></span>';
     edit.addEventListener('click', () => void this._editQuerySource(source.id));
@@ -1236,15 +1258,43 @@ export class ExplorerControlPanel {
   }
 
 
-  /** Open the generic host record editor for a Query Source record. */
+  /**
+   * The pen of a Query Source: the Quick editor (plan 21a); a save reloads the lists (`_recordSaved`).
+   *
+   * @private
+   * @param {number} id Record id.
+   * @returns {Promise<void>}
+   */
   async _editQuerySource(id) {
-    try {
-      await this.application.editQuerySource(id);
-      await this.application.querySources?.load?.();
-      this.refreshNavigationLists();
-    } catch (error) {
-      HMsg.showMsgErr(error?.message || String(error));
-    }
+    await this.application.quickEditQuerySource?.(id);
+  }
+
+  /**
+   * Header buttons of the Query Source list before Close (plan 21a): Add new Query Source (Quick editor)
+   * and the Query Source manager, for users who can edit Query Sources.
+   *
+   * @private
+   * @returns {HTMLElement[]}
+   */
+  _querySourceHeaderActions() {
+    if (this.application.canEditRecordType?.('RT_QUERY_SOURCE') !== true) return [];
+    const button = (icon, title, run) => {
+      const element = document.createElement('button');
+      element.type = 'button';
+      element.className = 'heurist-icon-button';
+      element.title = $HR(title);
+      element.setAttribute('aria-label', element.title);
+      element.innerHTML = `<span class="fa-solid ${icon}" aria-hidden="true"></span>`;
+      element.addEventListener('click', run);
+      return element;
+    };
+    return [
+      button('fa-circle-plus', 'Add new Query Source', () => void this.application.quickEditQuerySource?.(0)),
+      button('fa-table-list', 'Query Source manager', () => {
+        this.closeToolPanel();
+        void this.application.manageQuerySources?.();
+      })
+    ];
   }
 
   /**
@@ -1654,9 +1704,11 @@ export class ExplorerControlPanel {
     headerVariant = null,
     onHelp = null,
     onPin = null,
-    fullHeight = false
+    fullHeight = false,
+    headerActions = []
   } = {}) {
     this.flyoutTitle.textContent = title;
+    this.flyoutExtra.replaceChildren(...headerActions);
     this.flyoutBody.replaceChildren(content);
     this.flyoutHeader.classList.toggle('h-filter-header', headerVariant === 'filter');
     this.flyout.classList.toggle('h-explorer-filter-panel', headerVariant === 'filter');
@@ -1812,10 +1864,22 @@ const BUILTIN_FILTERS = [
  * Lists that can be docked in the West pane (Explorer configuration), by left-rail
  * button id: title and content builder (called with the control panel as `this`).
  */
+/** Kinds of the Query Source list filter: id (QuerySourceManager `kinds`), label (plan 21a). */
+const QUERY_SOURCE_KINDS = Object.freeze([
+  ['parametrized', 'Parameterized'],
+  ['rules', 'Expansion rules'],
+  ['geo', 'Geo enabled'],
+  ['time', 'Time enabled']
+]);
+
 const DOCKED_LISTS = {
   'saved-filters': { title: 'Saved Filters', build() { return this._buildSavedFiltersPanel(); } },
   'record-types': { title: 'Record Types', build() { return this._buildRecordTypesPanel(); } },
-  'query-sources': { title: 'Query Sources', build() { return this._buildQuerySourcesPanel(); } },
+  'query-sources': {
+    title: 'Query Sources',
+    build() { return this._buildQuerySourcesPanel(); },
+    actions() { return this._querySourceHeaderActions(); }
+  },
   favorites: { title: 'Favorites', build() { return this._buildFavoritesPanel(); } },
   history: { title: 'History', build() { return this._buildHistoryPanel(); } },
   workspace: { title: 'Workspace', build() { return this._buildWorkspacePanel(); } }

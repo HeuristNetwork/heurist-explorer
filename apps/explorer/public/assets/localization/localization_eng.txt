@@ -1793,3 +1793,19 @@
 #style#style
 #styles#styles
 #Own animation steps#Own animation steps
+#Edit Query Source#Edit Query Source
+#New Query Source#New Query Source
+#Add new Query Source#Add new Query Source
+#Query Source manager#Query Source manager
+#Manage query sources#Manage query sources
+#All kinds#All kinds
+#Parameterized#Parameterized
+#Geo enabled#Geo enabled
+#Time enabled#Time enabled
+#Full editor#Full editor
+#Edit all fields of this record#Edit all fields of this record
+#Save the changes before you open the full editor?#Save the changes before you open the full editor?
+#Query Sources are not defined in this database#Query Sources are not defined in this database
+#Delete this Query Source?#Delete this Query Source?
+#Other records refer to this Query Source#Other records refer to this Query Source
+#Delete it and remove these references?#Delete it and remove these references?

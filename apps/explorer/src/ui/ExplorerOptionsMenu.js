@@ -34,6 +34,8 @@ export function optionsMenuItems(app) {
     null,
     ['Manage tags', () => void app.manageTags?.()],
     ['Manage registered files', () => void app.manageFiles?.()],
+    // plan 21a
+    ['Manage query sources', () => void app.manageQuerySources?.()],
     ['Manage users', () => void app.manageUsers?.()],
     ['Manage groups', () => void app.manageGroups?.()],
     null,

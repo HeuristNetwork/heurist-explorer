@@ -5,7 +5,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { querySourceDetails, DEFAULT_SOURCE_TITLE } from '../src/core/querySourceRecord.js';
+import { querySourceDetails, quickEditStructure, DEFAULT_SOURCE_TITLE } from '../src/core/querySourceRecord.js';
 
 const DBCONST = {
   DT_NAME: 1, DT_QUERY_STRING: 12, DT_EXPANSION_RULES: 1172, DT_TABLE_FIELDS: 1173, DT_FILTER_FORM: 1174,
@@ -57,4 +57,20 @@ test('fields the editor does not set are cleared; fields it does not own are not
 test('the Yes/No terms are required', () => {
   const missing = { dbconst: (name) => (name.startsWith('TRM_') ? null : DBCONST[name]) };
   assert.throws(() => querySourceDetails({ request: { q: [] } }, missing), /Yes\/No/);
+});
+
+test('the Quick editor has the essential fields in order, then the other required ones (plan 21a)', () => {
+  const field = (dty, req = 'optional') => ({ dty, req, label: String(dty) });
+  const structure = {
+    rty: 20,
+    groups: [
+      { id: null, children: [field(3), field(1, 'required'), field(1105), field(1169)] },
+      { id: 50, label: 'Map', children: [field(1171), field(32), field(12, 'required'), field(99, 'required')] },
+      { id: 51, label: 'Data', children: [field(1173), field(1174), field(1172)] }
+    ]
+  };
+  const quick = quickEditStructure(structure, dbdefs);
+  assert.equal(quick.rty, 20);
+  assert.equal(quick.groups.length, 1);
+  assert.deepEqual(quick.groups[0].children.map((item) => item.dty), [1, 12, 1174, 1172, 1169, 1171, 1105, 1173, 99]);
 });

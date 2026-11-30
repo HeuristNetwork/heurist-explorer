@@ -1033,6 +1033,44 @@ export class ExplorerApplication {
   }
 
   /**
+   * The Query Source manager (plan 21a): filter, Filter Builder, full editor, delete. The Query Source
+   * list and the navigation lists are loaded again after each change.
+   *
+   * @returns {Promise<void>} Resolved when the manager closes.
+   */
+  async manageQuerySources() {
+    try {
+      await this.recordEditing.manageQuerySources({ onChanged: () => void this._querySourcesChanged() });
+    } catch (error) {
+      HMsg.showMsgErr?.(error?.message || String(error));
+    }
+  }
+
+  /**
+   * The Quick editor of a Query Source (plan 21a): Add and the pen of the Query Source list.
+   *
+   * @param {number|string} [id] Record id; 0 = a new Query Source.
+   * @returns {Promise<void>}
+   */
+  async quickEditQuerySource(id = 0) {
+    try {
+      await this.recordEditing.quickEditQuerySource(id);
+    } catch (error) {
+      HMsg.showMsgErr?.(error?.message || String(error));
+    }
+  }
+
+  /** @private Load the Query Sources again and show the lists (a change in the manager, plan 21a). */
+  async _querySourcesChanged() {
+    try {
+      await this.querySources?.load?.();
+      this.controlPanel?.refreshNavigationLists?.();
+    } catch (error) {
+      console.warn('Query sources could not be reloaded', error);
+    }
+  }
+
+  /**
    * Tags changed (the tag manager, or the Tags panel of a record editor): the tag lists
    * (HDbDefs, filters by tag) load again, and a Record View that shows the record (any
    * record for a change in the manager) shows its tags again.

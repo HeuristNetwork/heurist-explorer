@@ -1,6 +1,7 @@
 /**
  * @file querySourceRecord.js
- * @brief Query Source record fields of a DataSource (save from the Query Source editor).
+ * @brief Query Source record fields of a DataSource (save from the Query Source editor), and the
+ *        short structure of the Quick editor (plan 21a).
  *
  * Port of `_saveDatasourceAsSource` of the legacy wrapper
  * (heurist hclient/modules/explorer/HeuristModuleExplorer.js) to the write
@@ -87,4 +88,33 @@ function zoom(value) {
   if (value === null || value === undefined || value === '') return [];
   const number = Number(value);
   return Number.isFinite(number) ? [String(number)] : [];
+}
+
+/** Fields of the Quick editor of a Query Source, in their order (plan 21a, Artem 2026-11-30). */
+const QUICK_FIELDS = Object.freeze([
+  'DT_NAME', 'DT_QUERY_STRING', 'DT_FILTER_FORM', 'DT_EXPANSION_RULES',
+  'DT_GEO_FIELDS', 'DT_GEO_OUTPUTMODE', 'DT_TIMELINE_FIELDS', 'DT_TABLE_FIELDS'
+]);
+
+/**
+ * Edit structure of the Quick editor of a Query Source (plan 21a): one group with the
+ * essential fields (name, query, expansion rules, geographic, time and column fields; the
+ * filter form and geo output mode are hidden special fields), then the other required
+ * fields, so that a new record can be saved. The values of every other field are kept on
+ * save (`buildRecordBody`).
+ *
+ * @param {{rty: number, groups: Array<object>}} structure Full edit structure of RT_QUERY_SOURCE.
+ * @param {object} dbdefs HDbDefs (`dbconst`).
+ * @returns {{rty: number, groups: Array<object>}} The short structure.
+ */
+export function quickEditStructure(structure, dbdefs) {
+  const order = QUICK_FIELDS.map((code) => Number(dbdefs?.dbconst?.(code)) || 0).filter((id) => id > 0);
+  const fields = (structure?.groups || []).flatMap((group) => group.children || []).filter((field) => field.dty);
+  const byId = new Map(fields.map((field) => [Number(field.dty), field]));
+  const children = order.map((id) => byId.get(id)).filter(Boolean);
+  const required = fields.filter((field) => field.req === 'required' && !order.includes(Number(field.dty)));
+  return {
+    ...structure,
+    groups: [{ id: null, kind: null, type: 'group', label: null, help: '', children: [...children, ...required] }]
+  };
 }

@@ -25,7 +25,8 @@ import { hasQueryParameters } from '#shared/data/queryParameters.js';
 // (RecordTypeProvider), not the whole per-database HDbDefs snapshot.
 const QUERY_SOURCE_CONCEPT_CODE = '3-1021';
 // DT_QUERY_STRING and DT_EXPANSION_RULES (hserv/consts.php): read in the list
-// request to mark parameterized sources and sources with expansion rules.
+// request to mark parameterized sources and sources with expansion rules; DT_GEO_FIELDS and
+// DT_TIMELINE_FIELDS (by their constants) for the kind filter of the list (plan 21a).
 const QUERY_FIELD_CONCEPT_CODE = '2-12';
 const RULES_FIELD_CONCEPT_CODE = '2-1163';
 
@@ -77,7 +78,8 @@ export class QuerySourceManager {
     if (owners) query.push({ owner: owners.join(',') });
     const fieldIds = await this._fieldIds();
     // the name with its translations: the caption of a source on a website page in its language (2026-11-14)
-    const fields = ['rec_OwnerUGrpID', fieldIds.query, fieldIds.rules, fieldIds.name].filter(Boolean).join(',');
+    const fields = ['rec_OwnerUGrpID', fieldIds.query, fieldIds.rules, fieldIds.name, fieldIds.geo, fieldIds.time]
+      .filter(Boolean).join(',');
     const payload = await this.apiClient.get('/records/', {
       query: { q: query, fields, limit: 100000 },
       signal
@@ -88,16 +90,17 @@ export class QuerySourceManager {
   }
 
   /**
-   * List cached sources, optionally filtered by title, sorted alphabetically.
+   * List cached sources, optionally filtered by title and kind, sorted alphabetically.
    *
-   * @param {{text?: string}} [options] `text` filters by case-insensitive title substring.
+   * @param {{text?: string, kinds?: string[]}} [options] `text` filters by case-insensitive title substring;
+   *        `kinds` (`parametrized`, `rules`, `geo`, `time`) keeps the sources that have every one of them.
    * @returns {Array<{id: number, title: string}>} Cloned, sorted sources.
    */
-  list({ text = '' } = {}) {
+  list({ text = '', kinds = [] } = {}) {
     const search = String(text || '').trim().toLowerCase();
-    const values = search
-      ? this.sources.filter((item) => item.title.toLowerCase().includes(search))
-      : this.sources;
+    const wanted = (Array.isArray(kinds) ? kinds : []).filter((kind) => KIND_FLAGS[kind]);
+    const values = this.sources.filter((item) => (!search || item.title.toLowerCase().includes(search))
+      && wanted.every((kind) => item[KIND_FLAGS[kind]] === true));
     return clone(values).sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
   }
 
@@ -155,7 +158,8 @@ export class QuerySourceManager {
       meta: { origin }
     });
     const item = { id: sourceId, title: dataSource.title || `Source ${sourceId}`, ownerGroupId: null,
-      parametrized: hasQueryParameters(request.q), hasRules: Boolean(request.rules?.length) };
+      parametrized: hasQueryParameters(request.q), hasRules: Boolean(request.rules?.length),
+      hasGeo: querySource.map.geoFields.length > 0, hasTime: querySource.timefields.length > 0 };
     const index = this.sources.findIndex((value) => value.id === sourceId);
     if (index < 0) this.sources.push(item);
     else this.sources[index] = { ...this.sources[index], ...item, ownerGroupId: this.sources[index].ownerGroupId };
@@ -163,10 +167,10 @@ export class QuerySourceManager {
   }
 
   /**
-   * Local ids of the query and rules fields (0 when unknown).
+   * Local ids of the query, rules, name, geo and time fields (0 when unknown).
    *
    * @private
-   * @returns {Promise<{query: number, rules: number}>} Field ids.
+   * @returns {Promise<{query: number, rules: number, name: number, geo: number, time: number}>} Field ids.
    */
   async _fieldIds() {
     try {
@@ -174,11 +178,13 @@ export class QuerySourceManager {
       return {
         query: Number(dbdefs?.localId?.('dty', QUERY_FIELD_CONCEPT_CODE)) || 0,
         rules: Number(dbdefs?.localId?.('dty', RULES_FIELD_CONCEPT_CODE)) || 0,
-        name: Number(dbdefs?.dbconst?.('DT_NAME')) || 0
+        name: Number(dbdefs?.dbconst?.('DT_NAME')) || 0,
+        geo: Number(dbdefs?.dbconst?.('DT_GEO_FIELDS')) || 0,
+        time: Number(dbdefs?.dbconst?.('DT_TIMELINE_FIELDS')) || 0
       };
     } catch (error) {
       if (error?.name === 'AbortError') throw error;
-      return { query: 0, rules: 0, name: 0 };
+      return { query: 0, rules: 0, name: 0, geo: 0, time: 0 };
     }
   }
 
@@ -190,8 +196,11 @@ export class QuerySourceManager {
   destroy() { this._loadController?.abort(); }
 }
 
+/** Kinds of the list filter → flag of a list item (plan 21a). */
+const KIND_FLAGS = Object.freeze({ parametrized: 'parametrized', rules: 'hasRules', geo: 'hasGeo', time: 'hasTime' });
+
 /**
- * Normalize one API row to `{id, title, ownerGroupId, parametrized, hasRules, names}` (`names`: the values of
+ * Normalize one API row to `{id, title, ownerGroupId, parametrized, hasRules, hasGeo, hasTime, names}` (`names`: the values of
  * DT_NAME with their translations, `fre:...`),
  * or `null` when it has no valid id.
  */
@@ -207,6 +216,8 @@ function normalizeListItem(value, fieldIds = {}) {
     ownerGroupId: ownerId(value?.rec_OwnerUGrpID ?? value?.ownerGroupId),
     parametrized: query ? hasQueryParameters(parseJson(query)) : false,
     hasRules: nonEmptyRules(rules),
+    hasGeo: detailText(value, fieldIds.geo) !== '',
+    hasTime: detailText(value, fieldIds.time) !== '',
     names: detailValues(value, fieldIds.name)
   };
 }

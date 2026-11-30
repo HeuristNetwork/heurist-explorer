@@ -278,6 +278,25 @@
     opacity: 1;
 }
 
+/* plan 21a: a smaller pen in the Query Source rows; the kind filter beside the search box;
+   the list buttons (Add, manager) before the other header buttons */
+.h-explorer-query-source-row .h-explorer-filter-edit {
+    font-size: var(--h-font-size-small);
+}
+
+.h-explorer-source-kinds {
+    flex: 0 1 140px;
+    min-width: 110px;
+}
+
+.h-explorer-source-kinds .h-input-label {
+    display: none;
+}
+
+.h-explorer-tool-panel-extra {
+    display: contents;
+}
+
 .h-explorer-source-remove {
     flex: 0 0 auto;
     width: 26px;
