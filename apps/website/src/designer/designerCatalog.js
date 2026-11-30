@@ -19,7 +19,7 @@
  * @since       8.0
  */
 
-/** Page templates of *Add page*: the form of a new page follows (plan 27i §9); Blog is still `pending` (a blank page). */
+/** Page templates of *Add page*: the form of a new page follows (plan 27i §9; Blog plan 27i1). */
 export const PAGE_TEMPLATES = Object.freeze([{
   label: '',
   items: [
@@ -80,9 +80,11 @@ export const PAGE_TEMPLATES = Object.freeze([{
       preview: [['h', 10, 6, 40, 7], ['m', 8, 18, 50, 38, 'Story'], ['m', 62, 18, 50, 38, 'Map'], ['m', 8, 60, 104, 16, 'Timeline']]
     },
     {
-      value: 'blog', label: 'Blog', available: true, pending: true, defaultTitle: 'News',
-      description: 'A blog or news page with dated posts, the newest first, to keep visitors informed about the latest'
-        + ' work, events and publications of your project.',
+      value: 'blog', label: 'Blog', available: true, defaultTitle: 'News',
+      description: 'A blog or news page with dated posts (records <i>Blog entry</i>), the newest first, to keep visitors'
+        + ' informed about the latest work, events and publications of your project.'
+        + '<p>Shown as a simple list of the posts, as cards (featured posts and a news feed, each opening the post) or with a'
+        + ' filter by author, category and title.</p>',
       preview: [['h', 10, 6, 40, 7], ['i', 10, 18, 22, 16], ['h', 36, 18, 50, 4], ['t', 36, 25, 74, 9],
         ['i', 10, 40, 22, 16], ['h', 36, 40, 50, 4], ['t', 36, 47, 74, 9], ['i', 10, 62, 22, 14], ['h', 36, 62, 50, 4], ['t', 36, 69, 74, 7]]
     },

@@ -19,7 +19,8 @@ import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { cmsPageStarter } from '../src/site/cmsEdit.js';
 import {
-  CMS_ABOUT_TOPICS, CMS_BANNERS, CMS_PLACEHOLDERS, CMS_TEAM_TEMPLATE, CMS_TEMPLATE_ELEMENTS, CMS_TEMPLATE_PAGES, pickBanners
+  CMS_ABOUT_TOPICS, CMS_BANNERS, CMS_BLOG_TEMPLATES, CMS_PLACEHOLDERS, CMS_TEAM_TEMPLATE, CMS_TEMPLATE_ELEMENTS, CMS_TEMPLATE_PAGES,
+  cmsBlogQuery, pickBanners
 } from '../src/site/cmsPageTemplates.js';
 import { buildCmsMedia, buildCmsPlaceholder, cmsAssetUrl } from '../src/site/cmsMedia.js';
 import { CMS_ASSET_NAME, checkCmsDocument, parseCmsConfig } from '../src/site/cmsDocument.js';
@@ -166,6 +167,41 @@ test('team from the database: cards of the records with the Team member report',
   assert.ok(styles(config).some((style) => String(style['grid-template-columns'] || '').startsWith('repeat(auto-fill')));
   const list = built('team', 'Team', { values: { fromDatabase: true, orientation: 'list' } });
   assert.ok(!styles(list.config).some((style) => style['grid-template-columns']), 'one under another');
+});
+
+test('blog (plan 27i1): simple list, cards (featured carousel + news feed to the record page), dynamic (filter + data)', () => {
+  const reports = { post: 21, feed: 22, featured: 23 };
+  assert.deepEqual(cmsBlogQuery(7), [{ t: '7' }, { sortby: '-a' }]);
+  assert.equal(cmsBlogQuery(0), null);
+  // simple list (the default): every post in full
+  const list = built('blog', 'News', { values: { blogType: 7, reports } });
+  assert.deepEqual(list.issues, []);
+  const [posts] = Object.values(list.config.instances);
+  assert.deepEqual(posts.settings, { mode: 'query', query: [{ t: '7' }, { sortby: '-a' }], template: 21, presentation: 'list', action: 'none' });
+  // without the record type: cards without records, the sample file named
+  const empty = Object.values(built('blog', 'News', {}).config.instances)[0];
+  assert.deepEqual([empty.settings.mode, empty.settings.query, empty.settings.template], ['manual', null, CMS_BLOG_TEMPLATES.post]);
+  // cards: two columns, both open the blog record page
+  const cards = built('blog', 'News', { values: { layout: 'cards', blogType: 7, reports, recordPage: 40 } });
+  assert.deepEqual(cards.issues, []);
+  const [featured, feed] = Object.values(cards.config.instances);
+  assert.deepEqual([featured.settings.template, featured.settings.presentation, featured.settings.action, featured.settings.recordPage],
+    [23, 'carousel', 'recordPage', 40]);
+  assert.deepEqual([feed.settings.template, feed.settings.presentation, feed.settings.recordPage], [22, 'list', 40]);
+  assert.ok(styles(cards.config).some((style) => style['grid-template-columns'] === 'minmax(0, 2fr) minmax(0, 1fr)'));
+  // dynamic: the Filter of the Query Source and the Data module with the given settings
+  const dataSettings = { config: { defaults: { engine: 'recordlist', viewMode: 'big', viewTemplate: '21' } } };
+  const dynamic = built('blog', 'News', { values: { layout: 'dynamic', blogType: 7, reports, querySource: 55, dataSettings } });
+  assert.deepEqual(dynamic.issues, []);
+  const [filter, data] = Object.values(dynamic.config.instances);
+  assert.deepEqual(filter.settings, { items: [{ kind: 'source', id: 55, title: 'Blog posts' }], active: 'source:55', mode: 'buttons' });
+  assert.equal(data.type, 'data');
+  assert.deepEqual(data.settings, dataSettings);
+  // the blog record page: the news feed (to this page) beside the record of the URL
+  const record = cmsPageStarter('record', 'Blog post', { template: 21, feed: { template: 22, blogType: 7, recordPage: 40 } });
+  const instances = Object.values(parseCmsConfig(record.configuration).config.instances);
+  assert.deepEqual(instances.map((item) => [item.type, item.settings.mode ?? null]), [['actionmenu', null], ['cards', 'query'], ['cards', 'url']]);
+  assert.deepEqual([instances[1].settings.template, instances[1].settings.recordPage, instances[2].settings.template], [22, 40, 21]);
 });
 
 test('contact: address and contact left, email form right, follow us with Email; sections left out when not ticked', () => {

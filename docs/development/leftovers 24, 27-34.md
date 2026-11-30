@@ -52,7 +52,7 @@ rounds). 27i-27m and 34: reviewed by Artem in rounds; a separate browser check i
 | Plan | Open item | Kind |
 |---|---|---|
 | 27c §27 | Module selector in *Add page*. | later |
-| 27c §27 | Widgets still missing: story map, crosstabs. Blog template (`pending`). | later |
+| 27c §27 | Widgets still missing: story map, crosstabs. Blog template (`pending`). | Done: story map, crosstabs (27q1, 27q2); Blog in 27i1 (2026-11-30) |
 | 27d | `RecordEditAllTypesTest`: 2 failures for CMS pages. The random test value for *Page translations* has no language code. | test bug |
 | 27f §10 | Login / logout and admin actions in the action menu. | later |
 | 27g Phase 4 | HTTP caching, RecordView element, field popup source *Record of the page URL*. | later |

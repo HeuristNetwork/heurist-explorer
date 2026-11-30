@@ -61,8 +61,8 @@ the figure `position: absolute; inset: 0; z-index: -1`, img / video `object-fit:
 
 - **A.** Framework, media background, Cover, Discover, Contact, Publications.
 - **B.** About, Features, Landing.
-- **C.** Blog / news after the discussion; a starter pack for a whole website (e.g. *New website* offers Cover +
-  Landing + About) later.
+- **C.** Blog / news after the discussion (done in `27i1 Blog-News-Template-Plan.md`, 2026-11-30); a starter pack for a
+  whole website (e.g. *New website* offers Cover + Landing + About) later.
 
 ## 7. Verification
 

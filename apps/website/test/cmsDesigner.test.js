@@ -166,7 +166,8 @@ test('catalogs of Add page and Add element: the available elements are the ones 
     ['blank', 'cover', 'landing', 'about', 'features', 'team', 'discover', 'storymap', 'blog', 'contact', 'record', 'publications']);
   assert.equal(templates[0].defaultTitle, '', 'Blank has no default title');
   assert.ok(templates.every((item) => item.available), 'every template can be added (a blank page for now)');
-  assert.deepEqual(templates.filter((item) => !item.pending).map((item) => item.value), ['blank', 'cover', 'landing', 'about', 'features', 'team', 'discover', 'storymap', 'contact', 'record', 'publications']);
+  // Blog is a template too (plan 27i1)
+  assert.deepEqual(templates.filter((item) => item.pending).map((item) => item.value), []);
   for (const item of [...elements, ...templates]) {
     assert.ok(item.description && item.preview.length, `${item.value}: description and preview`);
     assert.ok(previewSvg(item.preview));
@@ -1023,4 +1024,57 @@ test('panel title: Kind: Name, the kind alone without a name (27q3 review 8)', (
   assert.equal(elementTitle({ field: 'page.2-1', tag: 'div' }, () => 'page: Name'), 'Record field: page: Name');
   assert.equal(elementTitle({ control: 'group', name: 'Intro', tag: 'div' }), 'Group: Intro');
   assert.equal(elementTitle({ tag: 'div' }), 'Text');
+});
+
+test('Blog (plan 27i1): reports found by file name or made from the sample, the Query Source made once, Data settings', async () => {
+  const requests = [];
+  const ids = { RT_PRESENTATION_SET: 138, DT_NAME: 1, DT_SHORT_SUMMARY: 3, DT_FILE_NAME: 62, DT_PRESENTATION_TYPE: 1200,
+    TRM_PRESENTATION_CARD_REPORT: 900, RT_QUERY_SOURCE: 29, DT_QUERY_STRING: 12, DT_FILTER_FORM: 1174, DT_CREATOR: 15,
+    RT_PERSON: 10, RT_BLOG_ENTRY: 7 };
+  let sources = [];
+  const apiClient = {
+    get: async (path, options) => {
+      requests.push(['GET', path, options?.query]);
+      if (path === '/presentation') return { meta: { items: { 5: { id: 5, file: 'Blog post format.tpl', isCardView: true } } } };
+      return { records: sources };
+    },
+    post: async (path, options) => {
+      requests.push(['POST', path, options.body]);
+      return { records: [{ rec_ID: '41' }] };
+    },
+    request: async (path, options) => {
+      requests.push([options.method, path, options.body]);
+      return { records: [{ rec_ID: '77', rec_Modified: 'x' }] };
+    }
+  };
+  const designer = Object.create(CmsDesigner.prototype);
+  Object.assign(designer, {
+    apiClient,
+    options: { dbdefs: { dbconst: (name) => ids[name] || 0, localId: (kind, code) => (code === '2-942' ? 942 : 0) } },
+    bridge: { websiteDefaults: async () => ({ settings: { options: { nativeControls: { search: true, sort: true } }, config: { defaults: { engine: 'table' } } } }) }
+  });
+  // a registered file: its report; a missing one: a new public Card report without a body (the server gives the sample)
+  assert.equal(await designer._ensureCardReport('Blog post format.tpl', { name: 'Blog post format' }), 5);
+  assert.equal(await designer._ensureCardReport('Blog featured.tpl', { name: 'Blog featured' }), 41);
+  const created = requests.find(([method, path]) => method === 'POST' && path === '/presentation/0')[2];
+  assert.equal(created.rec_NonOwnerVisibility, 'public');
+  assert.deepEqual([created.details[62], created.details[1200]], [['Blog featured'], [900]]);
+  assert.ok(!requests.some(([method]) => method === 'PUT'), 'no template body sent');
+  // the Query Source: made with the local ids, public
+  requests.length = 0;
+  assert.equal(await designer._blogQuerySource(7), 77);
+  const insert = requests.find(([method, path]) => method === 'POST' && path === '/records/0')[2];
+  assert.equal(insert.rec_RecTypeID, 29);
+  assert.equal(insert.rec_NonOwnerVisibility, 'public');
+  assert.deepEqual(JSON.parse(insert.details[12][0]),
+    [{ t: '7' }, { 'lt:15': [{ t: '10' }, { title: '=$X1$' }] }, { 'f:942': '$X2$' }, { title: '$X3$' }, { sortby: '-a' }]);
+  assert.deepEqual(JSON.parse(insert.details[1174][0]).groups[0].children.map((child) => child.input), ['X1', 'X2', 'X3']);
+  // found again by its name and record type: not made twice
+  sources = [{ rec_ID: '77', details: { 1: ['Blog posts'], 12: [insert.details[12][0]] } }];
+  requests.length = 0;
+  assert.equal(await designer._blogQuerySource(7), 77);
+  assert.ok(!requests.some(([method]) => method === 'POST'));
+  // the Data module: its defaults, no controls, the extended view by the report
+  assert.deepEqual(await designer._blogDataSettings(5), { options: { nativeControls: { search: false, sort: false } },
+    config: { defaults: { engine: 'recordlist', viewMode: 'big', pageSize: 100, viewTemplate: '5' } } });
 });

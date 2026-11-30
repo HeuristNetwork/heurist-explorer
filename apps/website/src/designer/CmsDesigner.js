@@ -30,7 +30,10 @@ import { createTabSet } from '#shared/widgets/layout/tabs.js';
 import { presentationButton } from '#shared/widgets/presentation/presentationShell.js';
 import { CMS_CONTROLS, CMS_ELEMENTS, CMS_PAGE_PRESETS, CMS_TEAM_TEMPLATE, cmsPageStarter, typeNameOf } from '#shared/site/cmsEdit.js';
 import { CMS_NAME } from '#shared/site/cmsDocument.js';
-import { buildTemplatePage, CMS_TEMPLATE_ELEMENTS } from '#shared/site/cmsPageTemplates.js';
+import {
+  buildTemplatePage, CMS_BLOG_SOURCE_NAME, CMS_BLOG_TEMPLATES, CMS_TEMPLATE_ELEMENTS, cmsBlogQuery
+} from '#shared/site/cmsPageTemplates.js';
+import { RecordEditClient } from '#shared/data/RecordEditClient.js';
 import { normalizeRecordLimits } from '#shared/recordview/recordLimits.js';
 import {
   CMS_MEDIA_DEFAULTS, buildCmsGalleryItem, buildCmsMedia, buildCmsPlaceholder, cmsAssetUrl, cmsMediaCaption, cmsMediaType, cmsMediaView
@@ -925,7 +928,8 @@ export class CmsDesigner {
    */
   async _addPage(parent) {
     const languages = this.site?.languages || [];
-    const services = { ...this._formServices(), translator: this._translator(), recordField: await this.bridge?.recordFieldServices?.() };
+    const services = { ...this._formServices(), translator: this._translator(), recordField: await this.bridge?.recordFieldServices?.(),
+      blog: this._blogServices() };
     const values = await openAddPageForm({
       title: parent ? 'Add sub page' : 'Add page',
       createForm: (host, template, title) => (template === 'record' ? null : createTemplateForm(host, template, {
@@ -945,7 +949,6 @@ export class CmsDesigner {
     const codes = this.codes;
     const title = fieldText(answer.details[codes.name]).trim() || values.title;
     if (!fieldText(answer.details[codes.name]).trim()) delete answer.details[codes.name];
-    // Blog is still a blank page
     const template = CMS_PAGE_PRESETS.includes(values.template) || hasTemplateForm(values.template) ? values.template : 'blank';
     try {
       const { id, configure } = await this._createTemplatePage(template, title, { values: answer.values, details: answer.details,
@@ -976,6 +979,8 @@ export class CmsDesigner {
     if (hasTemplateForm(template)) {
       Object.assign(options, { values, site: await this._templateSite(), language: languages[0] || 'eng', ...this._templateBuilders() });
     }
+    // Blog (plan 27i1): its reports, Query Source and record page, made once per database / website
+    if (template === 'blog') options.values = await this._blogValues(options.values);
     const starter = cmsPageStarter(template, title, options);
     starter.configuration = await this._withWebsiteDefaults(starter.configuration);
     if (template === 'team' && options.values?.fromDatabase && options.values.cardTemplate === CMS_TEAM_TEMPLATE) {
@@ -2062,23 +2067,204 @@ export class CmsDesigner {
 
   /** The Smarty report of the template Team: made when the database has no template file of this name. */
   async _ensureTeamReport() {
-    // reports are Presentation sets of kind Card / List Report (plan 27q3)
-    const list = await this.apiClient.get('/presentation', { query: { fields: 'rec_ID', limit: 5000 } });
-    if (Object.values(list?.meta?.items ?? {}).some((report) => report.file === CMS_TEAM_TEMPLATE)) return;
+    await this._ensureCardReport(CMS_TEAM_TEMPLATE, { name: 'Team member', summary: 'A card of one person (website template Team)',
+      body: teamReportBody(this.options.dbdefs) });
+  }
+
+  /**
+   * The report (a Presentation set of kind Card, plan 27q3) of a template file: the one registered with this file, else
+   * a new public one. Without `body` the server gives a new report of a sample name (Blog post format ...) the sample of
+   * Heurist (plan 27i1), so the file is never copied again.
+   *
+   * @param {string} file File name with `.tpl`.
+   * @param {{name: string, summary?: string, body?: string|null, reports?: Array<object>|null}} options `reports`: the
+   *        list already read (`/presentation` items).
+   * @returns {Promise<number>} Report id.
+   */
+  async _ensureCardReport(file, { name, summary = '', body = null, reports = null }) {
+    const list = reports ?? await this._presentationReports();
+    const found = list.find((report) => String(report.file || '').toLowerCase() === file.toLowerCase());
+    if (found) return Number(found.id) || 0;
     const id = (code) => Number(this.options.dbdefs?.dbconst?.(code)) || 0;
     const created = await this.apiClient.post('/presentation/0', { body: {
       rec_RecTypeID: id('RT_PRESENTATION_SET'),
-      // Presentation sets are public (27q3 review 4)
+      // Presentation sets are public (27q3 review 4); a card report runs for guests too
       rec_NonOwnerVisibility: 'public',
       details: {
-        [id('DT_NAME')]: ['Team member'],
-        [id('DT_SHORT_SUMMARY')]: ['A card of one person (website template Team)'],
-        [id('DT_FILE_NAME')]: [CMS_TEAM_TEMPLATE.replace(/\.tpl$/, '')],
+        [id('DT_NAME')]: [name],
+        ...(summary ? { [id('DT_SHORT_SUMMARY')]: [summary] } : {}),
+        [id('DT_FILE_NAME')]: [file.replace(/\.tpl$/, '')],
         [id('DT_PRESENTATION_TYPE')]: [id('TRM_PRESENTATION_CARD_REPORT')]
       }
     } });
     const reportId = Number(created?.records?.[0]?.rec_ID) || 0;
-    await this.apiClient.request(`/presentation/${reportId}/asset`, { method: 'PUT', body: { body: teamReportBody(this.options.dbdefs) } });
+    if (reportId && body != null) {
+      await this.apiClient.request(`/presentation/${reportId}/asset`, { method: 'PUT', body: { body } });
+    }
+    return reportId;
+  }
+
+  /** The reports of the database (`/presentation` items: id, title, file, isCardView ...). */
+  async _presentationReports() {
+    const list = await this.apiClient.get('/presentation', { query: { fields: 'rec_ID', limit: 5000 } });
+    return Object.values(list?.meta?.items ?? {});
+  }
+
+  /**
+   * The Blog entry record type for the Blog form (plan 27i1): whether the database has it, and its install by the website
+   * setup (database managers), the definitions read again after it.
+   *
+   * @returns {{status: () => Promise<{installed: boolean, canSetup: boolean}>, install: () => Promise<boolean>}}
+   */
+  _blogServices() {
+    return {
+      status: async () => {
+        if (Number(this.options.dbdefs?.dbconst?.('RT_BLOG_ENTRY')) > 0) return { installed: true, canSetup: false };
+        const state = await this.websites?.status?.().catch(() => null);
+        return { installed: state?.blog === true, canSetup: state?.canSetup === true };
+      },
+      install: async () => {
+        await this.websites.setup();
+        // the local ids of the new record type and its fields
+        this.bridge?.definitionsChanged?.();
+        const dbdefs = await this.bridge?.getDbDefs?.().catch(() => null);
+        if (dbdefs) this.options.dbdefs = dbdefs;
+        const ok = Number(this.options.dbdefs?.dbconst?.('RT_BLOG_ENTRY')) > 0;
+        HMsg.showMsgFlash?.(ok ? $HR('The Blog entry record type is installed') : $HR('Reload the page to use the new record type'), 3000);
+        return ok;
+      }
+    };
+  }
+
+  /**
+   * What the layout of a Blog page needs (plan 27i1), each made once: the card reports of the samples (by file name),
+   * the blog record page of the website (Cards), the Query Source "Blog posts" and the settings of the Data module
+   * (Dynamic).
+   *
+   * @param {object} values Of the Add page form (`layout`).
+   * @returns {Promise<object>} The values with `blogType`, `reports`, `recordPage`, `querySource`, `dataSettings`.
+   */
+  async _blogValues(values = {}) {
+    const blogType = Number(this.options.dbdefs?.dbconst?.('RT_BLOG_ENTRY')) || 0;
+    const result = { ...values, blogType, reports: {} };
+    const list = await this._presentationReports();
+    const report = (key, name, summary) => this._ensureCardReport(CMS_BLOG_TEMPLATES[key], { name, summary, reports: list });
+    result.reports.post = await report('post', 'Blog post format', 'A blog post in full (website template Blog)');
+    if (values.layout === 'cards') {
+      result.reports.feed = await report('feed', 'Blog news feed', 'A small card of a blog post (website template Blog)');
+      result.reports.featured = await report('featured', 'Blog featured', 'A large card of a blog post (website template Blog)');
+      result.recordPage = await this._blogRecordPage(result.reports, blogType);
+    }
+    if (values.layout === 'dynamic') {
+      result.querySource = await this._blogQuerySource(blogType);
+      result.dataSettings = await this._blogDataSettings(result.reports.post);
+    }
+    return result;
+  }
+
+  /**
+   * The blog record page of the website (plan 27i1): a record page with the report Blog post format; a new one has the
+   * news feed beside the post (its cards open this page, so it is written again with its id).
+   *
+   * @param {{post: number, feed: number}} reports
+   * @param {number} blogType
+   * @returns {Promise<number>} Page id.
+   */
+  async _blogRecordPage(reports, blogType) {
+    const pages = [];
+    const walk = (list) => (list || []).forEach((page) => {
+      pages.push(page);
+      walk(page.children);
+    });
+    walk(this.site?.pages);
+    const found = pages.find((page) => page.record && String(page.template) === String(reports.post));
+    if (found) return Number(found.id) || 0;
+    const title = $HR('Blog post');
+    const feed = { template: reports.feed, blogType };
+    const { id } = await this._createRecordPage(reports.post, title, null, { feed });
+    const starter = cmsPageStarter('record', title, { template: reports.post, feed: { ...feed, recordPage: id } });
+    const codes = this.codes;
+    await this.apiClient.request(`/page/${id}`, {
+      method: 'PATCH',
+      query: { force: 1, fields: 'rec_ID,rec_Modified' },
+      body: { rec_ID: id, details: { [codes.content]: starter.content, [codes.configuration]: starter.configuration } }
+    });
+    this.records.delete(id);
+    return id;
+  }
+
+  /**
+   * The public Query Source "Blog posts" of the Dynamic Blog (plan 27i1; one per database, found by its name and its
+   * record type): the posts, newest first, with the parameters author (title of a person), category and title of the
+   * post in its Filter Form; parts for fields the database does not have are left out.
+   *
+   * @param {number} blogType
+   * @returns {Promise<number>} Record id, 0 when it can not be made.
+   */
+  async _blogQuerySource(blogType) {
+    const dbdefs = this.options.dbdefs;
+    const id = (code) => Number(dbdefs?.dbconst?.(code)) || 0;
+    const sourceType = id('RT_QUERY_SOURCE');
+    if (!sourceType || !blogType) return 0;
+    const response = await this.apiClient.get('/records', { query: {
+      q: JSON.stringify([{ t: String(sourceType) }, { title: CMS_BLOG_SOURCE_NAME }]), fields: '_all', limit: 50 } });
+    const typed = new RegExp(`"t"\\s*:\\s*"?${blogType}"?\\s*[,}]`);
+    const found = (response?.records || []).find((record) => {
+      const name = String(record.details?.[id('DT_NAME')]?.[0] ?? '').trim();
+      return name === CMS_BLOG_SOURCE_NAME && typed.test(String(record.details?.[id('DT_QUERY_STRING')]?.[0] ?? ''));
+    });
+    if (found) return Number(found.rec_ID) || 0;
+    const query = [{ t: String(blogType) }];
+    const children = [];
+    const author = id('DT_CREATOR');
+    const person = id('RT_PERSON');
+    if (author && person) {
+      query.push({ [`lt:${author}`]: [{ t: String(person) }, { title: '=$X1$' }] });
+      children.push({ input: 'X1', mode: 'radio', label: 'Author', exact: true });
+    }
+    const category = Number(dbdefs?.localId?.('dty', '2-942')) || 0;
+    if (category) {
+      query.push({ [`f:${category}`]: '$X2$' });
+      children.push({ input: 'X2', mode: 'radio', label: 'Category' });
+    }
+    query.push({ title: '$X3$' }, ...cmsBlogQuery(blogType).slice(1));
+    children.push({ input: 'X3', label: 'Title of post' });
+    const filterForm = { version: 1, groups: [{ id: 'main', type: 'section', children }] };
+    const { record } = await new RecordEditClient({ apiClient: this.apiClient }).insert({
+      rec_ID: 0,
+      rec_RecTypeID: sourceType,
+      // the Filter element offers public sources only
+      rec_NonOwnerVisibility: 'public',
+      details: {
+        [id('DT_NAME')]: [CMS_BLOG_SOURCE_NAME],
+        [id('DT_QUERY_STRING')]: [JSON.stringify(query)],
+        ...(id('DT_FILTER_FORM') ? { [id('DT_FILTER_FORM')]: [JSON.stringify(filterForm)] } : {})
+      }
+    });
+    // the Filter element lists it from now on
+    this._choices = null;
+    clearQueryChoiceCache();
+    return Number(record?.rec_ID) || 0;
+  }
+
+  /**
+   * The Data module of the Dynamic Blog (plan 27i1, as Artem's sample page #210263): its website defaults with the record
+   * list in the extended view by the report Blog post format, 100 per page, no controls.
+   *
+   * @param {number} viewTemplate Report id.
+   * @returns {Promise<object|null>} Settings; null without the defaults (the element is configured in the page tree).
+   */
+  async _blogDataSettings(viewTemplate) {
+    const defaults = (await this._websiteDefaults('data'))?.settings;
+    if (!defaults || typeof defaults !== 'object') return null;
+    const settings = structuredClone(defaults);
+    settings.options ||= {};
+    const controls = settings.options.nativeControls || {};
+    settings.options.nativeControls = Object.fromEntries(Object.keys(controls).map((key) => [key, false]));
+    settings.config ||= {};
+    settings.config.defaults = { ...(settings.config.defaults || {}), engine: 'recordlist', viewMode: 'big', pageSize: 100,
+      viewTemplate: viewTemplate ? String(viewTemplate) : null };
+    return settings;
   }
 
   /** Services of the forms of semi-static content (plan 27e): one record manager per kind for the life of the designer. */
@@ -2184,8 +2370,8 @@ export class CmsDesigner {
    * @param {number|null} [parent] Parent page in the menu (Add sub page); null = top level.
    * @returns {Promise<{id: number, title: string}>}
    */
-  async _createRecordPage(template, title, parent = null) {
-    const starter = cmsPageStarter('record', title, { template });
+  async _createRecordPage(template, title, parent = null, { feed = null } = {}) {
+    const starter = cmsPageStarter('record', title, { template, ...(feed ? { feed } : {}) });
     const codes = this.codes;
     const details = { [codes.name]: title, [codes.version]: '4', [codes.content]: starter.content, [codes.configuration]: starter.configuration };
     // hidden in the main menu (DT_CMS_MENU_FORMAT = TRM_HIDDEN_ITEM, 2026-11-12); the server leaves record pages out

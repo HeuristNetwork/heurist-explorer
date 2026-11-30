@@ -36,7 +36,7 @@
 import { checkCmsDocument, CMS_CONFIG_VERSION, CMS_NAME, CMS_SCHEMA, cmsInstanceDataSource, parseCmsConfig } from './cmsDocument.js';
 import { CMS_MEDIA_DEFAULTS } from './cmsMedia.js';
 import { ITEM_COLORS } from './cmsMenu.js';
-import { addPageName, buildTemplatePage, CMS_TEAM_TEMPLATE, CMS_TEMPLATE_PAGES } from './cmsPageTemplates.js';
+import { addBlogFeed, addPageName, buildTemplatePage, CMS_TEAM_TEMPLATE, CMS_TEMPLATE_PAGES, sideColumns } from './cmsPageTemplates.js';
 import { normalizeCmsFilterValues } from './cmsSavedFilter.js';
 
 /** HTML parts of a record: field key => role. */
@@ -1398,7 +1398,8 @@ export class CmsRecordDocument {
  * @param {string} preset One of CMS_PAGE_PRESETS, or `record`: a record page (plan 27g §6), an action menu with Back
  *        and one Record cards widget in mode `url` with `options.template`, no heading.
  * @param {string} title Page title (the first heading).
- * @param {object} [options] `template`: the Smarty report of a record page; `layout`: the hide flags of the page
+ * @param {object} [options] `template`: the Smarty report of a record page; `feed`: of a blog record page (plan 27i1),
+ *        `{template, blogType, recordPage}` of the news feed beside the record (addBlogFeed); `layout`: the hide flags of the page
  *        (`hideHeader`, `hideFooter`); for the templates of CMS_TEMPLATE_PAGES
  *        (plan 27i §9) the options of buildTemplatePage (`values`, `site`, `mediaHtml`, `placeholderHtml`, `galleryHtml`,
  *        `assetUrl`, `language`).
@@ -1421,7 +1422,13 @@ export function cmsPageStarter(preset, title, { template = null, layout = null, 
     const back = doc.insertElement('content', 'actionmenu');
     doc.setInstance(instanceOf(back), { settings: { presentation: 'links',
       items: [{ label: 'Back', icon: 'fa-solid fa-arrow-left', action: 'back' }] } });
-    const cards = doc.insertElement('content', 'cards');
+    // a blog record page (plan 27i1): the news feed on the left, the record on the right
+    const row = templateOptions.feed ? doc.insertElement('content', 'group') : null;
+    if (row) {
+      doc.setNodeStyle(row, { ...doc.nodeStyle(row), ...sideColumns('1fr', '3fr') });
+      addBlogFeed(doc, row, templateOptions.feed);
+    }
+    const cards = doc.insertElement('content', 'cards', row ? { id: row, position: 'inside' } : undefined);
     doc.setInstance(instanceOf(cards), { settings: { mode: 'url', query: null, template, presentation: 'list', action: 'none' } });
     doc.setNodeStyle(cards, { ...doc.nodeStyle(cards), padding: '20px' });
     const { parts, configuration } = doc.serialize();

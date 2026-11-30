@@ -921,3 +921,15 @@
 #Query Source manager#Query Source manager
 #Add, edit or delete Query Sources; the list of filters is read again when the manager is closed#Add, edit or delete Query Sources; the list of filters is read again when the manager is closed
 #Not public: visitors can not read it. Make it public in the Query Source manager.#Not public: visitors can not read it. Make it public in the Query Source manager.
+
+#Show posts as#Show posts as
+#Simple list: each post in full#Simple list: each post in full
+#Cards: featured posts and a news feed#Cards: featured posts and a news feed
+#Dynamic: filter and list#Dynamic: filter and list
+#This database has no Blog entry record type: install it to add posts.#This database has no Blog entry record type: install it to add posts.
+#This database has no Blog entry record type. Ask a database manager to install it (Add page > Blog).#This database has no Blog entry record type. Ask a database manager to install it (Add page > Blog).
+#Install the Blog entry record type#Install the Blog entry record type
+#Install the Blog entry record type first#Install the Blog entry record type first
+#The Blog entry record type is installed#The Blog entry record type is installed
+#Reload the page to use the new record type#Reload the page to use the new record type
+#Blog post#Blog post

@@ -1258,6 +1258,18 @@
   margin-top: 6px;
 }
 
+/* Blog: its record type is missing (plan 27i1) */
+.h-cms-template-note {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--h-color-warning);
+  border-radius: 4px;
+}
+
+.h-cms-template-note p {
+  margin: 0 0 6px;
+}
+
 /* the page popup of the page editor: page fields, hide header / footer */
 .h-dialog-cms-new-page {
   width: min(640px, 95vw);

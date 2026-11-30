@@ -27,8 +27,8 @@
  */
 
 /** Templates built from the Add page form (plan 27i §9). */
-export const CMS_TEMPLATE_PAGES = Object.freeze(['cover', 'landing', 'about', 'features', 'team', 'discover', 'storymap', 'contact',
-  'publications']);
+export const CMS_TEMPLATE_PAGES = Object.freeze(['cover', 'landing', 'about', 'features', 'team', 'discover', 'storymap', 'blog',
+  'contact', 'publications']);
 
 /** The name of the page (Record field `page.2-1`), the first element of a new page (review 27n §22). */
 export const CMS_PAGE_NAME_FIELD = 'page.2-1';
@@ -54,6 +54,32 @@ export function addPageName(doc, title) {
 /** Smarty report of a team member card (template Team, plan 27e). */
 export const CMS_TEAM_TEMPLATE = 'Team_member.tpl';
 
+/**
+ * Smarty reports of the template Blog (plan 27i1): samples of Heurist (admin/setup/dbcreate/smarty-templates), registered
+ * once per database by their file name (a new report of such a name gets the sample, srv ReportTemplateStore::sample).
+ */
+export const CMS_BLOG_TEMPLATES = Object.freeze({
+  post: 'Blog post format.tpl',
+  feed: 'Blog news feed.tpl',
+  featured: 'Blog featured.tpl'
+});
+
+/** Layouts of the template Blog: all posts one under another, featured + news feed cards, filter + list. */
+export const CMS_BLOG_LAYOUTS = Object.freeze(['list', 'cards', 'dynamic']);
+
+/** Name of the Query Source of the Dynamic Blog (one per database, found by this name). */
+export const CMS_BLOG_SOURCE_NAME = 'Blog posts';
+
+/**
+ * The query of all blog posts, the newest first.
+ *
+ * @param {number} blogType Local id of RT_BLOG_ENTRY (2-7).
+ * @returns {Array<object>|null}
+ */
+export function cmsBlogQuery(blogType) {
+  return Number(blogType) > 0 ? [{ t: String(blogType) }, { sortby: '-a' }] : null;
+}
+
 /** Topics of the About page, in their order. */
 export const CMS_ABOUT_TOPICS = Object.freeze(['origins', 'description', 'aims', 'sources', 'acknowledgements', 'heurist']);
 
@@ -66,6 +92,7 @@ export const CMS_TEMPLATE_ELEMENTS = Object.freeze({
   team: Object.freeze(['text']),
   discover: Object.freeze(['text']),
   storymap: Object.freeze(['text', 'map', 'timeline']),
+  blog: Object.freeze([]),
   contact: Object.freeze(['address', 'contact', 'email', 'follow']),
   publications: Object.freeze(['text'])
 });
@@ -210,7 +237,9 @@ const LIGHT_TEXT = Object.freeze({ color: '#ffffff', 'text-shadow': '0 1px 3px r
  * @param {object} [options]
  * @param {object} [options.values] Values of the Add page form: `elements` (ticked elements of CMS_TEMPLATE_ELEMENTS),
  *        `count` and `orientation` (`list` | `columns`) of Features and a static Team, `fromDatabase`, `records` and
- *        `cardTemplate` of Team.
+ *        `cardTemplate` of Team; Blog (plan 27i1): `layout` (CMS_BLOG_LAYOUTS), `blogType` (local id), `reports`
+ *        `{post, feed, featured}` (report ids), `recordPage` (the blog record page, Cards), `querySource` and
+ *        `dataSettings` (the Data module, Dynamic).
  * @param {{title?: string, subtitle?: string, summary?: string, logo?: object|null, homeId?: number}} [options.site]
  *        Values of the website: `summary` plain text, `logo` the file (CmsDesigner._mediaFile), `homeId` its record.
  * @param {(file: object, settings: object) => string} [options.mediaHtml] HTML of a media element (buildCmsMedia).
@@ -366,6 +395,11 @@ export function buildTemplatePage(doc, template, title, {
       configure.push(story);
       break;
     }
+    case 'blog': {
+      addPageName(doc, title);
+      addBlog(build, values);
+      break;
+    }
     case 'contact': {
       // the content centred, not wider than 1024 px (review 2026-11-15)
       doc.setPageStyle({ ...doc.pageStyle(), 'max-width': '1024px', margin: '0 auto' });
@@ -402,6 +436,59 @@ export function buildTemplatePage(doc, template, title, {
       break;
   }
   return { configure };
+}
+
+/**
+ * The posts of a Blog page (plan 27i1): Simple list (each post in full), Cards (featured carousel beside the news feed;
+ * a click opens the blog record page) or Dynamic (the Filter of the Query Source beside the Data module).
+ *
+ * @param {TemplateBuilder} build
+ * @param {object} values See buildTemplatePage.
+ */
+function addBlog(build, values) {
+  const layout = CMS_BLOG_LAYOUTS.includes(values.layout) ? values.layout : 'list';
+  const reports = values.reports || {};
+  const query = cmsBlogQuery(values.blogType);
+  const mode = query ? 'query' : 'manual';
+  if (layout === 'cards') {
+    const row = build.group(null, sideColumns('2fr', '1fr'));
+    const action = Number(values.recordPage) > 0 ? { action: 'recordPage', recordPage: Number(values.recordPage) } : { action: 'none' };
+    build.widget(row, 'cards', { mode, query, template: reports.featured || CMS_BLOG_TEMPLATES.featured, presentation: 'carousel', ...action });
+    build.widget(row, 'cards', { mode, query, template: reports.feed || CMS_BLOG_TEMPLATES.feed, presentation: 'list', ...action });
+    return;
+  }
+  if (layout === 'dynamic') {
+    const row = build.group(null, sideColumns('1fr', '3fr'));
+    const source = Number(values.querySource) || 0;
+    build.widget(row, 'filter', source
+      ? { items: [{ kind: 'source', id: source, title: CMS_BLOG_SOURCE_NAME }], active: `source:${source}`, mode: 'buttons' }
+      : { items: [], mode: 'buttons' });
+    const data = build.element(row, 'data');
+    if (values.dataSettings) build.doc.setInstance(build.instanceOf(data), { settings: values.dataSettings });
+    return;
+  }
+  build.widget(null, 'cards', { mode, query, template: reports.post || CMS_BLOG_TEMPLATES.post, presentation: 'list', action: 'none' });
+}
+
+/**
+ * The feed beside a record of the blog record page (plan 27i1): the news feed cards, each opening the record page.
+ *
+ * @param {object} doc CmsRecordDocument.
+ * @param {string|null} parent Group of the feed.
+ * @param {{template: number|string, blogType: number, recordPage?: number}} feed
+ * @returns {string} Node id.
+ */
+export function addBlogFeed(doc, parent, { template, blogType, recordPage = 0 }) {
+  const build = new TemplateBuilder(doc, {});
+  const query = cmsBlogQuery(blogType);
+  return build.widget(parent, 'cards', { mode: query ? 'query' : 'manual', query, template, presentation: 'list',
+    ...(Number(recordPage) > 0 ? { action: 'recordPage', recordPage: Number(recordPage) } : { action: 'none' }) });
+}
+
+/** Two columns of the given widths, one column on narrow screens. */
+export function sideColumns(left, right) {
+  return { display: 'grid', 'grid-template-columns': `minmax(0, ${left}) minmax(0, ${right})`, gap: '24px',
+    narrow: { 'grid-template-columns': '1fr' } };
 }
 
 /**

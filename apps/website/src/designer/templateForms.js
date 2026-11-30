@@ -24,6 +24,7 @@ import {
   CMS_ABOUT_TOPICS, CMS_FEATURES_MAX, CMS_FEATURES_MIN, CMS_TEAM_TEMPLATE, CMS_TEMPLATE_ELEMENTS, CMS_TEMPLATE_PAGES
 } from '#shared/site/cmsPageTemplates.js';
 import { HEditForm } from '#shared/widgets/edit-form/HEditForm.js';
+import { $HR, HMsg } from '#shared/ui';
 import { createWebsiteFieldsForm, PAGE_FIELD_KEYS } from '../manager/websiteFields.js';
 
 /** Labels of the elements of the templates (About: its topics). */
@@ -89,6 +90,14 @@ export function templateFormFields(template, { cardTerms = [], cardValue = null 
     );
     Object.assign(values, { fromDatabase: false, cardTemplate: cardValue, count: '3', orientation: 'columns' });
   }
+  if (template === 'blog') {
+    // plan 27i1: most websites have few posts, the simple list first
+    fields.push({ name: 'layout', type: 'enum', label: 'Show posts as', mode: 'radio', max: 1,
+      terms: [{ id: 'list', label: 'Simple list: each post in full' },
+        { id: 'cards', label: 'Cards: featured posts and a news feed' },
+        { id: 'dynamic', label: 'Dynamic: filter and list' }] });
+    values.layout = 'list';
+  }
   if (HIDE_FLAG_TEMPLATES.includes(template)) {
     fields.push(
       { name: 'hideHeader', type: 'boolean', label: 'Hide header', mode: 'checkbox', max: 1 },
@@ -136,6 +145,45 @@ export function teamTemplateTerms(reports, terms) {
 }
 
 /**
+ * The note of the Blog form when the database has no Blog entry record type (plan 27i1): for database managers a button
+ * that installs it (the website setup, `POST /website/setup`); the note goes away when it is installed.
+ *
+ * @param {HTMLElement} host
+ * @param {{status: () => Promise<{installed: boolean, canSetup: boolean}>, install: () => Promise<boolean>}} [blog]
+ * @returns {Promise<void>}
+ */
+async function blogTypeNote(host, blog) {
+  const state = await blog?.status?.().catch(() => null);
+  if (!state || state.installed) return;
+  const note = document.createElement('div');
+  note.className = 'h-cms-template-note';
+  const text = document.createElement('p');
+  text.className = 'h-i18n';
+  text.textContent = state.canSetup
+    ? $HR('This database has no Blog entry record type: install it to add posts.')
+    : $HR('This database has no Blog entry record type. Ask a database manager to install it (Add page > Blog).');
+  note.append(text);
+  if (state.canSetup) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'h-btn h-compact';
+    button.textContent = $HR('Install the Blog entry record type');
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try {
+        if (await blog.install()) note.remove();
+      } catch (error) {
+        HMsg.showMsgErr?.(error?.message || String(error));
+      } finally {
+        button.disabled = false;
+      }
+    });
+    note.append(button);
+  }
+  host.append(note);
+}
+
+/**
  * First values of the page fields of a template: its name; Cover is hidden in the main menu (review 2026-11-14).
  *
  * @param {string} template
@@ -170,10 +218,13 @@ export function createTemplateForm(host, template, { title = '', codes, language
   pageHost.className = 'h-cms-page-fields';
   const elementsHost = document.createElement('div');
   elementsHost.className = 'h-cms-template-elements';
-  host.append(pageHost, elementsHost);
+  // a note of the template (Blog: its record type is missing)
+  const noteHost = document.createElement('div');
+  host.append(pageHost, noteHost, elementsHost);
   let destroyed = false;
   const forms = (async () => {
     let teamTerms = {};
+    if (template === 'blog') await blogTypeNote(noteHost, services.blog);
     if (template === 'team') {
       const reports = await services.cardTemplates?.().catch(() => []) ?? [];
       teamTerms = teamTemplateTerms(reports, (list) => services.templateTerms?.(list) || []);
@@ -210,6 +261,11 @@ export function createTemplateForm(host, template, { title = '', codes, language
       const { page, edit } = await forms;
       const issues = [...page.validate(), ...(edit ? edit.validate() : [])];
       if (issues.length) return null;
+      // Blog needs its record type (plan 27i1)
+      if (template === 'blog' && services.blog && !(await services.blog.status()).installed) {
+        HMsg.showMsgFlash?.($HR('Install the Blog entry record type first'), 3000);
+        return null;
+      }
       return { details: page.details(), ...templateValues(edit ? edit.getValues() : {}) };
     },
     async destroy() {

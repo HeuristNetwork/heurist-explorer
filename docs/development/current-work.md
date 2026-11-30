@@ -4,6 +4,12 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-11-30: `27i1 Blog-News-Template-Plan.md`** (agreed 2026-11-30; roadmap stage A *Blog / news template*): Add
+page → Blog with three layouts (Simple list, Cards: featured carousel + news feed to a blog record page, Dynamic: Filter +
+Data module); three `.tpl` samples in `admin/setup/dbcreate/smarty-templates` registered once per database (a new report
+of a sample name gets the sample, no copies); Query Source "Blog posts" made once; Blog entry 2-7 imported by the website
+setup from the Blog form. Implemented 2026-11-30, not committed, website and explorer deployed, no browser check.
+
 **2026-11-30: `21a Query-Source-Manager-Plan.md`** (agreed 2026-11-30; roadmap stage A *Saved filters manager*):
 Query Source manager on HRecordManager (filter form, Sort / Show owners, Filter Builder at once, full editor, delete),
 Quick editor (short HRecordEditor) for Add / pen in the Explorer list, kind filter, header buttons. Tree presentation

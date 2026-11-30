@@ -32,7 +32,13 @@ test('every page template has its elements (all ticked) and options; hide flags 
     const offered = CMS_TEMPLATE_ELEMENTS[template] || [];
     if (offered.length && template !== 'about') assert.deepEqual(values.elements, [...offered], `${template}: all ticked`);
   }
-  for (const template of ['blog', 'record', 'blank']) assert.equal(hasTemplateForm(template), false);
+  for (const template of ['record', 'blank']) assert.equal(hasTemplateForm(template), false);
+  // Blog (plan 27i1): the layout, Simple list first
+  assert.equal(hasTemplateForm('blog'), true);
+  const blog = templateFormFields('blog');
+  assert.deepEqual(blog.fields.map((field) => field.name), ['layout']);
+  assert.deepEqual(blog.fields[0].terms.map((term) => term.id), ['list', 'cards', 'dynamic']);
+  assert.equal(blog.values.layout, 'list');
   assert.deepEqual(templateFormFields('blank').fields, []);
   assert.deepEqual([templateFormFields('cover').values.hideHeader, templateFormFields('cover').values.hideFooter], [true, true]);
   assert.deepEqual(templateFormFields('about').values.elements, ['description', 'aims', 'sources', 'acknowledgements', 'heurist']);

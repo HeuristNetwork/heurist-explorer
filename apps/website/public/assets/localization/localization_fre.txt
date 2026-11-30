@@ -937,3 +937,15 @@
 #Query Source manager#Gestionnaire des sources de requête
 #Add, edit or delete Query Sources; the list of filters is read again when the manager is closed#Ajouter, modifier ou supprimer des sources de requête ; la liste des filtres est relue à la fermeture du gestionnaire
 #Not public: visitors can not read it. Make it public in the Query Source manager.#Non publique : les visiteurs ne peuvent pas la lire. Rendez-la publique dans le gestionnaire des sources de requête.
+
+#Show posts as#Afficher les billets
+#Simple list: each post in full#Liste simple : chaque billet en entier
+#Cards: featured posts and a news feed#Cartes : billets à la une et fil d’actualités
+#Dynamic: filter and list#Dynamique : filtre et liste
+#This database has no Blog entry record type: install it to add posts.#Cette base de données n’a pas le type d’enregistrement Billet de blog : installez-le pour ajouter des billets.
+#This database has no Blog entry record type. Ask a database manager to install it (Add page > Blog).#Cette base de données n’a pas le type d’enregistrement Billet de blog. Demandez à un gestionnaire de la base de l’installer (Ajouter une page > Blog).
+#Install the Blog entry record type#Installer le type d’enregistrement Billet de blog
+#Install the Blog entry record type first#Installez d’abord le type d’enregistrement Billet de blog
+#The Blog entry record type is installed#Le type d’enregistrement Billet de blog est installé
+#Reload the page to use the new record type#Rechargez la page pour utiliser le nouveau type d’enregistrement
+#Blog post#Billet de blog
