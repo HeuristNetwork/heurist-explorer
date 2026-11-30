@@ -26,6 +26,7 @@ import { HBaseWidget } from '../HBaseWidget.js';
 import { $HR } from '../../ui/i18n/HResource.js';
 import { HRecordList } from '../record-list/HRecordList.js';
 import { elementFeatures, normalizeStoryMapSettings, storySourceId, storyText } from './storyMapModel.js';
+import { effectiveMap } from './storyMapPatterns.js';
 import './HStoryMap.css';
 
 /** Layout of the story → HRecordList view mode and navigation. */
@@ -227,7 +228,7 @@ export class HStoryMap extends HBaseWidget {
     if (!this.story) return [];
     if (item?.kind !== 'element') return this._allFeatures();
     // the element's own pattern (field Animation and Styles, plan 27q4 §10), else the one of the story map
-    return elementFeatures(item.element, { connect: item.element.map?.connect ?? this.settings.map.connect });
+    return elementFeatures(item.element, { connect: effectiveMap(this.settings.map, item.element.map).connect });
   }
 
   /** @returns {Promise<void>} */
@@ -436,8 +437,9 @@ export class HStoryMap extends HBaseWidget {
       const record = this._recordOf(item);
       this.list?.setCurrentRecord?.(record.rec_ID, { scroll });
     }
-    const animation = item?.kind === 'element' ? item.element?.map?.animation : null;
-    void this.options.binding?.showElement?.(this.featuresOf(item), animation ? { animation } : {})
+    // an element: its own map settings over those of the story map (27q4 §11); start / end: the story map's
+    const map = item?.kind === 'element' ? effectiveMap(this.settings.map, item.element?.map) : null;
+    void this.options.binding?.showElement?.(this.featuresOf(item), map ? { map } : {})
       .catch((error) => console.warn('Story map: element', error));
     this.options.onCurrent?.(index, item);
   }

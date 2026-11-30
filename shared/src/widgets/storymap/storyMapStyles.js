@@ -1,0 +1,198 @@
+/**
+ * @file storyMapStyles.js
+ * @brief The *Animation and styles* form of a story map (plan 27q4 §11): one set of HEditForm fields — the places by
+ *        role, the pattern, the animation, the flight and the symbology by role (begin, transition, end, moving
+ *        symbol, line) — used inline in the Mapping section of the Story map editor (the story map) and in the popup of
+ *        the field *Animation and Styles* (2-1090) of one story element (`inherit`: empty = the value of the story map).
+ *        Pure: the fields, the conversion between the form values and the settings, a short description.
+ *
+ *   const fields = storyStylesFields({ inherit: true });
+ *   const values = stylesFormValues(elementMapSettings(fieldValue));
+ *   const own = stylesFromValues(form.getValues(), { inherit: true });   // → JSON of field 2-1090
+ *
+ * @project     Heurist academic knowledge management system
+ * @package     heurist-client-core
+ * @link        https://HeuristNetwork.org
+ * @copyright   (C) 2024 onwards Heurist Network
+ * @author      Artem Osmakov   <osmakov@gmail.com>
+ * @author      Ian Johnson <ian.johnson.heurist@gmail.com>
+ * @license     https://www.gnu.org/licenses/gpl-3.0.txt GNU License 3.0
+ * @since       8.0
+ */
+
+import {
+  ANIMATION_PRESET_NAMES, STORY_CONNECTS, SYMBOLOGY_ROLES, geoPaths, normalizeAnimation
+} from './storyMapPatterns.js';
+
+/** Roles of the places, in the order of the form. */
+const PLACE_ROLES = Object.freeze(['begin', 'transition', 'end']);
+
+/** Choices of *Connect the places*. */
+export const CONNECT_TERMS = Object.freeze([
+  { id: 'none', label: 'No line' }, { id: 'auto', label: 'Automatic' }, { id: 'path', label: 'Path' }, { id: 'arc', label: 'Arc' },
+  { id: 'star', label: 'Star' }, { id: 'pairs', label: 'Pairs' }, { id: 'change', label: 'Change (polygons)' }
+]);
+
+/** Choices of *Animation* (the presets, plan 27q4 §8.2). */
+export const ANIMATION_TERMS = Object.freeze([
+  { id: 'none', label: 'None (jump)' }, { id: 'fly', label: 'Fly' }, { id: 'fly_fade', label: 'Fly and fade in' },
+  { id: 'draw_path', label: 'Draw the path' }, { id: 'follow_path', label: 'Follow the path' }, { id: 'morph', label: 'Change (morph)' }
+]);
+
+/** Help texts of the fields. */
+export const STYLES_HELP = Object.freeze({
+  begin: 'Geographic fields of the story element or of the records it points to: the place where the element begins, or its only place.',
+  transition: 'Places on the way, in their order.',
+  end: 'Places where the element ends. Several end places give a star.',
+  connect: 'How the places of one element are connected. Automatic: a path, a star or pairs by the numbers of places; Path: begin → transitions → end; Arc: the same with light curves; Star: from the single begin (or to the single end) to every other place; Pairs: each begin to its end; Change: a begin polygon becomes the end polygon.',
+  animation: 'What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. A story element can have its own values in its field Animation and Styles.',
+  duration: 'Duration of the smooth move of the map to the current element, in milliseconds. 0 = jump.',
+  beginSymbology: 'Symbol of the begin places (or the only place) of the current element. Empty: the default style of the map.',
+  transitionSymbology: 'Symbol of the transition places.',
+  endSymbology: 'Symbol of the end places.',
+  moverSymbology: 'Symbol that moves along the line with the animation Follow the path.',
+  lineSymbology: 'Line between the places of the current element.'
+});
+
+/** The note of the popup of one element (the help texts stay the same: they are translated as they are). */
+export const INHERIT_NOTE = 'Empty fields use the values of the story map.';
+
+/** Form names of the symbology roles. */
+const symbologyName = (role) => `${role}Symbology`;
+
+/** Labels of the symbology roles. */
+const SYMBOLOGY_LABELS = Object.freeze({
+  begin: 'Begin symbology', transition: 'Transition symbology', end: 'End symbology', mover: 'Moving symbol', line: 'Line symbology'
+});
+
+/** @returns {boolean} A plain object. */
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/** The first of a form value. */
+const one = (value) => (Array.isArray(value) ? value[0] : value);
+
+/** A symbology from a form value (JSON text or object), null when empty. */
+function parseSymbology(value) {
+  const first = one(value);
+  if (first == null || first === '') return null;
+  let parsed = first;
+  if (typeof first === 'string') {
+    try {
+      parsed = JSON.parse(first);
+    } catch {
+      return null;
+    }
+  }
+  return isObject(parsed) && Object.keys(parsed).length ? parsed : null;
+}
+
+/**
+ * The fields of the form (HEditForm children).
+ *
+ * @param {object} [options]
+ * @param {boolean} [options.inherit=false] The popup of one element: every field may be empty (the story map value).
+ * @returns {Array<object>}
+ */
+export function storyStylesFields({ inherit = false } = {}) {
+  const help = (key) => STYLES_HELP[key];
+  const select = (name, label, terms) => ({
+    name, type: 'enum', mode: 'select', label, help: help(name), terms: [...terms],
+    ...(inherit ? { clearable: true, emptyLabel: '(as the story map)' } : { clearable: false })
+  });
+  return [
+    { name: 'begin', type: 'special', special: 'geoFields', max: 0, label: 'Begin or main', help: help('begin'), ...(inherit ? {} : { req: 'recommended' }) },
+    { name: 'transition', type: 'special', special: 'geoFields', max: 0, label: 'Transition', help: help('transition') },
+    { name: 'end', type: 'special', special: 'geoFields', max: 0, label: 'End', help: help('end') },
+    select('connect', 'Connect the places', CONNECT_TERMS),
+    select('animation', 'Animation', ANIMATION_TERMS),
+    { name: 'duration', type: 'integer', label: 'Flight (ms)', help: help('duration'), minValue: 0, maxValue: 20000, step: 100,
+      clearable: inherit },
+    ...SYMBOLOGY_ROLES.map((role) => ({
+      name: symbologyName(role), type: 'special', special: 'symbology', label: SYMBOLOGY_LABELS[role], help: help(symbologyName(role)),
+      ...(role === 'mover' ? { showWhen: { animation: inherit ? ['follow_path', ''] : 'follow_path' } } : {})
+    }))
+  ];
+}
+
+/**
+ * The values of the form for a `map` (of the story map, normalised) or for the own settings of an element
+ * (elementMapSettings): what is missing is empty.
+ *
+ * @param {object} map
+ * @returns {object} Form values.
+ */
+export function stylesFormValues(map) {
+  const source = map || {};
+  const places = source.places || {};
+  const symbology = source.symbology || {};
+  const values = {
+    connect: source.connect ?? null,
+    animation: source.animation?.preset ?? null,
+    duration: source.duration ?? null
+  };
+  for (const role of PLACE_ROLES) values[role] = [...(places[role] || [])];
+  for (const role of SYMBOLOGY_ROLES) values[symbologyName(role)] = symbology[role] ? JSON.stringify(symbology[role]) : '';
+  return values;
+}
+
+/**
+ * The settings from the values of the form. For the story map: every key (`places`, `connect`, `animation`,
+ * `duration`, `symbology` with every role); for an element (`inherit`): only what is set.
+ *
+ * @param {object} values Form values.
+ * @param {object} [options]
+ * @param {boolean} [options.inherit=false]
+ * @param {object} [options.previous] The `map` before: own animation steps (preset `custom`, not offered) are kept.
+ * @returns {object}
+ */
+export function stylesFromValues(values, { inherit = false, previous = null } = {}) {
+  const result = {};
+  const places = Object.fromEntries(PLACE_ROLES.map((role) => [role, geoPaths([values?.[role] ?? []].flat().map(String))]));
+  const anyPlace = PLACE_ROLES.some((role) => places[role].length);
+  if (!inherit || anyPlace) result.places = places;
+  const connect = one(values?.connect);
+  if (STORY_CONNECTS.includes(connect)) result.connect = connect;
+  const preset = one(values?.animation);
+  if (preset === 'custom' && previous?.animation?.preset === 'custom') result.animation = structuredClone(previous.animation);
+  else if (ANIMATION_PRESET_NAMES.includes(preset)) result.animation = normalizeAnimation({ preset });
+  const durationValue = one(values?.duration);
+  const duration = Number(durationValue);
+  if (durationValue != null && durationValue !== '' && Number.isFinite(duration) && duration >= 0) result.duration = duration;
+  const symbology = {};
+  for (const role of SYMBOLOGY_ROLES) {
+    const value = parseSymbology(values?.[symbologyName(role)]);
+    if (value || !inherit) symbology[role] = value;
+  }
+  if (!inherit || Object.keys(symbology).length) result.symbology = symbology;
+  return result;
+}
+
+/**
+ * The value of field 2-1090 for the own settings of an element: JSON, '' when the element has none.
+ *
+ * @param {object} own stylesFromValues with `inherit`.
+ * @returns {string}
+ */
+export function elementStylesValue(own) {
+  return own && Object.keys(own).length ? JSON.stringify(own) : '';
+}
+
+/**
+ * The own settings of an element in words (the field in the record editor): "Arc, Draw the path, own places, 2 styles".
+ *
+ * @param {object} own elementMapSettings.
+ * @param {(text: string) => string} [translate]
+ * @returns {string}
+ */
+export function describeElementStyles(own, translate = (text) => text) {
+  if (!own || !Object.keys(own).length) return '';
+  const label = (terms, id) => translate(terms.find((term) => term.id === id)?.label || id);
+  const parts = [];
+  if (own.connect) parts.push(label(CONNECT_TERMS, own.connect));
+  if (own.animation) parts.push(own.animation.preset === 'custom' ? translate('Own animation steps') : label(ANIMATION_TERMS, own.animation.preset));
+  if (own.places) parts.push(translate('own places'));
+  if (own.duration != null) parts.push(`${translate('flight')} ${own.duration} ms`);
+  const styles = Object.keys(own.symbology || {}).length;
+  if (styles) parts.push(`${styles} ${translate(styles === 1 ? 'style' : 'styles')}`);
+  return parts.join(', ');
+}

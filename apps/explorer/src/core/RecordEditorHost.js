@@ -49,6 +49,7 @@ import { TranslationClient } from '#shared/data/TranslationClient.js';
 import { mediaTag } from '#shared/widgets/rich-text/mediaTag.js';
 import { querySourceAction } from '#shared/widgets/edit-form/querySourceChooser.js';
 import { listQueryChoices, queryChoiceDefinition } from '#shared/data/queryChoices.js';
+import { STORY_STYLES_FIELD, storyStylesSpecial } from '../tools/storymap/storyStylesEditors.js';
 
 /** Id prefix of the record editor dialogs (a numbered id each: a pointed record opens over its editor). */
 const DIALOG_ID = 'h-record-editor-dialog';
@@ -604,6 +605,15 @@ export class RecordEditorHost {
     }
     if (outputMode) specials[outputMode] = { json: false, hidden: true };
     if (symbology) specials[symbology] = this._symbologySpecial(dbdefs);
+    // Animation and Styles of a story element (plan 27q4 §11): the popup with the Animation and styles form
+    const storyStyles = Number(dbdefs?.localId?.('dty', STORY_STYLES_FIELD)) || 0;
+    if (storyStyles > 0) {
+      specials[storyStyles] = storyStylesSpecial({
+        dbdefs,
+        editSymbology: (value, options) => this.symbology.edit(value, options),
+        formServices: () => this.formServices()
+      });
+    }
     return specials;
   }
 

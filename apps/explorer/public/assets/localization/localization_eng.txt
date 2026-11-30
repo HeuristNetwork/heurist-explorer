@@ -1775,3 +1775,21 @@
 #Change (morph)#Change (morph)
 #How the places of one element are connected. Automatic: a path, a star or pairs by the numbers of places; Path: begin → transitions → end; Arc: the same with light curves; Star: from the single begin (or to the single end) to every other place; Pairs: each begin to its end; Change: a begin polygon becomes the end polygon.#How the places of one element are connected. Automatic: a path, a star or pairs by the numbers of places; Path: begin → transitions → end; Arc: the same with light curves; Star: from the single begin (or to the single end) to every other place; Pairs: each begin to its end; Change: a begin polygon becomes the end polygon.
 #What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. An element can have its own pattern and animation in its field Animation and Styles, e.g. connect: arc; animation: draw_path.#What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. An element can have its own pattern and animation in its field Animation and Styles, e.g. connect: arc; animation: draw_path.
+#What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. A story element can have its own values in its field Animation and Styles.#What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. A story element can have its own values in its field Animation and Styles.
+#Symbol of the begin places (or the only place) of the current element. Empty: the default style of the map.#Symbol of the begin places (or the only place) of the current element. Empty: the default style of the map.
+#Symbol of the transition places.#Symbol of the transition places.
+#Symbol of the end places.#Symbol of the end places.
+#Symbol that moves along the line with the animation Follow the path.#Symbol that moves along the line with the animation Follow the path.
+#Begin symbology#Begin symbology
+#Transition symbology#Transition symbology
+#End symbology#End symbology
+#Moving symbol#Moving symbol
+#(as the story map)#(as the story map)
+#Animation and styles of the story element#Animation and styles of the story element
+#Empty fields use the values of the story map.#Empty fields use the values of the story map.
+#Animation and styles of this element on the story map: they replace those of the story map#Animation and styles of this element on the story map: they replace those of the story map
+#own places#own places
+#flight#flight
+#style#style
+#styles#styles
+#Own animation steps#Own animation steps

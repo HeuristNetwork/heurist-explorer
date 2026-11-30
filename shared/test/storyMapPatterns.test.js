@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  animationSteps, arrowHeads, connectGeometry, curvePoints, elementMapSettings, hiddenScopes, normalizeAnimation, normalizeConnect,
+  animationSteps, arrowPoints, connectGeometry, curvePoints, elementMapSettings, hiddenScopes, normalizeAnimation, normalizeConnect,
   pointAlong
 } from '../src/widgets/storymap/storyMapPatterns.js';
 import { elementFeatures } from '../src/widgets/storymap/storyMapModel.js';
@@ -48,12 +48,13 @@ test('arc: a light curve through every place, to the left of the way', () => {
   assert.equal(arc.coordinates.length, 49, 'two segments of 24 steps, the middle point once');
 });
 
-test('arrow heads at the line ends; a point along a line', () => {
-  const [head] = arrowHeads({ type: 'LineString', coordinates: [A, B] });
-  assert.equal(head.type, 'Polygon');
-  assert.deepEqual(head.coordinates[0][0], B, 'the tip at the end');
-  assert.equal(arrowHeads({ type: 'MultiLineString', coordinates: [[A, B], [A, C]] }).length, 2);
-  assert.deepEqual(arrowHeads(null), []);
+test('arrows at the line ends with the bearing of the last segment; a point along a line', () => {
+  assert.deepEqual(arrowPoints({ type: 'LineString', coordinates: [A, B] }), [{ coordinates: B, bearing: 90 }], 'east');
+  assert.deepEqual(arrowPoints({ type: 'LineString', coordinates: [B, C] })[0].bearing, 0, 'north');
+  assert.deepEqual(arrowPoints({ type: 'LineString', coordinates: [C, B] })[0].bearing, 180, 'south');
+  assert.deepEqual(arrowPoints({ type: 'LineString', coordinates: [B, A] })[0].bearing, 270, 'west');
+  assert.equal(arrowPoints({ type: 'MultiLineString', coordinates: [[A, B], [A, C]] }).length, 2);
+  assert.deepEqual(arrowPoints(null), []);
   assert.deepEqual(pointAlong([A, B, C], 0.5), [10, 0]);
   assert.deepEqual(pointAlong([A, B, C], 0.25), [5, 0]);
   assert.deepEqual(pointAlong([A, B, C], 2), C);
@@ -102,15 +103,15 @@ test('binding: one layer per role, hidden scopes, the steps in order by animateL
     feature('begin', { type: 'Point', coordinates: A }),
     feature('end', { type: 'Point', coordinates: C }),
     feature('line', { type: 'LineString', coordinates: [A, C] }),
-    feature('arrow', { type: 'Polygon', coordinates: [[C, B, D, C]] })
+    { ...feature('arrow', { type: 'Point', coordinates: C }), properties: { role: 'arrow', bearing: 0 } }
   ];
   const binding = new StoryMapBinding({ getMap: () => api, settings: { map: { duration: 0, animation: { preset: 'draw_path' } } } });
   await binding.showElement(features);
-  assert.deepEqual(calls.filter((call) => call[0] === 'add').map((call) => call[2]), ['line+arrow', 'begin', 'end']);
-  const [line, begin, end] = ['l1', 'l2', 'l3'];
-  assert.deepEqual(calls.filter((call) => call[0] === 'hide').map((call) => call[1]).sort(), [line, begin, end].sort());
+  assert.deepEqual(calls.filter((call) => call[0] === 'add').map((call) => call[2]), ['line', 'arrow', 'begin', 'end']);
+  const [line, arrow, begin, end] = ['l1', 'l2', 'l3', 'l4'];
+  assert.deepEqual(calls.filter((call) => call[0] === 'hide').map((call) => call[1]).sort(), [line, arrow, begin, end].sort());
   assert.deepEqual(calls.filter((call) => !['add', 'hide'].includes(call[0])).map((call) => call.slice(0, 2)),
-    [['fly'], ['fade_in', begin], ['draw_line', line], ['fade_in', end]]);
+    [['fly'], ['fade_in', begin], ['draw_line', line], ['draw_line', arrow], ['fade_in', end]]);
 
   calls.length = 0;
   const square = (x) => ({ type: 'Polygon', coordinates: [[[x, 0], [x + 1, 0], [x + 1, 1], [x, 1], [x, 0]]] });

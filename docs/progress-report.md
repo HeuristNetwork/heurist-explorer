@@ -106,7 +106,7 @@ can take much time; it runs beside the other work, so the later dates have a buf
 |---|------|--------------------|
 | 1 | **Blog / news template** for websites | 30 Nov |
 | 2 | **Multilevel layout for websites**: Map or another module as the background of a page, with content over it | 30 Nov (was 19 Nov) |
-| 3 | **Story map: *Animation and styles* dialog** — inline in the story map editor, and as a pop-up for a story element in the record editor | 1 Dec |
+| 3 | **Story map: *Animation and styles* dialog** — inline in the story map editor, and as a pop-up for a story element in the record editor | 1 Dec (implemented 30 Nov, browser check open) |
 | 4 | **Saved filters manager**, like the managers of the other system record types (files, users, reports) | 1 Dec |
 | 5 | **Demo database and website** that show the new presentation features (Crosstabs, Story map, reports, module links) | 2–3 Dec |
 | 6 | **Conversion of websites** MapOfTheAbsentees, PFC and DigitalHarlem, by hand in the designer; every manual step is noted for the later converter | 4–12 Dec (was 20–24 Nov) |

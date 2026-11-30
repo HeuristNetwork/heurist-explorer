@@ -1,0 +1,23 @@
+/* Popup of the field Animation and Styles of a story element (plan 27q4 §11): the Animation and styles form. */
+.h-dialog.h-storymap-styles-shell {
+  width: min(640px, calc(100vw - 32px));
+  max-width: none;
+}
+
+.h-storymap-styles-dialog {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  font-size: var(--h-font-size);
+}
+
+.h-storymap-styles-form {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.h-storymap-styles-note {
+  margin: 0 0 6px;
+  color: var(--h-color-text-muted);
+  font-size: var(--h-font-size-small);
+}

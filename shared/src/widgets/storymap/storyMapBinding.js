@@ -20,15 +20,35 @@
 
 import { $HR } from '../../ui/i18n/HResource.js';
 import { boundsNearlyEqual, featureBounds } from './storyMapModel.js';
-import { animationSteps, hiddenScopes } from './storyMapPatterns.js';
+import { animationSteps, hiddenScopes, normalizeSymbology } from './storyMapPatterns.js';
 
 /** The layers of the current element: one per role (`place` = the element's own geometry, part of the begin scope). */
-const ELEMENT_LAYERS = Object.freeze(['line', 'begin', 'transition', 'end', 'place']);
+const ELEMENT_LAYERS = Object.freeze(['line', 'arrow', 'begin', 'transition', 'end', 'place']);
 
 /** The layers of a step scope. */
 const SCOPE_LAYERS = Object.freeze({
-  begin: ['begin', 'place'], transition: ['transition'], end: ['end'], line: ['line'], all: ELEMENT_LAYERS
+  begin: ['begin', 'place'], transition: ['transition'], end: ['end'], line: ['line', 'arrow'], all: ELEMENT_LAYERS
 });
+
+/** The arrow at a line end (review 2026-11-30): this Font Awesome icon points to the north-east (45°). */
+const ARROW_ICON = Object.freeze({ font: 'fa-location-arrow', bearing: 45 });
+
+/**
+ * The style of the arrows: the icon in the colour of the line, the default icon size of the map.
+ *
+ * @param {object|null} line The line symbology (a symbol, or `{symbol}`).
+ * @returns {object}
+ */
+export function arrowStyle(line) {
+  const symbol = line?.symbol && typeof line.symbol === 'object' ? line.symbol : (line || {});
+  return { iconType: 'iconfont', iconFont: ARROW_ICON.font, color: symbol.color || DEFAULT_LINE_STYLE.color };
+}
+
+/** The arrow features with the turn of the icon (`iconRotate`, degrees) and its tip on the end of the line. */
+const turnedArrows = (features) => features.map((feature) => ({
+  ...feature,
+  properties: { ...feature.properties, iconRotate: (Number(feature.properties?.bearing) || 0) - ARROW_ICON.bearing, iconTip: ARROW_ICON.bearing }
+}));
 
 /** Wait, or stop at once when the animation is aborted. */
 const wait = (ms, signal) => new Promise((resolve) => {
@@ -68,7 +88,7 @@ export class StoryMapBinding {
     this.getMap = getMap;
     this.map = settings?.map || {};
     this.title = title;
-    this.layers = { story: null, line: null, begin: null, transition: null, end: null, place: null };
+    this.layers = { story: null, line: null, arrow: null, begin: null, transition: null, end: null, place: null };
     // the animation of the current element: aborted by the next element or by clear
     this._animation = null;
     // the bounds of the last flight: the same place again is not flown to
@@ -122,9 +142,11 @@ export class StoryMapBinding {
    * @param {number} [options.duration] Duration of the flight (ms); 0 jumps. Default: the fly step, else `map.duration`.
    * @param {object} [options.animation] The element's own animation (`{preset, steps?}`, plan 27q4 §10), else
    *        `map.animation`.
+   * @param {object} [options.map] The map settings of this element (effectiveMap: its own values over those of the
+   *        story map, plan 27q4 §11): animation, flight and symbology by role; default the story map's.
    * @returns {Promise<void>} Resolves when the animation has run (or was stopped).
    */
-  async showElement(features, { duration, animation: own = null } = {}) {
+  async showElement(features, { duration, animation: own = null, map: elementMap = null } = {}) {
     this._animation?.abort();
     const animation = new AbortController();
     this._animation = animation;
@@ -133,18 +155,19 @@ export class StoryMapBinding {
     await Promise.all(ELEMENT_LAYERS.map((key) => this._remove(api, key)));
     if (animation.signal.aborted) return;
     const animated = typeof api.animateLayer === 'function';
-    const steps = animationSteps(own || this.map.animation);
-    const byRole = (role) => (features || []).filter((feature) => {
-      const own = feature.properties?.role || 'place';
-      return role === 'line' ? own === 'line' || own === 'arrow' : own === role;
-    });
+    const map = elementMap || this.map;
+    const symbology = map.symbology || normalizeSymbology(map);
+    const steps = animationSteps(own || map.animation);
+    const byRole = (role) => (features || []).filter((feature) => (feature.properties?.role || 'place') === role);
     // the line below the places
     for (const role of ELEMENT_LAYERS) {
       const found = byRole(role);
       if (!found.length) continue;
-      const style = role === 'line' ? this.map.lineSymbology || DEFAULT_LINE_STYLE : this.map.elementSymbology || DEFAULT_ELEMENT_STYLE;
-      const title = role === 'line' ? `${this._title()} (${$HR('path')})` : this._title();
-      this.layers[role] = await this._add(api, title, inline(found), style);
+      // the symbology of the role (the element's own geometry: the begin one), else the default style
+      const style = role === 'line' ? symbology.line || DEFAULT_LINE_STYLE
+        : (role === 'arrow' ? arrowStyle(symbology.line) : symbology[role === 'place' ? 'begin' : role] || DEFAULT_ELEMENT_STYLE);
+      const title = role === 'line' || role === 'arrow' ? `${this._title()} (${$HR('path')})` : this._title();
+      this.layers[role] = await this._add(api, title, inline(role === 'arrow' ? turnedArrows(found) : found), style);
       if (animation.signal.aborted) return;
     }
     // the scopes that appear later start hidden
@@ -155,7 +178,7 @@ export class StoryMapBinding {
     for (const step of steps) {
       if (animation.signal.aborted) return;
       if (step.action === 'fly') {
-        await this._fly(api, features, duration ?? step.duration ?? this.map.duration ?? 1500, animated && steps.length > 1 ? animation.signal : null);
+        await this._fly(api, features, duration ?? step.duration ?? map.duration ?? 1500, animated && steps.length > 1 ? animation.signal : null);
         continue;
       }
       if (!animated) continue;
@@ -163,7 +186,9 @@ export class StoryMapBinding {
         await this._morph(api, features, step, animation.signal);
         continue;
       }
-      await Promise.all(this._scopeLayers(step.scope || 'all').map((layer) => this._animate(api, layer, step, animation.signal)));
+      // the moving symbol of Follow the path has its own symbology (27q4 §11)
+      const run = step.action === 'follow_path' && symbology.mover ? { ...step, style: symbology.mover } : step;
+      await Promise.all(this._scopeLayers(step.scope || 'all').map((layer) => this._animate(api, layer, run, animation.signal)));
     }
   }
 

@@ -74,8 +74,49 @@ const ARC_POINTS = 24;
 /** Bend of an arc: the control point lies this part of the segment length beside its middle. */
 const ARC_BEND = 0.2;
 
+/** Roles of the symbology of a story map (review 3 of 27q4, §11): the places by role, the moving symbol, the line. */
+export const SYMBOLOGY_ROLES = Object.freeze(['begin', 'transition', 'end', 'mover', 'line']);
+
+/** Roles of the places of an element, in their order on the line. */
+const PLACE_ROLES = Object.freeze(['begin', 'transition', 'end']);
+
 /** @returns {boolean} A plain object. */
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/**
+ * A geographic field path as in Query sources (`MapFieldSelector.php`): `rty:dty` (own field) or
+ * `rty:lt<ptr>:rty:…:dty` (a field of linked records).
+ *
+ * @param {*} value
+ * @returns {boolean}
+ */
+export function isGeoPath(value) {
+  return typeof value === 'string' && /^\d+(?::(?:lt|lf|rt|rf|r)\d*:\d+)*:\d+$/i.test(value.trim());
+}
+
+/** Geo field paths of a role (unique, trimmed). */
+export function geoPaths(value) {
+  return [...new Set((Array.isArray(value) ? value : []).filter(isGeoPath).map((item) => item.trim()))];
+}
+
+/**
+ * The symbology of a story map by role (27q4 §11): `map.symbology.{begin, transition, end, mover, line}`; the older
+ * `elementSymbology` gives begin, transition and end, the older `lineSymbology` the line. A missing role is null (the
+ * default style of the map).
+ *
+ * @param {object} map `map` of the stored settings.
+ * @returns {{begin: object|null, transition: object|null, end: object|null, mover: object|null, line: object|null}}
+ */
+export function normalizeSymbology(map) {
+  const stored = isObject(map?.symbology) ? map.symbology : {};
+  const older = { begin: map?.elementSymbology, transition: map?.elementSymbology, end: map?.elementSymbology, line: map?.lineSymbology };
+  const result = {};
+  for (const role of SYMBOLOGY_ROLES) {
+    const value = isObject(stored[role]) ? stored[role] : (isObject(older[role]) ? older[role] : null);
+    result[role] = value && Object.keys(value).length ? structuredClone(value) : null;
+  }
+  return result;
+}
 
 /**
  * The pattern of stored settings: `map.connect`, else the older `map.places.connect` (true = auto, false = none).
@@ -262,30 +303,27 @@ export function connectGeometry(type, begin = [], transition = [], end = [], { b
 }
 
 /**
- * Arrow heads at the end of each line: small triangles in the direction of the last segment, sized by the length of
- * the line (a tenth, at most a degree).
+ * The arrows at the end of each line (review 2026-11-30: an icon, not a drawn triangle): the end point and the
+ * bearing of the last segment on the screen (Web Mercator), in degrees clockwise from north.
  *
  * @param {object|null} geometry LineString or MultiLineString.
- * @returns {Array<object>} Polygon geometries.
+ * @returns {Array<{coordinates: number[], bearing: number}>}
  */
-export function arrowHeads(geometry) {
+export function arrowPoints(geometry) {
   const lines = geometry?.type === 'LineString' ? [geometry.coordinates] : (geometry?.type === 'MultiLineString' ? geometry.coordinates : []);
-  const heads = [];
+  const mercator = (lat) => (Math.log(Math.tan(Math.PI / 4 + (Math.max(-85, Math.min(85, lat)) * Math.PI) / 360)) * 180) / Math.PI;
+  const arrows = [];
   for (const line of lines) {
     if (!Array.isArray(line) || line.length < 2) continue;
     const tip = line[line.length - 1];
     const from = line[line.length - 2];
-    const length = lineLength(line);
-    const [dx, dy] = [tip[0] - from[0], tip[1] - from[1]];
-    const step = Math.hypot(dx, dy);
-    if (!step || !length) continue;
-    const size = Math.min(length / 10, 1);
-    const [ux, uy] = [dx / step, dy / step];
-    const base = [tip[0] - ux * size, tip[1] - uy * size];
-    const half = size * 0.5;
-    heads.push({ type: 'Polygon', coordinates: [[tip, [base[0] - uy * half, base[1] + ux * half], [base[0] + uy * half, base[1] - ux * half], tip]] });
+    const dx = tip[0] - from[0];
+    const dy = mercator(tip[1]) - mercator(from[1]);
+    if (!dx && !dy) continue;
+    const bearing = ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
+    arrows.push({ coordinates: [...tip], bearing: Math.round(bearing * 10) / 10 });
   }
-  return heads;
+  return arrows;
 }
 
 /** @returns {number} Length of a line in its own units (degrees). */
@@ -325,20 +363,23 @@ export function pointAlong(line, t) {
 export const ELEMENT_MAP_FIELD = '2-1090';
 
 /**
- * The pattern and the animation of one story element from its field *Animation and Styles* (2-1090, plan 27q4 §10):
- * they replace those of the story map for this element. Accepted forms:
- * - lines or parts separated by `;` or `,`: `connect: arc` / `animation: draw_path` (also `=`);
- * - JSON: `{"connect": "arc", "animation": "draw_path"}` (`animation` may be `{preset, steps}`).
+ * The own map settings of one story element from its field *Animation and Styles* (2-1090; plan 27q4 §10, §11): they
+ * replace those of the story map for this element. Accepted forms:
+ * - JSON of the Animation and styles dialog: `{places: {begin, transition, end}, connect, animation, duration,
+ *   symbology: {begin, transition, end, mover, line}}` (`animation` a preset name or `{preset, steps}`);
+ * - the older text: lines or parts separated by `;` or `,`: `connect: arc` / `animation: draw_path` (also `=`).
  * Unknown names are ignored; the JSON of the legacy story map (a list of actions) gives nothing.
  *
  * @param {string|string[]|null} value The field value (the first one is read).
- * @returns {{connect?: string, animation?: {preset: string, steps?: Array<object>}}}
+ * @returns {{places?: object, connect?: string, animation?: {preset: string, steps?: Array<object>}, duration?: number,
+ *          symbology?: object}} Only what the element has.
  */
 export function elementMapSettings(value) {
-  const text = String([value ?? ''].flat()[0] ?? '').trim();
-  if (!text) return {};
-  let stored = null;
-  if (text.startsWith('{')) {
+  const first = [value ?? ''].flat()[0];
+  let stored = isObject(first) ? first : null;
+  const text = stored ? '' : String(first ?? '').trim();
+  if (!stored && !text) return {};
+  if (!stored && text.startsWith('{')) {
     try {
       stored = JSON.parse(text);
     } catch {
@@ -354,11 +395,49 @@ export function elementMapSettings(value) {
     }
   }
   const result = {};
+  // own places: all three roles together replace those of the story map
+  if (isObject(stored.places)) {
+    const places = Object.fromEntries(PLACE_ROLES.map((role) => [role, geoPaths(stored.places[role])]));
+    if (PLACE_ROLES.some((role) => places[role].length)) result.places = places;
+  }
   if (STORY_CONNECTS.includes(stored.connect)) result.connect = stored.connect;
   const animation = isObject(stored.animation) ? stored.animation : { preset: stored.animation };
   if (ANIMATION_PRESET_NAMES.includes(animation.preset) || animation.preset === 'custom') {
     const normalized = normalizeAnimation(animation);
     if (normalized.preset === animation.preset) result.animation = normalized;
   }
+  const duration = Number(stored.duration);
+  if (stored.duration != null && stored.duration !== '' && Number.isFinite(duration) && duration >= 0) result.duration = Math.min(duration, 60000);
+  if (isObject(stored.symbology)) {
+    const symbology = {};
+    for (const role of SYMBOLOGY_ROLES) {
+      const own = stored.symbology[role];
+      if (isObject(own) && Object.keys(own).length) symbology[role] = structuredClone(own);
+    }
+    if (Object.keys(symbology).length) result.symbology = symbology;
+  }
   return result;
+}
+
+/**
+ * The map settings for one element: its own values (elementMapSettings) over those of the story map — places as a
+ * whole, the symbology per role.
+ *
+ * @param {object} map Normalised `map` of the story map.
+ * @param {object} [own] `element.map`.
+ * @returns {object} A `map` like the one of the story map.
+ */
+export function effectiveMap(map, own = null) {
+  const base = map || {};
+  const symbology = base.symbology || normalizeSymbology(base);
+  if (!own || !Object.keys(own).length) return { ...base, symbology };
+  const mine = own.symbology || {};
+  return {
+    ...base,
+    places: own.places || base.places,
+    connect: own.connect ?? base.connect,
+    animation: own.animation ?? base.animation,
+    duration: own.duration ?? base.duration,
+    symbology: Object.fromEntries(SYMBOLOGY_ROLES.map((role) => [role, mine[role] ?? symbology[role] ?? null]))
+  };
 }

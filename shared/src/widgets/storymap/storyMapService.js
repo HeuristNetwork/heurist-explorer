@@ -203,8 +203,23 @@ export class StoryMapService {
     return { source: { id: Number(sourceId), title: sourceTitle }, elements, fieldId };
   }
 
-  /** @private The geometries of the elements by role (`element.places`), or their own (`element.geo`). */
+  /**
+   * @private The geometries of the elements by role (`element.places`), or their own (`element.geo`). An element with
+   * its own place fields (field Animation and Styles, plan 27q4 §11) is read with the others that have the same ones.
+   */
   async _loadPlaces(elements, places) {
+    const groups = new Map();
+    for (const element of elements) {
+      const own = element.map?.places || places;
+      const key = JSON.stringify(PATH_ROLES.map((role) => own[role] || []));
+      if (!groups.has(key)) groups.set(key, { places: own, elements: [] });
+      groups.get(key).elements.push(element);
+    }
+    await Promise.all([...groups.values()].map((group) => this._loadGroupPlaces(group.elements, group.places)));
+  }
+
+  /** @private The places of elements with the same place fields. */
+  async _loadGroupPlaces(elements, places) {
     if (!elements.length) return;
     const ids = `ids:${elements.map((element) => element.id).join(',')}`;
     const byId = new Map(elements.map((element) => [element.id, element]));

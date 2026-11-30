@@ -114,6 +114,13 @@ function firstLine(children) {
 async function drawLine(children, duration, signal) {
   const lines = children.filter((child) => child instanceof L.Polyline);
   const paths = lines.map((child) => child._path).filter((path) => typeof path?.getTotalLength === 'function');
+  // a layer of markers only (the arrows of a story map): they appear when the line is drawn
+  if (!lines.length && children.length && children.every((child) => child instanceof L.Marker)) {
+    setVisibility(children, 0);
+    await tween(duration, () => {}, signal);
+    setVisibility(children, 1);
+    return;
+  }
   setVisibility(children, 1);
   if (!paths.length) {
     setVisibility(children, 0);
@@ -138,14 +145,30 @@ async function drawLine(children, duration, signal) {
   setVisibility(heads, 1);
 }
 
+/**
+ * @private The options of the moving circle marker: the symbology of the step (the moving symbol of the story map,
+ * plan 27q4 §11; a symbology `{symbol}` or a symbol), else white with the colour of the line.
+ */
+function moverOptions(own, lineStyle) {
+  const symbol = own?.symbol && typeof own.symbol === 'object' ? own.symbol : (own || {});
+  const number = (value, fallback) => (Number.isFinite(Number(value)) && value !== '' && value != null ? Number(value) : fallback);
+  const size = number(symbol.iconSize ?? symbol.radius * 2, 14);
+  return {
+    radius: Math.max(2, size / 2),
+    color: symbol.color || '#ffffff',
+    weight: number(symbol.weight, 2),
+    opacity: number(symbol.opacity, 1),
+    fillColor: symbol.fillColor || symbol.color || lineStyle.color || '#d7301f',
+    fillOpacity: number(symbol.fillOpacity, 1)
+  };
+}
+
 /** @private A marker moves along the first line of the layer and stays at its end (removed with the layer). */
-async function followPath(entry, children, duration, signal) {
+async function followPath(entry, children, duration, signal, style = null) {
   const line = firstLine(children);
   if (!line || line.length < 2) return;
-  const style = children[0]?.options || {};
   const marker = L.circleMarker([line[0][1], line[0][0]], {
-    radius: 7, color: '#ffffff', weight: 2, fillColor: style.color || '#d7301f', fillOpacity: 1, pane: entry.paneName || undefined,
-    interactive: false
+    ...moverOptions(style, children[0]?.options || {}), pane: entry.paneName || undefined, interactive: false
   });
   const group = typeof entry.layer.addLayer === 'function' ? entry.layer : null;
   if (group) group.addLayer(marker);
@@ -222,7 +245,7 @@ export async function animateLeafletLayer(entry, step, { signal = null } = {}) {
       await drawLine(children, duration, signal);
       return true;
     case 'follow_path':
-      await followPath(entry, children, duration, signal);
+      await followPath(entry, children, duration, signal, step.style || null);
       return true;
     case 'morph':
       await morph(children, step.target, duration, signal);

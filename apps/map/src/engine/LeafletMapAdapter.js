@@ -1487,7 +1487,7 @@ function createPointLayerFactory(resolveSymbol, { markerClustering = false, icon
     }
 
     if (symbol.iconType === 'iconfont') {
-      return L.marker(latlng, compactOptions({ icon: createIconFontIcon(symbol), pane: paneName }));
+      return L.marker(latlng, compactOptions({ icon: createIconFontIcon(symbol, iconTurn(feature)), pane: paneName }));
     }
 
     // Leaflet.markercluster is designed for Marker instances. The normal
@@ -1762,13 +1762,29 @@ function hexOrCssWithOpacity(color, opacity) {
 }
 
 /**
+ * The turn of an icon-font marker from its feature (the arrows of a story map, plan 27q4 review 2026-11-30):
+ * `properties.iconRotate` degrees clockwise; `properties.iconTip` the direction (degrees from north) of the tip of
+ * the glyph before the turn: the tip is put on the point instead of the centre.
+ *
+ * @param {Object} feature GeoJSON feature.
+ * @returns {{rotate: number, tip: ?number}|null}
+ */
+function iconTurn(feature) {
+  const rotate = Number(feature?.properties?.iconRotate);
+  if (!Number.isFinite(rotate)) return null;
+  const tip = Number(feature?.properties?.iconTip);
+  return { rotate, tip: Number.isFinite(tip) ? tip : null };
+}
+
+/**
  * Build a `divIcon` rendering an icon-font glyph (Font Awesome or the legacy
  * `ui-icon-*` set) as a marker, sanitizing the resolved CSS class list.
  *
  * @param {Object} symbol Effective symbol for the marker (`iconFont`, `iconSize`, `iconAnchor`, `color`).
+ * @param {?{rotate: number, tip: ?number}} [turn=null] Turn of the glyph (iconTurn).
  * @returns {Object} A Leaflet `DivIcon` instance.
  */
-function createIconFontIcon(symbol) {
+function createIconFontIcon(symbol, turn = null) {
   const iconFont = symbol.iconFont || 'ui-icon-location';
   let className;
 
@@ -1823,11 +1839,18 @@ function createIconFontIcon(symbol) {
   // Image-backed markers (url/rectype) already ignore vector fill properties.
   // Icon-font markers must follow the same marker semantics: fill/fillColor are
   // path/polygon properties and must not create a background behind the glyph.
+  const rotate = turn ? `transform:rotate(${Number(turn.rotate) || 0}deg);` : '';
+  // the tip of a turned glyph on the point: about 0.4 of the size from the centre, in the direction of the tip
+  let anchor = symbol.iconAnchor || [width / 2, height / 2];
+  if (turn && turn.tip != null && !symbol.iconAnchor) {
+    const angle = ((turn.tip + turn.rotate) * Math.PI) / 180;
+    anchor = [width / 2 + Math.sin(angle) * fontSize * 0.4, height / 2 - Math.cos(angle) * fontSize * 0.4];
+  }
   return L.divIcon({
     className: 'heurist-map-iconfont-marker',
-    html: `<span class="${safeClassName}" style="display:flex;align-items:center;justify-content:center;border:none;font-size:${fontSize}px;width:${width}px;height:${height}px;color:${color};background:none;"></span>`,
+    html: `<span class="${safeClassName}" style="display:flex;align-items:center;justify-content:center;border:none;font-size:${fontSize}px;width:${width}px;height:${height}px;color:${color};background:none;${rotate}"></span>`,
     iconSize: [width, height],
-    iconAnchor: symbol.iconAnchor || [width / 2, height / 2]
+    iconAnchor: anchor
   });
 }
 

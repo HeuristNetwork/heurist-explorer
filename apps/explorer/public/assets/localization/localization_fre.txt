@@ -1795,3 +1795,21 @@
 #Change (morph)#Changement (morphose)
 #How the places of one element are connected. Automatic: a path, a star or pairs by the numbers of places; Path: begin → transitions → end; Arc: the same with light curves; Star: from the single begin (or to the single end) to every other place; Pairs: each begin to its end; Change: a begin polygon becomes the end polygon.#Comment les lieux d’un élément sont reliés. Automatique : un chemin, une étoile ou des paires selon le nombre de lieux ; Chemin : début → transitions → fin ; Arc : la même chose avec des courbes légères ; Étoile : du début unique (ou vers la fin unique) vers chaque autre lieu ; Paires : chaque début vers sa fin ; Changement : un polygone de début devient le polygone de fin.
 #What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. An element can have its own pattern and animation in its field Animation and Styles, e.g. connect: arc; animation: draw_path.#Ce qui se passe sur la carte quand un élément devient courant : le vol, puis les lieux apparaissent, la ligne est tracée, un marqueur suit le chemin, ou le polygone de début se change en polygone de fin. Un élément peut avoir sa propre forme et sa propre animation dans son champ Animation and Styles, p. ex. connect: arc; animation: draw_path.
+#What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. A story element can have its own values in its field Animation and Styles.#Ce qui se passe sur la carte quand un élément devient courant : le vol, puis les lieux apparaissent, la ligne est tracée, un marqueur suit le chemin, ou le polygone de début se change en polygone de fin. Un élément du récit peut avoir ses propres valeurs dans son champ Animation and Styles.
+#Symbol of the begin places (or the only place) of the current element. Empty: the default style of the map.#Symbole des lieux de début (ou du seul lieu) de l'élément courant. Vide : le style par défaut de la carte.
+#Symbol of the transition places.#Symbole des lieux de transition.
+#Symbol of the end places.#Symbole des lieux de fin.
+#Symbol that moves along the line with the animation Follow the path.#Symbole qui se déplace le long de la ligne avec l'animation Suivre le chemin.
+#Begin symbology#Symbologie du début
+#Transition symbology#Symbologie des transitions
+#End symbology#Symbologie de la fin
+#Moving symbol#Symbole mobile
+#(as the story map)#(comme la carte narrative)
+#Animation and styles of the story element#Animation et styles de l'élément du récit
+#Empty fields use the values of the story map.#Les champs vides prennent les valeurs de la carte narrative.
+#Animation and styles of this element on the story map: they replace those of the story map#Animation et styles de cet élément sur la carte narrative : ils remplacent ceux de la carte narrative
+#own places#lieux propres
+#flight#vol
+#style#style
+#styles#styles
+#Own animation steps#Étapes d'animation propres

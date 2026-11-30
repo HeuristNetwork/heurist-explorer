@@ -168,8 +168,9 @@
     when a topic has no story.</li>
     <li><strong>Mapping</strong>: the background map document; the places of an element (begin or main, transition,
     end: geographic fields of the element or of linked records); how they are connected; the animation; all places of
-    the story kept on the map; the duration of the move to the next element; the symbology of the places and of the
-    line.</li>
+    the story kept on the map; the duration of the move to the next element (<em>Flight</em>); the symbology of the
+    begin, transition and end places, of the moving symbol (<em>Follow the path</em>) and of the line. An empty
+    symbology uses the default style of the map.</li>
     <li><strong>Connect the places</strong> (each element on its own): <em>Automatic</em> (a path, a star or pairs by
     the numbers of places), <em>Path</em> (begin → transitions → end, with an arrow), <em>Arc</em> (the same with light
     curves), <em>Star</em> (from the single begin, or to the single end, to every other place), <em>Pairs</em> (each
@@ -179,11 +180,12 @@
     <em>Fly and fade in</em> (the places and the line appear one after the other), <em>Draw the path</em> (the line is
     drawn from begin to end), <em>Follow the path</em> (a marker moves along the line), <em>Change (morph)</em> (the
     begin polygon changes its shape into the end polygon). The timeline moves to the current element.</li>
-    <li>One element can have its own pattern and animation: write them in its field <em>Animation and Styles</em>, e.g.
-    <code>connect: arc; animation: draw_path</code> (names as in the lists above: none, auto, path, arc, star, pairs,
-    change; none, fly, fly_fade, draw_path, follow_path, morph). The other elements use those of the story map.</li>
-    <li>In the editor, the pen on a story element (or a double click on it) opens it in the record editor; after Save
-    the story is shown again.</li>
+    <li>One element can have its own values: in the record editor, its field <em>Animation and Styles</em> opens the
+    same fields (places, connection, animation, flight, symbology) in a pop-up. Empty fields use the values of the story
+    map; the other elements use those of the story map. An older value written as text
+    (<code>connect: arc; animation: draw_path</code>) is still read.</li>
+    <li>The pen on a story element (or a double click on it), in the editor and in the pane, opens it in the record
+    editor; after Save the story is shown again.</li>
   </ul>
   <p>Most changes are shown at once. A new query, rule or background map is applied with <strong>Apply</strong>.
   Changes are kept only after <strong>Save</strong>.</p>

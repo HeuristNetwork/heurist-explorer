@@ -23,7 +23,9 @@
  */
 
 import { expansionLevelQuery, ruleDepth, ruleTargetTypes } from '../../data/expansionRules.js';
-import { ARROW_CONNECTS, arrowHeads, connectGeometry, normalizeAnimation, normalizeConnect } from './storyMapPatterns.js';
+import {
+  ARROW_CONNECTS, arrowPoints, connectGeometry, geoPaths, isGeoPath, normalizeAnimation, normalizeConnect, normalizeSymbology
+} from './storyMapPatterns.js';
 
 /** Layouts of the story elements: Vertical, Horizontal, Carousel, Tabs (review 1, 2026-11-20). */
 export const STORY_LAYOUTS = Object.freeze(['list', 'horizontal', 'carousel', 'tabs']);
@@ -64,16 +66,8 @@ const positiveId = (value) => {
 };
 const isField = (value) => positiveId(value) != null || (typeof value === 'string' && /^\d+-\d+$/.test(value));
 
-/**
- * A geographic field path as in Query sources (`MapFieldSelector.php`): `rty:dty` (own field) or
- * `rty:lt<ptr>:rty:…:dty` (a field of linked records).
- *
- * @param {*} value
- * @returns {boolean}
- */
-export function isGeoPath(value) {
-  return typeof value === 'string' && /^\d+(?::(?:lt|lf|rt|rf|r)\d*:\d+)*:\d+$/i.test(value.trim());
-}
+// moved to storyMapPatterns.js (27q4 §11); kept as an export of the model
+export { isGeoPath };
 
 /** Texts by language (`{def, fre}`); anything else gives `{}`. */
 function texts(value) {
@@ -82,9 +76,7 @@ function texts(value) {
 }
 
 /** Geo field paths of a role. */
-function paths(value) {
-  return [...new Set((Array.isArray(value) ? value : []).filter(isGeoPath).map((item) => item.trim()))];
-}
+const paths = geoPaths;
 
 /** The manual orders: topic id → element ids. */
 function manualOrders(value) {
@@ -167,8 +159,8 @@ export function normalizeStoryMapSettings(raw) {
       // the pattern of the places of an element and the animation (plan 27q4 §4, §5)
       connect: normalizeConnect(map, places(map).connect),
       animation: normalizeAnimation(map.animation),
-      elementSymbology: isObject(map.elementSymbology) ? structuredClone(map.elementSymbology) : null,
-      lineSymbology: isObject(map.lineSymbology) ? structuredClone(map.lineSymbology) : null,
+      // by role: begin, transition, end, moving symbol, line (27q4 §11; the older element / line symbology read once)
+      symbology: normalizeSymbology(map),
       duration: Number.isFinite(duration) && duration >= 0 ? duration : 1500,
       keep: map.keep === true
     },
@@ -395,8 +387,8 @@ function anchorOf(geometry) {
 
 /**
  * GeoJSON features of one story element: its places by role (`begin`, `transition`, `end`; `place` for the element's
- * own geometry when no place was found) and the line of its pattern (`role: 'line'`, plan 27q4 §4) with arrow heads
- * (`role: 'arrow'`) for path, arc and pairs. A line starts at the centre of a polygon; `change` draws no line when
+ * own geometry when no place was found) and the line of its pattern (`role: 'line'`, plan 27q4 §4) with arrows
+ * (`role: 'arrow'`, points with the `bearing` of the last segment) for path, arc and pairs. A line starts at the centre of a polygon; `change` draws no line when
  * both ends are polygons (they morph). Every feature has `rec_ID` = `story_ID` = the element.
  *
  * @param {object} element `{id, places: {begin: [geometry], transition, end}, geo: [geometry]}`.
@@ -428,7 +420,14 @@ export function elementFeatures(element, { connect = 'none' } = {}) {
     { beginPolygons: polygons.begin, endPolygons: polygons.end });
   if (line) {
     features.push(feature(line, 'line'));
-    if (ARROW_CONNECTS.includes(type)) for (const head of arrowHeads(line)) features.push(feature(head, 'arrow'));
+    // an arrow icon at each line end, turned by the last segment (review 2026-11-30)
+    if (ARROW_CONNECTS.includes(type)) {
+      for (const arrow of arrowPoints(line)) {
+        const item = feature({ type: 'Point', coordinates: arrow.coordinates }, 'arrow');
+        item.properties.bearing = arrow.bearing;
+        features.push(item);
+      }
+    }
   }
   return features;
 }

@@ -19,6 +19,7 @@
  */
 
 import { STORY_LIMIT, normalizeStoryMapSettings } from '#shared/widgets/storymap/storyMapModel.js';
+import { storyStylesFields, stylesFormValues, stylesFromValues } from '#shared/widgets/storymap/storyMapStyles.js';
 
 /** Help texts of the form (Artem's texts, corrected, review 1 2026-11-20). */
 export const HELP = Object.freeze({
@@ -38,15 +39,7 @@ export const HELP = Object.freeze({
   empty: 'Shown when a story topic has no story elements (they may exist but not be public).',
   background: 'Map document shown under the story, e.g. all places of all topics or a historical base map.',
   timeFilter: 'Show only the features of the background map whose time overlaps the time of the current element.',
-  begin: 'Geographic fields of the story element or of the records it points to: the place where the element begins, or its only place.',
-  transition: 'Places on the way, in their order.',
-  endPlaces: 'Places where the element ends. Several end places give a star.',
-  connect: 'How the places of one element are connected. Automatic: a path, a star or pairs by the numbers of places; Path: begin → transitions → end; Arc: the same with light curves; Star: from the single begin (or to the single end) to every other place; Pairs: each begin to its end; Change: a begin polygon becomes the end polygon.',
-  animation: 'What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. An element can have its own pattern and animation in its field Animation and Styles, e.g. connect: arc; animation: draw_path.',
-  keep: 'Keep the places of all elements on the map; otherwise only the current element is shown.',
-  duration: 'Duration of the smooth move of the map to the current element, in milliseconds. 0 = jump.',
-  elementSymbology: 'Symbols of the places of the current element.',
-  lineSymbology: 'Line between the places of the current element.'
+  keep: 'Keep the places of all elements on the map; otherwise only the current element is shown.'
 });
 
 /** Names of the fields whose change needs Apply (a query is run, or a map document loaded). */
@@ -149,20 +142,9 @@ export function storyMapForm({ ids, templates = [], dateFields = [] }) {
           { name: MANUAL_APPLY.background, type: 'resource', label: 'Background map', help: HELP.background, targetTypes: ids.mapDocument ? [ids.mapDocument] : [],
             pointerMode: 'browseonly' },
           { name: 'timeFilter', type: 'boolean', mode: 'checkbox', label: 'Apply time filter on the background map', help: HELP.timeFilter },
-          { name: 'begin', type: 'special', special: 'geoFields', max: 0, label: 'Begin or main', help: HELP.begin, req: 'recommended' },
-          { name: 'transition', type: 'special', special: 'geoFields', max: 0, label: 'Transition', help: HELP.transition },
-          { name: 'end', type: 'special', special: 'geoFields', max: 0, label: 'End', help: HELP.endPlaces },
-          // the pattern and the animation of an element (plan 27q4 §4, §5): presets only
-          { name: 'connect', type: 'enum', mode: 'select', label: 'Connect the places', help: HELP.connect, clearable: false,
-            terms: [{ id: 'none', label: 'No line' }, { id: 'auto', label: 'Automatic' }, { id: 'path', label: 'Path' }, { id: 'arc', label: 'Arc' },
-              { id: 'star', label: 'Star' }, { id: 'pairs', label: 'Pairs' }, { id: 'change', label: 'Change (polygons)' }] },
-          { name: 'animation', type: 'enum', mode: 'select', label: 'Animation', help: HELP.animation, clearable: false,
-            terms: [{ id: 'none', label: 'None (jump)' }, { id: 'fly', label: 'Fly' }, { id: 'fly_fade', label: 'Fly and fade in' },
-              { id: 'draw_path', label: 'Draw the path' }, { id: 'follow_path', label: 'Follow the path' }, { id: 'morph', label: 'Change (morph)' }] },
           { name: 'keep', type: 'boolean', mode: 'checkbox', label: 'Keep the places of the whole story on the map', help: HELP.keep },
-          { name: 'duration', type: 'integer', label: 'Flight (ms)', help: HELP.duration, minValue: 0, maxValue: 20000, step: 100, clearable: false },
-          { name: 'elementSymbology', type: 'special', special: 'symbology', label: 'Element symbology', help: HELP.elementSymbology, req: 'recommended' },
-          { name: 'lineSymbology', type: 'special', special: 'symbology', label: 'Line symbology', help: HELP.lineSymbology }
+          // Animation and styles (plan 27q4 §11): the same fields as the popup of field 2-1090 of a story element
+          ...storyStylesFields()
         ]
       }
     ]
@@ -226,15 +208,8 @@ export function formValues({ title, query, settings }, ids) {
     empty: textValues(presentation.messages.empty),
     [MANUAL_APPLY.background]: map.background?.mapDocument || null,
     timeFilter: map.background?.timeFilter === true,
-    begin: [...map.places.begin],
-    transition: [...map.places.transition],
-    end: [...map.places.end],
-    connect: map.connect,
-    animation: map.animation.preset,
     keep: map.keep,
-    duration: map.duration,
-    elementSymbology: json(map.elementSymbology),
-    lineSymbology: json(map.lineSymbology)
+    ...stylesFormValues(map)
   };
 }
 
@@ -257,7 +232,6 @@ export function valuesSettings(values, ids, previous = null) {
     }
   };
   const one = (value) => (Array.isArray(value) ? value[0] : value);
-  const list = (value) => [value ?? []].flat().map(String).filter(Boolean);
   const rules = parse(one(values[String(ids.rules || MANUAL_APPLY.rules)]));
   const mapDocument = Number(one(values[MANUAL_APPLY.background])) || 0;
   const settings = normalizeStoryMapSettings({
@@ -277,13 +251,8 @@ export function valuesSettings(values, ids, previous = null) {
     },
     map: {
       background: mapDocument ? { mapDocument, timeFilter: one(values.timeFilter) === true } : null,
-      places: { begin: list(values.begin), transition: list(values.transition), end: list(values.end) },
-      connect: one(values.connect),
-      // own steps (not offered by the form) stay as they are
-      animation: one(values.animation) === 'custom' && previous?.map?.animation ? previous.map.animation : { preset: one(values.animation) },
-      elementSymbology: parse(one(values.elementSymbology)),
-      lineSymbology: parse(one(values.lineSymbology)),
-      duration: Number(one(values.duration)),
+      // places, pattern, animation (own steps, not offered by the form, stay), flight, symbology by role
+      ...stylesFromValues(values, { previous: previous?.map }),
       keep: one(values.keep) === true
     },
     actions: previous?.actions ?? null

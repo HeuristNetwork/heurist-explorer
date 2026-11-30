@@ -55,9 +55,7 @@ import { storyTimelineLayer, storyTimelineSync } from '#shared/widgets/storymap/
 import {
   defaultPlaces, normalizeStoryMapSettings, RANGE_LIMIT, storyElementTypes, storyTopicType, withType
 } from '#shared/widgets/storymap/storyMapModel.js';
-import { fieldCodeLabel } from '#shared/data/fieldPathCodes.js';
-import { HGeoFieldSelector } from '../../widgets/query-source/helpers/HGeoFieldSelector.js';
-import { showHelperDialog } from '../../widgets/query-source/helpers/showHelperDialog.js';
+import { storyStylesSpecials } from './storyStylesEditors.js';
 import { MANUAL_APPLY, formValues, orderTerms, storyMapForm, valuesSettings } from './storyMapForm.js';
 import './StoryMapTool.css';
 
@@ -776,8 +774,8 @@ export class StoryMapTool extends HBaseWidget {
       settings: this.applied,
       language: this.language,
       onCurrent: (index, item) => this._syncTimeline(item),
-      // the editor: the story elements can be edited (plan 27q4 §6); the View pane only shows them
-      ...(this.mode === 'editor' && this.tool.editRecord ? { editRecord: (id) => this.tool.editRecord(id) } : {})
+      // the story elements can be edited (plan 27q4 §6), in the editor and in the View pane (§11)
+      ...(this.tool.editRecord ? { editRecord: (id) => this.tool.editRecord(id) } : {})
     }).render();
     this.source = this.tool.getDataSource?.() || null;
   }
@@ -1150,7 +1148,7 @@ export class StoryMapTool extends HBaseWidget {
       .map((field) => ({ id: Number(field.id), label: field.name }));
   }
 
-  /** @private Special editors of the form: query and rule of the record editor, geo fields, manual order, symbology. */
+  /** @private Special editors of the form: query and rule of the record editor, manual order, geo fields and symbology. */
   _specialEditors(ids) {
     const record = this.tool.specialEditors?.(this.dbdefs) || {};
     const parse = (value) => {
@@ -1161,27 +1159,14 @@ export class StoryMapTool extends HBaseWidget {
       }
     };
     const rules = record[ids.rules];
-    const symbology = {
-      json: true,
-      icon: 'fa-palette',
-      title: 'Edit symbology',
-      describe: (value) => describeSymbol(parse(value)),
-      edit: async (value) => {
-        if (!this.tool.editSymbology) return undefined;
-        const result = await this.tool.editSymbology(parse(value), { complete: true });
-        return result == null ? undefined : JSON.stringify(result);
-      }
-    };
+    // geographic fields and symbology: the same editors as the popup of a story element (plan 27q4 §11)
+    const styles = storyStylesSpecials({
+      dbdefs: this.dbdefs, rectypeId: () => this._formType || this._elementType(), editSymbology: this.tool.editSymbology || null
+    });
     return {
       query: record[ids.query] || null,
       rules: rules ? { ...rules, edit: (value, context) => this._editRule(rules, value, context) } : null,
-      geoFields: {
-        list: true,
-        icon: 'fa-map-location-dot',
-        title: 'Geographic fields of the story element or of linked records',
-        describe: (value) => [value ?? []].flat().filter(Boolean).map((code) => fieldCodeLabel(code, this.dbdefs) || code).join(', '),
-        edit: (value) => this._editGeoFields(value)
-      },
+      geoFields: styles.geoFields,
       manualOrder: {
         json: true,
         icon: 'fa-arrow-down-short-wide',
@@ -1192,7 +1177,7 @@ export class StoryMapTool extends HBaseWidget {
         },
         edit: (value) => this._editManualOrder(parse(value) || {})
       },
-      symbology
+      symbology: styles.symbology
     };
   }
 
@@ -1246,7 +1231,7 @@ export class StoryMapTool extends HBaseWidget {
     await this.form.setValue('manual', '');
     const places = this._defaultPlaces(rectypeId);
     for (const role of ['begin', 'transition', 'end']) await this.form.setValue(role, places[role]);
-    await this.form.setValue('connect', places.begin.length > 0 && (places.transition.length + places.end.length) > 0);
+    await this.form.setValue('connect', places.begin.length > 0 && (places.transition.length + places.end.length) > 0 ? 'auto' : 'none');
     this._readForm();
   }
 
@@ -1263,20 +1248,6 @@ export class StoryMapTool extends HBaseWidget {
       placeType: Number(dbdefs?.localId?.('rty', '3-1009')) || 0,
       geoField: Number(dbdefs?.localId?.('dty', '2-28')) || 0
     });
-  }
-
-  /** @private Geographic fields of the element type: HGeoFieldSelector with the field tree only. */
-  async _editGeoFields(value) {
-    const rectypeId = this._formType || this._elementType();
-    if (!rectypeId) {
-      HMsg.showMsgFlash?.($HR('Choose the story elements first'), { showDelay: 2000 });
-      return undefined;
-    }
-    const editor = new HGeoFieldSelector({ dbdefs: this.dbdefs, viewportOptions: false, autoSelect: false, outputMode: false });
-    editor.setRecordType(rectypeId);
-    editor.setMapProfile({ geoFields: [value ?? []].flat().filter(Boolean) });
-    const result = await showHelperDialog('Geographic fields', editor, () => editor.getMapProfile());
-    return result == null ? undefined : (result.geoFields || []).map(String);
   }
 
   /** @private The manual order of the shown story: its elements in a tree that is ordered by drag and drop. */
@@ -1322,18 +1293,6 @@ export class StoryMapTool extends HBaseWidget {
     return JSON.stringify({ ...manual, [topic]: items.map((item) => item.id) });
   }
 }
-
-/** Symbology in words (colours, icon). */
-function describeSymbol(symbology) {
-  if (!symbology || typeof symbology !== 'object') return '';
-  const symbol = symbology.symbol && typeof symbology.symbol === 'object' ? symbology.symbol : symbology;
-  const parts = [];
-  if (symbol.color) parts.push(`${$HR('line')} ${symbol.color}`);
-  if (symbol.fillColor) parts.push(`${$HR('fill')} ${symbol.fillColor}`);
-  if (symbol.iconType || symbol.iconUrl) parts.push(`${$HR('icon')} ${symbol.iconType || ''}`.trim());
-  return parts.join(', ') || $HR('Symbology defined');
-}
-
 
 /** A value kept in the session storage (null when there is none or it can not be read). */
 function readSession(key) {

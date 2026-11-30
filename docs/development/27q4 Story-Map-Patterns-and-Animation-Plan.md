@@ -1,6 +1,6 @@
 # 27q4 Story map: place patterns, animation, test data
 
-**Status: proposal 2026-11-29; open points answered by Artem the same day (§8); phases A-E implemented 2026-11-29 (§9), both repos, not committed, not deployed, no browser check.** Phase F of `27q1 DONE Story-Map-Plan.md`
+**Status: proposal 2026-11-29; open points answered by Artem the same day (§8); phases A-E implemented 2026-11-29 (§9) and committed; review 2 (§10) committed; review 3 *Animation and styles* dialog implemented 2026-11-30 (§11), both repos, not committed, deployed (explorer, map, website), no browser check.** Phase F of `27q1 DONE Story-Map-Plan.md`
 (§6.1 place patterns, §15.7 animation).
 
 ## 1. Context
@@ -236,3 +236,63 @@ as JSON actions).
   draw_path in one story) **only when Life event (48) has field 2-1090 in its structure** — it has not in
   `osmak_mapping` (only Story element 100 has it). To add by Artem, then run the script with `--write` again.
 - Tests: `storyMapPatterns.test.js` +2 (the parser, the element animation in the binding). `npm test` 1,995 pass.
+
+## 11. Review 3 (Artem 2026-11-30): *Animation and styles* dialog — implemented, not committed
+
+Request (roadmap stage A item 3): one standard form *Animation and styles*, inline in the Mapping section of the Story
+map editor and as a popup for one story element (a special editor of field 2-1090 in HRecordEditor, like Symbology or
+the field pickers). Fields: begin / transition / end place fields (pickers), connection (select), animation (select),
+flight (ms), symbology of begin / transition / end places, of the moving symbol (Follow the path) and of the line
+(symbology editor). The values of an element replace those of the story map; an empty symbology = the default style
+of the map. Also: story elements are edited from the View pane too.
+
+**Implemented 2026-11-30:**
+
+- **One form** `shared/src/widgets/storymap/storyMapStyles.js`: `storyStylesFields({inherit})` (the HEditForm fields;
+  `inherit` = the element popup: selects with *(as the story map)*, empty flight), `stylesFormValues`,
+  `stylesFromValues` (story map: every key; element: only what is set; own steps of `custom` kept),
+  `elementStylesValue` (JSON of 2-1090, '' = none), `describeElementStyles`. `storyMapForm.js` uses these fields in
+  the Mapping accordion (Background map, time filter and Keep stay before them).
+- **Symbology by role**: `map.symbology = {begin, transition, end, mover, line}` (`storyMapPatterns.normalizeSymbology`);
+  the older `elementSymbology` gives begin / transition / end and `lineSymbology` the line, read once (the model
+  drops the older keys). Server `StoryMapSettings.php` checks `map.symbology` (roles, objects or null) and still accepts
+  the older keys (`PresentationEntityTest` 61 checks).
+- **Element values** (`storyMapPatterns.elementMapSettings`): JSON `{places, connect, animation, duration, symbology}`;
+  the text form of §10 is still read. `effectiveMap(map, own)`: own places replace the three roles together, symbology
+  per role. `isGeoPath` moved to storyMapPatterns.js (kept as an export of the model; no circular import).
+- **Map**: `HStoryMap` gives the binding `showElement(features, {map: effectiveMap(...)})`; the binding styles each
+  role layer by its symbology (the element's own geometry = begin), else `DEFAULT_ELEMENT_STYLE` /
+  `DEFAULT_LINE_STYLE`; a `follow_path` step gets `style: symbology.mover`. Map module
+  `LeafletLayerAnimation.followPath`: the circle marker from that symbology (`iconSize` → radius, colours, weight,
+  opacities; a `{symbol}` wrapper is opened), else white with the colour of the line as before.
+- **Element places**: `StoryMapService._loadPlaces` groups the elements by their place fields (own or the story map's):
+  one `/map` call per role per group; without own places the calls are as before.
+- **Explorer**: `apps/explorer/src/tools/storymap/storyStylesEditors.js` (+ `.css`): `storyStylesSpecials` (geo fields
+  of the element type with HGeoFieldSelector, symbology editor; moved from StoryMapTool), `editStoryElementStyles`
+  (the popup: HEditForm in its own dialog `h-storymap-styles-dialog`, note *Empty fields use the values of the story
+  map*, Apply / Cancel), `storyStylesSpecial` (the special of 2-1090: wand icon, description e.g. "Arc, Draw the
+  path, 1 style"). `RecordEditorHost.specialEditors` adds it by `dbdefs.localId('dty', '2-1090')`.
+- **Edit in the View pane**: `StoryMapTool._mountStory` gives `editRecord` in both modes; a published Explorer gives
+  none. Fix: a new element type set *Connect the places* to `true` / `false` (since §9) — now `auto` / `none`.
+- Manual (eng / fre) and localization (eng / fre) updated.
+
+**Deviation:** help texts in the popup are the same as in the editor (they are translated as whole strings); the
+"empty = story map" note is one line above the form.
+
+**Tests:** `shared/test/storyMapStyles.test.js` (new, 6). `npm test` 2,001 pass; build explorer, map, website pass;
+deployed. **Next:** browser check — the six test story maps, an element popup with own places / symbology, the moving
+symbol, an older story map with `elementSymbology`.
+
+**Review 4 (Artem 2026-11-30), implemented, not committed, deployed, no browser check:**
+
+1. The popup form was not full width: the dialog gets the class `h-storymap-styles-shell` (width min(640px, 100vw −
+   32px)) and the form fills it (`storyStylesEditors.css`).
+2. Arrows: the drawn triangles (`arrowHeads`) are replaced by the icon **`fa-location-arrow`** at the end of each line,
+   in the colour of the line symbology, with the default icon size of the map (24 px). `storyMapPatterns.arrowPoints`
+   gives the end point and the bearing of the last segment on the screen (Web Mercator); the model writes point
+   features `role: arrow` with `bearing`. The binding puts them in their own layer (scope `line` = line + arrows) with
+   `arrowStyle(line symbology)` and the feature properties `iconRotate` (bearing − 45°, the icon points north-east) and
+   `iconTip` (45). Map module (`LeafletMapAdapter`): an icon-font marker is turned by `properties.iconRotate` (CSS
+   rotate), and with `iconTip` its anchor is the tip (0.4 of the size from the centre) instead of the centre. Draw the
+   path: the arrows appear when the line is drawn (`drawLine` on a layer of markers only).
+   Tests: `arrowPoints` bearings, the arrow layer and its style; `npm test` 2,002 pass.

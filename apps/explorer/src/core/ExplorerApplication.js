@@ -2645,7 +2645,8 @@ export class ExplorerApplication {
       },
       showRecords: (query, title) => this.showDatasource({ reference: { type: 'query' }, title, request: { q: query } }),
       selectRecords: (ids) => this.sync?.setSelection(ids),
-      editRecord: (id) => this.editRecord(id),
+      // story elements are edited in the View pane too (plan 27q4 §11); not in a published Explorer
+      editRecord: this.config.published ? null : (id) => this.editRecord(id),
       // the special editors and pointer services of the record editor (plan 27q1 §15: no new inputs)
       specialEditors: (dbdefs) => this.recordEditing.specialEditors(dbdefs),
       formServices: () => this.recordEditing.formServices(),

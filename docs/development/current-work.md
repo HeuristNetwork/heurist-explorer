@@ -4,6 +4,12 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-11-30: 27q4 review 3 — *Animation and styles* dialog** (roadmap stage A item 3; plan 27q4 §11): one form
+(`storyMapStyles.js`) inline in the Story map editor and as the popup of field 2-1090 of a story element in the record
+editor; symbology by role (begin, transition, end, moving symbol, line); element places / flight / symbology replace the
+story map's; story elements edited from the View pane too. Not committed, deployed (explorer, map, website), no browser
+check.
+
 **2026-11-29: plans 27n1, 27q1, 27q2, 27q3 and 27l1 are DONE** (all committed, explorer `3faca23`, heurist `8b675b53b`;
 files renamed). Moved to `leftovers 24, 27-34.md`: Heat map chart (27q2), time filter of the background map (27q1
 §15.8). Next: `27q4 Story-Map-Patterns-and-Animation-Plan.md` (agreed 2026-11-29; phases A-E implemented 2026-11-29, §9, not committed, no browser check; test data: six "Story map test: …" story maps in osmak_mapping). The entries below keep their
