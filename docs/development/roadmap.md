@@ -1,6 +1,6 @@
 # Roadmap
 
-*Status: agreed with Artem 2026-11-18. This file is the single source for the order of the next plans and their
+*Status: agreed with Artem 2026-11-18; stage A replaced and later dates moved 2026-11-30 (§5). This file is the single source for the order of the next plans and their
 estimated dates. Each plan gets its own planning session and file in this folder; update this table when a plan
 starts, moves or is done.*
 
@@ -13,19 +13,21 @@ of about 20 %.
 
 | Stage | Plan | Content | Depends on | Estimate |
 |---|---|---|---|---|
-| **A. Finish CMS** | 27o Multilevel layout | Map or another module as the background of a page, content over it | 27l | 19 Nov |
-| | 27p Conversion of three websites | MapOfTheAbsentees, PFC, DigitalHarlem rebuilt by hand in the designer; every manual step written down as a rule for the converter (input for 27s) | 27o | 20–24 Nov |
-| | 33a Other Actions | convert to record type, add / remove tags, rate, unbookmark, add link or relation (listed in the Actions tool, disabled now) | 33 | 25–26 Nov |
-| | 27q1 Story map | Presentation set record type (story map, crosstabs, export); Explorer tool pane + website element; patterns points / path (plan file agreed 2026-11-18) | 27l, 09 | 27 Nov – 3 Dec |
-| | 27q2 Crosstabs | Explorer tool + website widget, settings in a Presentation set (plan agreed 2026-11-20; phases A-F implemented 2026-11-20; review 1 implemented 2026-11-22 with the topic note presentation-sources.md; browser check open) | 27q1, 17 (ranges) | |
-| | 27q3 Blog / news template | | 27i | |
+| **A. Finish CMS** | 27q1, 27q2, 27q3, 27l1, 27q4 | Story map, Crosstabs, Presentation workflow, page module links, story map patterns and animation | | done 18–29 Nov |
+| | Blog / news template | website page template (the name 27q3 is used by the Presentation workflow) | 27i | 30 Nov |
+| | 27o Multilevel layout | Map or another module as the background of a page, content over it | 27l | 30 Nov |
+| | Story map *Animation and styles* dialog | inline in the story map editor, pop-up for a story element in HRecordEditor | 27q4 | 1 Dec |
+| | Saved filters manager | like the managers of the other system record types (files, users, reports) | 21, 20 | 1 Dec |
+| | Demo database and website | a database and a website in it that show the new presentation features | 27q1-27q4, 27l1 | 2–3 Dec |
+| | 27p Conversion of three websites | MapOfTheAbsentees, PFC, DigitalHarlem rebuilt by hand in the designer; every manual step written down as a rule for the converter (input for 27s) | 27o | 4–12 Dec |
 | | (ongoing) | polishing of converted websites, review rounds | | buffer |
-| **B. Independent srv** | 35 srv bootstrap and authorisation | own front controller (no `hserv\System::init`), own configuration and settings, session and login check in srv; hserv and srv share only the database and the session cookie (`legacy_dependencies.md` S1–S3) | — | 4–10 Dec |
-| | 36 Login / logout in Explorer | login, logout, current user, session expiry, links to register / reset password; module preferences on srv (C1, C8) | 35 | 11–12 Dec |
-| **C. Storage** | 28b Database structure | plan 28 §7 decisions (global ids, `MEDIUMTEXT` + `dtl_Lang`, companion tables per pair), `sysRecords` / `fileRecords` pairs, migration scripts, switch per database, saved filters (§11.1) | 35 | 15–23 Dec |
-| **D. Agent and conversion** | 27r API for an AI agent (plan 27 phase 7) | tools / MCP description of the common record API, the designer services (with revision checks) and the module settings (`describeConfiguration`, plan 29); for outside agents | 28b | 5–9 Jan |
-| | 27s Legacy website conversion in the designer (plan 27 phase 8) | one converter per legacy widget, report per page; rules from 27p | 27p | 12–16 Jan |
-| **Later** | 37 Database administration | create, clone, delete, upgrade databases; registration; statistics | 35, 36 | Jan–Feb |
+| **B. Independent srv** | 35 srv bootstrap and authorisation | own front controller (no `hserv\System::init`), own configuration and settings, session and login check in srv; hserv and srv share only the database and the session cookie (`legacy_dependencies.md` S1–S3) | — | 15–19 Dec |
+| | 36 Login / logout in Explorer | login, logout, current user, session expiry, links to register / reset password; module preferences on srv (C1, C8) | 35 | 22–23 Dec |
+| **C. Storage** | 28b Database structure | plan 28 §7 decisions (global ids, `MEDIUMTEXT` + `dtl_Lang`, companion tables per pair), `sysRecords` / `fileRecords` pairs, migration scripts, switch per database, saved filters (§11.1) | 35 | 5–14 Jan |
+| | 33a Other Actions | convert to record type, add / remove tags, rate, unbookmark, add link or relation (listed in the Actions tool, disabled now); moved from A on 2026-11-30 | 33, 28b | 15–16 Jan |
+| **D. Agent and conversion** | 27r API for an AI agent (plan 27 phase 7) | tools / MCP description of the common record API, the designer services (with revision checks) and the module settings (`describeConfiguration`, plan 29); for outside agents | 28b | 19–23 Jan |
+| | 27s Legacy website conversion in the designer (plan 27 phase 8) | one converter per legacy widget, report per page; rules from 27p | 27p | 26–30 Jan |
+| **Later** | 37 Database administration | create, clone, delete, upgrade databases; registration; statistics | 35, 36 | Feb |
 | | 38 Database definitions | record types, fields, terms on `def` / `terms` (replaces the legacy editors); the agent defines a new record type | 28b, 27r | Feb |
 | | 39 Import | CSV / XML / JSON import as srv jobs; the agent matches columns and values | 38, 27r | Feb–Mar |
 | | 40 Assistant in Explorer | chat panel in Explorer and the designer on the 27r tools | 27r, 36 | later |
@@ -59,3 +61,7 @@ of about 20 %.
 ## 5. History
 
 - 2026-11-18 — first version, agreed with Artem (decisions §3).
+- 2026-11-30 — Story map, Crosstabs, Presentation workflow and page module links done (18–29 Nov), 27o / 27p / 33a not
+  started. New stage A from Artem: Blog / news template, 27o, story map *Animation and styles* dialog, saved filters
+  manager, demo database and website, then 27p. 33a moved to stage C (after 28b). Later stages moved by about 1.5
+  weeks (agreed).

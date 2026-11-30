@@ -1,6 +1,6 @@
 # Heurist Explorer — Progress Report
 
-*Status on 18 November 2026 (first issued 2 October, updated 8, 18, 26, 29 October, 4 and 11 November). Work started 14 September 2026.*
+*Status on 30 November 2026 (first issued 2 October, updated 8, 18, 26, 29 October, 4, 11 and 18 November). Work started 14 September 2026.*
 
 ## Done
 
@@ -71,52 +71,72 @@
 | 63 | **Website publication and SEO** (plan 27m): one public address per page; a generated (static) site is served when it exists, else the live page; sitemap and search engine tags; own domain; ZIP download with a base address; *Generated site* section in the Website manager. | 16–17 Nov |
 | 64 | **Page editor panel** (plan 27n): one panel with *Configuration* and *Own style*, beside the page tree or as a pop-up; sections per element; element names; *Show / hide element* action; more reveal effects and initially hidden elements; colour schemes for menus and tabs; simple and advanced settings; the page name as the first element of a new page; compact forms. Nine review rounds by Artem. | 17–18 Nov |
 | 65 | **Smaller items**: maximize button for the record editor and the records manager; query language documentation and the old plain-text query format; report install notice. | 11–16 Nov |
+| 66 | **Story map** (plan 27q1): a story map is a stored *Presentation set* record (the same record type keeps crosstabs, reports and exports); designed in an Explorer tool pane, shown on website pages. Stories from a query and an expansion rule, places from geo fields per role, background map; layouts list, horizontal, tabs, carousel, slideshow (tabs also in Record cards); the map flies to each place. *Publish* writes a website page with separate Map and Timeline elements; story band in Explorer's timeline; page template *Story map*. Eight review rounds by Artem. | 18–28 Nov |
+| 67 | **Crosstabs** (plan 27q2): Explorer tool (pane + full-screen designer) and website widget; current result or its own query with a Filter Form, values by field type, record type filter, charts, *Stop* (also on the server), *Publish* to a page; works with *Saved filter* links on websites. Seven review rounds. | 20–24 Nov |
+| 68 | **Presentation workflow** (plan 27q3): one shell (*View*, *List*, *Editor*, same toolbar layout) for Crosstabs, Story map, Reports, Export and the Website manager. Reports moved into the Presentation set (`/presentation` replaces `/report`): *Generate* pop-up, generated reports with search and sort, test output only in the editor. Saved exports (Save / Save as / Delete). List of published pages per presentation, *Edit* opens the CMS editor. Nine review rounds. | 24–28 Nov |
+| 69 | **CMS editor simplification** (plan 27n1): one query with *Edit* and ▾ (copy from a query source) everywhere; card tabs with orientation and style, scrolling tab sets; collapsible page tree; the CMS editor opens without the Website manager and uses the common toolbar layout. | 20–28 Nov |
+| 70 | **Links between modules on a website page** (plan 27l1): *Show data* (a module shows the records of another one: Map layer, Timeline band, Data list, Graph levels) and *On selection* (shared selection, or a query / expansion rule on the selected records); *Module links* dialog in the page editor; the story map topic can follow the selection of another module. | 28–29 Nov |
+| 71 | **Story map: place patterns and animation** (plan 27q4): places connected by lines or arrows, animated path along the story, settings in the story map editor; six test story maps in `osmak_mapping`. | 29 Nov |
+| 72 | **One picker and one selector**: one list of query sources and saved filters for every place that chooses a query (names, marks for filters with parameters, cached 60 s), old duplicated lists removed; one record type selector (grouped, with filter, hides types without records). | 23–28 Nov |
+| 73 | **Explorer**: *Base style settings* (fonts, colours, font size of the whole interface, shared with the CMS styles); one Options menu; page language for stand-alone pages; timeline in French; published pages show no Help / Options / Publish buttons; fix for a child record added from its parent. | 20–28 Nov |
 
-All work above is committed (explorer `e1d54de`, heurist `97008004b`). JavaScript tests: 1,858 pass.
+All work above is committed (explorer `9d3dc4e`, heurist `15e13f4d8`). JavaScript tests: 1,995 pass (1,858 on 18 November).
+Items 66–73 are not yet checked by Artem in the browser as a whole (single reviews were done on the deployed bundles).
 
 ## In progress
 
-All items of the previous report are done (items 55–64); *Inline TinyMCE in the preview* is dropped.
+- Browser check of items 66–73; deploy of the website bundle with the page module links (item 70); manual sections
+  for Reports, Story map, Crosstabs and module links; French manuals.
+
+**Compared with the plan of 18 November.** Done: Crosstabs and Story map (item 4 below, planned for 27 Nov – 3 Dec,
+done earlier and larger than planned: animation, page module links, one presentation workflow for reports and exports).
+Not started: multilevel layout, conversion of three websites, other Actions and the Blog / news template.
+The many review rounds of the presentation tools (24 in total for items 66–68) took most of the time. Stage A below is
+new (30 November); the later dates are moved by about one and a half weeks; *Other Actions* moved to stage C.
 
 ## Next (estimates)
 
-Order agreed on 18 November (details in `docs/development/roadmap.md`). Conversion and polishing of existing websites
+Order agreed on 18 November, stage A changed and later dates moved on 30 November (details in
+`docs/development/roadmap.md`). Conversion and polishing of existing websites
 can take much time; it runs beside the other work, so the later dates have a buffer.
 
 **A. Finish the CMS**
 
 | # | Task | Estimated delivery |
 |---|------|--------------------|
-| 1 | **Multilevel layout for websites**: Map or another module as the background of a page, with content over it | 19 Nov |
-| 2 | **Conversion of websites** MapOfTheAbsentees, PFC and DigitalHarlem, by hand in the designer; every manual step is noted for the later converter | 20–24 Nov |
-| 3 | **Other Actions**: convert to record type, add / remove tags, rate, unbookmark, add link or relation | 25–26 Nov |
-| 4 | **Other CMS widgets**: Crosstabs (also as an Explorer tool), Story map, Blog / news template | 27 Nov – 3 Dec |
+| 1 | **Blog / news template** for websites | 30 Nov |
+| 2 | **Multilevel layout for websites**: Map or another module as the background of a page, with content over it | 30 Nov (was 19 Nov) |
+| 3 | **Story map: *Animation and styles* dialog** — inline in the story map editor, and as a pop-up for a story element in the record editor | 1 Dec |
+| 4 | **Saved filters manager**, like the managers of the other system record types (files, users, reports) | 1 Dec |
+| 5 | **Demo database and website** that show the new presentation features (Crosstabs, Story map, reports, module links) | 2–3 Dec |
+| 6 | **Conversion of websites** MapOfTheAbsentees, PFC and DigitalHarlem, by hand in the designer; every manual step is noted for the later converter | 4–12 Dec (was 20–24 Nov) |
 
 **B. New server code on its own**
 
 | # | Task | Estimated delivery |
 |---|------|--------------------|
-| 5 | **Separate the old and the new server code** (`hserv` and `srv`): own start-up, settings, session and login check in `srv` | 4–10 Dec |
-| 6 | **Login and logout in Heurist Explorer**; user settings of the modules kept by the new server code | 11–12 Dec |
+| 5 | **Separate the old and the new server code** (`hserv` and `srv`): own start-up, settings, session and login check in `srv` | 15–19 Dec (was 4–10 Dec) |
+| 6 | **Login and logout in Heurist Explorer**; user settings of the modules kept by the new server code | 22–23 Dec (was 11–12 Dec) |
 
 **C. Storage**
 
 | # | Task | Estimated delivery |
 |---|------|--------------------|
-| 7 | **Completion of plan 28**: separate tables for system data and files, new design of the record details table (long values, language column), saved filters as records; a database switches only when it no longer uses the old interface | 15–23 Dec |
+| 7 | **Completion of plan 28**: separate tables for system data and files, new design of the record details table (long values, language column), saved filters as records; a database switches only when it no longer uses the old interface | 5–14 Jan (was 15–23 Dec) |
+| 7a | **Other Actions**: convert to record type, add / remove tags, rate, unbookmark, add link or relation (moved from stage A) | 15–16 Jan (was 25–26 Nov) |
 
 **D. AI agent and website conversion**
 
 | # | Task | Estimated delivery |
 |---|------|--------------------|
-| 8 | **API for an AI agent**: tools for outside agents over the record API, the website designer and the module settings | 5–9 Jan |
-| 9 | **Conversion of old websites in the designer** (automatic, with a report per page), from the rules of item 2 | 12–16 Jan |
+| 8 | **API for an AI agent**: tools for outside agents over the record API, the website designer and the module settings | 19–23 Jan (was 5–9 Jan) |
+| 9 | **Conversion of old websites in the designer** (automatic, with a report per page), from the rules of item 6 | 26–30 Jan (was 12–16 Jan) |
 
 **Later**
 
 | # | Task | Estimated delivery |
 |---|------|--------------------|
-| 10 | **Database administration**: create, clone, delete, upgrade databases | Jan–Feb |
+| 10 | **Database administration**: create, clone, delete, upgrade databases | Feb |
 | 11 | **Database definitions** (replaces the old editors); the AI agent can define a new record type | Feb |
 | 12 | **Import**; the AI agent matches columns and values | Feb–Mar |
 | 13 | **Assistant inside Explorer** on the agent tools of item 8 | later |
@@ -129,7 +149,8 @@ Small items left open in finished plans (details in `docs/development/`, marked 
 - **Query trace**: show "hub" records (with very many links) and exclude them from expansion; two more server tests; "does not contain" stays slow on large databases.
 - **Reports**: Smarty mode for CSS templates; replace the old report viewer and editor in Heurist 7 with the new Report tool; remove the old schedule table after all databases are migrated.
 - **Export**: IIIF and RDF exports are not part of the new export (the old ones stay); decide about the new JSON Lines format.
-- **Interface**: the Crosstabs tool is still an empty placeholder.
+- **Presentations**: Heat map chart for Crosstabs; time filter of the background map of a story map; *Keep* output of an
+  export; the Report editor opened from the CMS; selection of story map topics by an action.
 - **Date editor**: other calendars (e.g. Japanese) are not supported yet.
 - **Record editing**: some save steps of the old editor are not ported yet (list in plan 21 §6a).
 - **Websites** (list in `docs/development/leftovers 24, 27-34.md`): where to keep the sample images; bindings between
@@ -151,8 +172,8 @@ Small items left open in finished plans (details in `docs/development/`, marked 
    in separate tables (dates and links already done). The table part of plan 28 (new tables for
    system record types, longer text values, language column) is deferred since 26 October.
 4. **CMS and web publishing** (plan 27): format v4, the designer, page templates, layout and helper widgets, modules
-   working together on a page, publication with a generated site and SEO are done (plans 27a–27n DONE); remaining
-   widgets, the API for an AI agent and the conversion of old websites are open.
+   working together on a page, publication with a generated site and SEO, Crosstabs and Story map are done (plans
+   27a–27n, 27n1, 27l1, 27q1–27q3 DONE); the multilevel layout, the Blog / news template, the API for an AI agent and the conversion of old websites are open.
 5. **API rules** (plan 28, draft 2): one record format and one set of endpoints for all entities. Open points: names, terms domain, QName.
 
 Decisions on items 2 and 3 affect the storage behind batch actions and PATCH saves (both work now on the current tables).
