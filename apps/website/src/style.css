@@ -1193,6 +1193,15 @@ html.h-site [data-h-overlay^="popup"] > :is(h1, h2, h3, h4, h5, h6)[data-h-text]
   transform: rotate(180deg);
 }
 
+/* the caption of an overlay (its first element, a heading) stays on top while the content scrolls (plan 27n2 §3); -10px:
+   the padding of the overlay, so the content does not show above the caption */
+html.h-site [data-h-overlay] > :is(h1, h2, h3, h4, h5, h6)[data-h-text]:first-child {
+  position: sticky;
+  top: -10px;
+  z-index: 1;
+  background: inherit;
+}
+
 /* narrow screens (plan 27o §3.5): the base, then the panels below it (open, full width); popups at the bottom */
 @media (max-width: 640.98px) {
   html.h-site [data-h-control][data-h-layers] {

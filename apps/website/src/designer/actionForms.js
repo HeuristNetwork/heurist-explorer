@@ -233,7 +233,8 @@ export function openSocialForm({ settings = {}, inline = null, presentationExtra
  * @param {object} [options.settings] Settings of the action menu.
  * @param {Array<{id: number, title: string, depth?: number}>} [options.pages] Pages of the website (Home first).
  * @param {Array<{id: number, name: string}>} [options.recordTypes] Record types (Add record).
- * @param {boolean} [options.canAddRecord] Whether the website has Heurist Explorer (Add record).
+ * @param {boolean} [options.canAddRecord] Whether Add record is offered (always since plan 27n2: Explorer of the page or
+ *        the record editor of a logged-in user).
  * @param {object} [options.services] Record page (plan 27g §6): `recordPageTerms()`, `createRecordPage`, `cardTemplates`,
  *        `templateTerms` (recordPagePicker) and `browseRecords` (the record); with `apiClient` and `dbdefs` the record
  *        is chosen in HInputResource (its title and record type icon; `iconBase` {baseUrl, database} of the icons).
@@ -248,8 +249,8 @@ export function openActionMenuForm({ settings = {}, pages = [], recordTypes = []
   const form = element('form', 'h-cms-form h-cms-action-form');
   if (single) form.classList.add('h-cms-action-single');
   form.append(helpLine(single ? 'A link to a page of the website, a record on a record page, or another website.'
-    : canAddRecord ? 'Links to pages of the website or to other websites, and actions such as Add record.'
-      : 'Links to pages of the website or to other websites. Add record needs Heurist Explorer on the website.'));
+    : canAddRecord ? 'Links to pages of the website or to other websites, and actions such as Add record (for a logged-in user).'
+      : 'Links to pages of the website or to other websites.'));
   // stored links / buttons: a row with that style, a stored drop-down: behind a button opened by a click (menuLook); a new
   // menu: a row of links
   const look = menuLook(settings.presentation ? settings : { presentation: 'links', ...settings });

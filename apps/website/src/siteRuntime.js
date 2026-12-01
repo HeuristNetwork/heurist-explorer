@@ -24,7 +24,7 @@
  * @since       8.0
  */
 
-import { $HR } from '#shared/ui';
+import { $HR, HMsg } from '#shared/ui';
 import { createTabSet } from '#shared/widgets/layout/tabs.js';
 import { exclusiveAccordion } from '#shared/widgets/layout/accordion.js';
 import { actionMenuItems, HMenu } from '#shared/widgets/site/HMenu.js';
@@ -38,6 +38,7 @@ import { sectionTree } from '#shared/site/cmsMenu.js';
 import { QuerySource } from '#shared/data/QuerySource.js';
 import { CMS_FILTER_KINDS, CMS_FILTER_MODULES, cmsFilterRequest, parseCmsFilterQuery } from '#shared/site/cmsSavedFilter.js';
 import { PageSync, instanceLinks } from './PageSync.js';
+import { editingBridge, pageEditing } from './siteEditing.js';
 import { normalizeDataSource } from '#shared/data/DataSource.js';
 import { cmsInstanceDataSource } from '#shared/site/cmsDocument.js';
 import { CMS_RECORDS_MODULES } from '#shared/site/cmsRecords.js';
@@ -104,7 +105,7 @@ export async function startSite({ root, config, loaders = MODULE_LOADERS }) {
   // 2026-11-16: the preview is a page in its own frame and scrolls as one)
   if (root.classList?.contains('h-site-header-shrink')) attachHeaderShrink(root);
   if (root.classList?.contains('h-site-back-to-top')) attachBackToTop(root);
-  if (!config.runtime?.design) root.addEventListener('click', (event) => onAction(event));
+  if (!config.runtime?.design) root.addEventListener('click', (event) => onAction(event, { config }));
   const mounted = await mountHosts(root, config, loaders);
   await Promise.all(jobs);
   return mounted;
@@ -286,11 +287,13 @@ function joinPageSync(config, id, instance, api, start = null) {
 }
 
 /**
- * An action of an action menu (`data-h-action`, plan 27f §6): Add record goes to the Explorer of the page; Back (plan
- * 27g) goes to the page before when the visitor came from this website, else it follows its link (the home page).
+ * An action of an action menu (`data-h-action`, plan 27f §6): Add record goes to the Explorer of the page, without one
+ * to the record editor of a logged-in user (plan 27n2); Back (plan 27g) goes to the page before when the visitor came
+ * from this website, else it follows its link (the home page).
  *
  * @param {Event} event A click in the page.
- * @param {{history?: History, location?: Location, referrer?: string}} [env] Browser objects (tests).
+ * @param {{history?: History, location?: Location, referrer?: string, config?: object, pageEditing?: Function}} [env]
+ *        Browser objects (tests); `config` of the page (Add record); `pageEditing` (tests).
  * @returns {boolean} Whether the click was an action.
  */
 export function onAction(event, env = {}) {
@@ -322,14 +325,19 @@ export function onAction(event, env = {}) {
     return true;
   }
   if (action === 'addRecord') {
+    const recordType = Number(target) || target;
     const explorer = MODULES.find((module) => module.type === 'explorer' && typeof module.api?.addRecord === 'function'
       && (!module.host || module.host.isConnected !== false));
-    if (!explorer) {
-      globalThis.window?.alert?.($HR('This action needs Heurist Explorer on this page'));
+    if (explorer) {
+      Promise.resolve(explorer.api.addRecord(recordType)).catch((error) => console.warn('Add record failed', error));
       return true;
     }
-    const recordType = Number(target) || target;
-    Promise.resolve(explorer.api.addRecord(recordType)).catch((error) => console.warn('Add record failed', error));
+    // without Explorer on the page: the record editor of a logged-in user (plan 27n2), a note for a guest
+    Promise.resolve((env.pageEditing ?? pageEditing)(env.config)).then((editing) => {
+      if (editing) return editing.addRecord(recordType);
+      HMsg.showMsgFlash?.($HR('Log in to add a record'), { showDelay: 2500 });
+      return null;
+    }).catch((error) => console.warn('Add record failed', error));
   }
   return true;
 }
@@ -1117,11 +1125,14 @@ export async function mountInstance(host, id, config, loaders) {
     const sync = instance.type === 'explorer' ? null : pageSyncOf(config);
     // no Help, Options and Publish buttons for a visitor (2026-11-28); Explorer applies it to its own modules
     const settings = instance.type === 'explorer' ? instance.settings || {} : publishedModuleSettings(instance.settings);
+    // the edit pen and Add record for a logged-in user, in the designer its record editor (plan 27n2)
+    const editing = instance.type === 'explorer' ? null : await pageEditing(config, { designer: designerHost() });
+    const edits = editingBridge(editing, () => MODULES.find((module) => module.id === id)?.api || null);
     const api = await mount({
       container,
       bootstrap: { runtime: { ...(config.runtime || {}) }, settings, state },
       // with Show data when another module of the page takes its records from this one (plan 27l1 §3.4)
-      bridge: sync ? sync.bridge(id, config.instances) : null,
+      bridge: sync || editing ? { ...(sync ? sync.bridge(id, config.instances) : {}), ...edits } : null,
       assetBaseUrl: config.runtime?.moduleBaseUrl ? `${config.runtime.moduleBaseUrl}heurist-${instance.type}/` : null
     });
     MODULES.push({ id, type: instance.type, api, host });

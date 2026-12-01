@@ -995,3 +995,10 @@
 #e.g. 12px; between a panel or popup and the edge of its stage (Layers)#p. ex. 12px ; entre un panneau ou une fenêtre contextuelle et le bord de son groupe (Calques)
 #Max count#Nombre maximal
 #Empty: all records, at most#Vide : tous les enregistrements, au plus
+#Overlays#Superpositions
+#Module links: links between the modules of the page (records, Show data and selection)#Liens des modules : liens entre les modules de la page (enregistrements, Afficher les données et sélection)
+#Action is blocked in CMS editor#Action bloquée dans l’éditeur CMS
+#No page before in the preview#Aucune page précédente dans l’aperçu
+#Log in to add a record#Connectez-vous pour ajouter un enregistrement
+#Links to pages of the website or to other websites, and actions such as Add record (for a logged-in user).#Liens vers des pages du site web ou vers d’autres sites, et actions comme Ajouter un enregistrement (pour un utilisateur connecté).
+#Links to pages of the website or to other websites.#Liens vers des pages du site web ou vers d’autres sites.

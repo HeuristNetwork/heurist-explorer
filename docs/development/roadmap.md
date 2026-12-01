@@ -1,6 +1,6 @@
 # Roadmap
 
-*Status: agreed with Artem 2026-11-18; stage A replaced and later dates moved 2026-11-30 (§5). This file is the single source for the order of the next plans and their
+*Status: agreed with Artem 2026-11-18; stage A replaced and later dates moved 2026-11-30, 27i1 / 27o done 2026-12-01 (§5). This file is the single source for the order of the next plans and their
 estimated dates. Each plan gets its own planning session and file in this folder; update this table when a plan
 starts, moves or is done.*
 
@@ -14,8 +14,8 @@ of about 20 %.
 | Stage | Plan | Content | Depends on | Estimate |
 |---|---|---|---|---|
 | **A. Finish CMS** | 27q1, 27q2, 27q3, 27l1, 27q4 | Story map, Crosstabs, Presentation workflow, page module links, story map patterns and animation | | done 18–29 Nov |
-| | 27i1 Blog / news template | website page template: simple list, cards + blog record page, filter + list (implemented 30 Nov) | 27i | 30 Nov |
-| | 27o Multilevel layout | Map or another module as the background of a page, content over it (implemented 30 Nov, no browser check) | 27l | 30 Nov |
+| | 27i1 Blog / news template | website page template: simple list, cards + blog record page, filter + list | 27i | done 30 Nov–1 Dec |
+| | 27o Multilevel layout | Map or another module as the background of a page, content over it | 27l | done 30 Nov |
 | | Story map *Animation and styles* dialog | inline in the story map editor, pop-up for a story element in HRecordEditor | 27q4 | 1 Dec |
 | | 21a Query Source manager | like the managers of the other system record types (files, users); Quick editor, kind filter in the list; folder tree deferred to 28b | 21, 20 | 1 Dec |
 | | Demo database and website | a database and a website in it that show the new presentation features | 27q1-27q4, 27l1 | 2–3 Dec |
@@ -65,3 +65,4 @@ of about 20 %.
   started. New stage A from Artem: Blog / news template, 27o, story map *Animation and styles* dialog, saved filters
   manager, demo database and website, then 27p. 33a moved to stage C (after 28b). Later stages moved by about 1.5
   weeks (agreed).
+- 2026-12-01 — 27i1 Blog / news template and 27o Multilevel layout done (committed, files renamed DONE).

@@ -24,6 +24,7 @@
 
 import { compileCmsStyles } from '#shared/site/cmsDocument.js';
 import { resolveFileUrls } from '#shared/data/fileUrls.js';
+import { CMS_FILTER_KINDS } from '#shared/site/cmsSavedFilter.js';
 
 /** Containers of the parts in the page (srv PageRenderer); the content is in the section of the page (plan 27f §2.2). */
 const CONTAINERS = Object.freeze({ header: '.h-site-header', content: '.h-site-main > .h-site-page', footer: '.h-site-footer' });
@@ -33,16 +34,16 @@ const CONTAINERS = Object.freeze({ header: '.h-site-header', content: '.h-site-m
  * menu and action menus (also the open collapsed panel and the full-screen overlay), breadcrumbs, the logo and title of
  * the header. Links in texts, Record cards and media keep selecting their element.
  */
-const NAVIGATION_LINKS = '.h-site-menu, .h-site-menu-overlay, .h-site-breadcrumbs, .h-site-logo, .h-site-title';
 
 /**
  * The page of this website a link opens (plan 27k §13): the pretty URL `/{db}/site/{site}[/{page}[/{record}]]` or
- * `?db=&site=&pageid=&rec=` (SiteUrls::page); the query of a Saved filter and the language are ignored.
+ * `?db=&site=&pageid=&rec=` (SiteUrls::page); `search`: the parameters of a Saved filter (`source` / `filter`, `v.*`,
+ * plan 27n2), '' without one; the language is ignored.
  *
  * @param {string} href The link (absolute or relative).
  * @param {{database?: string, siteId?: number}} [site] The database and the website of the preview.
- * @returns {{pageId: number, record: number}|null} `pageId` 0: the website itself (home or the Startup page); null: not
- *          a page of this website.
+ * @returns {{pageId: number, record: number, search: string}|null} `pageId` 0: the website itself (home or the Startup
+ *          page); null: not a page of this website.
  */
 export function previewPageOf(href, { database = '', siteId = 0 } = {}) {
   let url;
@@ -65,7 +66,28 @@ export function previewPageOf(href, { database = '', siteId = 0 } = {}) {
     return null;
   }
   if (!site || site !== Number(siteId)) return null;
-  return { pageId: page, record };
+  const filter = new URLSearchParams();
+  if (CMS_FILTER_KINDS.some((key) => url.searchParams.has(key))) {
+    for (const [key, value] of url.searchParams) {
+      if (CMS_FILTER_KINDS.includes(key) || key.startsWith('v.')) filter.append(key, value);
+    }
+  }
+  return { pageId: page, record, search: filter.toString() };
+}
+
+/**
+ * The link of a search box of the menu (plan 27k §6): its action with the values of its inputs (a Saved filter).
+ *
+ * @param {HTMLFormElement} form
+ * @returns {string|null}
+ */
+export function searchFormHref(form) {
+  const action = form?.getAttribute?.('action');
+  if (!action) return null;
+  const params = new URLSearchParams();
+  for (const input of form.querySelectorAll?.('input[name]') || []) params.append(input.getAttribute('name'), input.value ?? '');
+  const query = params.toString();
+  return query ? `${action}${action.includes('?') ? '&' : '?'}${query}` : action;
 }
 
 /** Preview widths of the page toolbar (§5.1): 1024 and 640 are the medium / narrow screens. */
@@ -106,7 +128,12 @@ export class CmsPreview {
    * @param {string} [options.baseUrl] Heurist base URL (background images of styles).
    * @param {(id: string|null) => void} [options.onHover] A node under the mouse in the preview.
    * @param {(id: string) => void} [options.onSelect] A node clicked in the preview.
-   * @param {(target: {pageId: number, record: number}) => void} [options.onNavigate] A link of a navigation widget to a
+   * @param {() => void} [options.onBack] Back of an action menu (plan 27n2): the page shown before in the preview.
+   * @param {(recordType: string) => void} [options.onAddRecord] Add record of an action menu (plan 27n2).
+   * @param {() => void} [options.onBlocked] A link or action the preview does not follow (plan 27n2): the note.
+   * @param {(id: number) => Promise<*>} [options.editRecord] The record editor for the modules of the page (plan 27n2).
+   * @param {(recordType: string|number) => Promise<*>} [options.addRecord] A new record (modules, Add record).
+   * @param {(target: {pageId: number, record: number, search: string}) => void} [options.onNavigate] A link to a
    *        page of this website was clicked (plan 27k §13, previewPageOf).
    * @param {(code: string) => void} [options.onLanguage] A language was chosen in the language switch of the page
    *        (plan 27k §13.1): the designer loads the preview in it (else the page would leave design mode).
@@ -140,7 +167,12 @@ export class CmsPreview {
     this.unknownField = false;
     this._previous = globalThis.window?.hCmsDesigner;
     if (globalThis.window) {
-      globalThis.window.hCmsDesigner = { previewReady: (win, hooks) => this._ready(win, hooks) };
+      // the record editor of the designer for the modules and Add record of the preview page (plan 27n2)
+      globalThis.window.hCmsDesigner = {
+        previewReady: (win, hooks) => this._ready(win, hooks),
+        ...(typeof this.options.editRecord === 'function' ? { editRecord: (id) => this.options.editRecord(id) } : {}),
+        ...(typeof this.options.addRecord === 'function' ? { addRecord: (type) => this.options.addRecord(type) } : {})
+      };
     }
   }
 
@@ -298,6 +330,12 @@ export class CmsPreview {
     });
   }
 
+  /**
+   * Highlight a node in the preview (a node of the page tree or of the preview under the mouse): a veil over it, border
+   * 3px in --h-color-attention-selected of the designer (plan 27n2 §3); null hides it.
+   *
+   * @param {string|null} id Node id.
+   */
   highlight(id) {
     this._highlighted = id;
     const doc = this.win?.document;
@@ -311,8 +349,9 @@ export class CmsPreview {
     if (!veil) {
       veil = doc.createElement('div');
       veil.id = 'h-cms-veil';
-      veil.setAttribute('style', 'position:absolute;pointer-events:none;z-index:2147483646;border:2px solid #1e88e5;'
-        + 'background:rgba(30,136,229,0.08);box-sizing:border-box');
+      const color = highlightColor();
+      veil.setAttribute('style', `position:absolute;pointer-events:none;z-index:2147483646;border:3px solid ${color};`
+        + `background:color-mix(in srgb, ${color} 15%, transparent);box-sizing:border-box`);
       doc.body.append(veil);
     }
     const box = target.getBoundingClientRect();
@@ -381,11 +420,17 @@ export class CmsPreview {
     if (this._showOverlays) doc.documentElement?.classList.add('h-site-design-overlays');
     // before the draft replaces them
     this.fieldValues = readFieldValues(doc);
+    // the element under the mouse: highlighted in the tree and in the preview (plan 27n2 §3)
     doc.addEventListener('mouseover', (event) => {
       const node = event.target?.closest?.('[data-h-node]');
-      this.options.onHover?.(node ? node.getAttribute('data-h-node') : null);
+      const id = node ? node.getAttribute('data-h-node') : null;
+      this.highlight(id);
+      this.options.onHover?.(id);
     });
-    doc.addEventListener('mouseleave', () => this.options.onHover?.(null));
+    doc.documentElement?.addEventListener?.('mouseleave', () => {
+      this.highlight(null);
+      this.options.onHover?.(null);
+    });
     // the drop-down of the language switch (HLangSwitch) would load the page without design=1 (plan 27k §13.1): stopped
     // before its own listener, the designer loads the preview in that language
     doc.addEventListener('change', (event) => {
@@ -398,38 +443,81 @@ export class CmsPreview {
     }, true);
     doc.addEventListener('click', (event) => {
       const node = event.target?.closest?.('[data-h-node]');
-      // links do not leave the preview
-      const link = event.target?.closest?.('a[href]');
+      // links and actions do not leave the preview
+      const link = event.target?.closest?.('a[href], [data-h-action]');
       if (link) event.preventDefault();
       // a link of the language switch: the designer loads the preview in that language (plan 27k §13.1)
       if (link?.hasAttribute?.('hreflang') && link.closest?.('.h-site-lang')) {
         this.options.onLanguage?.(link.getAttribute('hreflang'));
         return;
       }
-      // a link of a navigation widget to a page of this website: the designer opens the page (plan 27k §13)
+      // the actions of an action menu (plan 27n2): Back, Show / hide a popup, Add record
+      const action = link?.getAttribute?.('data-h-action') || '';
+      if (action === 'back') {
+        this.options.onBack?.();
+        return;
+      }
+      if (action === 'toggle') {
+        if (!this.togglePopup(link.getAttribute('data-h-target'))) this.options.onBlocked?.();
+        return;
+      }
+      if (action === 'addRecord') {
+        this.options.onAddRecord?.(link.getAttribute('data-h-target') || '');
+        return;
+      }
+      // a link to a page of this website (menu, record page, Saved filter, a text): the designer opens the page (plan
+      // 27k §13, 27n2)
       const target = this._navigationTarget(link, hooks.config);
       if (target) {
         // not stopped: HMenu closes its open full-screen menu; no node is selected
         this.options.onNavigate?.(target);
         return;
       }
+      // any other link: not followed, a note (the element is chosen)
+      if (link) this.options.onBlocked?.();
       if (node) this.options.onSelect?.(node.getAttribute('data-h-node'));
+    }, true);
+    // the search box of the menu: its Saved filter on its page (plan 27n2); any other form is not sent
+    doc.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const form = event.target;
+      const href = form?.classList?.contains('h-site-search') ? searchFormHref(form) : null;
+      const target = href ? previewPageOf(href, { database: hooks.config?.runtime?.database || '',
+        siteId: Number(hooks.config?.site?.id) || 0 }) : null;
+      if (target) this.options.onNavigate?.(target);
+      else this.options.onBlocked?.();
     }, true);
     this.options.onReady?.();
   }
 
   /**
-   * The page a clicked link opens in the designer (plan 27k §13), or null: a link of a navigation widget (not an action
-   * of the page such as Add record or Back, not a new tab) to a page of this website.
+   * The page a clicked link opens in the designer (plan 27k §13), or null: any link (not an action of the page such as
+   * Add record or Back) to a page of this website, also one for a new tab, with the record of a record page and the
+   * Saved filter (plan 27n2).
    *
    * @param {HTMLAnchorElement|null} link
    * @param {object} [config] The configuration block of the page (runtime.database, site.id).
-   * @returns {{pageId: number, record: number}|null}
+   * @returns {{pageId: number, record: number, search: string}|null}
    */
   _navigationTarget(link, config) {
-    if (!link || !link.closest?.(NAVIGATION_LINKS) || link.hasAttribute?.('data-h-action')
-      || link.getAttribute?.('target') === '_blank') return null;
+    if (!link || link.hasAttribute?.('data-h-action') || !link.hasAttribute?.('href')) return null;
     return previewPageOf(link.getAttribute('href'), { database: config?.runtime?.database || '', siteId: Number(config?.site?.id) || 0 });
+  }
+
+  /**
+   * Show / hide a popup in the preview (the action Show / hide of an action menu, plan 27n2): class h-site-design-open,
+   * as a popup of the chosen node (showOverlay).
+   *
+   * @param {string|null} nodeId `data-h-target` of the action.
+   * @returns {boolean} False: not a popup of this page.
+   */
+  togglePopup(nodeId) {
+    const doc = this.win?.document;
+    const node = nodeId && doc ? doc.querySelector(`[data-h-node="${cssEscape(nodeId)}"]`) : null;
+    if (!node || !String(node.getAttribute('data-h-overlay') || '').startsWith('popup')) return false;
+    node.classList.toggle('h-site-design-open');
+    if (node.classList.contains('h-site-design-open')) this.win.dispatchEvent?.(new this.win.Event('resize'));
+    return true;
   }
 }
 
@@ -445,6 +533,13 @@ function instanceKey(instance) {
   // records and selection, own records too (plan 27l §11.3, §12)
   return JSON.stringify([instance?.type ?? null, value(instance?.settings), value(instance?.state), instance?.sync ?? null,
     instance?.records ?? null, instance?.selection ?? null, instance?.dataSource ?? null]);
+}
+
+/** The highlight colour of the designer: --h-color-attention-selected (heurist-ui.css). */
+function highlightColor() {
+  const root = globalThis.document?.documentElement;
+  const value = root && globalThis.getComputedStyle ? globalThis.getComputedStyle(root).getPropertyValue('--h-color-attention-selected') : '';
+  return String(value || '').trim() || '#80e8da';
 }
 
 function cssEscape(value) {

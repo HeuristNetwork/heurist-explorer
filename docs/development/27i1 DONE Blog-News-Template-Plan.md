@@ -1,5 +1,7 @@
 # 27i1 Blog / news page template
 
+**DONE 2026-12-01** (Artem): all phases and reviews committed (explorer `1d7b285`, `98af762`, `965948f`; heurist `cd48276b5`, `c4cb9abd0`). Status lines below that say *not committed* are older.
+
 **Status: agreed with Artem 2026-11-30 (§2); implemented 2026-11-30 (§3-§7), not committed, website and explorer deployed,
 server test `tests/BlogTemplatesTest.php` passes (28 checks with `--write` in osmak_mapping), no browser check.
 Review 1 (2026-12-01, §8-§9): layouts as Artem's sample pages, cards `limit`, page size 10; Filter Form searches on

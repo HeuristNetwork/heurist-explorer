@@ -4,28 +4,12 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
-**2026-11-30: `27o Multilevel-Layout-Plan.md`** (agreed 2026-11-30; **phases A-D implemented 2026-11-30 (§9), both
-repos, not committed, website / explorer / reports deployed, test page 210301 in website 210003 of osmak_mapping
-(`tests/MultilevelLayoutTest.php --write`), no browser check**; roadmap stage A *27o Multilevel layout*): a
-group with layout *Layers* (stage) — the first child is the base (map, timeline, ...), other children are overlays at
-one of 9 anchors: panels (always visible, collapse by title) and popups (Show / hide action; kept open or closed by a
-click outside / Esc; × always); popups next to their button by default (§3.2a), or at an anchor / centre of the window;
-narrow screens: panels below the base.
-Artem's answers in §3 and §8; differences from the plan in §9 (no validator checks: warnings in the Layers section). Next: browser check.
-
-**2026-11-30: `27i1 Blog-News-Template-Plan.md`** (agreed 2026-11-30; roadmap stage A *Blog / news template*): Add
-page → Blog with three layouts (Simple list, Cards: featured carousel + news feed to a blog record page, Dynamic: Filter +
-Data module); three `.tpl` samples in `admin/setup/dbcreate/smarty-templates` registered once per database (a new report
-of a sample name gets the sample, no copies); Query Source "Blog posts" made once; Blog entry 2-7 imported by the website
-setup from the Blog form. Implemented 2026-11-30, not committed, website and explorer deployed, no browser check.
-Review 1 (2026-12-01, §8, as Artem's pages #210297 / #210300 / #210296): Cards = feed left (300px) + featured carousel
-right (max 5, new Record cards setting `limit` / *Max count*); Dynamic: Data module height 100%, page size 10 (new
-choice 10 in Data module and HRecordList); record page: feed left, post right with Back button below. Filter Form of a
-parameterized query (§9): searches on open and Reset unless *Don't search when the form is empty* (`autoSearch` of
-HFilterForm, used by HFilter and QuerySourcePanel). Implemented, all apps deployed, not committed, no browser check.
-Review 2 (§10): Cards and record page node for node as the samples. Review 3 (2026-12-01, §11): Dynamic Data module
-empty result *No news or blog posts* and *Enable selection* off; news feed at most 20 posts. Done, website deployed,
-not committed.
+**2026-12-01: `27n2 Preview-Actions-and-Page-Editing-Plan.md`** (agreed 2026-12-01, CMS editor review item 3): the
+preview follows every link to a page of the website (record page, Saved filter, search box), Back and popup buttons;
+other links: note "Action is blocked in CMS editor"; highlight 3px in `--h-color-attention-selected`, also on mouse over
+in the preview; edit pen and Add record on website pages (designer editor in the preview, legacy recordEdit in a new
+tab for a logged-in user on a published page); cosmetics (Overlays, Module links icon, sticky overlay caption, Map with
+panels after Tabs). Implemented, website and explorer deployed, not committed, no browser check.
 
 **2026-11-30: `21a Query-Source-Manager-Plan.md`** (agreed 2026-11-30; roadmap stage A *Saved filters manager*):
 Query Source manager on HRecordManager (filter form, Sort / Show owners, Filter Builder at once, full editor, delete),
@@ -37,6 +21,9 @@ deferred to 28b (plan 28 §11.1). Phases A-B implemented 2026-11-30 (§6), not c
 editor; symbology by role (begin, transition, end, moving symbol, line); element places / flight / symbology replace the
 story map's; story elements edited from the View pane too. Not committed, deployed (explorer, map, website), no browser
 check.
+
+**2026-12-01: plans 27i1 and 27o are DONE** (committed; files renamed `27i1 DONE Blog-News-Template-Plan.md`,
+`27o DONE Multilevel-Layout-Plan.md`).
 
 **2026-11-29: plans 27n1, 27q1, 27q2, 27q3 and 27l1 are DONE** (all committed, explorer `3faca23`, heurist `8b675b53b`;
 files renamed). Moved to `leftovers 24, 27-34.md`: Heat map chart (27q2), time filter of the background map (27q1
@@ -134,8 +121,8 @@ record (also for crosstabs and export), designed in an Explorer tool pane, chose
 Refresh); source query + expansion rule; layouts list / horizontal / tabs / carousel / slideshow (tabs also in Record
 cards); map patterns per element, only points and path now. Entity name `presentation` agreed.
 
-**Next plans, order and dates: `roadmap.md`** (agreed 2026-11-18): 27o multilevel layout, 27p conversion of three
-websites, 33a other Actions, 27q other CMS widgets; then 35 srv bootstrap and authorisation, 36 login / logout, 28b
+**Next plans, order and dates: `roadmap.md`** (agreed 2026-11-18, updated 2026-12-01): demo database and website, 27p conversion of three
+websites; then 35 srv bootstrap and authorisation, 36 login / logout, 28b
 database structure, 27r AI agent API, 27s legacy website conversion.
 
 **2026-11-18: plans 14a, 24, 27a-27n, 28a, 29, 30, 32, 33 and 34 are DONE** (all committed, explorer `e1d54de`, heurist

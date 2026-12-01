@@ -212,6 +212,9 @@ export class CmsDesigner {
     this.undoStack = [];
     this.redoStack = [];
     this.language = null;
+    // a link followed in the preview (plan 27n2): `{item, record, search}`, and the ones before it for Back
+    this._previewTarget = null;
+    this._previewHistory = [];
     // pages and elements with a problem found by Check, marked in the trees
     this.problems = null;
     // Side by side / Show HTML of the text popup, kept between openings
@@ -485,13 +488,25 @@ export class CmsDesigner {
       + ' (e.g. a development server). Open the editor from Heurist to see the changes in the preview.');
     this.previewNote.hidden = true;
     const previewHost = element('div', 'h-cms-preview-host');
-    center.append(this.previewNote, previewHost);
+    // a link or action the preview does not follow (plan 27n2): a short note over the preview, not a popup
+    this.previewBlocked = element('div', 'h-cms-preview-blocked');
+    this.previewBlocked.setAttribute('role', 'status');
+    this.previewBlocked.hidden = true;
+    center.append(this.previewNote, previewHost, this.previewBlocked);
     this.preview = new CmsPreview(previewHost, {
       baseUrl: this.options.runtime?.baseUrl || '',
       onHover: (id) => this.partTree?.highlight(id),
       onSelect: (id) => this._selectNode(id, { fromPreview: true }),
-      // a link of a menu, breadcrumbs or the logo (plan 27k §13): its page opens here
+      // a link to a page of this website (plan 27k §13; record page and Saved filter, plan 27n2): its page opens here
       onNavigate: (target) => void this._navigate(target),
+      onBack: () => void this._previewBack(),
+      onAddRecord: (recordType) => void this._previewAddRecord(recordType),
+      // the edit pen of the modules of the page (plan 27n2): Explorer's record editor (it checks the rights to the record)
+      ...(typeof this.bridge?.editRecord !== 'function' ? {} : {
+        editRecord: (id) => this.bridge.editRecord(Number(id)),
+        ...(typeof this.bridge.addRecord === 'function' ? { addRecord: (type) => this.bridge.addRecord(Number(type) || type) } : {})
+      }),
+      onBlocked: () => this._showBlocked(),
       // the language switch of the page (plan 27k §13.1): the Language of the preview toolbar
       onLanguage: (code) => this._previewLanguage(code),
       onReady: () => {
@@ -698,7 +713,8 @@ export class CmsDesigner {
       // header and footer: their position, orientation and theme, and the fields of the website (plan 27f §13)
       layout: barButton('fa-sliders', 'Position, orientation, theme and fields of the header and footer', () => this._styles({ tab: 'layout' }), 'Layout'),
       // all links between the modules of the page in one table (plan 27l1 §3.9)
-      links: barButton('fa-link', 'Links between the modules of the page: records, Show data and selection', () => void this._openModuleLinks(), 'Module links'),
+      // icon only, the name in the tip (Artem 2026-12-01, plan 27n2)
+      links: barButton('fa-link', 'Module links: links between the modules of the page (records, Show data and selection)', () => void this._openModuleLinks()),
       save: barButton('fa-floppy-disk', 'Save the page (Ctrl+S)', () => this.save(), 'Save Page')
     };
     this.buttons.saveTop = barButton('fa-floppy-disk', 'Save the page (Ctrl+S)', () => this.save(), 'Save Page');
@@ -782,8 +798,9 @@ export class CmsDesigner {
     const overlaysBox = element('input');
     overlaysBox.type = 'checkbox';
     overlaysBox.addEventListener('change', () => this.preview.setShowOverlays(overlaysBox.checked));
-    overlays.title = $HR('Show the popups of the page at their places (they are hidden until an action opens them)');
-    overlays.append(overlaysBox, document.createTextNode(` ${$HR('Show all overlays')}`));
+    // the short label, the whole name in the tip (Artem 2026-12-01, plan 27n2)
+    overlays.title = `${$HR('Show all overlays')}: ${$HR('Show the popups of the page at their places (they are hidden until an action opens them)')}`;
+    overlays.append(overlaysBox, document.createTextNode(` ${$HR('Overlays')}`));
     bar.append(overlays, caption('Page width'), width);
     return bar;
   }
@@ -823,7 +840,11 @@ export class CmsDesigner {
       tools: (item) => this._siteTools(item),
       canDrop: (dragId, targetId, position) => this._canDropPage(dragId, targetId, position),
       onDrop: (dragId, targetId, position) => void this._dropPage(dragId, targetId, position),
-      onSelect: (id) => void this._selectSiteItem(id),
+      // a page chosen here: the preview starts again without a record or Saved filter (plan 27n2)
+      onSelect: (id) => {
+        this._clearPreviewTarget();
+        void this._selectSiteItem(id);
+      },
       onTool: (action, id) => void this._siteTool(action, id),
       ...(this.readOnly ? { onDrop: null } : {})
     }).render();
@@ -894,7 +915,7 @@ export class CmsDesigner {
    * @param {{pageId?: number}} target
    * @returns {Promise<boolean>} Whether a page was opened (or is open already).
    */
-  async _navigate({ pageId = 0 } = {}) {
+  async _navigate({ pageId = 0, record = 0, search = '' } = {}, { back = false } = {}) {
     if (!this.site) return false;
     const find = (pages, id) => {
       for (const page of pages || []) {
@@ -918,9 +939,61 @@ export class CmsDesigner {
       HMsg.showMsgFlash?.($HR('This page is not in the website'), { showDelay: 2000 });
       return false;
     }
-    if (this._partItemId(this.current) === item) return true;
+    // the record of a record page and the Saved filter of the link (plan 27n2); the page shown now is kept for Back
+    const now = this._partItemId(this.current);
+    const target = { item, record: Number(record) || 0, search: String(search || '') };
+    const before = this._previewTarget?.item === now ? this._previewTarget : { item: now, record: 0, search: '' };
+    if (!back && now) this._previewHistory.push(before);
+    this._previewTarget = target;
+    if (now === item) {
+      if (before.record !== target.record || before.search !== target.search) this._loadPreview();
+      return true;
+    }
     await this._selectSiteItem(item);
     return this._partItemId(this.current) === item;
+  }
+
+  /** Back of an action menu in the preview (plan 27n2): the page, record and Saved filter shown before. */
+  async _previewBack() {
+    const last = this._previewHistory.pop();
+    if (!last) {
+      this._showBlocked($HR('No page before in the preview'));
+      return false;
+    }
+    const pageId = last.item.startsWith('page:') ? Number(last.item.slice(5)) : 0;
+    return this._navigate({ pageId, record: last.record, search: last.search }, { back: true });
+  }
+
+  /** A page chosen in the tree: no record, Saved filter or Back list of links followed in the preview (plan 27n2). */
+  _clearPreviewTarget() {
+    this._previewTarget = null;
+    this._previewHistory = [];
+  }
+
+  /** Add record of an action menu in the preview (plan 27n2): Explorer's record editor of this editor. */
+  async _previewAddRecord(recordType) {
+    if (typeof this.bridge?.addRecord !== 'function') {
+      this._showBlocked();
+      return;
+    }
+    try {
+      await this.bridge.addRecord(Number(recordType) || recordType);
+    } catch (error) {
+      HMsg.showMsgFlash?.(error?.message || String(error), { showDelay: 2000 });
+    }
+  }
+
+  /**
+   * The note over the preview for a link or action it does not follow (plan 27n2): shown for a moment, not a popup.
+   *
+   * @param {string} [text]
+   */
+  _showBlocked(text = $HR('Action is blocked in CMS editor')) {
+    if (!this.previewBlocked) return;
+    this.previewBlocked.textContent = text;
+    this.previewBlocked.hidden = false;
+    clearTimeout(this._blockedTimer);
+    this._blockedTimer = setTimeout(() => { this.previewBlocked.hidden = true; }, 2500);
   }
 
   /** A click on Header, Home, Footer or a page opens it on the Page tab. */
@@ -2606,7 +2679,8 @@ export class CmsDesigner {
           settings: instance.settings || {},
           pages: sitePageList(this.site, 'Home', { records: false }),
           recordTypes: this.options.dbdefs?.rectypes?.() || [],
-          canAddRecord: this._hasExplorer(),
+          // Add record also without Explorer: the record editor of a logged-in user (plan 27n2)
+          canAddRecord: true,
           // the action Record page (plan 27g §6): record pages, Define new record page, the record picker
           services: this._actionServices(services),
           // Saved filter on a record page (plan 27j phase B): values from the record of the page, any record type
@@ -2810,15 +2884,6 @@ export class CmsDesigner {
     const base = String(runtime.baseUrl || '/').replace(/\/?$/, '/');
     const url = `${base}?db=${encodeURIComponent(runtime.database || '')}&tool=${kind}${presetId > 0 ? `&preset=${presetId}` : ''}`;
     globalThis.open?.(url, '_blank', 'noopener');
-  }
-
-  /** Whether the website (its loaded records) has Heurist Explorer: Add record of an action menu needs it (plan 27f §9.4). */
-  _hasExplorer() {
-    for (const record of this.records.values()) {
-      const instances = record?.doc?.config?.instances || {};
-      if (Object.values(instances).some((instance) => instance?.type === 'explorer')) return true;
-    }
-    return false;
   }
 
   /** The HTML of a gallery (stored per language): a figure for each file. */
@@ -4022,7 +4087,9 @@ export class CmsDesigner {
 
   _loadPreview() {
     const url = (this.site || this.standalone).url;
-    this.preview.load(previewUrl(url, this._previewPage(this.current), this.language));
+    // a link followed in the preview (plan 27n2): its record and Saved filter, for the page it opened only
+    const target = this._previewTarget?.item === this._partItemId(this.current) ? this._previewTarget : {};
+    this.preview.load(previewUrl(url, this._previewPage(this.current), this.language, target));
   }
 
   _applyPreview({ stylesOnly = false } = {}) {

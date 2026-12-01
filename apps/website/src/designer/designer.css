@@ -159,15 +159,40 @@
   overflow: auto;
 }
 
+/* the element under the mouse in the preview: the colour of its highlight there (plan 27n2 §3) */
+.h-cms-tree-host .h-tree-highlighted {
+  background: var(--h-color-attention-selected);
+}
+
 .h-cms-caption {
   color: var(--h-color-muted, #777);
   font-size: var(--h-font-size-small);
 }
 
 .h-cms-center {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
+}
+
+/* a link or action the preview does not follow (plan 27n2): a short note over the top of the preview */
+.h-cms-preview-blocked {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  z-index: 5;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border-radius: var(--h-radius, 4px);
+  background: var(--h-color-warning-bg, #fff3cd);
+  color: var(--h-color-warning, #856404);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  pointer-events: none;
+}
+
+.h-cms-preview-blocked[hidden] {
+  display: none;
 }
 
 .h-cms-preview-note {

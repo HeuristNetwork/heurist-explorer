@@ -95,6 +95,9 @@ test('menu places, sub pages and drop places of the website tree', () => {
 test('preview URL and the design page outside the designer', () => {
   assert.equal(previewUrl('http://h/db/site/10', 0, null), 'http://h/db/site/10?design=1');
   assert.equal(previewUrl('http://h/db/site/10/', 12, 'fre'), 'http://h/db/site/10/12?design=1&lang=fre');
+  // a link followed in the preview (plan 27n2): the record of a record page, the Saved filter
+  assert.equal(previewUrl('http://h/db/site/10', 12, null, { record: 555, search: 'source=3&v.X1=a b' }),
+    'http://h/db/site/10/12/555?design=1&source=3&v.X1=a+b');
   assert.equal(designerUrl({ database: 'db', baseUrl: 'http://h/', site: 10, page: 12 }),
     'http://h/hclient/modules/explorer/explorerViewer.html?db=db&mode=cms&site=10&page=12');
   assert.equal(designerUrl({ database: 'db', baseUrl: 'http://h/', site: 0, page: 20 }),
@@ -155,7 +158,7 @@ test('catalogs of Add page and Add element: the available elements are the ones 
     ['Content', 'Layout', 'Action and navigation', 'Modules', 'Helpers and sets']);
   assert.deepEqual(ELEMENT_GROUPS.map((group) => group.items.map((item) => item.value)), [
     ['text', 'media', 'gallery', 'field', 'cards', 'report'],
-    ['group', 'mapPanels', 'columns2', 'columns3', 'accordion', 'tabs'],
+    ['group', 'columns2', 'columns3', 'accordion', 'tabs', 'mapPanels'],
     ['actionmenu', 'menu'],
     ['explorer', 'data', 'map', 'timeline', 'graph', 'recordview', 'filter', 'crosstabs', 'storymap'],
     ['breadcrumbs', 'language', 'badges', 'social', 'email', 'headerSet', 'siteFooter']]);
@@ -908,15 +911,16 @@ test('designer navigation (plan 27k §13): the page of a link of the preview, op
   const { previewPageOf, CmsPreview } = await import('../src/designer/CmsPreview.js');
   const { draftPageUrl } = await import('../src/siteRuntime.js');
   const site = { database: 'db', siteId: 10 };
-  assert.deepEqual(previewPageOf('http://h/heurist/db/site/10/12?lang=fre&source=3&v.X1=a', site), { pageId: 12, record: 0 });
-  assert.deepEqual(previewPageOf('/heurist/db/site/10/13/555', site), { pageId: 13, record: 555 }, 'a record page');
-  assert.deepEqual(previewPageOf('/heurist/db/site/10', site), { pageId: 0, record: 0 }, 'the website: home or Startup page');
-  assert.deepEqual(previewPageOf('http://h/heurist/?db=db&site=10&pageid=11', site), { pageId: 11, record: 0 });
+  // the Saved filter of the link (plan 27n2), not the language
+  assert.deepEqual(previewPageOf('http://h/heurist/db/site/10/12?lang=fre&source=3&v.X1=a', site), { pageId: 12, record: 0, search: 'source=3&v.X1=a' });
+  assert.deepEqual(previewPageOf('/heurist/db/site/10/13/555', site), { pageId: 13, record: 555, search: '' }, 'a record page');
+  assert.deepEqual(previewPageOf('/heurist/db/site/10', site), { pageId: 0, record: 0, search: '' }, 'the website: home or Startup page');
+  assert.deepEqual(previewPageOf('http://h/heurist/?db=db&site=10&pageid=11', site), { pageId: 11, record: 0, search: '' });
   assert.equal(previewPageOf('/heurist/db/site/99/12', site), null, 'another website');
   assert.equal(previewPageOf('/heurist/other/site/10/12', site), null, 'another database');
   assert.equal(previewPageOf('https://example.org/', site), null);
   assert.equal(previewPageOf('#', site), null);
-  // only the links of navigation widgets, not actions or new tabs
+  // every link to a page of this website (plan 27n2), also for a new tab; not an action
   const preview = Object.create(CmsPreview.prototype);
   const config = { runtime: { database: 'db' }, site: { id: 10 } };
   const link = (container, attributes = {}) => {
@@ -928,11 +932,15 @@ test('designer navigation (plan 27k §13): the page of a link of the preview, op
     host.append(anchor);
     return anchor;
   };
-  assert.deepEqual(preview._navigationTarget(link('h-site-menu'), config), { pageId: 12, record: 0 });
-  assert.deepEqual(preview._navigationTarget(link('h-site-breadcrumbs'), config), { pageId: 12, record: 0 });
-  assert.equal(preview._navigationTarget(link('h-site-text'), config), null, 'a link in a text selects it');
+  const page12 = { pageId: 12, record: 0, search: '' };
+  assert.deepEqual(preview._navigationTarget(link('h-site-menu'), config), page12);
+  assert.deepEqual(preview._navigationTarget(link('h-site-breadcrumbs'), config), page12);
+  assert.deepEqual(preview._navigationTarget(link('h-site-text'), config), page12, 'a link in a text');
+  assert.deepEqual(preview._navigationTarget(link('h-site-card', { target: '_blank' }), config), page12, 'a new tab');
   assert.equal(preview._navigationTarget(link('h-site-menu', { 'data-h-action': 'back' }), config), null);
-  assert.equal(preview._navigationTarget(link('h-site-menu', { target: '_blank' }), config), null);
+  const external = link('h-site-text');
+  external.setAttribute('href', 'https://example.org/');
+  assert.equal(preview._navigationTarget(external, config), null, 'another site: blocked');
   // the draft action menu: Go to a page has the URL of the page
   const draft = { runtime: { design: true }, site: { id: 10, homeItem: { url: '/h' }, menu: [{ id: 11, url: '/a', children: [{ id: 13, url: '/t', children: [] }] }] } };
   assert.equal(draftPageUrl(draft, 13), '/t');
@@ -963,6 +971,49 @@ test('designer navigation (plan 27k §13): the page of a link of the preview, op
   designer.current = { recordId: 12, part: 'content' };
   await designer._navigate({ pageId: 10 });
   assert.deepEqual(opened, ['page:13', 'page:12', 'part:content']);
+  designer.destroy();
+});
+
+test('designer preview links (plan 27n2): record and Saved filter in the preview URL, Back, the blocked note', async () => {
+  const { designer } = designerOf();
+  await designer.open(10);
+  const loads = [];
+  designer.preview.load = (url) => loads.push(url);
+  // the open page: Home (part:content); the same page with a Saved filter loads the preview again
+  await designer._navigate({ pageId: 0, search: 'source=3&v.X1=a' });
+  assert.match(loads.at(-1), /design=1&source=3&v.X1=a$/);
+  // another page: opened (as from the tree), the record goes into the URL
+  const opened = [];
+  designer._selectSiteItem = async (id) => {
+    opened.push(id);
+    designer.current = { recordId: Number(id.slice(5)), part: 'content' };
+    designer._loadPreview();
+  };
+  await designer._navigate({ pageId: 13, record: 555 });
+  assert.deepEqual(opened, ['page:13']);
+  assert.match(loads.at(-1), /\/13\/555\?design=1$/);
+  // Back: Home with its Saved filter
+  designer._selectSiteItem = async (id) => {
+    opened.push(id);
+    designer.current = { recordId: 10, part: 'content' };
+    designer._loadPreview();
+  };
+  await designer._previewBack();
+  assert.deepEqual(opened, ['page:13', 'part:content']);
+  assert.match(loads.at(-1), /source=3&v.X1=a$/);
+  // Home without the filter (shown first), then nothing before
+  await designer._previewBack();
+  assert.doesNotMatch(loads.at(-1), /source=/);
+  assert.equal(designer.previewBlocked.hidden, true);
+  await designer._previewBack();
+  assert.equal(designer.previewBlocked.hidden, false, 'no page before: the note');
+  assert.match(designer.previewBlocked.textContent, /No page before/);
+  designer._showBlocked();
+  assert.equal(designer.previewBlocked.textContent, 'Action is blocked in CMS editor');
+  // a page chosen in the tree: the preview starts again
+  designer._clearPreviewTarget();
+  designer._loadPreview();
+  assert.doesNotMatch(loads.at(-1), /source=/);
   designer.destroy();
 });
 
@@ -1013,7 +1064,7 @@ test('designer (plan 27k §13.1): the language switch of the page changes the la
   link.setAttribute('hreflang', 'eng');
   box.append(link);
   // the fake DOM has no attribute selectors in closest()
-  link.closest = (selector) => ({ 'a[href]': link, '.h-site-lang': box }[selector] ?? null);
+  link.closest = (selector) => ({ 'a[href], [data-h-action]': link, '.h-site-lang': box }[selector] ?? null);
   listeners.click({ target: link, preventDefault: () => {} });
   assert.deepEqual(chosen, ['fre', 'eng'], 'no node selected');
 });

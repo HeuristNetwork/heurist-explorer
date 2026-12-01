@@ -187,6 +187,8 @@ Settings of the menu instance (form in `widgetForms.js`, replaces the message "i
   logout, admin actions for a logged-in user.
 - Add record and admin actions need an **Explorer instance on the site** (§9.4): the action menu sends them to that
   instance through its public API. Without an Explorer instance the form does not offer them.
+  *Changed 2026-12-01 (plan 27n2 §3):* Add record is offered always; without Explorer on the page it opens the record
+  editor of a logged-in user (a guest gets a note).
 - Page and URL items are written by the server as `<a href>` (crawlable, no JS). JS only for the other actions.
 - **Social media = a preset of the action menu**, not its own widget type. The designer opens a social form: a table of
   popular networks with three columns, fa-brands icon | name | URL input. The list is hard-coded in the client

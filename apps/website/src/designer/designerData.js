@@ -184,12 +184,15 @@ export function dropPlace(pages, pageId, targetId, position) {
  * @param {string} siteUrl URL of the website or standalone page (meta.website.url).
  * @param {number} pageId Page of the website (0 = home).
  * @param {string|null} language Preview language.
+ * @param {{record?: number, search?: string}} [target] A link followed in the preview (plan 27n2): the record of a record
+ *        page, the parameters of a Saved filter (`source=12&v.X1=a`).
  */
-export function previewUrl(siteUrl, pageId = 0, language = null) {
+export function previewUrl(siteUrl, pageId = 0, language = null, { record = 0, search = '' } = {}) {
   const base = String(siteUrl || '').replace(/\/+$/, '');
-  const path = pageId ? `${base}/${pageId}` : base;
+  const path = pageId ? `${base}/${pageId}${Number(record) > 0 ? `/${Number(record)}` : ''}` : base;
   const params = new URLSearchParams({ design: '1' });
   if (language) params.set('lang', language);
+  for (const [key, value] of new URLSearchParams(String(search || ''))) params.append(key, value);
   return `${path}${path.includes('?') ? '&' : '?'}${params}`;
 }
 

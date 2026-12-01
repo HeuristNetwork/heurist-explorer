@@ -169,15 +169,6 @@ export const ELEMENT_GROUPS = Object.freeze([
         preview: [['b', 8, 8, 104, 64], ['b', 14, 14, 44, 52], ['b', 62, 14, 44, 52]]
       },
       {
-        value: 'mapPanels', label: 'Map with panels', available: true,
-        description: 'A map that fills the window below the header, with a panel over it (multilevel layout). Add other'
-          + ' elements to the panel, e.g. a list of results or a legend; add more panels or popups to the group.'
-          + '<p>Layers of a group: the first element is the base (a map, timeline, image ...), the other groups are shown'
-          + ' over it as panels (always shown) or popups (opened by a Show / hide action). On narrow screens the panels are'
-          + ' shown below the map.</p>',
-        preview: [['m', 8, 8, 104, 64, 'Map'], ['b', 72, 14, 34, 40], ['f', 74, 16, 30, 6], ['t', 74, 26, 30, 22]]
-      },
-      {
         value: 'columns2', label: 'Group 2 columns', available: true, title: 'caption',
         description: 'A group with two side-by-side columns containing editable text. On narrow screens the columns are'
           + ' shown one above the other.',
@@ -200,6 +191,15 @@ export const ELEMENT_GROUPS = Object.freeze([
         description: 'Organises content into separate tabbed sections, with one section displayed at a time.'
           + '<p>Each tab has a label and takes any other elements.</p>',
         preview: [['f', 8, 8, 26, 8], ['f', 36, 8, 26, 8], ['f', 64, 8, 26, 8], ['b', 8, 16, 104, 56], ['t', 14, 24, 92, 40]]
+      },
+      {
+        value: 'mapPanels', label: 'Map with panels', available: true,
+        description: 'A map that fills the window below the header, with a panel over it (multilevel layout). Add other'
+          + ' elements to the panel, e.g. a list of results or a legend; add more panels or popups to the group.'
+          + '<p>Layers of a group: the first element is the base (a map, timeline, image ...), the other groups are shown'
+          + ' over it as panels (always shown) or popups (opened by a Show / hide action). On narrow screens the panels are'
+          + ' shown below the map.</p>',
+        preview: [['m', 8, 8, 104, 64, 'Map'], ['b', 72, 14, 34, 40], ['f', 74, 16, 30, 6], ['t', 74, 26, 30, 22]]
       }
     ]
   },

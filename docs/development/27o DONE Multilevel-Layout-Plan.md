@@ -1,5 +1,7 @@
 # 27o Multilevel layout: a module as the background, content over it
 
+**DONE 2026-12-01** (Artem): all phases and reviews committed (explorer `e31ca15`, heurist `64301c104`). Status lines below that say *not committed* are older.
+
 **Status: agreed 2026-11-30 (§3, §3.2a; open points §8 answered); phases A-D implemented 2026-11-30 (§9), both repos,
 not committed, website / explorer / reports deployed, test page 210301 in website 210003 of osmak_mapping, no browser
 check.**

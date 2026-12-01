@@ -979,3 +979,10 @@
 #e.g. 12px; between a panel or popup and the edge of its stage (Layers)#e.g. 12px; between a panel or popup and the edge of its stage (Layers)
 #Max count#Max count
 #Empty: all records, at most#Empty: all records, at most
+#Overlays#Overlays
+#Module links: links between the modules of the page (records, Show data and selection)#Module links: links between the modules of the page (records, Show data and selection)
+#Action is blocked in CMS editor#Action is blocked in CMS editor
+#No page before in the preview#No page before in the preview
+#Log in to add a record#Log in to add a record
+#Links to pages of the website or to other websites, and actions such as Add record (for a logged-in user).#Links to pages of the website or to other websites, and actions such as Add record (for a logged-in user).
+#Links to pages of the website or to other websites.#Links to pages of the website or to other websites.
