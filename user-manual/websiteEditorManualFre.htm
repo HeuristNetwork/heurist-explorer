@@ -68,5 +68,36 @@ Données, Carte, Chronologie, Graphe, Vue de fiche, Filtre) et ses <i>Fiches et 
 le tableau, l'origine de ses fiches (sa propre requête, les widgets Filtre de la page, les liens de filtres enregistrés
 ou un autre module : la dernière recherche compte) et ce que les visiteurs peuvent changer. <b>Modifier dans une
 nouvelle fenêtre</b> ouvre le tableau dans Explorer ; <b>Actualiser</b> montre les modifications faites là-bas.</p>
+
+<h2 id="layers">Calques : une carte avec du contenu par-dessus</h2>
+<p>Un groupe peut montrer une carte (ou une chronologie, un graphe, une image, tout élément) en fond, avec d'autres
+contenus par-dessus. Le plus rapide est l'élément <b>Carte avec panneaux</b> (Ajouter un élément, Mise en page) : une
+carte qui remplit la fenêtre sous l'en-tête, avec un panneau par-dessus.</p>
+<ul>
+<li><b>Mise en page</b> (section <i>Calques</i> d'un groupe) : <i>Calques : une base avec des superpositions</i> utilise
+la hauteur du groupe (Style propre, 70 % de la fenêtre par défaut) ; <i>Calques : remplir la fenêtre sous
+l'en-tête</i> prend toute la fenêtre. Le premier élément du groupe qui n'est pas une superposition est la
+<b>base</b> : il remplit le groupe.</li>
+<li><b>Superposition</b> d'un groupe qu'il contient : un <b>Panneau</b> est toujours affiché sur la base à sa
+<b>Position</b> (un des neuf points : coins, côtés, centre). Sa légende est sa barre de titre ; avec <i>Peut être
+replié</i>, un visiteur peut le réduire à sa légende. Largeur et hauteur viennent de son Style propre ; son contenu
+défile s'il est plus haut que le groupe.</li>
+<li>Une <b>Fenêtre contextuelle</b> est masquée jusqu'à ce qu'une action <i>Afficher / masquer l'élément</i> d'un menu
+d'actions l'ouvre ; donnez-lui un <b>Nom</b> (Identification) pour que l'action puisse la choisir. Elle a un bouton de
+fermeture et se ferme aussi avec son bouton. <i>Fenêtre contextuelle, fermée par un clic à l'extérieur</i> se ferme
+aussi par un clic à l'extérieur ou Échap, et une seule de ce type est ouverte à la fois. Par défaut, elle s'ouvre
+<i>à côté de son bouton</i> (dessous, ou dessus près du bas de la fenêtre) ; elle peut aussi avoir une des neuf
+positions. Elle peut être partout dans la page, aussi dans l'en-tête : hors d'un groupe avec calques, ses positions
+sont celles de la fenêtre (le centre : une boîte de dialogue).</li>
+<li>Une seule superposition par position : plusieurs panneaux dans un coin vont dans un seul groupe. Sinon le panneau
+affiche un avertissement.</li>
+<li>Sur les écrans étroits (téléphones), les panneaux sont affichés sous la base, en pleine largeur et toujours
+ouverts ; les fenêtres contextuelles apparaissent en bas de la fenêtre.</li>
+<li>Dans l'aperçu, une fenêtre contextuelle est affichée tant qu'elle (ou un élément qu'elle contient) est choisie dans
+l'arbre ; <b>Afficher toutes les superpositions</b>, dans la ligne au-dessus de l'aperçu, les montre toutes à leurs
+positions. L'écart entre une superposition et le bord de son groupe est le réglage de base <i>Écart des
+superpositions</i> dans Styles.</li>
+<li>Gardez libres les boutons de la carte : un panneau en haut à gauche couvre les boutons de zoom.</li>
+</ul>
 </body>
 </html>

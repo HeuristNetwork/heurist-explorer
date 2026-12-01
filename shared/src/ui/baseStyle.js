@@ -18,7 +18,7 @@
 import { BASE_SETTINGS, baseVariables } from '../site/cmsDocument.js';
 
 /** The base settings used by an application UI: not the page width and the logo height (website only). */
-export const UI_BASE_SETTINGS = Object.freeze(BASE_SETTINGS.filter((key) => !['site-width', 'site-logo-height'].includes(key)));
+export const UI_BASE_SETTINGS = Object.freeze(BASE_SETTINGS.filter((key) => !['site-width', 'site-logo-height', 'site-overlay-gap'].includes(key)));
 
 /** Id of the style element. */
 const STYLE_ID = 'h-base-style';

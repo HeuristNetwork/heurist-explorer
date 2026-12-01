@@ -30,6 +30,7 @@ import { createTabSet } from '#shared/widgets/layout/tabs.js';
 import { presentationButton } from '#shared/widgets/presentation/presentationShell.js';
 import { CMS_CONTROLS, CMS_ELEMENTS, CMS_PAGE_PRESETS, CMS_TEAM_TEMPLATE, cmsPageStarter, typeNameOf } from '#shared/site/cmsEdit.js';
 import { CMS_NAME } from '#shared/site/cmsDocument.js';
+import { cmsAnchorsOf, isCmsPopup } from '#shared/site/cmsLayers.js';
 import {
   buildTemplatePage, CMS_BLOG_SOURCE_NAME, CMS_BLOG_TEMPLATES, CMS_TEMPLATE_ELEMENTS, cmsBlogQuery
 } from '#shared/site/cmsPageTemplates.js';
@@ -106,6 +107,12 @@ function instanceOfNode(doc, nodeId) {
   return node?.attrs?.find(([name]) => name === 'data-h-instance')?.[1] || null;
 }
 
+/** The node id of the first element in a node (the base of a new Map with panels, plan 27o), or null. */
+function firstChildNode(doc, nodeId) {
+  const child = doc.find(nodeId)?.node?.children?.find((item) => item.type === 'element');
+  return child?.attrs?.find(([name]) => name === 'data-h-node')?.[1] || null;
+}
+
 /** Media types the text editor inserts (Media of TinyMCE, 2026-11-14). */
 const TEXT_MEDIA_TYPES = Object.freeze(['image', 'video', 'audio', 'service']);
 
@@ -129,6 +136,22 @@ const HIDDEN_HELP = 'Not shown until a Show / hide action of an action menu show
 /** Reveal effects (plan 27n §8, CMS_REVEALS): value, label. */
 const REVEAL_LABELS = Object.freeze([['', 'None'], ['fade', 'Fade in'], ['up', 'Slide up'], ['down', 'Slide down'],
   ['left', 'Slide from the left'], ['right', 'Slide from the right'], ['zoom', 'Zoom in']]);
+
+/** Layouts of a group (plan 27o, CMS_LAYERS): value, label. */
+const LAYERS_LABELS = Object.freeze([['', 'Normal'], ['section', 'Layers: a base with overlays (height of the group)'],
+  ['window', 'Layers: fill the window below the header']]);
+
+/** Overlay kinds of a group (plan 27o, CMS_OVERLAYS): value, label. */
+const OVERLAY_LABELS = Object.freeze([['', 'None'], ['panel', 'Panel (always shown)'], ['popup', 'Popup (opened by a button)'],
+  ['popup-auto', 'Popup, closed by a click outside']]);
+
+/** Places of an overlay (plan 27o, CMS_ANCHORS and `button`). */
+const ANCHOR_LABELS = Object.freeze({ button: 'Next to its button', 'top-left': 'Top left', top: 'Top', 'top-right': 'Top right',
+  left: 'Left', center: 'Centre', right: 'Right', 'bottom-left': 'Bottom left', bottom: 'Bottom', 'bottom-right': 'Bottom right' });
+
+/** Collapse of a panel (plan 27o, CMS_COLLAPSE): value, label. */
+const COLLAPSE_LABELS = Object.freeze([['', 'Can not collapse'], ['open', 'Can collapse, open at start'],
+  ['closed', 'Can collapse, collapsed at start']]);
 
 const PART_LABELS = Object.freeze({ header: 'Header', content: 'Home', footer: 'Footer' });
 const ROOT = '#root';
@@ -754,7 +777,14 @@ export class CmsDesigner {
     width.title = $HR('Page width of the preview');
     for (const value of PREVIEW_WIDTHS) width.append(option(String(value), value ? `${value} px` : $HR('Full width')));
     width.addEventListener('change', () => this.preview.setWidth(Number(width.value) || 0));
-    bar.append(caption('Page width'), width);
+    // the popups of a multilevel layout (plan 27o §3.6): all shown, to check the layout
+    const overlays = element('label', 'h-cms-check h-cms-view-overlays');
+    const overlaysBox = element('input');
+    overlaysBox.type = 'checkbox';
+    overlaysBox.addEventListener('change', () => this.preview.setShowOverlays(overlaysBox.checked));
+    overlays.title = $HR('Show the popups of the page at their places (they are hidden until an action opens them)');
+    overlays.append(overlaysBox, document.createTextNode(` ${$HR('Show all overlays')}`));
+    bar.append(overlays, caption('Page width'), width);
     return bar;
   }
 
@@ -1554,11 +1584,14 @@ export class CmsDesigner {
     const options = values.element === 'siteFooter'
       ? { ...footerOptions, baseUrl: this.options.runtime?.baseUrl || '', host: this.site?.host || null } : footerOptions;
     // a module: its website defaults at once (review 2026-11-15), not the defaults of the module
-    const defaults = MODULE_ELEMENTS.includes(values.element) ? await this._websiteDefaults(values.element) : null;
+    // Map with panels (plan 27o): the website defaults of its map
+    const module = values.element === 'mapPanels' ? 'map' : values.element;
+    const defaults = MODULE_ELEMENTS.includes(module) ? await this._websiteDefaults(module) : null;
     let added = null;
     this._edit((doc) => {
       added = doc.insertElement(this.current.part, values.element, target, options);
-      const instanceId = defaults && added ? instanceOfNode(doc, added) : null;
+      const base = values.element === 'mapPanels' ? firstChildNode(doc, added) : added;
+      const instanceId = defaults && base ? instanceOfNode(doc, base) : null;
       if (instanceId) doc.setInstance(instanceId, defaults);
       if (values.title && doc.isContainer(added)) doc.setCaption(added, values.title);
       else if (values.title && doc.text(added)) doc.setText(added, `<h2>${escapeHtml(values.title)}</h2>${doc.text(added)}`);
@@ -1678,6 +1711,8 @@ export class CmsDesigner {
     if (id) this.partTree?.expandTo(id);
     this.partTree?.select(id || ROOT);
     if (!fromPreview) this.preview?.reveal(id);
+    // a popup (or an element in it) chosen: shown in the preview (plan 27o §3.6)
+    this.preview?.showOverlay?.(id || null);
     this._renderProperties();
     // the open panel follows the selection (the last input is applied first)
     if (changed && this.formPanel?.isOpen()) void this._openForm(id || ROOT);
@@ -3017,6 +3052,8 @@ export class CmsDesigner {
       sections.push(this._buttonSection('', 'Configuration...', 'fa-gear', () => this._configure(id)));
     } else if (node.kind === 'control' && (node.control === 'group' || record.doc.isPanel(id))) {
       sections.push({ label: $HR('Caption'), build: (host) => this._captionSection(host, id) });
+      // multilevel layout (plan 27o §3.6): a stage, or an overlay over a stage / a popup
+      if (!record.doc.isPanel(id)) sections.push({ label: $HR('Layers'), build: (host) => this._layersSection(host, id) });
     } else if (node.kind === 'control' && ['tabs', 'accordion'].includes(node.control)) {
       // tabs / accordion (plan 27n §6.1): Presentation (their options and Reveal), Captions of the panels
       sections.push({ label: $HR('Presentation'), build: (host) => this._panelsLookSection(host, id) });
@@ -3631,6 +3668,92 @@ export class CmsDesigner {
   }
 
   /**
+   * Layers of a group in the panel (plan 27o §3.6): the layout of a stage (content only), the overlay kind of a group,
+   * its place, the collapse of a panel; hints below (the base of a stage, a popup without a name, two overlays at one
+   * place). Applied at once; the section is built again after each change (its rows depend on the kind).
+   *
+   * @param {HTMLElement} host
+   * @param {string} id Node id of the group.
+   */
+  _layersSection(host, id) {
+    const field = (label, control) => {
+      const line = element('label', 'h-cms-style-field');
+      const text = element('span');
+      text.textContent = $HR(label);
+      line.append(text, control);
+      return line;
+    };
+    const note = (text, warning = false) => {
+      // a warning is shown also without the help tips of the panel
+      const line = element('div', warning ? 'h-cms-layers-warning' : 'h-cms-style-note');
+      line.textContent = $HR(text);
+      return line;
+    };
+    const render = () => {
+      host.replaceChildren();
+      const doc = this._currentRecord()?.doc;
+      if (!doc) return;
+      const change = (key, edit) => {
+        if (this._formEdit(`${key}:${id}`, edit)) render();
+      };
+      const box = element('div', 'h-cms-layers');
+      const layers = doc.layers(id);
+      if (this.current?.part === 'content') {
+        const select = lookSelect(LAYERS_LABELS, layers);
+        select.addEventListener('change', () => change('layers', (current) => current.setLayers(id, select.value)));
+        box.append(field('Layout', select));
+      }
+      if (layers) {
+        box.append(note('The first element that is not an overlay is the base (a map, timeline, image ...): it fills the'
+          + ' group. Make the other groups in it Panels or Popups (Layers of each group). On narrow screens the panels are'
+          + ' shown below the base.'));
+        const bases = (this._treeItem(id)?.children || []).filter((child) => !child.overlay);
+        if (!bases.length) box.append(note('This group has no base yet: add an element that is not an overlay.', true));
+        else if (bases.length > 1) box.append(note('Only the first element that is not an overlay is the base; the others are shown over it.', true));
+      }
+      const overlay = doc.overlay(id);
+      const inStage = doc.inStage(id);
+      const kinds = OVERLAY_LABELS.filter(([value]) => value !== 'panel' || inStage || overlay.kind === 'panel');
+      const kindSelect = lookSelect(kinds, overlay.kind);
+      kindSelect.addEventListener('change', () => change('overlay', (current) => current.setOverlay(id,
+        { ...current.overlay(id), kind: kindSelect.value, collapse: kindSelect.value === 'panel' ? 'open' : '' })));
+      box.append(field('Overlay', kindSelect));
+      if (overlay.kind) {
+        // outside a group with layers the places are places of the window
+        const anchors = cmsAnchorsOf(overlay.kind).map((value) => [value,
+          value === 'button' || inStage ? ANCHOR_LABELS[value] : `${ANCHOR_LABELS[value]} (window)`]);
+        const anchorSelect = lookSelect(anchors, overlay.anchor);
+        anchorSelect.addEventListener('change', () => change('anchor', (current) => current.setOverlay(id,
+          { ...current.overlay(id), anchor: anchorSelect.value })));
+        box.append(field('Place', anchorSelect));
+      }
+      if (overlay.kind === 'panel') {
+        const collapse = lookSelect(COLLAPSE_LABELS, overlay.collapse);
+        collapse.addEventListener('change', () => change('collapse', (current) => current.setOverlay(id,
+          { ...current.overlay(id), collapse: collapse.value })));
+        box.append(field('Collapse', collapse));
+        box.append(note('A panel is always shown over the base of its group, at its place. Its caption is the title bar'
+          + ' (with the collapse button); width and height: Own style.'));
+        if (overlay.collapse && !doc.caption(id)) box.append(note('A panel collapses to its caption: give it a caption.', true));
+      } else if (isCmsPopup(overlay.kind)) {
+        box.append(note('A popup is hidden until a Show / hide action of an action menu opens it; it has a close button.'
+          + ' Next to its button: below the button that opened it. Outside a group with layers the other places are'
+          + ' places of the window. On narrow screens a popup is shown at the bottom of the window.'));
+        if (!doc.name(id)) box.append(note('Give the popup a name (Identification): the Show / hide action chooses it by its name.', true));
+      }
+      // two overlays at one place of a stage (the place `button` does not count)
+      const parent = doc.parentGroup(id);
+      if (overlay.kind && inStage && parent && overlay.anchor !== 'button') {
+        const same = (this._treeItem(parent.id)?.children || []).filter((child) => child.id !== id && child.overlay
+          && doc.overlay(child.id).anchor === overlay.anchor);
+        if (same.length) box.append(note('Another overlay of this group has the same place: they cover each other. Put them into one group.', true));
+      }
+      host.append(box);
+    };
+    render();
+  }
+
+  /**
    * Name of an element (plan 27n §9): letters, digits, _ and -, unique on the page with the header and footer of the
    * website; applied while typing when it is valid. In Identification of the Configuration tab (plan 27n §6.1).
    *
@@ -3983,6 +4106,10 @@ function nodeIcon(item) {
   if (item.kind === 'instance') {
     return EXPLORER_MODULES[item.type]?.icon || { menu: 'fa-bars', breadcrumbs: 'fa-angles-right', filter: 'fa-filter' }[item.type] || 'fa-cube';
   }
+  // multilevel layout (plan 27o): a stage, a panel, a popup
+  if (item.layers) return 'fa-object-group';
+  if (item.overlay === 'panel') return 'fa-window-maximize';
+  if (item.overlay) return 'fa-window-restore';
   if (item.control === 'tabs') return 'fa-folder-open';
   if (item.control === 'accordion') return 'fa-list';
   if (item.preset === 'columns2' || item.preset === 'columns3') return 'fa-table-columns';

@@ -402,10 +402,12 @@ export function openActionMenuForm({ settings = {}, pages = [], recordTypes = []
     // a search box (plan 27k §6): a Saved filter whose parameter takes the typed text; the label is its placeholder
     const searchFilter = savedFilterPicker(services, item.action === 'search' ? storedSavedFilter(item) : null,
       { recordFields, search: true });
-    // Show / hide (plan 27n §10): the named elements of the page, header and footer; the node id is stored
+    // Show / hide (plan 27n §10): the named elements of the page, header and footer; the node id is stored; the popups
+    // of a multilevel layout first (plan 27o)
     const toggleTarget = element('select', 'h-select h-compact');
+    const targets = [...elements.filter((entry) => entry.popup), ...elements.filter((entry) => !entry.popup)];
     toggleTarget.append(option('', elements.length ? $HR('(choose an element)') : $HR('(no named elements: give an element a name)')),
-      ...elements.map((entry) => option(entry.id, `${entry.name} · ${entry.type}`)));
+      ...targets.map((entry) => option(entry.id, `${entry.name} · ${entry.popup ? $HR('Popup') : entry.type}`)));
     if (item.action === 'toggle' && item.target && !elements.some((entry) => entry.id === item.target)) {
       toggleTarget.append(option(String(item.target), `${$HR('missing element')} (${item.target})`));
     }

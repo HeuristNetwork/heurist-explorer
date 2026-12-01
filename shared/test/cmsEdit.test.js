@@ -67,7 +67,7 @@ test('element names (plan 27n §9): mask, label name · type, list of named elem
   const item = doc.tree('content').find((entry) => entry.id === tabs);
   assert.equal(item.name, 'more-info');
   assert.equal(item.label, 'more-info · tabs');
-  assert.deepEqual(doc.names().find((entry) => entry.id === tabs), { id: tabs, name: 'more-info', part: 'content', type: 'tabs' });
+  assert.deepEqual(doc.names().find((entry) => entry.id === tabs), { id: tabs, name: 'more-info', part: 'content', type: 'tabs', popup: false });
   assert.equal(doc.setName(tabs, ''), true);
   assert.doesNotMatch(doc.html('content'), /data-h-name/);
   assert.equal(doc.names().length, 0);

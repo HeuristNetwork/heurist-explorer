@@ -42,6 +42,8 @@ import { normalizeDataSource } from '#shared/data/DataSource.js';
 import { cmsInstanceDataSource } from '#shared/site/cmsDocument.js';
 import { CMS_RECORDS_MODULES } from '#shared/site/cmsRecords.js';
 import { publishedModuleSettings } from '#shared/site/cmsModuleSettings.js';
+import { CMS_BUTTON_ANCHOR, cmsOverlayAnchor, isCmsPopup } from '#shared/site/cmsLayers.js';
+import { placeNear } from '#shared/widgets/popover/placement.js';
 
 /**
  * The direct entries of the modules, loaded only when a page has the module
@@ -315,7 +317,8 @@ export function onAction(event, env = {}) {
   }
   event.preventDefault?.();
   if (action === 'toggle') {
-    toggleElement(target, env.document ?? globalThis.document);
+    // the link: a popup is placed next to it (plan 27o §3.2a)
+    toggleElement(target, env.document ?? globalThis.document, link);
     return true;
   }
   if (action === 'addRecord') {
@@ -332,21 +335,24 @@ export function onAction(event, env = {}) {
 }
 
 /**
- * Show / hide an element of the page (plan 27n §10, action `toggle`): an initially hidden element (`data-h-hidden`)
- * is shown by class h-site-shown, any other element is hidden by class h-site-hidden. The links of the action get
- * `is-active` and `aria-expanded` while the element is shown; a shown element fades in, and the window gets a `resize`
- * (maps, timelines measure their box again).
+ * Show / hide an element of the page (plan 27n §10, action `toggle`): an initially hidden element (`data-h-hidden`, and
+ * a popup, plan 27o) is shown by class h-site-shown, any other element is hidden by class h-site-hidden. The links of the
+ * action get `is-active` and `aria-expanded` while the element is shown; a shown element fades in, and the window gets a
+ * `resize` (maps, timelines measure their box again). A popup that closes on a click outside closes the other ones; a
+ * popup at the anchor `button` is placed next to the link that opened it (plan 27o §3.2a).
  *
  * @param {string} nodeId `data-h-node` of the element.
  * @param {Document|HTMLElement} [doc] Where the element and the links are.
+ * @param {HTMLElement|null} [link] The link of the action that was clicked.
  * @returns {boolean|null} Whether the element is shown now; null without the element.
  */
-export function toggleElement(nodeId, doc = globalThis.document) {
+export function toggleElement(nodeId, doc = globalThis.document, link = null) {
   if (!nodeId || !/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(nodeId)) return null;
   const node = doc?.querySelector?.(`[data-h-node="${nodeId}"]`);
   if (!node) return null;
+  const popup = isCmsPopup(node.getAttribute('data-h-overlay'));
   // initially hidden (`data-h-hidden`) and the Reveal effect are two options (review 27n §18.2b)
-  const initiallyHidden = node.hasAttribute('data-h-hidden');
+  const initiallyHidden = node.hasAttribute('data-h-hidden') || popup;
   const shown = initiallyHidden ? !node.classList.contains('h-site-shown') : node.classList.contains('h-site-hidden');
   if (initiallyHidden) node.classList.toggle('h-site-shown', shown); else node.classList.toggle('h-site-hidden', !shown);
   node.classList.remove('h-site-toggle-in');
@@ -366,11 +372,190 @@ export function toggleElement(nodeId, doc = globalThis.document) {
     // in a menu: shown like the current item
     link.closest?.('.h-site-menu-item')?.classList.toggle('is-current', shown);
   }
-  if (shown) {
-    const view = doc.defaultView ?? doc.ownerDocument?.defaultView ?? globalThis.window;
-    if (typeof view?.dispatchEvent === 'function' && typeof Event === 'function') view.dispatchEvent(new Event('resize'));
-  }
+  const view = doc.defaultView ?? doc.ownerDocument?.defaultView ?? globalThis.window;
+  if (popup) popupShown(node, shown, link, doc, view);
+  if (shown && typeof view?.dispatchEvent === 'function' && typeof Event === 'function') view.dispatchEvent(new Event('resize'));
   return shown;
+}
+
+/** Popups shown now (plan 27o): the link that opened each one and the end of its placement. */
+const OPEN_POPUPS = new Map();
+
+/** Narrow screens (style.css): popups at the bottom of the window, not placed at their button. */
+const NARROW_SCREEN = '(max-width: 640.98px)';
+
+/**
+ * A popup was shown or hidden (plan 27o): a popup that closes on a click outside closes the other ones; a popup at the
+ * anchor `button` follows its link while it is open (window resize and scroll); hidden, it leaves its place.
+ */
+function popupShown(node, shown, link, doc, view) {
+  OPEN_POPUPS.get(node)?.stop?.();
+  OPEN_POPUPS.delete(node);
+  node.classList.remove('h-site-overlay-placed');
+  for (const name of ['position', 'top', 'left', 'max-height']) node.style?.removeProperty?.(name);
+  if (!shown) return;
+  const kind = node.getAttribute('data-h-overlay');
+  if (kind === 'popup-auto') {
+    for (const other of [...OPEN_POPUPS.keys()]) {
+      if (other.getAttribute('data-h-overlay') === 'popup-auto' && !other.contains(node) && !node.contains(other)) closePopup(other, doc);
+    }
+  }
+  const entry = { link, stop: null };
+  OPEN_POPUPS.set(node, entry);
+  if (!link || cmsOverlayAnchor(kind, node.getAttribute('data-h-anchor')) !== CMS_BUTTON_ANCHOR || !view) return;
+  let frame = 0;
+  const place = () => {
+    frame = 0;
+    if (view.matchMedia?.(NARROW_SCREEN)?.matches) {
+      node.classList.remove('h-site-overlay-placed');
+      return;
+    }
+    // the link scrolled out of the window: a popup that closes on a click outside closes, the other stays at the edge
+    const rect = link.getBoundingClientRect?.();
+    const away = link.isConnected === false || (rect && (rect.bottom < 0 || rect.top > view.innerHeight));
+    if (away && kind === 'popup-auto') {
+      closePopup(node, doc);
+      return;
+    }
+    node.classList.add('h-site-overlay-placed');
+    if (placeNear(node, link, { win: view })) {
+      const top = parseFloat(node.style.top) || 0;
+      node.style.top = `${Math.round(Math.max(8, Math.min(top, view.innerHeight - 48)))}px`;
+    }
+  };
+  const later = () => {
+    if (frame) return;
+    if (typeof view.requestAnimationFrame === 'function') frame = view.requestAnimationFrame(place);
+    else place();
+  };
+  place();
+  view.addEventListener?.('resize', later);
+  view.addEventListener?.('scroll', later, { capture: true, passive: true });
+  entry.stop = () => {
+    view.removeEventListener?.('resize', later);
+    view.removeEventListener?.('scroll', later, { capture: true });
+    if (frame) view.cancelAnimationFrame?.(frame);
+  };
+}
+
+/**
+ * Close a popup that is shown (its close button, a click outside, Esc): through toggleElement, so its links follow.
+ *
+ * @param {HTMLElement} node The popup.
+ * @param {Document} [doc]
+ * @param {boolean} [focus] Give the focus back to the link that opened it (Esc, the close button).
+ */
+export function closePopup(node, doc = node?.ownerDocument || globalThis.document, focus = false) {
+  if (!node?.classList?.contains('h-site-shown')) return;
+  const link = OPEN_POPUPS.get(node)?.link || null;
+  toggleElement(node.getAttribute('data-h-node'), doc);
+  if (focus) link?.focus?.();
+}
+
+/** Documents with the listeners of the popups (a click outside, Esc). */
+const POPUP_DOCUMENTS = new WeakSet();
+
+/**
+ * The overlays of a page (plan 27o): the close button of each popup, the collapse button of a panel with a caption and
+ * `data-h-collapse`, the height of the header for a stage that fills the window; once per document a click outside and
+ * Esc close the popups of kind popup-auto. In the preview of the designer only the header is measured (no buttons).
+ *
+ * @param {HTMLElement} root The page or a part of it.
+ * @param {object} [runtime] `runtime` of the configuration block (`design`).
+ */
+export function enhanceOverlays(root, runtime = null) {
+  const doc = root.ownerDocument || globalThis.document;
+  const view = doc?.defaultView || globalThis.window;
+  if (root.querySelector?.('[data-h-layers="window"]')) measureHeader(doc, view);
+  if (runtime?.design) return;
+  for (const node of root.querySelectorAll?.('[data-h-overlay]') || []) {
+    const kind = node.getAttribute('data-h-overlay');
+    if (isCmsPopup(kind)) {
+      if ([...node.children].some((child) => child.classList?.contains('h-site-overlay-close'))) continue;
+      const button = doc.createElement('button');
+      button.type = 'button';
+      button.className = 'h-site-overlay-close';
+      button.title = $HR('Close');
+      button.setAttribute('aria-label', $HR('Close'));
+      button.innerHTML = '&times;';
+      button.addEventListener('click', () => closePopup(node, doc, true));
+      node.append(button);
+    } else if (kind === 'panel') {
+      enhancePanel(node, doc, view);
+    }
+  }
+  if (POPUP_DOCUMENTS.has(doc) || typeof doc?.addEventListener !== 'function') return;
+  POPUP_DOCUMENTS.add(doc);
+  doc.addEventListener('pointerdown', (event) => {
+    const target = event.target;
+    for (const node of [...OPEN_POPUPS.keys()]) {
+      if (node.getAttribute('data-h-overlay') !== 'popup-auto' || node.contains(target)) continue;
+      // a link of this popup toggles it itself
+      const link = target?.closest?.('[data-h-action="toggle"]');
+      if (link && link.getAttribute('data-h-target') === node.getAttribute('data-h-node')) continue;
+      closePopup(node, doc);
+    }
+  }, true);
+  doc.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    const open = [...OPEN_POPUPS.keys()].filter((node) => node.getAttribute('data-h-overlay') === 'popup-auto');
+    open.forEach((node, index) => closePopup(node, doc, index === open.length - 1));
+  });
+}
+
+/**
+ * A panel that can collapse (plan 27o §3.3): its caption is the title bar with a button; `data-h-collapse="closed"`
+ * starts collapsed. Expanded, the window gets a `resize` (a map or timeline inside).
+ */
+function enhancePanel(node, doc, view) {
+  const state = node.getAttribute('data-h-collapse');
+  const caption = node.children[0];
+  if (!['open', 'closed'].includes(state) || !caption || !caption.hasAttribute('data-h-text')
+    || !/^H[1-6]$/.test(caption.tagName) || caption.querySelector('.h-site-overlay-collapse')) return;
+  const button = doc.createElement('button');
+  button.type = 'button';
+  button.className = 'h-site-overlay-collapse';
+  button.innerHTML = '<span aria-hidden="true">&#9650;</span>';
+  const label = () => {
+    const collapsed = node.classList.contains('h-site-collapsed');
+    button.title = $HR(collapsed ? 'Expand' : 'Collapse');
+    button.setAttribute('aria-label', button.title);
+    button.setAttribute('aria-expanded', String(!collapsed));
+  };
+  node.classList.add('h-site-collapsible');
+  node.classList.toggle('h-site-collapsed', state === 'closed');
+  label();
+  caption.append(button);
+  caption.addEventListener('click', (event) => {
+    // a link in the caption works as a link
+    if (event.target?.closest?.('a[href]')) return;
+    node.classList.toggle('h-site-collapsed');
+    label();
+    if (!node.classList.contains('h-site-collapsed') && typeof view?.dispatchEvent === 'function' && typeof Event === 'function') {
+      view.dispatchEvent(new Event('resize'));
+    }
+  });
+}
+
+/** Windows whose header height is measured (a stage that fills the window, plan 27o). */
+const MEASURED_WINDOWS = new WeakSet();
+
+/**
+ * The height of a horizontal header as `--h-site-header-size` of the page (a stage that fills the window below it); a
+ * vertical header (a column on the left) has none. Measured again when the window changes its size.
+ */
+function measureHeader(doc, view) {
+  const measure = () => {
+    const header = doc.querySelector?.('.h-site-header');
+    const rect = header?.getBoundingClientRect?.();
+    const width = view?.innerWidth || 0;
+    const size = rect && width && rect.width >= width * 0.6 ? Math.round(rect.height) : 0;
+    doc.documentElement?.style?.setProperty?.('--h-site-header-size', `${size}px`);
+  };
+  measure();
+  if (!view || MEASURED_WINDOWS.has(view)) return;
+  MEASURED_WINDOWS.add(view);
+  view.addEventListener?.('resize', measure);
 }
 
 /**
@@ -439,6 +624,8 @@ export function enhanceControls(root, runtime = null) {
   for (const container of root.querySelectorAll('[data-h-control="tabs"]')) enhanceTabs(container);
   for (const container of root.querySelectorAll('[data-h-control="accordion"]')) enhanceAccordion(container);
   if (runtime) enhanceBackgroundVideos(root, runtime);
+  // the overlays of a multilevel layout (plan 27o)
+  if (runtime) enhanceOverlays(root, runtime);
   // reveal on scroll (plan 27k §6): not in the preview of the designer (every element stays visible there)
   if (runtime && !runtime.design) enhanceReveal(root);
 }

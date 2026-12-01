@@ -933,3 +933,47 @@
 #The Blog entry record type is installed#The Blog entry record type is installed
 #Reload the page to use the new record type#Reload the page to use the new record type
 #Blog post#Blog post
+#Collapse#Collapse
+#Expand#Expand
+#Popup#Popup
+#Layers#Layers
+#Overlay#Overlay
+#Place#Place
+#Layers: a base with overlays (height of the group)#Layers: a base with overlays (height of the group)
+#Layers: fill the window below the header#Layers: fill the window below the header
+#Panel (always shown)#Panel (always shown)
+#Popup (opened by a button)#Popup (opened by a button)
+#Popup, closed by a click outside#Popup, closed by a click outside
+#Next to its button#Next to its button
+#Top left#Top left
+#Top#Top
+#Top right#Top right
+#Centre#Centre
+#Bottom left#Bottom left
+#Bottom#Bottom
+#Bottom right#Bottom right
+#Top left (window)#Top left (window)
+#Top (window)#Top (window)
+#Top right (window)#Top right (window)
+#Left (window)#Left (window)
+#Centre (window)#Centre (window)
+#Right (window)#Right (window)
+#Bottom left (window)#Bottom left (window)
+#Bottom (window)#Bottom (window)
+#Bottom right (window)#Bottom right (window)
+#Can not collapse#Can not collapse
+#Can collapse, open at start#Can collapse, open at start
+#Can collapse, collapsed at start#Can collapse, collapsed at start
+#The first element that is not an overlay is the base (a map, timeline, image ...): it fills the group. Make the other groups in it Panels or Popups (Layers of each group). On narrow screens the panels are shown below the base.#The first element that is not an overlay is the base (a map, timeline, image ...): it fills the group. Make the other groups in it Panels or Popups (Layers of each group). On narrow screens the panels are shown below the base.
+#This group has no base yet: add an element that is not an overlay.#This group has no base yet: add an element that is not an overlay.
+#Only the first element that is not an overlay is the base; the others are shown over it.#Only the first element that is not an overlay is the base; the others are shown over it.
+#A panel is always shown over the base of its group, at its place. Its caption is the title bar (with the collapse button); width and height: Own style.#A panel is always shown over the base of its group, at its place. Its caption is the title bar (with the collapse button); width and height: Own style.
+#A panel collapses to its caption: give it a caption.#A panel collapses to its caption: give it a caption.
+#A popup is hidden until a Show / hide action of an action menu opens it; it has a close button. Next to its button: below the button that opened it. Outside a group with layers the other places are places of the window. On narrow screens a popup is shown at the bottom of the window.#A popup is hidden until a Show / hide action of an action menu opens it; it has a close button. Next to its button: below the button that opened it. Outside a group with layers the other places are places of the window. On narrow screens a popup is shown at the bottom of the window.
+#Give the popup a name (Identification): the Show / hide action chooses it by its name.#Give the popup a name (Identification): the Show / hide action chooses it by its name.
+#Another overlay of this group has the same place: they cover each other. Put them into one group.#Another overlay of this group has the same place: they cover each other. Put them into one group.
+#Show all overlays#Show all overlays
+#Show the popups of the page at their places (they are hidden until an action opens them)#Show the popups of the page at their places (they are hidden until an action opens them)
+#Map with panels#Map with panels
+#Gap of overlays#Gap of overlays
+#e.g. 12px; between a panel or popup and the edge of its stage (Layers)#e.g. 12px; between a panel or popup and the edge of its stage (Layers)

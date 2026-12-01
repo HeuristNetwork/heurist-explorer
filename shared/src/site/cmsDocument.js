@@ -155,7 +155,9 @@ export const CMS_LAYOUT_CACHE = Object.freeze({ default: 8, min: 1, max: 50 });
 export const BASE_SETTINGS = Object.freeze([
   'font-family', 'color-text', 'color-bg', 'color-surface', 'color-primary', 'color-link',
   'color-border', 'radius', 'site-font-size', 'site-heading-font', 'site-heading-color', 'site-width',
-  'color-selected', 'color-selected-border', 'color-primary-text', 'color-text-muted', 'site-logo-height'
+  'color-selected', 'color-selected-border', 'color-primary-text', 'color-text-muted', 'site-logo-height',
+  // the gap between an overlay and the edge of its stage (plan 27o)
+  'site-overlay-gap'
 ]);
 
 /** Screen sizes of node styles: key => max width (px). */

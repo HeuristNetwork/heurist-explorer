@@ -1817,3 +1817,31 @@
 .h-cms-form-buttons .h-btn {
   margin-left: 20px;
 }
+
+/* Layers of a group (plan 27o §3.6): one field per line, warnings always shown */
+.h-cms-layers {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.h-cms-layers select {
+  width: auto;
+  max-width: 22em;
+}
+
+.h-cms-layers .h-cms-style-field {
+  grid-template-columns: 160px auto;
+  justify-content: start;
+}
+
+.h-cms-layers-warning {
+  margin-top: 4px;
+  color: var(--h-color-danger, #b00020);
+  font-size: var(--h-font-size-small);
+}
+
+/* Show all overlays of the view bar (plan 27o) */
+.h-cms-view-overlays {
+  margin-right: 12px;
+}

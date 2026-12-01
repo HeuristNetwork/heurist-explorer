@@ -16,6 +16,7 @@
  */
 
 import './popover.css';
+import { placeNear } from './placement.js';
 
 let openPopover = null;
 
@@ -59,7 +60,8 @@ export function showPopover(anchor, content, { className = '', onClose = null, a
     document.addEventListener('keydown', onKey, true);
   }, 0);
   anchor.setAttribute?.('aria-expanded', 'true');
-  place(element, anchor, align);
+  // below the anchor as before (placement.js, plan 27o): not flipped above
+  placeNear(element, anchor, { align, flip: false });
   openPopover = { element, close };
   return openPopover;
 }
@@ -67,16 +69,4 @@ export function showPopover(anchor, content, { className = '', onClose = null, a
 /** Close the open popover, if any. */
 export function closePopover() {
   openPopover?.close();
-}
-
-/** Fixed position under the anchor, kept inside the window. */
-function place(element, anchor, align) {
-  const rect = anchor.getBoundingClientRect?.();
-  if (!rect || !globalThis.innerWidth) return;
-  element.style.position = 'fixed';
-  element.style.top = `${Math.round(rect.bottom + 2)}px`;
-  const width = Math.min(element.offsetWidth || 380, globalThis.innerWidth - 16);
-  const left = align === 'right' ? rect.right - width : rect.left;
-  element.style.left = `${Math.round(Math.max(8, Math.min(left, globalThis.innerWidth - width - 8)))}px`;
-  element.style.maxHeight = `${Math.max(160, Math.round(globalThis.innerHeight - rect.bottom - 16))}px`;
 }

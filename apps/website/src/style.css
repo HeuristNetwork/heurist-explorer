@@ -379,6 +379,8 @@ figure[data-h-view="iiif"]::after {
    page styles, after this file) must not change its grid (review 2026-11-09, round 3). */
 html.h-site {
   --h-site-logo-height: 80px;
+  /* the gap between an overlay and the edge of its stage (plan 27o, base setting site-overlay-gap) */
+  --h-site-overlay-gap: 12px;
 }
 
 /* the banner image of the website: the background of the whole header */
@@ -985,6 +987,250 @@ html.h-site .h-site-badge img {
   .h-site-back-to-top-button,
   [data-h-reveal] {
     transition: none;
+  }
+}
+
+/* multilevel layout (plan 27o, cmsLayers.js; siteRuntime enhanceOverlays): a stage is a grid of one cell, its caption
+   above it. The base and the overlays share the cell: the base is stretched, each overlay takes its own size at its
+   anchor, so the base (a map) can be used everywhere outside the overlays. The rules of the layout use strong selectors
+   (an own style or the kind style of groups must not change the grid); the look (background, padding, height) uses
+   :where, so an own style wins. */
+html.h-site [data-h-control][data-h-layers] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  position: relative;
+  isolation: isolate;
+}
+
+:where(html.h-site [data-h-layers="section"]) {
+  height: 70vh;
+}
+
+/* the window below the header (--h-site-header-size: measured by the runtime) */
+:where(html.h-site [data-h-layers="window"]) {
+  height: calc(100vh - var(--h-site-header-size, 0px));
+  height: calc(100dvh - var(--h-site-header-size, 0px));
+}
+
+html.h-site [data-h-control][data-h-layers] > * {
+  grid-area: 2 / 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* the caption of the stage: above the base */
+html.h-site [data-h-control][data-h-layers] > :is(h1, h2, h3, h4, h5, h6)[data-h-text]:first-child {
+  grid-area: 1 / 1;
+}
+
+/* the base */
+html.h-site [data-h-control][data-h-layers] > :not([data-h-overlay]) {
+  z-index: 0;
+  align-self: stretch;
+  justify-self: stretch;
+}
+
+/* the overlays: top right by default (a panel; a popup before it is placed at its button) */
+html.h-site [data-h-control][data-h-layers] > [data-h-overlay] {
+  z-index: 1;
+  position: relative;
+  margin: var(--h-site-overlay-gap);
+  justify-self: end;
+  align-self: start;
+}
+
+html.h-site [data-h-control][data-h-layers] > [data-h-overlay^="popup"] {
+  z-index: 2;
+}
+
+html.h-site [data-h-control][data-h-layers] > [data-h-overlay][data-h-anchor="top-left"] { justify-self: start; align-self: start; }
+html.h-site [data-h-control][data-h-layers] > [data-h-overlay][data-h-anchor="top"] { justify-self: center; align-self: start; }
+html.h-site [data-h-control][data-h-layers] > [data-h-overlay][data-h-anchor="top-right"] { justify-self: end; align-self: start; }
+html.h-site [data-h-control][data-h-layers] > [data-h-overlay][data-h-anchor="left"] { justify-self: start; align-self: center; }
+html.h-site [data-h-control][data-h-layers] > [data-h-overlay][data-h-anchor="center"] { justify-self: center; align-self: center; }
+html.h-site [data-h-control][data-h-layers] > [data-h-overlay][data-h-anchor="right"] { justify-self: end; align-self: center; }
+html.h-site [data-h-control][data-h-layers] > [data-h-overlay][data-h-anchor="bottom-left"] { justify-self: start; align-self: end; }
+html.h-site [data-h-control][data-h-layers] > [data-h-overlay][data-h-anchor="bottom"] { justify-self: center; align-self: end; }
+html.h-site [data-h-control][data-h-layers] > [data-h-overlay][data-h-anchor="bottom-right"] { justify-self: end; align-self: end; }
+
+/* the look of an overlay (an own style changes it) */
+:where(html.h-site [data-h-overlay]) {
+  box-sizing: border-box;
+  max-width: calc(100% - 2 * var(--h-site-overlay-gap));
+  max-height: calc(100% - 2 * var(--h-site-overlay-gap));
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--h-color-border);
+  border-radius: var(--h-radius, 4px);
+  background: var(--h-color-bg);
+  color: var(--h-color-text);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+}
+
+/* a popup outside a stage: fixed in the window, at its anchor (the centre by default, also before it is placed at its
+   button) */
+html.h-site :not([data-h-layers]) > [data-h-overlay^="popup"] {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  width: fit-content;
+  height: fit-content;
+  margin: auto;
+}
+
+:where(html.h-site :not([data-h-layers]) > [data-h-overlay^="popup"]) {
+  max-width: calc(100vw - 2 * var(--h-site-overlay-gap));
+  max-height: calc(100vh - 2 * var(--h-site-overlay-gap));
+}
+
+html.h-site :not([data-h-layers]) > [data-h-overlay^="popup"]:is([data-h-anchor="top-left"], [data-h-anchor="left"], [data-h-anchor="bottom-left"]) {
+  right: auto;
+  margin-left: var(--h-site-overlay-gap);
+}
+
+html.h-site :not([data-h-layers]) > [data-h-overlay^="popup"]:is([data-h-anchor="top-right"], [data-h-anchor="right"], [data-h-anchor="bottom-right"]) {
+  left: auto;
+  margin-right: var(--h-site-overlay-gap);
+}
+
+html.h-site :not([data-h-layers]) > [data-h-overlay^="popup"]:is([data-h-anchor="top-left"], [data-h-anchor="top"], [data-h-anchor="top-right"]) {
+  bottom: auto;
+  margin-top: var(--h-site-overlay-gap);
+}
+
+html.h-site :not([data-h-layers]) > [data-h-overlay^="popup"]:is([data-h-anchor="bottom-left"], [data-h-anchor="bottom"], [data-h-anchor="bottom-right"]) {
+  top: auto;
+  margin-bottom: var(--h-site-overlay-gap);
+}
+
+/* a popup placed next to the button that opened it (siteRuntime placeNear: top, left and max-height inline) */
+html.h-site [data-h-overlay^="popup"][data-h-node].h-site-overlay-placed {
+  position: fixed;
+  z-index: 1000;
+  inset: auto;
+  width: auto;
+  height: auto;
+  margin: 0;
+}
+
+/* a popup is hidden until a Show / hide action shows it (class h-site-shown) */
+html.h-site:not(.h-site-design) [data-h-overlay^="popup"]:not(.h-site-shown) {
+  display: none;
+}
+
+/* the designer: popups only when chosen in the tree, or all with Show all overlays of the view bar */
+html.h-site.h-site-design:not(.h-site-design-overlays) [data-h-overlay^="popup"]:not(.h-site-design-open) {
+  display: none;
+}
+
+html.h-site.h-site-design [data-h-overlay^="popup"] {
+  outline: 1px dashed var(--h-color-primary);
+}
+
+/* the caption of an overlay is its title bar */
+html.h-site [data-h-overlay] > :is(h1, h2, h3, h4, h5, h6)[data-h-text]:first-child {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  margin: 0 0 0.5em;
+}
+
+/* room for the close button */
+html.h-site [data-h-overlay^="popup"] > :is(h1, h2, h3, h4, h5, h6)[data-h-text]:first-child {
+  padding-right: 1.8em;
+}
+
+.h-site-overlay-close,
+.h-site-overlay-collapse {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6em;
+  height: 1.6em;
+  padding: 0;
+  border: none;
+  border-radius: var(--h-radius, 4px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.h-site-overlay-close:hover,
+.h-site-overlay-collapse:hover {
+  background: var(--h-color-surface);
+}
+
+.h-site-overlay-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+}
+
+.h-site-overlay-collapse {
+  margin-left: auto;
+  transition: transform 0.2s ease;
+}
+
+.h-site-collapsible > :first-child {
+  cursor: pointer;
+}
+
+/* a collapsed panel: its caption only */
+.h-site-collapsed > :not(:first-child, .h-site-overlay-close) {
+  display: none;
+}
+
+.h-site-collapsed > :first-child {
+  margin-bottom: 0;
+}
+
+.h-site-collapsed .h-site-overlay-collapse {
+  transform: rotate(180deg);
+}
+
+/* narrow screens (plan 27o §3.5): the base, then the panels below it (open, full width); popups at the bottom */
+@media (max-width: 640.98px) {
+  html.h-site [data-h-control][data-h-layers] {
+    display: block;
+    height: auto;
+  }
+
+  html.h-site [data-h-control][data-h-layers] > :not([data-h-overlay], :is(h1, h2, h3, h4, h5, h6)[data-h-text]:first-child) {
+    height: 60vh;
+  }
+
+  html.h-site [data-h-control][data-h-layers] > [data-h-overlay="panel"] {
+    width: auto;
+    max-width: none;
+    max-height: none;
+    margin: var(--h-site-overlay-gap) 0 0;
+    box-shadow: none;
+  }
+
+  html.h-site [data-h-overlay="panel"].h-site-collapsed > * {
+    display: revert;
+  }
+
+  html.h-site [data-h-overlay="panel"] .h-site-overlay-collapse {
+    display: none;
+  }
+
+  /* !important: before the anchors of the stage and the window */
+  html.h-site [data-h-overlay^="popup"][data-h-node] {
+    position: fixed !important;
+    z-index: 1000;
+    inset: auto 0 0 0 !important;
+    width: auto !important;
+    height: auto !important;
+    max-width: none !important;
+    max-height: 70vh !important;
+    margin: 0 !important;
+    border-radius: var(--h-radius, 4px) var(--h-radius, 4px) 0 0;
   }
 }
 

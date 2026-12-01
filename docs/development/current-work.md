@@ -4,6 +4,15 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-11-30: `27o Multilevel-Layout-Plan.md`** (agreed 2026-11-30; **phases A-D implemented 2026-11-30 (§9), both
+repos, not committed, website / explorer / reports deployed, test page 210301 in website 210003 of osmak_mapping
+(`tests/MultilevelLayoutTest.php --write`), no browser check**; roadmap stage A *27o Multilevel layout*): a
+group with layout *Layers* (stage) — the first child is the base (map, timeline, ...), other children are overlays at
+one of 9 anchors: panels (always visible, collapse by title) and popups (Show / hide action; kept open or closed by a
+click outside / Esc; × always); popups next to their button by default (§3.2a), or at an anchor / centre of the window;
+narrow screens: panels below the base.
+Artem's answers in §3 and §8; differences from the plan in §9 (no validator checks: warnings in the Layers section). Next: browser check.
+
 **2026-11-30: `27i1 Blog-News-Template-Plan.md`** (agreed 2026-11-30; roadmap stage A *Blog / news template*): Add
 page → Blog with three layouts (Simple list, Cards: featured carousel + news feed to a blog record page, Dynamic: Filter +
 Data module); three `.tpl` samples in `admin/setup/dbcreate/smarty-templates` registered once per database (a new report

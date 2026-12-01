@@ -39,7 +39,8 @@ export const BASE_LABELS = Object.freeze({
   'color-selected-border': ['Selected border colour'],
   'color-primary-text': ['Text on primary colour (buttons)'],
   'color-text-muted': ['Muted text colour'],
-  'site-logo-height': ['Logo height', 'e.g. 64px; smaller on medium and narrow screens']
+  'site-logo-height': ['Logo height', 'e.g. 64px; smaller on medium and narrow screens'],
+  'site-overlay-gap': ['Gap of overlays', 'e.g. 12px; between a panel or popup and the edge of its stage (Layers)']
 });
 
 /** Colour themes of the base settings (in the manner of the jQuery UI ThemeRoller / Bootstrap themes). */

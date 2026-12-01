@@ -949,3 +949,47 @@
 #The Blog entry record type is installed#Le type d’enregistrement Billet de blog est installé
 #Reload the page to use the new record type#Rechargez la page pour utiliser le nouveau type d’enregistrement
 #Blog post#Billet de blog
+#Collapse#Replier
+#Expand#Déplier
+#Popup#Fenêtre contextuelle
+#Layers#Calques
+#Overlay#Superposition
+#Place#Position
+#Layers: a base with overlays (height of the group)#Calques : une base avec des superpositions (hauteur du groupe)
+#Layers: fill the window below the header#Calques : remplir la fenêtre sous l’en-tête
+#Panel (always shown)#Panneau (toujours affiché)
+#Popup (opened by a button)#Fenêtre contextuelle (ouverte par un bouton)
+#Popup, closed by a click outside#Fenêtre contextuelle, fermée par un clic à l’extérieur
+#Next to its button#À côté de son bouton
+#Top left#En haut à gauche
+#Top#En haut
+#Top right#En haut à droite
+#Centre#Au centre
+#Bottom left#En bas à gauche
+#Bottom#En bas
+#Bottom right#En bas à droite
+#Top left (window)#En haut à gauche (fenêtre)
+#Top (window)#En haut (fenêtre)
+#Top right (window)#En haut à droite (fenêtre)
+#Left (window)#À gauche (fenêtre)
+#Centre (window)#Au centre (fenêtre)
+#Right (window)#À droite (fenêtre)
+#Bottom left (window)#En bas à gauche (fenêtre)
+#Bottom (window)#En bas (fenêtre)
+#Bottom right (window)#En bas à droite (fenêtre)
+#Can not collapse#Ne peut pas être replié
+#Can collapse, open at start#Peut être replié, ouvert au début
+#Can collapse, collapsed at start#Peut être replié, replié au début
+#The first element that is not an overlay is the base (a map, timeline, image ...): it fills the group. Make the other groups in it Panels or Popups (Layers of each group). On narrow screens the panels are shown below the base.#Le premier élément qui n’est pas une superposition est la base (une carte, une frise chronologique, une image ...) : il remplit le groupe. Faites des autres groupes qu’il contient des panneaux ou des fenêtres contextuelles (Calques de chaque groupe). Sur les écrans étroits, les panneaux sont affichés sous la base.
+#This group has no base yet: add an element that is not an overlay.#Ce groupe n’a pas encore de base : ajoutez un élément qui n’est pas une superposition.
+#Only the first element that is not an overlay is the base; the others are shown over it.#Seul le premier élément qui n’est pas une superposition est la base ; les autres sont affichés par-dessus.
+#A panel is always shown over the base of its group, at its place. Its caption is the title bar (with the collapse button); width and height: Own style.#Un panneau est toujours affiché sur la base de son groupe, à sa position. Sa légende est la barre de titre (avec le bouton pour replier) ; largeur et hauteur : Style propre.
+#A panel collapses to its caption: give it a caption.#Un panneau se replie sur sa légende : donnez-lui une légende.
+#A popup is hidden until a Show / hide action of an action menu opens it; it has a close button. Next to its button: below the button that opened it. Outside a group with layers the other places are places of the window. On narrow screens a popup is shown at the bottom of the window.#Une fenêtre contextuelle est masquée jusqu’à ce qu’une action Afficher / masquer d’un menu d’actions l’ouvre ; elle a un bouton de fermeture. À côté de son bouton : sous le bouton qui l’a ouverte. Hors d’un groupe avec calques, les autres positions sont des positions de la fenêtre. Sur les écrans étroits, elle est affichée en bas de la fenêtre.
+#Give the popup a name (Identification): the Show / hide action chooses it by its name.#Donnez un nom à la fenêtre contextuelle (Identification) : l’action Afficher / masquer la choisit par son nom.
+#Another overlay of this group has the same place: they cover each other. Put them into one group.#Une autre superposition de ce groupe a la même position : elles se couvrent. Mettez-les dans un seul groupe.
+#Show all overlays#Afficher toutes les superpositions
+#Show the popups of the page at their places (they are hidden until an action opens them)#Afficher les fenêtres contextuelles de la page à leurs positions (elles sont masquées jusqu’à ce qu’une action les ouvre)
+#Map with panels#Carte avec panneaux
+#Gap of overlays#Écart des superpositions
+#e.g. 12px; between a panel or popup and the edge of its stage (Layers)#p. ex. 12px ; entre un panneau ou une fenêtre contextuelle et le bord de son groupe (Calques)

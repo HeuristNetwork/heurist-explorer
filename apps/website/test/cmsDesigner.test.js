@@ -155,7 +155,7 @@ test('catalogs of Add page and Add element: the available elements are the ones 
     ['Content', 'Layout', 'Action and navigation', 'Modules', 'Helpers and sets']);
   assert.deepEqual(ELEMENT_GROUPS.map((group) => group.items.map((item) => item.value)), [
     ['text', 'media', 'gallery', 'field', 'cards', 'report'],
-    ['group', 'columns2', 'columns3', 'accordion', 'tabs'],
+    ['group', 'mapPanels', 'columns2', 'columns3', 'accordion', 'tabs'],
     ['actionmenu', 'menu'],
     ['explorer', 'data', 'map', 'timeline', 'graph', 'recordview', 'filter', 'crosstabs', 'storymap'],
     ['breadcrumbs', 'language', 'badges', 'social', 'email', 'headerSet', 'siteFooter']]);
@@ -740,7 +740,7 @@ test('designer: element panel (plan 27n §2): Configuration | Own style, docked 
   assert.deepEqual(tabsOf('#root'), ['config:', 'style:']);
   // one help (review §14.6): a widget form has its own, Reveal has its help with the input
   assert.equal(designer._panelTabs('h1')[0].help.some((text) => /Reveal/.test(text)), false);
-  assert.deepEqual(tabsOf(group), ['config:Caption+Presentation+Identification', 'style:']);
+  assert.deepEqual(tabsOf(group), ['config:Caption+Layers+Presentation+Identification', 'style:']);
   assert.deepEqual(tabsOf('h1'), ['config:+Presentation+Identification', 'style:'], 'a text: Edit text, reveal, name');
   assert.ok(designer._revealField('h1'), 'Reveal on scroll in Presentation');
   // plan 27n §6: tabs: their options with Reveal, the captions of the panels; a widget: its form with the sections
@@ -1077,4 +1077,58 @@ test('Blog (plan 27i1): reports found by file name or made from the sample, the 
   // the Data module: its defaults, no controls, the extended view by the report
   assert.deepEqual(await designer._blogDataSettings(5), { options: { nativeControls: { search: false, sort: false } },
     config: { defaults: { engine: 'recordlist', viewMode: 'big', pageSize: 100, viewTemplate: '5' } } });
+});
+
+test('designer: Layers of a group (plan 27o §3.6): layout of a stage, overlay kind, place, collapse, hints, tree icons', async () => {
+  const { designer } = designerOf();
+  await designer.open(10);
+  let stage = null;
+  designer._edit((doc) => { stage = doc.insertElement('content', 'mapPanels', { id: null, position: 'inside' }); return true; });
+  const doc = () => designer._currentRecord().doc;
+  const panel = designer._treeItem(stage).children[1].id;
+  const stageHost = document.createElement('div');
+  designer._layersSection(stageHost, stage);
+  assert.deepEqual(stageHost.querySelectorAll('select').map((select) => select.value), ['window', ''], 'Layout and Overlay');
+  assert.equal(stageHost.querySelectorAll('.h-cms-layers-warning').length, 0, 'a base and a panel');
+  const host = document.createElement('div');
+  designer._layersSection(host, panel);
+  let selects = host.querySelectorAll('select');
+  assert.deepEqual(selects.map((select) => select.value), ['', 'panel', 'top-right', 'open'], 'Layout, Overlay, Place, Collapse');
+  selects[2].value = 'bottom-left';
+  selects[2].fire('change');
+  assert.equal(doc().overlay(panel).anchor, 'bottom-left');
+  // the section is built again: a popup has no Collapse; without a name a warning
+  selects = host.querySelectorAll('select');
+  selects[1].value = 'popup-auto';
+  selects[1].fire('change');
+  assert.deepEqual(doc().overlay(panel), { kind: 'popup-auto', anchor: 'bottom-left', collapse: '' });
+  selects = host.querySelectorAll('select');
+  assert.equal(selects.length, 3);
+  assert.equal(selects[2].children[0].value, 'button', 'a popup may be placed next to its button');
+  assert.ok(host.querySelectorAll('.h-cms-layers-warning').some((item) => /name/.test(item.textContent)));
+  // two overlays at one place
+  let other = null;
+  designer._edit((current) => {
+    other = current.insertElement('content', 'group', { id: stage, position: 'inside' });
+    current.setOverlay(other, { kind: 'panel', anchor: 'bottom-left' });
+    return true;
+  });
+  designer._layersSection(host, other);
+  assert.ok(host.querySelectorAll('.h-cms-layers-warning').some((item) => /same place/.test(item.textContent)));
+  // a group outside a stage: no Panel; the place of a popup is a place of the window
+  let group = null;
+  designer._edit((current) => { group = current.insertElement('content', 'group', { id: null, position: 'inside' }); return true; });
+  designer._layersSection(host, group);
+  selects = host.querySelectorAll('select');
+  assert.equal(selects[1].children.some((item) => item.value === 'panel'), false);
+  selects[1].value = 'popup';
+  selects[1].fire('change');
+  assert.equal(host.querySelectorAll('select')[2].children[1].textContent, 'Top left (window)');
+  // the tree: a stage, a panel, a popup
+  const icons = (items) => items.flatMap((item) => [[item.id, item.icon], ...icons(item.children || [])]);
+  const byId = new Map(icons(designer._partItems()));
+  assert.deepEqual([byId.get(stage), byId.get(other), byId.get(panel), byId.get(group)],
+    ['fa-object-group', 'fa-window-maximize', 'fa-window-restore', 'fa-window-restore']);
+  assert.ok(designer.root.querySelector('.h-cms-view-overlays'), 'Show all overlays in the view bar');
+  designer.destroy();
 });

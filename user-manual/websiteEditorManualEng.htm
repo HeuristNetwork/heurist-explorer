@@ -65,5 +65,31 @@ where its records come from (its own query, the Filter widgets of the page, the 
 the latest search counts) and what visitors may change. A Result, Map or Timeline module can take its records from the
 crosstab: with <i>A click shows the records</i> (set in Explorer) a click on a count shows the records of that cell.
 <b>Edit in new window</b> opens the crosstab in Explorer; <b>Refresh</b> shows the changes made there.</p>
+
+<h2 id="layers">Layers: a map with content over it</h2>
+<p>A group can show a map (or a timeline, graph, image, any element) as a background with other content over it.
+The quickest start is the element <b>Map with panels</b> (Add element, Layout): a map that fills the window below the
+header, with one panel over it.</p>
+<ul>
+<li><b>Layout</b> (section <i>Layers</i> of a group): <i>Layers: a base with overlays</i> uses the height of the group
+(Own style, 70% of the window by default); <i>Layers: fill the window below the header</i> takes the whole window.
+The first element in the group that is not an overlay is the <b>base</b>: it fills the group.</li>
+<li><b>Overlay</b> of a group inside it: a <b>Panel</b> is always shown over the base at its <b>Place</b> (one of nine
+points: corners, sides, centre). Its caption is its title bar; with <i>Can collapse</i> a visitor can reduce it to the
+caption. Width and height come from its Own style; its content scrolls when it is taller than the group.</li>
+<li>A <b>Popup</b> is hidden until a <i>Show / hide element</i> action of an action menu opens it; give it a
+<b>Name</b> (Identification) so the action can choose it. It has a close button and closes again with its button.
+<i>Popup, closed by a click outside</i> also closes with a click outside it or Esc, and only one of these is open at a
+time. By default a popup opens <i>next to its button</i> (below it, or above it near the bottom of the window); it can
+also have one of the nine places. A popup can be anywhere on the page, also in the header: outside a group with layers
+its places are places of the window (the centre: a dialog).</li>
+<li>Put one overlay at one place: several panels in one corner go into one group. The panel shows a warning otherwise.</li>
+<li>On narrow screens (phones) the panels are shown below the base, full width and always open; popups appear at the
+bottom of the window.</li>
+<li>In the preview, a popup is shown while it (or an element in it) is selected in the tree; <b>Show all overlays</b>
+in the row above the preview shows all popups at their places. The gap between an overlay and the edge of its group is
+the base setting <i>Gap of overlays</i> in Styles.</li>
+<li>Keep the map controls free: a panel at the top left covers the zoom buttons of the map.</li>
+</ul>
 </body>
 </html>

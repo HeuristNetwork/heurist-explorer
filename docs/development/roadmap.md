@@ -15,7 +15,7 @@ of about 20 %.
 |---|---|---|---|---|
 | **A. Finish CMS** | 27q1, 27q2, 27q3, 27l1, 27q4 | Story map, Crosstabs, Presentation workflow, page module links, story map patterns and animation | | done 18–29 Nov |
 | | 27i1 Blog / news template | website page template: simple list, cards + blog record page, filter + list (implemented 30 Nov) | 27i | 30 Nov |
-| | 27o Multilevel layout | Map or another module as the background of a page, content over it | 27l | 30 Nov |
+| | 27o Multilevel layout | Map or another module as the background of a page, content over it (implemented 30 Nov, no browser check) | 27l | 30 Nov |
 | | Story map *Animation and styles* dialog | inline in the story map editor, pop-up for a story element in HRecordEditor | 27q4 | 1 Dec |
 | | 21a Query Source manager | like the managers of the other system record types (files, users); Quick editor, kind filter in the list; folder tree deferred to 28b | 21, 20 | 1 Dec |
 | | Demo database and website | a database and a website in it that show the new presentation features | 27q1-27q4, 27l1 | 2–3 Dec |

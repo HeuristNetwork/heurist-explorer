@@ -35,6 +35,7 @@
 
 import { checkCmsDocument, CMS_CONFIG_VERSION, CMS_NAME, CMS_SCHEMA, cmsInstanceDataSource, parseCmsConfig } from './cmsDocument.js';
 import { CMS_MEDIA_DEFAULTS } from './cmsMedia.js';
+import { CMS_COLLAPSE, CMS_LAYERS, CMS_OVERLAYS, cmsAnchorsOf, cmsOverlayAnchor, isCmsPopup } from './cmsLayers.js';
 import { ITEM_COLORS } from './cmsMenu.js';
 import { addBlogFeed, addPageName, buildTemplatePage, CMS_TEAM_TEMPLATE, CMS_TEMPLATE_PAGES, sideColumns } from './cmsPageTemplates.js';
 import { normalizeCmsFilterValues } from './cmsSavedFilter.js';
@@ -72,7 +73,7 @@ export const CMS_REVEALS = Object.freeze(['fade', 'up', 'down', 'left', 'right',
 /** Elements the designer can add (§5.2). */
 export const CMS_ELEMENTS = Object.freeze(['text', 'media', 'group', 'columns2', 'columns3', 'tabs', 'accordion', 'explorer',
   'data', 'map', 'timeline', 'graph', 'recordview', 'menu', 'report', 'cards', 'gallery', 'headerSet', 'field', 'language',
-  'actionmenu', 'social', 'badges', 'siteFooter', 'email', 'breadcrumbs', 'filter', 'storymap', 'crosstabs']);
+  'actionmenu', 'social', 'badges', 'siteFooter', 'email', 'breadcrumbs', 'filter', 'storymap', 'crosstabs', 'mapPanels']);
 
 /**
  * Fields of the website record in the header default set (plan 27f §13): logo, title, subtitle (concept codes of
@@ -341,6 +342,9 @@ export class CmsRecordDocument {
         preset: attr(child, 'data-h-style'),
         configured: instanceId ? isConfigured(instance) : !hasAttr(child, 'data-h-media') || Boolean(this.media(id)?.settings.file),
         caption: attr(captionOf(child), 'data-h-node'),
+        // multilevel layout (plan 27o): a stage, an overlay kind
+        layers: CMS_LAYERS.includes(attr(child, 'data-h-layers')) ? attr(child, 'data-h-layers') : '',
+        overlay: CMS_OVERLAYS.includes(attr(child, 'data-h-overlay')) ? attr(child, 'data-h-overlay') : '',
         children: child.raw === undefined ? this._items(child) : []
       });
     }
@@ -395,6 +399,11 @@ export class CmsRecordDocument {
   insertElement(part, element, target = { id: null, position: 'inside' }, options = {}) {
     const node = this._create(element, options);
     this._place(part, node, target);
+    // Map with panels (plan 27o): the caption of its panel (a section labelled by it)
+    if (element === 'mapPanels') {
+      const panel = node.children.find((child) => child.type === 'element' && attr(child, 'data-h-overlay') === 'panel');
+      if (panel) this.setCaption(attr(panel, 'data-h-node'), 'Panel');
+    }
     return attr(node, 'data-h-node');
   }
 
@@ -975,13 +984,14 @@ export class CmsRecordDocument {
   /**
    * The named elements of this record (plan 27n §9): targets of the Show / hide action, unique names.
    *
-   * @returns {Array<{id: string, name: string, part: string, type: string}>} In document order.
+   * @returns {Array<{id: string, name: string, part: string, type: string, popup: boolean}>} In document order.
    */
   names() {
     const result = [];
     const walk = (items, part) => {
       for (const item of items) {
-        if (item.name) result.push({ id: item.id, name: item.name, part, type: typeNameOf(item) });
+        // popup: a popup of a multilevel layout (plan 27o), listed first by the Show / hide action
+        if (item.name) result.push({ id: item.id, name: item.name, part, type: typeNameOf(item), popup: isCmsPopup(item.overlay) });
         walk(item.children, part);
       }
     };
@@ -1028,6 +1038,91 @@ export class CmsRecordDocument {
     const before = this.reveal(id);
     if (CMS_REVEALS.includes(value)) setAttr(node, 'data-h-reveal', value); else removeAttr(node, 'data-h-reveal');
     return this.reveal(id) !== before;
+  }
+
+  /** Whether a node is a group that can be a stage or an overlay (plan 27o): a group, not a panel of tabs / an accordion. */
+  _layerGroup(id) {
+    const found = this.find(id);
+    if (!found || found.node.raw !== undefined || attr(found.node, 'data-h-control') !== 'group' || this.isPanel(id)) return null;
+    return found;
+  }
+
+  /** The layout of a stage (plan 27o, `data-h-layers`): one of CMS_LAYERS, or '' (not a stage). */
+  layers(id) {
+    const value = attr(this._layerGroup(id)?.node, 'data-h-layers');
+    return CMS_LAYERS.includes(value) ? value : '';
+  }
+
+  /**
+   * Make a group a stage (`section` / `window`) or a normal group (''). A normal group again: its panels become normal
+   * groups (a panel belongs to a stage); popups stay.
+   *
+   * @param {string} id
+   * @param {string} value One of CMS_LAYERS or ''.
+   * @returns {boolean} Whether something changed.
+   */
+  setLayers(id, value) {
+    const found = this._layerGroup(id);
+    if (!found) return false;
+    const before = this.layers(id);
+    if (CMS_LAYERS.includes(value)) {
+      setAttr(found.node, 'data-h-layers', value);
+    } else {
+      removeAttr(found.node, 'data-h-layers');
+      for (const child of found.node.children) {
+        if (child.type === 'element' && attr(child, 'data-h-overlay') === 'panel') removeOverlay(child);
+      }
+    }
+    return this.layers(id) !== before;
+  }
+
+  /** Whether a group is a direct child of a stage (it can be a panel, plan 27o). */
+  inStage(id) {
+    const found = this._layerGroup(id);
+    return Boolean(found) && CMS_LAYERS.includes(attr(found.parent, 'data-h-layers'));
+  }
+
+  /**
+   * The overlay settings of a group (plan 27o): kind ('' = not an overlay), anchor (the default of the kind when not
+   * stored), collapse (panels: '' = can not collapse, `open`, `closed`).
+   *
+   * @param {string} id
+   * @returns {{kind: string, anchor: string, collapse: string}}
+   */
+  overlay(id) {
+    const node = this._layerGroup(id)?.node;
+    const kind = CMS_OVERLAYS.includes(attr(node, 'data-h-overlay')) ? attr(node, 'data-h-overlay') : '';
+    if (!kind) return { kind: '', anchor: '', collapse: '' };
+    const collapse = attr(node, 'data-h-collapse');
+    return { kind, anchor: cmsOverlayAnchor(kind, attr(node, 'data-h-anchor')),
+      collapse: kind === 'panel' && CMS_COLLAPSE.includes(collapse) ? collapse : '' };
+  }
+
+  /**
+   * Set the overlay settings of a group (plan 27o). A panel only directly in a stage; the default anchor of a kind is not
+   * stored; a popup is hidden at start by its kind (no `data-h-hidden`).
+   *
+   * @param {string} id
+   * @param {{kind: string, anchor?: string, collapse?: string}} settings Kind '' removes the overlay.
+   * @returns {boolean} Whether something changed.
+   */
+  setOverlay(id, { kind = '', anchor = '', collapse = '' } = {}) {
+    const found = this._layerGroup(id);
+    if (!found) return false;
+    const before = JSON.stringify(this.overlay(id));
+    const hiddenBefore = this.hidden(id);
+    if (!CMS_OVERLAYS.includes(kind) || (kind === 'panel' && !this.inStage(id))) {
+      if (CMS_OVERLAYS.includes(kind)) return false;
+      removeOverlay(found.node);
+      return JSON.stringify(this.overlay(id)) !== before;
+    }
+    setAttr(found.node, 'data-h-overlay', kind);
+    const value = cmsOverlayAnchor(kind, anchor);
+    if (value === cmsAnchorsOf(kind)[0]) removeAttr(found.node, 'data-h-anchor'); else setAttr(found.node, 'data-h-anchor', value);
+    if (kind === 'panel' && CMS_COLLAPSE.includes(collapse)) setAttr(found.node, 'data-h-collapse', collapse);
+    else removeAttr(found.node, 'data-h-collapse');
+    if (isCmsPopup(kind)) removeAttr(found.node, 'data-h-hidden');
+    return JSON.stringify(this.overlay(id)) !== before || this.hidden(id) !== hiddenBefore;
   }
 
   /** Set the preset of a node (`data-h-style`); null removes it. */
@@ -1169,6 +1264,19 @@ export class CmsRecordDocument {
         return element$('figure', [['data-h-node', id('n')], ['data-h-media', mediaId], ['data-h-text', '']], '');
       }
       case 'group': return group();
+      case 'mapPanels': {
+        // a stage filling the window (plan 27o): a map as its base and one panel top right (its caption is set by
+        // insertElement); the panel 20em wide
+        const mapInstance = id('i');
+        this.config.instances[mapInstance] = defaultInstance('module', 'map');
+        const map = element$('div', [['data-h-node', id('n')], ['data-h-instance', mapInstance]], '');
+        const panel = group([text()]);
+        panel.attrs.push(['data-h-overlay', 'panel'], ['data-h-collapse', 'open']);
+        this._nodeStyles()[attr(panel, 'data-h-node')] = { width: '20em' };
+        const stage = group([map, panel]);
+        stage.attrs.push(['data-h-layers', 'window']);
+        return stage;
+      }
       case 'columns2': return columns(2, 'columns2');
       case 'columns3': return columns(3, 'columns3');
       case 'tabs':
@@ -1644,6 +1752,11 @@ function setAttr(node, name, value) {
 
 function removeAttr(node, name) {
   node.attrs = node.attrs.filter(([key]) => key !== name);
+}
+
+/** Remove the overlay settings of a group (plan 27o). */
+function removeOverlay(node) {
+  for (const name of ['data-h-overlay', 'data-h-anchor', 'data-h-collapse']) removeAttr(node, name);
 }
 
 function decodeEntities(text) {

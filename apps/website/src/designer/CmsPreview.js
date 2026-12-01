@@ -249,6 +249,8 @@ export class CmsPreview {
       }
     }
     if (styles) this.restyle(styles);
+    // the popup shown for the chosen node (plan 27o): the draft has new elements
+    if (this._openOverlay) this.showOverlay(this._openOverlay);
     this.highlight(this._highlighted || null);
   }
 
@@ -320,6 +322,39 @@ export class CmsPreview {
     veil.hidden = false;
   }
 
+  /**
+   * Popups in the preview (plan 27o §3.6): the popup of the chosen node (or the popup it is in) is shown, the others are
+   * hidden (class h-site-design-open); none with null.
+   *
+   * @param {string|null} id Node id.
+   */
+  showOverlay(id) {
+    this._openOverlay = id || null;
+    const doc = this.win?.document;
+    if (!doc) return;
+    const target = id ? doc.querySelector(`[data-h-node="${cssEscape(id)}"]`) : null;
+    // the popup of the node and the popups around it
+    const open = new Set();
+    let popup = target?.closest?.('[data-h-overlay^="popup"]') || null;
+    while (popup) {
+      open.add(popup);
+      popup = popup.parentElement?.closest?.('[data-h-overlay^="popup"]') || null;
+    }
+    for (const item of doc.querySelectorAll('[data-h-overlay^="popup"]')) item.classList.toggle('h-site-design-open', open.has(item));
+    if (open.size) this.win.dispatchEvent?.(new this.win.Event('resize'));
+  }
+
+  /**
+   * Show all popups of the page in the preview (plan 27o §3.6, *Show all overlays* of the view bar).
+   *
+   * @param {boolean} on
+   */
+  setShowOverlays(on) {
+    this._showOverlays = Boolean(on);
+    this.win?.document?.documentElement?.classList.toggle('h-site-design-overlays', this._showOverlays);
+    if (on) this.win?.dispatchEvent?.(new this.win.Event('resize'));
+  }
+
   /** Show a node (scroll it into view). */
   reveal(id) {
     const target = id ? this.win?.document?.querySelector(`[data-h-node="${cssEscape(id)}"]`) : null;
@@ -342,6 +377,8 @@ export class CmsPreview {
       this.mountedInstances.set(id, clone(hooks.config.instances?.[id] || null));
     }
     const doc = win.document;
+    // Show all overlays of the view bar (plan 27o) for a page loaded again
+    if (this._showOverlays) doc.documentElement?.classList.add('h-site-design-overlays');
     // before the draft replaces them
     this.fieldValues = readFieldValues(doc);
     doc.addEventListener('mouseover', (event) => {
