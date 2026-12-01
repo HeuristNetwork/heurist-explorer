@@ -19,7 +19,7 @@
  */
 
 import {
-  PATH_ROLES, normalizeStoryMapSettings, sortStoryElements, storyQuery, temporalSortValue
+  PATH_ROLES, normalizeStoryMapSettings, sortStoryElements, storyQuery, temporalSortValue, temporalSpan
 } from './storyMapModel.js';
 import { ELEMENT_MAP_FIELD, elementMapSettings } from './storyMapPatterns.js';
 
@@ -96,22 +96,37 @@ export function presetFromRecords(payload) {
  *
  * @param {object} record `{rec_ID, rec_Title, rec_RecTypeID, details}`.
  * @param {Map<number, string>} types Field types.
- * @returns {{id: number, title: string, rectype: number, date: number|null, fields: object, places: object, geo: Array,
- *           record: object}} `record`: the record as found (HRecordList).
+ * @returns {{id: number, title: string, rectype: number, date: number|null, time: {start: string, end: string}|null,
+ *           fields: object, places: object, geo: Array, record: object}} `record`: the record as found (HRecordList);
+ *           `time`: from the first to the last date of all its date fields (time filter of the background map).
  */
 export function storyElement(record, types) {
   const fields = {};
   let date = null;
+  let time = null;
   for (const [key, values] of Object.entries(record?.details || {})) {
     const id = Number(key);
     const list = (Array.isArray(values) ? values : [values]).map(textOf);
     fields[id] = list;
-    if (date == null && types.get(id) === 'date') date = temporalSortValue(list[0]);
+    if (types.get(id) !== 'date') continue;
+    if (date == null) date = temporalSortValue(list[0]);
+    for (const value of list) {
+      const span = temporalSpan(value);
+      if (!span) continue;
+      time = time
+        ? { start: earlier(time.start, span.start), end: earlier(time.end, span.end) === time.end ? span.end : time.end }
+        : span;
+    }
   }
   return {
-    id: Number(record.rec_ID), title: String(record.rec_Title ?? ''), rectype: Number(record.rec_RecTypeID) || 0, date, fields,
-    places: { begin: [], transition: [], end: [] }, geo: [], record
+    id: Number(record.rec_ID), title: String(record.rec_Title ?? ''), rectype: Number(record.rec_RecTypeID) || 0, date, time,
+    fields, places: { begin: [], transition: [], end: [] }, geo: [], record
   };
+}
+
+/** The earlier of two ISO-like dates (negative years first). */
+function earlier(a, b) {
+  return temporalSortValue(a) <= temporalSortValue(b) ? a : b;
 }
 
 /** Story map data over the Heurist API (fetch). */

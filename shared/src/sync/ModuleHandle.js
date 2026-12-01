@@ -75,6 +75,7 @@ export class ModuleHandle extends EventTarget {
       const forward = (event) => this._onDocument(event);
       for (const suffix of ['document-activated', 'document-state-changed']) this._listen(`heurist-${this.type}-${suffix}`, forward);
     }
+    if (this.type === 'timeline') this._listen('heurist-timeline-range-changed', (event) => this._onTimeRange(event));
     return this;
   }
 
@@ -207,6 +208,17 @@ export class ModuleHandle extends EventTarget {
     return true;
   }
 
+  /**
+   * The time range of the timeline (plan 41 §4): the Map hides the features out of it. Other modules ignore it.
+   *
+   * @param {{start: string, end: string}|null} range ISO dates, null removes the filter.
+   * @returns {Promise<number|false>} Number of hidden features, false for a module without the filter.
+   */
+  async setTimeRange(range) {
+    if (this.type !== 'map' || typeof this.api?.setTimeFilter !== 'function') return false;
+    return this.api.setTimeFilter(range);
+  }
+
   /** Listen to one event of the API. */
   _listen(name, handler) {
     this.api.addEventListener(name, handler);
@@ -239,6 +251,19 @@ export class ModuleHandle extends EventTarget {
 
     this.selection = next;
     this.dispatchEvent(new CustomEvent('selectionchange', { detail: { selection: [...this.selection] } }));
+  }
+
+  /** The visible range of the timeline changed: sent on as `timerangechange` with ISO dates. */
+  _onTimeRange(event) {
+    const detail = event?.detail || {};
+    const iso = (value) => {
+      const date = value instanceof Date ? value : new Date(value);
+      return Number.isNaN(date.getTime()) ? null : date.toISOString();
+    };
+    const start = iso(detail.start);
+    const end = iso(detail.end);
+    if (!start || !end) return;
+    this.dispatchEvent(new CustomEvent('timerangechange', { detail: { range: { start, end }, byUser: detail.byUser === true } }));
   }
 
   /** A document event of Map / Timeline: sent on as `mapdocumentchange` when the visitor showed another document. */

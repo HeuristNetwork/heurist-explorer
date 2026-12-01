@@ -476,6 +476,67 @@ export function temporalSortValue(value) {
 }
 
 /**
+ * The time span of a date value as ISO-like dates (plan 41 §4: the time filter of the background map). A temporal
+ * object gives `estMinDate` … `estMaxDate`; a plain date its day, month (whole month) or year (whole year).
+ *
+ * @param {string|number|object|null} value Stored value of a date field.
+ * @returns {{start: string, end: string}|null}
+ */
+export function temporalSpan(value) {
+  if (value == null || value === '') return null;
+  let parsed = value;
+  if (typeof value === 'string' && value.trim().startsWith('{')) {
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+  if (parsed && typeof parsed === 'object') {
+    const start = sortValueDate(Number(parsed.estMinDate), false);
+    const end = sortValueDate(Number(parsed.estMaxDate ?? parsed.estMinDate), true) || start;
+    return start ? { start, end } : null;
+  }
+  if (typeof parsed === 'number') {
+    const start = sortValueDate(parsed, false);
+    return start ? { start, end: sortValueDate(parsed, true) } : null;
+  }
+  const match = /^\s*(-?\d{1,6})(?:-(\d{1,2})(?:-(\d{1,2}))?)?/.exec(String(parsed));
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2] || 0);
+  const day = Number(match[3] || 0);
+  return {
+    start: isoDate(year, month || 1, day || 1),
+    end: isoDate(year, month || 12, day || lastDay(year, month || 12))
+  };
+}
+
+/** A sortable number YYYY.MMDD as an ISO-like date; without month / day the first (or last, `end`) day of the year. */
+function sortValueDate(value, end) {
+  if (!Number.isFinite(value)) return null;
+  const year = Math.trunc(value);
+  const rest = Math.round(Math.abs(value - year) * 10000);
+  const month = Math.floor(rest / 100);
+  const day = rest % 100;
+  if (!month) return end ? isoDate(year, 12, 31) : isoDate(year, 1, 1);
+  return isoDate(year, month, day || (end ? lastDay(year, month) : 1));
+}
+
+/** The last day of a month. */
+function lastDay(year, month) {
+  const date = new Date(0);
+  date.setUTCFullYear(year, month, 0);
+  return date.getUTCDate();
+}
+
+/** `YYYY-MM-DD` (a negative year keeps its sign). */
+function isoDate(year, month, day) {
+  const pad = (number, size) => String(Math.abs(number)).padStart(size, '0');
+  return `${year < 0 ? '-' : ''}${pad(year, 4)}-${pad(month, 2)}-${pad(day, 2)}`;
+}
+
+/**
  * Bounds of GeoJSON features.
  *
  * @param {Array<object>} features

@@ -546,6 +546,21 @@ export class HeuristMapPublicApi extends HeuristModulePublicApi {
   animateLayer(layerId, step, options = {}) { return this.application.animateLayer(layerId, step, options); }
 
   /**
+   * Filter the features by a time range (timeline range, story element time; plan 41 §4). Features without a date stay.
+   *
+   * @param {{start: Date|string|number, end: Date|string|number}|null} range null removes the filter.
+   * @returns {number} Number of hidden features.
+   */
+  setTimeFilter(range) { return this.application.setTimeFilter(range); }
+
+  /**
+   * The current time filter.
+   *
+   * @returns {{range: {start: string, end: string}|null, active: boolean, hidden: number}}
+   */
+  getTimeFilter() { return this.application.getTimeFilter(); }
+
+  /**
    * Request host editing of a persisted MapDocument record.
    *
    * @param {*} documentId MapDocument id.

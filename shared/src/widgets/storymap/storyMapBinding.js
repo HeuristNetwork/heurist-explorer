@@ -120,6 +120,24 @@ export class StoryMapBinding {
   }
 
   /**
+   * The time filter of the background map (plan 41 §4): only its features whose time overlaps the range are shown;
+   * the places of the story have no time and stay.
+   *
+   * @param {{start: string, end: string}|null} range null shows all.
+   * @returns {Promise<void>}
+   */
+  async setTimeFilter(range) {
+    const api = await this._api();
+    if (!api || typeof api.setTimeFilter !== 'function') return;
+    try {
+      api.setTimeFilter(range?.start ? { start: range.start, end: range.end || range.start } : null);
+      this._timeFiltered = Boolean(range?.start);
+    } catch (error) {
+      console.warn('Story map: time filter', error);
+    }
+  }
+
+  /**
    * The places of the whole story (map.keep: they stay while the elements change).
    *
    * @param {Array<object>} features Features of all elements.
@@ -192,12 +210,16 @@ export class StoryMapBinding {
     }
   }
 
-  /** Remove every layer of the story map. */
+  /** Remove every layer of the story map (and its time filter of the background map). */
   async clear() {
     this._animation?.abort();
     this._flown = null;
     const api = await this._api();
     if (!api) return;
+    if (this._timeFiltered) {
+      this._timeFiltered = false;
+      api.setTimeFilter?.(null);
+    }
     await Promise.all(Object.keys(this.layers).map((key) => this._remove(api, key)));
   }
 

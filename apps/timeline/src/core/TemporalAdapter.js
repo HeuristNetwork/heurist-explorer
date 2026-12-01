@@ -13,6 +13,8 @@
  * @since       8.0
  */
 
+import { parseTemporalDate } from '#shared/utils/timeSpan.js';
+
 /** Converts the normal /time records envelope into engine-neutral timeline items. */
 export class TemporalAdapter {
   /**
@@ -146,21 +148,4 @@ function clampPercent(value) {
 /** Round a number to two decimal places. */
 function round2(value) {
   return Math.round(value * 100) / 100;
-}
-
-/** ISO-like Heurist dates. JS Date is used only for vis layout; the original value remains in temporal. */
-function parseTemporalDate(value) {
-  if (value == null || value === "") return null;
-  if (value instanceof Date) return value;
-  const text = String(value).trim();
-  if (!text) return null;
-  const match = text.match(/^(-?\d{1,6})(?:-(\d{2})(?:-(\d{2}))?)?/);
-  if (!match) return null;
-  const year = Number(match[1]);
-  const month = Math.max(1, Math.min(12, Number(match[2] || 1)));
-  const day = Math.max(1, Math.min(31, Number(match[3] || 1)));
-  const date = new Date(0);
-  date.setUTCFullYear(year, month - 1, day);
-  date.setUTCHours(0, 0, 0, 0);
-  return Number.isNaN(date.getTime()) ? null : date;
 }

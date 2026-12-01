@@ -64,8 +64,8 @@ rounds). 27i-27m and 34: reviewed by Artem in rounds; a separate browser check i
 | 27q3 §12.1 | ~~Story map element: a *Select* action (any record of the story topic record type)~~ — done 2026-11-27 as the topic list of the element (27q3 §13 items 4B, 8). Open: *Selection by Action* as a topic range. | later |
 | 27q3 §12 review 3 | ~~Story map element form: *Own map* and a fixed *topic*~~ — done 2026-11-27 (27q3 §13 item 8: Map / Timeline selectors, Selected topic). | done |
 | 27q3 §13 | ~~Separate Map / Timeline elements written by Publish (4A)~~ — done 2026-11-27 (27q3 §15). Open: the Report editor opened from the CMS (10). | later |
-| 27q1 §15.8 | Time filter of the background map of a story map: the new Map has no time filter. Proposal: Map public API `setTimeFilter({start, end} \| null)`; the checkbox is stored now, the filter is done when agreed. | later |
-| 27q2 §16.4 | Heat map chart for Crosstabs (Chart.js plugin `chartjs-chart-matrix`); removed from the allowed chart types on both sides until then. | later |
+| 27q1 §15.8 | Time filter of the background map of a story map: the new Map has no time filter. Proposal: Map public API `setTimeFilter({start, end} \| null)`; the checkbox is stored now, the filter is done when agreed. | **done 2026-12-01** (plan 41 §4.3) |
+| 27q2 §16.4 | Heat map chart for Crosstabs (Chart.js plugin `chartjs-chart-matrix`); removed from the allowed chart types on both sides until then. | **done 2026-12-01** (plan 41 §4.2) |
 | 27 §9 | Phase 7: API for an AI agent. Phase 8: legacy conversion of old websites (the last step). | later phases |
 
 ## 3. Reports (30)

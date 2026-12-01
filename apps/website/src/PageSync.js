@@ -97,6 +97,8 @@ export class PageSync extends EventTarget {
     this._ownSelections = new Map();
     // target id => timer of its waiting selection query
     this._selectTimers = new Map();
+    // visible range of the page timeline {start, end} (ISO): every map of the page filters by it (plan 41 §4.1)
+    this._timeRange = null;
   }
 
   /**
@@ -166,6 +168,10 @@ export class PageSync extends EventTarget {
       // On selection (plan 27l1 §3.7): its selection goes to the modules that run a query on it, shared or not
       member._onSelect = (event) => this._selectionChanged(instanceId, event.detail?.selection);
       member.addEventListener('selectionchange', member._onSelect);
+      // the page timeline filters every map of the page (plan 41 §4.1), whatever the selection group
+      member._onTimeRange = (event) => this._timeRangeChanged(instanceId, event.detail?.range ?? null);
+      member.addEventListener('timerangechange', member._onTimeRange);
+      if (this._timeRange) void member.setTimeRange({ ...this._timeRange });
     }
     if (!member) return null;
     this._members.set(instanceId, member);
@@ -196,10 +202,27 @@ export class PageSync extends EventTarget {
     if (!member) return;
     if (member.selection) this.engine.unregister(instanceId);
     if (member._onSelect) member.removeEventListener('selectionchange', member._onSelect);
+    if (member._onTimeRange) member.removeEventListener('timerangechange', member._onTimeRange);
     clearTimeout(this._selectTimers.get(instanceId));
     this._selectTimers.delete(instanceId);
     member.destroy();
     this._members.delete(instanceId);
+  }
+
+  /**
+   * The visible range of a timeline of the page changed (plan 41 §4.1): every map of the page filters its features.
+   *
+   * @private
+   * @param {string} sourceId The timeline.
+   * @param {{start: string, end: string}|null} range
+   */
+  _timeRangeChanged(sourceId, range) {
+    this._timeRange = range?.start && range?.end ? { start: range.start, end: range.end } : null;
+    for (const [id, member] of this._members) {
+      if (id === sourceId || typeof member.setTimeRange !== 'function') continue;
+      void Promise.resolve(member.setTimeRange(this._timeRange ? { ...this._timeRange } : null)).catch((error) =>
+        console.warn(`Page time range: ${member.type} (${id}) did not take it`, error));
+    }
   }
 
   /**
@@ -369,6 +392,7 @@ class ModuleMember extends EventTarget {
     this._forward = (event) => this.dispatchEvent(new CustomEvent(event.type, { detail: event.detail }));
     this.handle.addEventListener('selectionchange', this._forward);
     this.handle.addEventListener('mapdocumentchange', this._forward);
+    this.handle.addEventListener('timerangechange', this._forward);
   }
 
   /**
@@ -398,10 +422,15 @@ class ModuleMember extends EventTarget {
     return this.handle.setRules(rules);
   }
 
+  setTimeRange(range) {
+    return this.handle.setTimeRange(range);
+  }
+
   destroy() {
     this.handle.unbind();
     this.handle.removeEventListener('selectionchange', this._forward);
     this.handle.removeEventListener('mapdocumentchange', this._forward);
+    this.handle.removeEventListener('timerangechange', this._forward);
   }
 }
 

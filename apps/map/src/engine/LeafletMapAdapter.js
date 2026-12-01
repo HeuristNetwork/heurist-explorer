@@ -27,6 +27,7 @@ import { hexToCssFilter } from '../utils/hexToCssFilter.js';
 import { createLeafletBaseMapLayer, getLeafletBaseMapCatalog } from './leaflet/LeafletBasemapCatalog.js';
 import { ensureLeafletPixelFilter } from './leaflet/LeafletPixelFilter.js';
 import { animateLeafletLayer } from './leaflet/LeafletLayerAnimation.js';
+import { timeSpansVisible } from '#shared/utils/timeSpan.js';
 
 // Leaflet's default URL guessing cannot work reliably after Vite has split and
 // renamed assets. Importing the images makes them part of the application build
@@ -56,6 +57,8 @@ export class LeafletMapAdapter extends MapEngineAdapter {
     this.nativeControls = new Map();
     this.operationalLayersPane = null;
     this.drawSession = null;
+    /** Time filter of the features (plan 41 §4), null = all shown. */
+    this.timeFilter = null;
   }
 
   /**
@@ -1115,6 +1118,7 @@ export class LeafletMapAdapter extends MapEngineAdapter {
     const featureRecordIds = new Map();
     const recordFeatureIds = new Map();
     const featurePopupLayers = new Map();
+    const featureWhen = new Map();
     const selectionBaseStyles = new WeakMap();
 
     const geoJsonLayer = L.geoJSON(definition.data, {
@@ -1124,6 +1128,7 @@ export class LeafletMapAdapter extends MapEngineAdapter {
         const metadata = getFeatureSelectionMetadata(feature);
         featureLayers.set(metadata.featureId, nativeLayer);
         featureRecordIds.set(metadata.featureId, metadata.recordId);
+        if (Array.isArray(feature?.properties?.when)) featureWhen.set(metadata.featureId, feature.properties.when);
         if (metadata.recordId != null) {
           if (!recordFeatureIds.has(metadata.recordId)) recordFeatureIds.set(metadata.recordId, new Set());
           recordFeatureIds.get(metadata.recordId).add(metadata.featureId);
@@ -1164,7 +1169,100 @@ export class LeafletMapAdapter extends MapEngineAdapter {
     entry.selectionBaseStyles = selectionBaseStyles;
     entry.selectionSymbol = definition.style?.selectSymbol || null;
     entry.selectedFeatureIds = new Set();
+    entry.featureWhen = featureWhen;
+    entry.timeHiddenIds = new Set();
+    if (this.timeFilter) this.applyTimeFilter(entry);
     return result;
+  }
+
+  /**
+   * Show only the features whose record time (`properties.when`) overlaps the range; features without a date stay.
+   * Applies to every GeoJSON layer now and to layers added later (plan 41 §4).
+   *
+   * @param {{start: number, end: number}|null} range normalizeTimeRange, or null to show everything.
+   * @returns {number} Number of hidden features.
+   */
+  setTimeFilter(range) {
+    this.timeFilter = range || null;
+    let hidden = 0;
+    for (const entry of this.layers.values()) hidden += this.applyTimeFilter(entry);
+    return hidden;
+  }
+
+  /**
+   * The clock button of the time filter (top left): pressed while the filter is applied; a click switches it off
+   * and on.
+   *
+   * @param {{active: boolean, title: string, onToggle: Function}|null} state null removes the button.
+   */
+  setTimeFilterControl(state) {
+    if (!this.map) return;
+    if (!state) {
+      this.timeFilterControl?.remove();
+      this.timeFilterControl = null;
+      return;
+    }
+    if (!this.timeFilterControl) {
+      const control = L.control({ position: 'topleft' });
+      control.onAdd = () => {
+        const container = L.DomUtil.create('div', 'leaflet-bar heurist-map-time-filter-control');
+        const button = L.DomUtil.create('a', 'heurist-map-time-filter-button', container);
+        button.href = '#';
+        button.setAttribute('role', 'button');
+        button.innerHTML = '<span class="fa-solid fa-clock" aria-hidden="true"></span>';
+        L.DomEvent.disableClickPropagation(container);
+        L.DomEvent.on(button, 'click', (event) => {
+          L.DomEvent.preventDefault(event);
+          control.state?.onToggle?.();
+        });
+        control.button = button;
+        return container;
+      };
+      control.addTo(this.map);
+      this.timeFilterControl = control;
+    }
+    const control = this.timeFilterControl;
+    control.state = state;
+    control.button.title = state.title || '';
+    control.button.setAttribute('aria-label', state.title || '');
+    control.button.classList.toggle('heurist-map-time-filter-active', state.active === true);
+  }
+
+  /**
+   * Remove the features of one layer that are out of the time filter from their layer (or cluster group), add back
+   * the ones that are in again.
+   *
+   * @param {Object} entry Layer registration.
+   * @returns {number} Number of hidden features of the layer.
+   * @private
+   */
+  applyTimeFilter(entry) {
+    if (!entry?.featureWhen || !entry.featureLayers || typeof entry.layer?.removeLayer !== 'function') return 0;
+    const hidden = entry.timeHiddenIds;
+    const remove = [];
+    const add = [];
+    for (const [featureId, when] of entry.featureWhen) {
+      const visible = timeSpansVisible(when, this.timeFilter);
+      const nativeLayer = entry.featureLayers.get(featureId);
+      if (!nativeLayer) continue;
+      if (!visible && !hidden.has(featureId)) {
+        hidden.add(featureId);
+        remove.push(nativeLayer);
+      } else if (visible && hidden.has(featureId)) {
+        hidden.delete(featureId);
+        add.push(nativeLayer);
+      }
+    }
+    // the cluster group takes lists (one re-clustering); a GeoJSON layer one by one
+    if (remove.length) {
+      if (typeof entry.layer.removeLayers === 'function') entry.layer.removeLayers(remove);
+      else remove.forEach((nativeLayer) => entry.layer.removeLayer(nativeLayer));
+    }
+    if (add.length) {
+      if (typeof entry.layer.addLayers === 'function') entry.layer.addLayers(add);
+      else add.forEach((nativeLayer) => entry.layer.addLayer(nativeLayer));
+    }
+    return hidden.size;
   }
 
   /**

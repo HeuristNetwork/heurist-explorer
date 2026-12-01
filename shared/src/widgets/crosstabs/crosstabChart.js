@@ -2,7 +2,8 @@
  * @file crosstabChart.js
  * @brief The chart of a crosstab (plan 27q2 §7): Chart.js 4, loaded only when a chart is shown (its own chunk). Rows are
  *        the labels; one dataset per column (bar, stacked bar, horizontal bar, line); a pie / doughnut shows the row
- *        totals. Colours: a categorical palette, texts and grid in the colours of the page (`--h-*` variables).
+ *        totals; a heat map (plugin `chartjs-chart-matrix`, plan 41 §4) shows rows × columns as cells coloured by value.
+ *        Colours: a categorical palette, texts and grid in the colours of the page (`--h-*` variables).
  *
  * @project     Heurist academic knowledge management system
  * @package     heurist-client-core
@@ -24,11 +25,11 @@ let loading = null;
 
 /** Chart.js with the parts a crosstab uses (registered once). */
 function loadChart() {
-  loading ||= import('chart.js').then((module) => {
+  loading ||= Promise.all([import('chart.js'), import('chartjs-chart-matrix')]).then(([module, matrix]) => {
     const { Chart, BarController, LineController, PieController, DoughnutController, BarElement, LineElement, PointElement,
       ArcElement, CategoryScale, LinearScale, Legend, Tooltip, Title, Filler } = module;
     Chart.register(BarController, LineController, PieController, DoughnutController, BarElement, LineElement, PointElement,
-      ArcElement, CategoryScale, LinearScale, Legend, Tooltip, Title, Filler);
+      ArcElement, CategoryScale, LinearScale, Legend, Tooltip, Title, Filler, matrix.MatrixController, matrix.MatrixElement);
     return Chart;
   }).catch((error) => {
     loading = null;
@@ -40,17 +41,19 @@ function loadChart() {
 /**
  * The Chart.js configuration of a crosstab chart.
  *
- * @param {string} type bar | stackedBar | horizontalBar | line | pie | doughnut.
+ * @param {string} type bar | stackedBar | horizontalBar | line | pie | doughnut | heatmap.
  * @param {{labels: string[], datasets: Array<{label: string, data: Array<number|null>}>}} data crosstabChartData.
  * @param {object} [options]
  * @param {string} [options.title]
  * @param {number[]} [options.totals] Row totals (the slices of a pie / doughnut).
  * @param {string} [options.totalsLabel]
  * @param {{text?: string, grid?: string}} [options.colors] Colours of texts and grid.
- * @param {(index: number, datasetIndex: number) => void} [options.onClick] A bar / point / slice: row index, dataset.
+ * @param {(index: number, datasetIndex: number) => void} [options.onClick] A bar / point / slice / cell: row index,
+ *        dataset (= column) index.
  * @returns {object}
  */
 export function crosstabChartConfig(type, data, { title = '', totals = null, totalsLabel = '', colors = {}, onClick = null } = {}) {
+  if (type === 'heatmap') return heatmapConfig(data, { title, colors, onClick });
   const round = type === 'pie' || type === 'doughnut';
   const datasets = round
     ? [{ label: totalsLabel, data: totals || data.datasets[0]?.data || [],
@@ -75,16 +78,140 @@ export function crosstabChartConfig(type, data, { title = '', totals = null, tot
       plugins: {
         legend: { display: round || datasets.length > 1 || Boolean(datasets[0]?.label), labels: { color: text } },
         title: { display: Boolean(title), text: title, color: text },
-        tooltip: { enabled: true }
+        tooltip: { enabled: true },
+        canvasBackground: { color: colors.background || '#fff' }
       },
       ...(round ? {} : { scales: { x: axis(stacked), y: { ...axis(stacked), beginAtZero: true } } }),
       onClick: onClick ? (event, elements) => {
         const [first] = elements || [];
         if (first) onClick(first.index, first.datasetIndex);
       } : undefined
-    }
+    },
+    plugins: [CANVAS_BACKGROUND]
   };
 }
+
+/**
+ * Fills the canvas with the page background before the chart is drawn: the PNG export is not transparent (a viewer
+ * shows a transparent PNG on black, the texts were invisible).
+ */
+const CANVAS_BACKGROUND = {
+  id: 'canvasBackground',
+  beforeDraw(chart, args, options) {
+    const { ctx, width, height } = chart;
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-over';
+    ctx.fillStyle = options?.color || '#fff';
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
+};
+
+/** Colour of the heat map cells: the first palette colour, from transparent (0) to full (the largest value). */
+const HEAT_COLOR = [78, 121, 167];
+
+/**
+ * The colour of a heat map cell.
+ *
+ * @param {number|null} value
+ * @param {number} max The largest value of the chart.
+ * @returns {string}
+ */
+export function heatColor(value, max) {
+  if (value == null || !(max > 0)) return 'rgba(0,0,0,0)';
+  const alpha = 0.08 + 0.92 * Math.max(0, Math.min(1, value / max));
+  return `rgba(${HEAT_COLOR.join(',')},${alpha.toFixed(3)})`;
+}
+
+/**
+ * The Chart.js configuration of a heat map: one cell per row × column (one column without columns), coloured by value,
+ * a gradient legend 0 … max above the grid.
+ *
+ * @param {{labels: string[], datasets: Array<{label: string, data: Array<number|null>}>}} data crosstabChartData.
+ * @param {{title?: string, colors?: {text?: string, grid?: string}, onClick?: Function|null}} options
+ * @returns {object}
+ */
+function heatmapConfig(data, { title = '', colors = {}, onClick = null }) {
+  const columns = data.datasets.map((dataset) => dataset.label || '');
+  const cells = [];
+  data.datasets.forEach((dataset, c) => {
+    dataset.data.forEach((value, r) => cells.push({ x: columns[c], y: data.labels[r], v: value, r, c }));
+  });
+  const max = Math.max(0, ...cells.map((cell) => Number(cell.v) || 0));
+  const text = colors.text || '#333';
+  const size = (count, side) => ({ chart }) => Math.max(1, ((chart.chartArea || {})[side] || 0) / Math.max(1, count) - 1);
+  return {
+    type: 'matrix',
+    data: {
+      datasets: [{
+        label: '',
+        data: cells,
+        backgroundColor: (context) => heatColor(context.raw?.v ?? null, max),
+        borderWidth: 0,
+        width: size(columns.length, 'width'),
+        height: size(data.labels.length, 'height')
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      layout: { padding: { top: 18 } },
+      plugins: {
+        legend: { display: false },
+        title: { display: Boolean(title), text: title, color: text },
+        tooltip: {
+          enabled: true,
+          callbacks: {
+            title: (items) => {
+              const raw = items[0]?.raw || {};
+              return columns.length > 1 || columns[0] ? `${raw.y} × ${raw.x}` : String(raw.y ?? '');
+            },
+            label: (item) => String(item.raw?.v ?? '')
+          }
+        },
+        heatLegend: { max, text },
+        canvasBackground: { color: colors.background || '#fff' }
+      },
+      scales: {
+        x: { type: 'category', labels: columns, position: 'top', offset: true, ticks: { color: text }, grid: { display: false } },
+        y: { type: 'category', labels: data.labels, offset: true, ticks: { color: text }, grid: { display: false } }
+      },
+      onClick: onClick ? (event, elements) => {
+        const raw = cells[elements?.[0]?.index];
+        if (raw) onClick(raw.r, raw.c);
+      } : undefined
+    },
+    plugins: [HEAT_LEGEND, CANVAS_BACKGROUND]
+  };
+}
+
+/** Draws the gradient legend 0 … max of a heat map in the top right corner. */
+const HEAT_LEGEND = {
+  id: 'heatLegend',
+  afterDraw(chart, args, options) {
+    const { ctx, chartArea } = chart;
+    if (!chartArea || !(options?.max > 0)) return;
+    ctx.save();
+    ctx.font = '10px sans-serif';
+    ctx.textBaseline = 'top';
+    const maxText = String(options.max);
+    const width = Math.min(100, (chartArea.right - chartArea.left) / 3);
+    const right = chartArea.right - ctx.measureText(maxText).width - 4;
+    const left = right - width;
+    const gradient = ctx.createLinearGradient(left, 0, right, 0);
+    gradient.addColorStop(0, heatColor(0, options.max));
+    gradient.addColorStop(1, heatColor(options.max, options.max));
+    ctx.fillStyle = gradient;
+    ctx.fillRect(left, 2, width, 8);
+    ctx.fillStyle = options.text || '#333';
+    ctx.textAlign = 'right';
+    ctx.fillText('0', left - 4, 1);
+    ctx.textAlign = 'left';
+    ctx.fillText(maxText, right + 4, 1);
+    ctx.restore();
+  }
+};
 
 /**
  * A chart in a canvas.
@@ -112,13 +239,17 @@ export async function createCrosstabChart(canvas, config) {
 }
 
 /**
- * Texts and grid colours of the page (`--h-color-text`, `--h-color-border`).
+ * Texts, grid and background colours of the page (`--h-color-text`, `--h-color-border`, `--h-color-bg`).
  *
  * @param {Element} element
- * @returns {{text: string, grid: string}}
+ * @returns {{text: string, grid: string, background: string}}
  */
 export function chartColors(element) {
   const style = globalThis.getComputedStyle?.(element);
   const read = (name) => style?.getPropertyValue?.(name)?.trim() || '';
-  return { text: read('--h-color-text') || '#333', grid: read('--h-color-border') || 'rgba(0,0,0,0.1)' };
+  return {
+    text: read('--h-color-text') || '#333',
+    grid: read('--h-color-border') || 'rgba(0,0,0,0.1)',
+    background: read('--h-color-bg') || '#fff'
+  };
 }

@@ -439,6 +439,10 @@ export class HStoryMap extends HBaseWidget {
     }
     // an element: its own map settings over those of the story map (27q4 §11); start / end: the story map's
     const map = item?.kind === 'element' ? effectiveMap(this.settings.map, item.element?.map) : null;
+    // the background map shows the features of the time of the element (plan 41 §4); start / end: all
+    if (this.settings.map?.background?.timeFilter === true) {
+      void this.options.binding?.setTimeFilter?.(item?.kind === 'element' ? item.element?.time || null : null);
+    }
     void this.options.binding?.showElement?.(this.featuresOf(item), map ? { map } : {})
       .catch((error) => console.warn('Story map: element', error));
     this.options.onCurrent?.(index, item);

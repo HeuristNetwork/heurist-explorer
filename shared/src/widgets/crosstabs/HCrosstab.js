@@ -36,7 +36,7 @@ import { chartColors, createCrosstabChart, crosstabChartConfig } from './crossta
 import './HCrosstab.css';
 
 const CHART_LABELS = Object.freeze({
-  bar: 'Bars', stackedBar: 'Stacked bars', horizontalBar: 'Horizontal bars', line: 'Line', pie: 'Pie', doughnut: 'Doughnut'
+  bar: 'Bars', stackedBar: 'Stacked bars', horizontalBar: 'Horizontal bars', line: 'Line', pie: 'Pie', doughnut: 'Doughnut', heatmap: 'Heat map'
 });
 const MEASURE_LABELS = Object.freeze({ count: 'Count', sum: 'Sum', avg: 'Average', min: 'Minimum', max: 'Maximum' });
 // Totals after Column % (review 2026-11-22)

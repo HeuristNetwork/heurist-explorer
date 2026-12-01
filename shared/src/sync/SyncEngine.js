@@ -4,7 +4,8 @@
  *        between the modules of a website page (plan 27l, PageSync).
  *
  * A module is an EventTarget with `id`, `type` and the setters it supports (`setDataSource`, `setSelection`,
- * `setRules`, `setActiveMapDocument`); it sends `selectionchange`, `datasourcechange`, `mapdocumentchange`. Its
+ * `setRules`, `setActiveMapDocument`, `setTimeRange`); it sends `selectionchange`, `datasourcechange`, `mapdocumentchange`,
+ * `timerangechange` (the visible range of a timeline: the maps filter their features, plan 41 §4). Its
  * `syncMode` (plan 27l §2.4) says what it takes: `all` (default) results, selection and map document; `selection`
  * the selection only (it keeps its own records); `none` nothing, and its own events are not sent on.
  *
@@ -50,6 +51,8 @@ export class SyncEngine {
     this.dataSource = null;
     this.selection = [];
     this.activeMapDocument = null;
+    // visible range of a timeline {start, end} (ISO), the maps filter by it (plan 41 §4)
+    this.timeRange = null;
     this._handlers = new Map();
     this.onDataSourceRequest = onDataSourceRequest;
   }
@@ -93,7 +96,16 @@ export class SyncEngine {
         .catch((error) => module.dispatchEvent?.(new CustomEvent('error', { detail: { error } })));
     };
     module.addEventListener?.('mapdocumentchange', documentHandler);
-    this._handlers.set(module.id, { selectionHandler, sourceHandler, documentHandler });
+    const rangeHandler = (event) => {
+      if (!takesResults(module)) return;
+      void this.setTimeRange(event.detail?.range ?? null, { origin: module.id });
+    };
+    module.addEventListener?.('timerangechange', rangeHandler);
+    this._handlers.set(module.id, { selectionHandler, sourceHandler, documentHandler, rangeHandler });
+    // a map registered later: the current range of the timeline
+    if (this.timeRange && takesResults(module) && typeof module.setTimeRange === 'function') {
+      void Promise.resolve(module.setTimeRange({ ...this.timeRange })).catch(() => {});
+    }
     return module;
   }
 
@@ -110,6 +122,7 @@ export class SyncEngine {
       module.removeEventListener?.('selectionchange', handlers.selectionHandler);
       module.removeEventListener?.('datasourcechange', handlers.sourceHandler);
       module.removeEventListener?.('mapdocumentchange', handlers.documentHandler);
+      module.removeEventListener?.('timerangechange', handlers.rangeHandler);
     }
     this.modules.delete(id);
     this._handlers.delete(id);
@@ -178,6 +191,21 @@ export class SyncEngine {
     const failure = results.find((result) => result.status === 'rejected');
     if (failure) throw failure.reason;
     return id;
+  }
+
+  /**
+   * The visible range of a timeline (plan 41 §4): the other modules that take the results and have `setTimeRange`
+   * (the maps) filter their features by it. Runtime only.
+   *
+   * @param {{start: string, end: string}|null} range ISO dates, null removes the filter.
+   * @param {{origin?: string|null}} [options] `origin` excludes the triggering module.
+   * @returns {Promise<void>}
+   */
+  async setTimeRange(range, { origin = null } = {}) {
+    this.timeRange = range?.start && range?.end ? { start: range.start, end: range.end } : null;
+    await Promise.allSettled([...this.modules.values()]
+      .filter((module) => module.id !== origin && takesResults(module) && typeof module.setTimeRange === 'function')
+      .map((module) => module.setTimeRange(this.timeRange ? { ...this.timeRange } : null)));
   }
 
   /**

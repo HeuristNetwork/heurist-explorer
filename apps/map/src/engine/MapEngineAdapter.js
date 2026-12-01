@@ -112,6 +112,14 @@ export class MapEngineAdapter {
     return false;
   }
 
+  /** Hide the features out of a time range (plan 41 §4); returns the number hidden. Engines without it show all. */
+  setTimeFilter() {
+    return 0;
+  }
+
+  /** Show / update / remove the clock button of the time filter; `null` removes it. */
+  setTimeFilterControl() {}
+
   /** Return engine-neutral bounds for a rendered layer when available. */
   async getLayerBounds() {
     return null;

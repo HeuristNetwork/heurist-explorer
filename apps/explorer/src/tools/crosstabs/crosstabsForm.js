@@ -52,7 +52,7 @@ const BUCKETS_BY_TYPE = Object.freeze({
 });
 const GROUPBY_LABELS = Object.freeze({ month: 'Months', year: 'Years', decade: 'Decades', century: 'Centuries' });
 const CHART_LABELS = Object.freeze({
-  bar: 'Bars', stackedBar: 'Stacked bars', horizontalBar: 'Horizontal bars', line: 'Line', pie: 'Pie', doughnut: 'Doughnut'
+  bar: 'Bars', stackedBar: 'Stacked bars', horizontalBar: 'Horizontal bars', line: 'Line', pie: 'Pie', doughnut: 'Doughnut', heatmap: 'Heat map'
 });
 const MEASURE_TERMS = Object.freeze([
   { id: 'count', label: 'Count of records' }, { id: 'sum', label: 'Sum' }, { id: 'avg', label: 'Average' },

@@ -126,6 +126,11 @@
 #Enable selection#Enable selection
 #Enable popups#Enable popups
 #Zoom on selection#Zoom on selection
+#Filter by the timeline#Filter by the timeline
+#Show only the features whose record time overlaps the visible range of the timeline. Features without a date are always shown. A clock button on the map switches the filter off and on.#Show only the features whose record time overlaps the visible range of the timeline. Features without a date are always shown. A clock button on the map switches the filter off and on.
+#Filtered by the timeline#Filtered by the timeline
+#hidden#hidden
+#Click to show all#Click to show all
 #Zoom In#Zoom In
 #Zoom Out#Zoom Out
 #Level#Level

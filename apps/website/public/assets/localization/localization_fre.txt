@@ -734,6 +734,7 @@
 #Line#Ligne
 #Pie#Secteurs
 #Doughnut#Anneau
+#Heat map#Carte de chaleur
 #Blank for zero#Vide pour zéro
 #Blank rows#Lignes vides
 #Chart#Graphique

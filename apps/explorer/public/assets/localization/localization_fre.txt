@@ -1154,6 +1154,11 @@
 #Enable selection#Activer la sélection
 #Enable popups#Activer les fenêtres contextuelles
 #Zoom on selection#Zoomer sur la sélection
+#Filter by the timeline#Filtrer par la frise chronologique
+#Show only the features whose record time overlaps the visible range of the timeline. Features without a date are always shown. A clock button on the map switches the filter off and on.#N'afficher que les objets dont la date de l'enregistrement chevauche la période visible de la frise chronologique. Les objets sans date sont toujours affichés. Un bouton horloge sur la carte active et désactive le filtre.
+#Filtered by the timeline#Filtré par la frise chronologique
+#hidden#masqués
+#Click to show all#Cliquer pour tout afficher
 #Preserve current state#Conserver l’état actuel
 #The page opens as the module is now (query, selection, view); otherwise with its settings only#La page s’ouvre comme le module est maintenant (requête, sélection, vue) ; sinon avec ses paramètres seulement
 #Show only active document#Afficher uniquement le document actif
@@ -1541,6 +1546,7 @@
 #Line#Ligne
 #Pie#Secteurs
 #Doughnut#Anneau
+#Heat map#Carte de chaleur
 #Blank for zero#Vide pour zéro
 #Blank rows#Lignes vides
 #Chart#Graphique

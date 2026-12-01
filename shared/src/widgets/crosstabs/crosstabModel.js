@@ -25,7 +25,7 @@ export const CROSSTAB_DIMENSIONS = Object.freeze(['rows', 'columns', 'pages']);
 export const CROSSTAB_MEASURES = Object.freeze(['count', 'sum', 'avg', 'min', 'max']);
 export const CROSSTAB_LEVELS = Object.freeze(['view', 'display', 'pivot']);
 export const CROSSTAB_SHOW = Object.freeze(['table', 'chart', 'both']);
-export const CROSSTAB_CHARTS = Object.freeze(['bar', 'stackedBar', 'horizontalBar', 'line', 'pie', 'doughnut']);
+export const CROSSTAB_CHARTS = Object.freeze(['bar', 'stackedBar', 'horizontalBar', 'line', 'pie', 'doughnut', 'heatmap']);
 export const CROSSTAB_EXPORTS = Object.freeze(['csv', 'xlsx', 'pdf', 'png', 'print']);
 export const CROSSTAB_GROUPBY = Object.freeze(['month', 'year', 'decade', 'century']);
 /** Most records counted without the Update button (Artem, 2026-11-20). */

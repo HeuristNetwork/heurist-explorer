@@ -240,8 +240,23 @@ export class IframeModuleAdapter extends ExplorerModule {
       this.handle.addEventListener('mapdocumentchange', (event) => {
         this.dispatchEvent(new CustomEvent('mapdocumentchange', { detail: { documentId: event.detail.documentId } }));
       });
+      this.handle.addEventListener('timerangechange', (event) => {
+        this.dispatchEvent(new CustomEvent('timerangechange', { detail: { ...event.detail } }));
+      });
     }
     this.handle.bind();
+  }
+
+  /**
+   * The time range of the timeline (plan 41 §4): the Map filters its features by it.
+   *
+   * @param {{start: string, end: string}|null} range
+   * @returns {Promise<number|false>}
+   */
+  async setTimeRange(range) {
+    if (this.type !== 'map') return false;
+    await this._readyApi();
+    return this.handle.setTimeRange(range);
   }
 
   async setActiveMapDocument(documentId) {

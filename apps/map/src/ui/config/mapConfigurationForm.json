@@ -699,6 +699,16 @@
           "default": false,
           "mode": "checkbox",
           "clearable": false
+        },
+        {
+          "name": "options.interaction.timeFilter",
+          "type": "boolean",
+          "label": "Filter by the timeline",
+          "req": "recommended",
+          "default": true,
+          "mode": "checkbox",
+          "clearable": false,
+          "help": "Show only the features whose record time overlaps the visible range of the timeline. Features without a date are always shown. A clock button on the map switches the filter off and on."
         }
       ]
     },

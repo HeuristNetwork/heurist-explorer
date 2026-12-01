@@ -18,6 +18,7 @@ import { normalizeRuntimeDataSource, uniqueDataSources, stableHash, dataSourceFr
 
 import { normalizeMapDocument } from './MapDocument.js';
 import { $HR } from '#shared/ui';
+import { normalizeTimeRange } from '#shared/utils/timeSpan.js';
 import { hasQueryParameters } from '#shared/data/queryParameters.js';
 import { normalizeMapLayer, reapplyMapLayerDefaults } from './MapLayer.js';
 import { createMapEnvironment } from './createMapEnvironment.js';
@@ -624,6 +625,59 @@ export class MapApplication {
     this.dispatch('heurist-map-layer-opacity-changed', { layerId, opacity: value, layer: this.getLayer(layerId) });
     this.persistWorkspaceLayerState(layerId);
     return value;
+  }
+
+  /**
+   * Filter the features by a time range (the visible range of a timeline, the time of a story element; plan 41 §4):
+   * features whose record time does not overlap the range are hidden, features without a date stay. Runtime only.
+   * Off when the configuration has `interaction.timeFilter: false` or the user paused it with the clock button.
+   *
+   * @param {{start: Date|string|number, end: Date|string|number}|null} range null removes the filter.
+   * @returns {number} Number of hidden features.
+   */
+  setTimeFilter(range) {
+    this.assertActive();
+    this.timeRange = normalizeTimeRange(range);
+    return this.applyTimeFilter();
+  }
+
+  /**
+   * The time filter: the range set by setTimeFilter, whether it is applied, the number of hidden features.
+   *
+   * @returns {{range: {start: string, end: string}|null, active: boolean, hidden: number}}
+   */
+  getTimeFilter() {
+    const range = this.timeRange
+      ? { start: new Date(this.timeRange.start).toISOString(), end: new Date(this.timeRange.end).toISOString() }
+      : null;
+    return { range, active: this.timeFilterActive === true, hidden: this.timeFilterHidden || 0 };
+  }
+
+  /**
+   * Apply the time filter to the engine, update the clock button, tell the host.
+   *
+   * @returns {number} Number of hidden features.
+   * @private
+   */
+  applyTimeFilter() {
+    const enabled = this.config.interaction?.timeFilter !== false;
+    const active = enabled && Boolean(this.timeRange) && this.timeFilterPaused !== true;
+    const hidden = this.mapEngine.setTimeFilter?.(active ? this.timeRange : null) || 0;
+    const changed = active !== this.timeFilterActive || hidden !== this.timeFilterHidden;
+    this.timeFilterActive = active;
+    this.timeFilterHidden = hidden;
+    this.mapEngine.setTimeFilterControl?.(enabled && this.timeRange ? {
+      active,
+      title: active
+        ? `${$HR('Filtered by the timeline')}: ${hidden} ${$HR('hidden')}. ${$HR('Click to show all')}`
+        : $HR('Filter by the timeline'),
+      onToggle: () => {
+        this.timeFilterPaused = !this.timeFilterPaused;
+        this.applyTimeFilter();
+      }
+    } : null);
+    if (changed) this.dispatch('heurist-map-time-filter-changed', this.getTimeFilter());
+    return hidden;
   }
 
   /**
@@ -2494,6 +2548,7 @@ export class MapApplication {
     this.config.ui = { ...(this.config.ui || {}), ...normalized.options.ui };
     this.config.nativeControls = { ...(this.config.nativeControls || {}), ...normalized.options.nativeControls };
     this.config.interaction = { ...(this.config.interaction || {}), ...normalized.options.interaction };
+    if (previousInteraction.timeFilter !== nextInteraction.timeFilter) this.applyTimeFilter();
     this.config.defaults = clonePlain(nextDefaults);
     this.config.dynamicDocument = {
       ...(this.config.dynamicDocument || {}),

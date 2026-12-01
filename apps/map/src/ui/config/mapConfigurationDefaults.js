@@ -53,7 +53,8 @@ export const HEURIST_MAP_OPTIONS_DEFAULTS = Object.freeze({
     editEnabled: true,
     selectionEnabled: true,
     popupEnabled: true,
-    zoomOnSelection: false
+    zoomOnSelection: false,
+    timeFilter: true
   })
 });
 

@@ -4,6 +4,14 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-01: `41 Demo-Database-and-Website-Plan.md`** (proposal; scope agreed with Artem 2026-12-01): database
+`Demo_Presentation` with 9 open datasets (Wikidata Habsburgs, Princes and Towns, Years of the Plague, Lewis and Clark,
+Cliopatria polygons, migration flows, MDD mammals + ranges, WikiLifeTrajectory), one website with a page per scenario;
+first the map filter by the Timeline range and the Crosstabs heat map; definitions and data by temporary scripts in
+`heurist/tests/`; table name case fixed at the transfer. **Phase A implemented 2026-12-01** (§4.2 heat map, §4.3 map
+filter by the Timeline range incl. story map background), both repos, map / timeline / explorer / website deployed, not
+committed, no browser check. Next: browser check, phase B (database, data preparation).
+
 **2026-12-01: `27n2 Preview-Actions-and-Page-Editing-Plan.md`** (agreed 2026-12-01, CMS editor review item 3): the
 preview follows every link to a page of the website (record page, Saved filter, search box), Back and popup buttons;
 other links: note "Action is blocked in CMS editor"; highlight 3px in `--h-color-attention-selected`, also on mouse over

@@ -1154,6 +1154,11 @@
 #Enable selection#Enable selection
 #Enable popups#Enable popups
 #Zoom on selection#Zoom on selection
+#Filter by the timeline#Filter by the timeline
+#Show only the features whose record time overlaps the visible range of the timeline. Features without a date are always shown. A clock button on the map switches the filter off and on.#Show only the features whose record time overlaps the visible range of the timeline. Features without a date are always shown. A clock button on the map switches the filter off and on.
+#Filtered by the timeline#Filtered by the timeline
+#hidden#hidden
+#Click to show all#Click to show all
 #Preserve current state#Preserve current state
 #The page opens as the module is now (query, selection, view); otherwise with its settings only#The page opens as the module is now (query, selection, view); otherwise with its settings only
 #Show only active document#Show only active document
@@ -1541,6 +1546,7 @@
 #Line#Line
 #Pie#Pie
 #Doughnut#Doughnut
+#Heat map#Heat map
 #Blank for zero#Blank for zero
 #Blank rows#Blank rows
 #Chart#Chart

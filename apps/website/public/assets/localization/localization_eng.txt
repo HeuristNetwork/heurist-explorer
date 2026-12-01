@@ -734,6 +734,7 @@
 #Line#Line
 #Pie#Pie
 #Doughnut#Doughnut
+#Heat map#Heat map
 #Blank for zero#Blank for zero
 #Blank rows#Blank rows
 #Chart#Chart

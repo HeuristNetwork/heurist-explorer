@@ -15,7 +15,7 @@ import {
   bucketLabel, crosstabCellQuery, crosstabChartData, crosstabCodePath, crosstabRequest, crosstabTables, formatCellValue,
   normalizeCrosstabSettings
 } from '../src/widgets/crosstabs/crosstabModel.js';
-import { crosstabChartConfig } from '../src/widgets/crosstabs/crosstabChart.js';
+import { crosstabChartConfig, heatColor } from '../src/widgets/crosstabs/crosstabChart.js';
 import { CrosstabService } from '../src/widgets/crosstabs/crosstabService.js';
 
 installFakeDom();
@@ -144,6 +144,23 @@ test('chart data: datasets per column; the config by type', () => {
   const pie = crosstabChartConfig('pie', data, { totals: [6, 2] });
   assert.deepEqual(pie.data.datasets[0].data, [6, 2]);
   assert.equal(pie.data.datasets[0].backgroundColor.length, 2);
+});
+
+test('heat map: one cell per row × column, click gives row and column (plan 41 §4)', () => {
+  assert.equal(normalizeCrosstabSettings({ chart: { type: 'heatmap' } }).chart.type, 'heatmap');
+  const tables = crosstabTables(ANSWER, normalizeCrosstabSettings({}), labels);
+  const data = crosstabChartData(tables.tables[0], tables, 'Count');
+  let clicked = null;
+  const heat = crosstabChartConfig('heatmap', data, { onClick: (row, column) => { clicked = [row, column]; } });
+  assert.equal(heat.type, 'matrix');
+  const cells = heat.data.datasets[0].data;
+  assert.equal(cells.length, 4);
+  assert.deepEqual(cells[1], { x: 'France', y: 'Locality', v: 1, r: 1, c: 0 });
+  assert.deepEqual(heat.options.scales.x.labels, ['France', 'Germany']);
+  heat.options.onClick(null, [{ index: 2 }]);
+  assert.deepEqual(clicked, [0, 1]);
+  assert.equal(heatColor(null, 4), 'rgba(0,0,0,0)');
+  assert.equal(heatColor(4, 4), 'rgba(78,121,167,1.000)');
 });
 
 test('the query of a cell: exact terms, blank, through links, other values', () => {

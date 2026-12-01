@@ -18,7 +18,7 @@ of about 20 %.
 | | 27o Multilevel layout | Map or another module as the background of a page, content over it | 27l | done 30 Nov |
 | | Story map *Animation and styles* dialog | inline in the story map editor, pop-up for a story element in HRecordEditor | 27q4 | 1 Dec |
 | | 21a Query Source manager | like the managers of the other system record types (files, users); Quick editor, kind filter in the list; folder tree deferred to 28b | 21, 20 | 1 Dec |
-| | Demo database and website | a database and a website in it that show the new presentation features | 27q1-27q4, 27l1 | 2–3 Dec |
+| | 41 Demo database and website | database `Demo_Presentation` with open data (Habsburgs, towns, plague, Lewis and Clark, polygons, migration, mammals, life paths) and one website; first map filter by the Timeline range and Crosstabs heat map | 27q1-27q4, 27l1 | 2–10 Dec (~7 days, plan 41 §7; 27p after it, agreed) |
 | | 27p Conversion of three websites | MapOfTheAbsentees, PFC, DigitalHarlem rebuilt by hand in the designer; every manual step written down as a rule for the converter (input for 27s) | 27o | 4–12 Dec |
 | | (ongoing) | polishing of converted websites, review rounds | | buffer |
 | **B. Independent srv** | 35 srv bootstrap and authorisation | own front controller (no `hserv\System::init`), own configuration and settings, session and login check in srv; hserv and srv share only the database and the session cookie (`legacy_dependencies.md` S1–S3) | — | 15–19 Dec |
@@ -66,3 +66,4 @@ of about 20 %.
   manager, demo database and website, then 27p. 33a moved to stage C (after 28b). Later stages moved by about 1.5
   weeks (agreed).
 - 2026-12-01 — 27i1 Blog / news template and 27o Multilevel layout done (committed, files renamed DONE).
+- 2026-12-01 — plan 41 Demo database and website proposed: larger than planned (time filter, heat map, 9 datasets), ~7 days.
