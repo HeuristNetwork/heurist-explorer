@@ -73,6 +73,15 @@ export const CMS_BLOG_FEATURED = 5;
 /** Width of the news feed (review 1, as Artem's page #210297). */
 export const CMS_BLOG_FEED_WIDTH = '300px';
 
+/**
+ * At most this many posts in the news feed of the Cards Blog and of the blog record page (review 3, 2026-12-01): more
+ * posts are for the Dynamic Blog.
+ */
+export const CMS_BLOG_FEED_LIMIT = 20;
+
+/** The empty result of the Data module of the Dynamic Blog (review 3). */
+export const CMS_BLOG_EMPTY_MESSAGE = 'No news or blog posts';
+
 /** Records per page of the Data module of the Dynamic Blog (review 1). */
 export const CMS_BLOG_PAGE_SIZE = 10;
 
@@ -460,10 +469,15 @@ function addBlog(build, values) {
   const query = cmsBlogQuery(values.blogType);
   const mode = query ? 'query' : 'manual';
   if (layout === 'cards') {
-    // review 1 (Artem's page #210297): the news feed on the left, the newest posts in the carousel on the right
-    const row = build.group(null, sideColumns('1fr', '2fr'));
-    addBlogFeed(build.doc, row, { template: reports.feed || CMS_BLOG_TEMPLATES.feed, blogType: values.blogType,
+    // as Artem's page #210297 (review 2): two columns 1fr / 2fr; on the left a group of one column with the news feed
+    // (300px; without the group the feed makes two columns), on the right the featured carousel
+    const row = build.group(null, { display: 'grid', gap: '12px', 'grid-template-columns': '1fr 2fr', 'align-items': 'start',
+      narrow: { 'grid-template-columns': '1fr' } });
+    build.doc.setPreset(row, 'columns2');
+    const left = build.group(row, oneColumn('24px'));
+    const feed = addBlogFeed(build.doc, left, { template: reports.feed || CMS_BLOG_TEMPLATES.feed, blogType: values.blogType,
       recordPage: values.recordPage });
+    build.doc.setNodeStyle(feed, { ...build.doc.nodeStyle(feed), width: CMS_BLOG_FEED_WIDTH });
     const action = Number(values.recordPage) > 0 ? { action: 'recordPage', recordPage: Number(values.recordPage) } : { action: 'none' };
     build.widget(row, 'cards', { mode, query, limit: CMS_BLOG_FEATURED, template: reports.featured || CMS_BLOG_TEMPLATES.featured,
       presentation: 'carousel', ...action });
@@ -485,7 +499,8 @@ function addBlog(build, values) {
 }
 
 /**
- * The feed beside a record of the blog record page (plan 27i1): the news feed cards, each opening the record page.
+ * The news feed (plan 27i1): the cards of the newest posts (at most CMS_BLOG_FEED_LIMIT), each opening the blog record
+ * page; on the Cards Blog and on the blog record page.
  *
  * @param {object} doc CmsRecordDocument.
  * @param {string|null} parent Group of the feed.
@@ -495,10 +510,15 @@ function addBlog(build, values) {
 export function addBlogFeed(doc, parent, { template, blogType, recordPage = 0 }) {
   const build = new TemplateBuilder(doc, {});
   const query = cmsBlogQuery(blogType);
-  const node = build.widget(parent, 'cards', { mode: query ? 'query' : 'manual', query, template, presentation: 'list',
+  // at most CMS_BLOG_FEED_LIMIT posts (review 3)
+  return build.widget(parent, 'cards', { mode: query ? 'query' : 'manual', query, limit: CMS_BLOG_FEED_LIMIT, template, presentation: 'list',
     ...(Number(recordPage) > 0 ? { action: 'recordPage', recordPage: Number(recordPage) } : { action: 'none' }) });
-  doc.setNodeStyle(node, { ...doc.nodeStyle(node), width: CMS_BLOG_FEED_WIDTH, 'max-width': '100%' });
-  return node;
+}
+
+/** A grid of one column (the column of the news feed, Artem's pages #210297 and #210296). */
+export function oneColumn(gap) {
+  return { display: 'grid', 'grid-template-columns': 'repeat(1, minmax(0, 1fr))', gap,
+    ...(gap === '24px' ? { narrow: { 'grid-template-columns': '1fr' } } : {}) };
 }
 
 /** Two columns of the given widths, top-aligned, one column on narrow screens. */

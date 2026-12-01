@@ -156,9 +156,11 @@ export class HFilter extends HBaseWidget {
    * parameterized item shows its Filter Form at once, without Close; any other item (also one that can not be read
    * now) is one button that runs it. The published Explorer leaves the pane out instead (`needsPane`).
    *
+   * @param {{autoSearch?: boolean}} [options] `autoSearch` false: the form does not search when it opens (the page
+   *        already asks for a search, e.g. a Saved filter of the URL).
    * @returns {Promise<boolean>} True when something is shown.
    */
-  async showSingle() {
+  async showSingle({ autoSearch = true } = {}) {
     if (this.items.length !== 1 || this.listElement) return false;
     const item = this.items[0];
     const run = ++this._run;
@@ -170,7 +172,7 @@ export class HFilter extends HBaseWidget {
     }
     if (run !== this._run || this.form) return false;
     if (source?.request?.q && hasQueryParameters(source.request.q)) {
-      this._showForm(source);
+      this._showForm(source, {}, { autoSearch });
       return true;
     }
     this.listElement = this.mode === 'select' ? this._renderSelect() : this._renderList();
@@ -301,9 +303,10 @@ export class HFilter extends HBaseWidget {
 
   /**
    * The Filter Form of a parameterized source: no Builder (no `onOpenBuilder`); Close only
-   * with a list. The list is hidden while the form is open, Close shows it again.
+   * with a list. The list is hidden while the form is open, Close shows it again. The form searches on open and Reset
+   * unless "Don't search when the form is empty" (`autoSearch`, 2026-12-01).
    */
-  _showForm(source, values = {}) {
+  _showForm(source, values = {}, { autoSearch = true } = {}) {
     this.formHost.hidden = false;
     if (this.listElement) this.listElement.hidden = true;
     const host = document.createElement('div');
@@ -316,6 +319,7 @@ export class HFilter extends HBaseWidget {
       composeQuery: (item, values) => resolveQueryParameters(item.query, values, item.filterForm),
       selectExtent: this.options.selectExtent || null,
       runtimeMode: 'published',
+      autoSearch,
       onClose: this.listElement ? () => void this._closeForm() : null,
       onSubmit: ({ query }) => {
         const resolved = structuredClone(source);

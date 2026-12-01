@@ -63,7 +63,9 @@ test('select mode, and an unreadable filter is reported', async () => {
 });
 
 test('a parameterized filter: its form instead of the list, Close shows the list again', async () => {
-  const resolve = async (item) => ({ title: item.title, request: { q: [{ t: '10' }, { 'f:1': '$X1$' }] } });
+  // "Don't search when the form is empty": the form does not search on open (2026-12-01)
+  const resolve = async (item) => ({ title: item.title, request: { q: [{ t: '10' }, { 'f:1': '$X1$' }] },
+    presentation: { filterForm: { settings: { skipEmptySearch: true } } } });
   const host = document.createElement('div');
   const widget = new HFilter().attach(host, { items, resolve, onRun: () => assert.fail('not run') }).render();
   assert.equal(await widget.select('filter:1'), true);
@@ -84,6 +86,31 @@ test('a parameterized filter: its form instead of the list, Close shows the list
   assert.equal([...single.querySelectorAll('button')].some((button) => button.textContent.includes('Close')), false);
 });
 
+test('Filter Form search on open and Reset (2026-12-01): unless "Do not search when the form is empty"', async () => {
+  const runs = [];
+  const resolve = async () => ({ title: 'People', request: { q: [{ t: '10' }, { 'f:1': '$X1$' }] } });
+  const host = document.createElement('div');
+  const widget = new HFilter().attach(host, { items: [items[0]], resolve, onRun: (source) => runs.push(source.request.q) }).render();
+  assert.equal(await widget.showSingle(), true);
+  assert.equal(runs.length, 1, 'searched on open with the empty form');
+  widget.form.setValues({ X1: 'Paris' });
+  const reset = [...host.querySelectorAll('button')].find((button) => button.textContent.includes('Reset'));
+  reset.click();
+  assert.equal(runs.length, 2, 'searched again on Reset');
+  assert.equal(widget.form.getValues().X1 ?? '', '');
+  // the page already asks for a search: no search on open
+  const other = new HFilter().attach(document.createElement('div'), { items: [items[0]], resolve, onRun: (source) => runs.push(source.request.q) }).render();
+  assert.equal(await other.showSingle({ autoSearch: false }), true);
+  assert.equal(runs.length, 2);
+  // skipEmptySearch: neither on open nor on Reset
+  const skip = async () => ({ title: 'People', request: { q: [{ t: '10' }, { 'f:1': '$X1$' }] },
+    presentation: { filterForm: { settings: { skipEmptySearch: true } } } });
+  const quiet = document.createElement('div');
+  const third = new HFilter().attach(quiet, { items: [items[0]], resolve: skip, onRun: () => assert.fail('not run') }).render();
+  assert.equal(await third.showSingle(), true);
+  [...quiet.querySelectorAll('button')].find((button) => button.textContent.includes('Reset')).click();
+});
+
 test('showSource (Saved filter, plan 27j): the form of a source that is not an item, filled in; no parameters: run', async () => {
   const runs = [];
   const host = document.createElement('div');
@@ -92,9 +119,10 @@ test('showSource (Saved filter, plan 27j): the form of a source that is not an i
   assert.equal(await widget.showSource(source, { X1: 'Paris' }), true);
   assert.equal(host.querySelector('.h-filter-form-host').hidden, false);
   assert.deepEqual(widget.form.getValues().X1, 'Paris');
-  assert.deepEqual(runs, []);
+  // the form searches the given values at once (2026-12-01)
+  assert.equal(runs.length, 1);
   assert.equal(await widget.showSource({ request: { q: [{ t: '10' }] } }), true);
-  assert.deepEqual(runs, [[{ t: '10' }]]);
+  assert.deepEqual(runs.at(-1), [{ t: '10' }]);
   assert.equal(await widget.showSource(null), false);
 });
 

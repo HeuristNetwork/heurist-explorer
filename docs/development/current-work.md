@@ -20,8 +20,12 @@ of a sample name gets the sample, no copies); Query Source "Blog posts" made onc
 setup from the Blog form. Implemented 2026-11-30, not committed, website and explorer deployed, no browser check.
 Review 1 (2026-12-01, §8, as Artem's pages #210297 / #210300 / #210296): Cards = feed left (300px) + featured carousel
 right (max 5, new Record cards setting `limit` / *Max count*); Dynamic: Data module height 100%, page size 10 (new
-choice 10 in Data module and HRecordList); record page: feed left, post right with Back button below. Implemented,
-all apps deployed, not committed, no browser check.
+choice 10 in Data module and HRecordList); record page: feed left, post right with Back button below. Filter Form of a
+parameterized query (§9): searches on open and Reset unless *Don't search when the form is empty* (`autoSearch` of
+HFilterForm, used by HFilter and QuerySourcePanel). Implemented, all apps deployed, not committed, no browser check.
+Review 2 (§10): Cards and record page node for node as the samples. Review 3 (2026-12-01, §11): Dynamic Data module
+empty result *No news or blog posts* and *Enable selection* off; news feed at most 20 posts. Done, website deployed,
+not committed.
 
 **2026-11-30: `21a Query-Source-Manager-Plan.md`** (agreed 2026-11-30; roadmap stage A *Saved filters manager*):
 Query Source manager on HRecordManager (filter form, Sort / Show owners, Filter Builder at once, full editor, delete),

@@ -1074,9 +1074,10 @@ test('Blog (plan 27i1): reports found by file name or made from the sample, the 
   requests.length = 0;
   assert.equal(await designer._blogQuerySource(7), 77);
   assert.ok(!requests.some(([method]) => method === 'POST'));
-  // the Data module: its defaults, no controls, the extended view by the report
-  assert.deepEqual(await designer._blogDataSettings(5), { options: { nativeControls: { search: false, sort: false } },
-    config: { defaults: { engine: 'recordlist', viewMode: 'big', pageSize: 10, viewTemplate: '5' } } });
+  // the Data module: its defaults, no controls, the extended view by the report; review 3: no selection, own empty result
+  assert.deepEqual(await designer._blogDataSettings(5), {
+    options: { nativeControls: { search: false, sort: false }, interaction: { selectionEnabled: false } },
+    config: { defaults: { engine: 'recordlist', viewMode: 'big', pageSize: 10, viewTemplate: '5', emptyResultMessage: 'No news or blog posts' } } });
 });
 
 test('designer: Layers of a group (plan 27o §3.6): layout of a stage, overlay kind, place, collapse, hints, tree icons', async () => {

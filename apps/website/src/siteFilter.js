@@ -126,8 +126,11 @@ export async function mountPageFilter(host, instance, config, { id, sync, pageRe
     onError: (error) => console.warn('Filter', error?.message || error),
     requestMonitor: sync?.monitor || null
   }).render();
-  // one filter only: its Filter Form at once, else one button (HFilter shows no list for one item)
-  await filter.showSingle();
+  // start: the Saved filter of the URL, else the active item (when the page has no result yet)
+  const asked = sync ? await pageRequest(runtime, runtime.filterSearch ?? globalThis.location?.search ?? '') : null;
+  // one filter only: its Filter Form at once, else one button (HFilter shows no list for one item); the form searches at
+  // once (unless "Don't search when the form is empty") when the page asks for no other search (2026-12-01)
+  await filter.showSingle({ autoSearch: !asked && !sync?.request });
   if (!sync) return filter;
   const showRequest = (request) => {
     const key = filterKey(request?.dataSource);
@@ -144,8 +147,6 @@ export async function mountPageFilter(host, instance, config, { id, sync, pageRe
     sync.removeEventListener('requestchange', onRequest);
     await destroy();
   };
-  // start: the Saved filter of the URL, else the active item (when the page has no result yet)
-  const asked = await pageRequest(runtime, runtime.filterSearch ?? globalThis.location?.search ?? '');
   if (asked) showRequest(asked);
   else if (settings.active && !sync.request) void filter.select(settings.active);
   return filter;

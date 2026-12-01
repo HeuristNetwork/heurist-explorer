@@ -2,8 +2,9 @@
 
 **Status: agreed with Artem 2026-11-30 (§2); implemented 2026-11-30 (§3-§7), not committed, website and explorer deployed,
 server test `tests/BlogTemplatesTest.php` passes (28 checks with `--write` in osmak_mapping), no browser check.
-Review 1 (2026-12-01, §8): layouts as Artem's sample pages, cards `limit`, page size 10; implemented, deployed, not
-committed.**
+Review 1 (2026-12-01, §8-§9): layouts as Artem's sample pages, cards `limit`, page size 10; Filter Form searches on
+open and Reset; implemented, deployed, not committed. Review 3 (2026-12-01, §11): empty result, no selection, feed
+limit 20; done, deployed, not committed.**
 Roadmap stage A row *Blog / news template*. Builds on `27i DONE Website-Page-Templates-Plan.md` (Add page templates,
 the Blog entry was `pending`), `27g` record pages, `27l` Filter element, `27q3` Presentation sets (reports).
 
@@ -126,3 +127,42 @@ blog record page). The Simple list stays as it is. Changes:
   checked with a separate script: 5 → 5 asked, 500 → 50).
 - Existing pages are not changed: a Cards Blog made before review 1 keeps its old layout.
 
+## 9. Review 1, item 2: Filter Form search on open and Reset (Artem, 2026-12-01)
+
+The Filter Form of a parameterized query ignored *Don't search when the form is empty* (`filterForm.settings.skipEmptySearch`,
+legacy `search_on_reset` false): it never searched when it opened, and Reset only cleared the values. Now, when the option
+is **off**, the form searches when it opens (with its values, also empty ones) and after Reset (with the reset values);
+when it is on, nothing changes.
+
+- `HFilterForm` option `autoSearch` (opt-in: only hosts that run the search). Not on open when an input is invalid (no
+  error shown then); after Reset the facets recount when the search is done.
+- On: `HFilter` (website Filter element, published Explorer filter list) and Explorer `QuerySourcePanel` (not on open
+  with `keepResults`: the result is already the search of these values). Off: Filter Builder / designer previews,
+  record manager, crosstab parameters, the Saved filter field of the CMS designer.
+- Website: `HFilter.showSingle({autoSearch})`; `siteFilter.js` gives false when the page already asks for a search
+  (a Saved filter of the URL, or a request of the page), so the URL filter is not replaced by an empty search.
+- Test `shared/test/hfilter.test.js` (open, Reset, `autoSearch: false`, `skipEmptySearch`).
+
+## 10. Review 2 (Artem, 2026-12-01): Cards and the record page exactly as the sample records
+
+Review 1 left out the one-column group around the news feed of #210297; without it the feed made two columns and the
+featured carousel went below. Now both pages are built node for node with the styles of the samples:
+
+- **Cards (#210297):** group `columns2` (grid 1fr 2fr, gap 12px, align-items start, one column narrow) → a one-column
+  group (gap 24px) with the news feed (width 300px), then the featured carousel (`limit` 5 as asked in review 1).
+- **Blog record page (#210296):** group (grid 1fr 3fr, gap 24px, align-items start) → a one-column group (gap 12px) with
+  the news feed (no width), then a group with the post (padding 20px) and Back (row, buttons).
+- `oneColumn(gap)` in `cmsPageTemplates.js`; `addBlogFeed` sets no width any more (only the Cards page does).
+
+
+## 11. Review 3 (Artem, 2026-12-01; done, not committed, website deployed, no browser check)
+
+1. **Dynamic Blog, empty result:** the Data module says *No news or blog posts* (`config.defaults.emptyResultMessage`,
+   `CMS_BLOG_EMPTY_MESSAGE`; the record list shows it, no change in the Data module).
+2. **Dynamic Blog, Interaction:** *Enable selection* off (`options.interaction.selectionEnabled: false`).
+   Both set by `CmsDesigner._blogDataSettings`.
+3. **News feed limit 20** (`CMS_BLOG_FEED_LIMIT`, Record cards `limit`): the feed of the Cards Blog and of the blog
+   record page (`addBlogFeed`); more posts: the Dynamic Blog.
+
+Pages made before this review keep their settings. Tests: `shared/test/cmsPageTemplates.test.js`,
+`apps/website/test/cmsDesigner.test.js`.

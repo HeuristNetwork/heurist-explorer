@@ -49,7 +49,9 @@ export class HFilterForm extends HBaseWidget {
    * Attach a parameter definition and optional layout.
    *
    * @param {HTMLElement} container Form host.
-   * @param {object} options Runtime form options.
+   * @param {object} options Runtime form options. `autoSearch` (a host that runs the search, 2026-12-01): the form
+   *        searches when it opens and after Reset, unless the layout says "Don't search when the form is empty"
+   *        (`settings.skipEmptySearch`, legacy `search_on_reset` false).
    * @returns {HFilterForm} This form.
    */
   attach(container, options = {}) {
@@ -253,6 +255,10 @@ export class HFilterForm extends HBaseWidget {
     this.errors.setAttribute('role', 'alert');
     this.container.append(form, this.errors);
     this.state = 'rendered';
+    // search at once (open, Reset) when the form may search with empty values (Artem 2026-12-01)
+    this._autoSearch = this.options.autoSearch === true && !this.options.preview && !layout.settings?.skipEmptySearch
+      ? (trigger) => (trigger === 'open' && this.validate().length ? false : submit(trigger)) : null;
+    this._autoSearch?.('open');
     return this;
   }
 
@@ -303,9 +309,11 @@ export class HFilterForm extends HBaseWidget {
   /** Reset inputs to their layout defaults (blank when none). */
   reset() {
     this.setValues({ ...this.defaults });
-    this._recountAfter(null, null);
     this._showErrors([]);
     this.container?.dispatchEvent(new CustomEvent('h-filter-form-reset', { bubbles: true }));
+    // the search of the reset values recounts the facets when it is done (`autoSearch`)
+    if (this._autoSearch) this._autoSearch('reset');
+    else this._recountAfter(null, null);
   }
 
   /** @returns {Promise<void>} Completion after child cleanup. */

@@ -37,7 +37,7 @@ import { checkCmsDocument, CMS_CONFIG_VERSION, CMS_NAME, CMS_SCHEMA, cmsInstance
 import { CMS_MEDIA_DEFAULTS } from './cmsMedia.js';
 import { CMS_COLLAPSE, CMS_LAYERS, CMS_OVERLAYS, cmsAnchorsOf, cmsOverlayAnchor, isCmsPopup } from './cmsLayers.js';
 import { ITEM_COLORS } from './cmsMenu.js';
-import { addBlogFeed, addPageName, buildTemplatePage, CMS_TEAM_TEMPLATE, CMS_TEMPLATE_PAGES, sideColumns } from './cmsPageTemplates.js';
+import { addBlogFeed, addPageName, buildTemplatePage, CMS_TEAM_TEMPLATE, CMS_TEMPLATE_PAGES, oneColumn } from './cmsPageTemplates.js';
 import { normalizeCmsFilterValues } from './cmsSavedFilter.js';
 
 /** HTML parts of a record: field key => role. */
@@ -1528,12 +1528,15 @@ export function cmsPageStarter(preset, title, { template = null, layout = null, 
     // URL with a Smarty report, padding 20px (2026-11-12)
     const instanceOf = (node) => doc.find(node).node.attrs.find(([name]) => name === 'data-h-instance')[1];
     const items = [{ label: 'Back', icon: 'fa-solid fa-arrow-left', action: 'back' }];
-    // a blog record page (plan 27i1, review 1 as Artem's page #210296): the news feed on the left; on the right the
-    // post, then Back as a button
+    // a blog record page (plan 27i1, review 2 as Artem's page #210296): columns 1fr / 3fr; on the left a group of one
+    // column with the news feed, on the right a group with the post and Back as a button below it
     const row = templateOptions.feed ? doc.insertElement('content', 'group') : null;
     if (row) {
-      doc.setNodeStyle(row, { ...doc.nodeStyle(row), ...sideColumns('1fr', '3fr') });
-      addBlogFeed(doc, row, templateOptions.feed);
+      doc.setNodeStyle(row, { ...doc.nodeStyle(row), display: 'grid', gap: '24px', 'grid-template-columns': '1fr 3fr',
+        'align-items': 'start', narrow: { 'grid-template-columns': '1fr' } });
+      const left = doc.insertElement('content', 'group', { id: row, position: 'inside' });
+      doc.setNodeStyle(left, { ...doc.nodeStyle(left), ...oneColumn('12px') });
+      addBlogFeed(doc, left, templateOptions.feed);
     } else {
       const back = doc.insertElement('content', 'actionmenu');
       doc.setInstance(instanceOf(back), { settings: { presentation: 'links', items } });

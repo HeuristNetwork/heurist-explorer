@@ -19,7 +19,7 @@ import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { cmsPageStarter } from '../src/site/cmsEdit.js';
 import {
-  CMS_ABOUT_TOPICS, CMS_BANNERS, CMS_BLOG_FEATURED, CMS_BLOG_TEMPLATES, CMS_PLACEHOLDERS, CMS_TEAM_TEMPLATE, CMS_TEMPLATE_ELEMENTS, CMS_TEMPLATE_PAGES,
+  CMS_ABOUT_TOPICS, CMS_BANNERS, CMS_BLOG_FEATURED, CMS_BLOG_FEED_LIMIT, CMS_BLOG_TEMPLATES, CMS_PLACEHOLDERS, CMS_TEAM_TEMPLATE, CMS_TEMPLATE_ELEMENTS, CMS_TEMPLATE_PAGES,
   cmsBlogQuery, pickBanners
 } from '../src/site/cmsPageTemplates.js';
 import { buildCmsMedia, buildCmsPlaceholder, cmsAssetUrl } from '../src/site/cmsMedia.js';
@@ -187,8 +187,10 @@ test('blog (plan 27i1): simple list, cards (featured carousel + news feed to the
   const [feed, featured] = Object.values(cards.config.instances);
   assert.deepEqual([featured.settings.template, featured.settings.presentation, featured.settings.action, featured.settings.recordPage,
     featured.settings.limit], [23, 'carousel', 'recordPage', 40, CMS_BLOG_FEATURED]);
-  assert.deepEqual([feed.settings.template, feed.settings.presentation, feed.settings.recordPage], [22, 'list', 40]);
-  assert.ok(styles(cards.config).some((style) => style['grid-template-columns'] === 'minmax(0, 1fr) minmax(0, 2fr)'));
+  // review 3: at most 20 posts in the news feed
+  assert.deepEqual([feed.settings.template, feed.settings.presentation, feed.settings.recordPage, feed.settings.limit], [22, 'list', 40, 20]);
+  assert.equal(CMS_BLOG_FEED_LIMIT, 20);
+  assert.ok(styles(cards.config).some((style) => style['grid-template-columns'] === '1fr 2fr'));
   assert.ok(styles(cards.config).some((style) => style.width === '300px'));
   // dynamic: the Filter of the Query Source and the Data module with the given settings
   const dataSettings = { config: { defaults: { engine: 'recordlist', viewMode: 'big', viewTemplate: '21' } } };
@@ -203,7 +205,8 @@ test('blog (plan 27i1): simple list, cards (featured carousel + news feed to the
   const record = cmsPageStarter('record', 'Blog post', { template: 21, feed: { template: 22, blogType: 7, recordPage: 40 } });
   const instances = Object.values(parseCmsConfig(record.configuration).config.instances);
   assert.deepEqual(instances.map((item) => [item.type, item.settings.mode ?? null]), [['cards', 'query'], ['cards', 'url'], ['actionmenu', null]]);
-  assert.deepEqual([instances[0].settings.template, instances[0].settings.recordPage, instances[1].settings.template], [22, 40, 21]);
+  assert.deepEqual([instances[0].settings.template, instances[0].settings.recordPage, instances[0].settings.limit, instances[1].settings.template],
+    [22, 40, CMS_BLOG_FEED_LIMIT, 21]);
   assert.deepEqual([instances[2].settings.presentation, instances[2].settings.style], ['row', 'buttons']);
 });
 

@@ -32,7 +32,7 @@ import { CMS_CONTROLS, CMS_ELEMENTS, CMS_PAGE_PRESETS, CMS_TEAM_TEMPLATE, cmsPag
 import { CMS_NAME } from '#shared/site/cmsDocument.js';
 import { cmsAnchorsOf, isCmsPopup } from '#shared/site/cmsLayers.js';
 import {
-  buildTemplatePage, CMS_BLOG_PAGE_SIZE, CMS_BLOG_SOURCE_NAME, CMS_BLOG_TEMPLATES, CMS_TEMPLATE_ELEMENTS, cmsBlogQuery
+  buildTemplatePage, CMS_BLOG_EMPTY_MESSAGE, CMS_BLOG_PAGE_SIZE, CMS_BLOG_SOURCE_NAME, CMS_BLOG_TEMPLATES, CMS_TEMPLATE_ELEMENTS, cmsBlogQuery
 } from '#shared/site/cmsPageTemplates.js';
 import { RecordEditClient } from '#shared/data/RecordEditClient.js';
 import { normalizeRecordLimits } from '#shared/recordview/recordLimits.js';
@@ -2284,7 +2284,8 @@ export class CmsDesigner {
 
   /**
    * The Data module of the Dynamic Blog (plan 27i1, as Artem's sample page #210263): its website defaults with the record
-   * list in the extended view by the report Blog post format, 100 per page, no controls.
+   * list in the extended view by the report Blog post format, 10 per page, no controls; review 3: the empty result
+   * *No news or blog posts*, no selection.
    *
    * @param {number} viewTemplate Report id.
    * @returns {Promise<object|null>} Settings; null without the defaults (the element is configured in the page tree).
@@ -2296,9 +2297,10 @@ export class CmsDesigner {
     settings.options ||= {};
     const controls = settings.options.nativeControls || {};
     settings.options.nativeControls = Object.fromEntries(Object.keys(controls).map((key) => [key, false]));
+    settings.options.interaction = { ...(settings.options.interaction || {}), selectionEnabled: false };
     settings.config ||= {};
     settings.config.defaults = { ...(settings.config.defaults || {}), engine: 'recordlist', viewMode: 'big', pageSize: CMS_BLOG_PAGE_SIZE,
-      viewTemplate: viewTemplate ? String(viewTemplate) : null };
+      viewTemplate: viewTemplate ? String(viewTemplate) : null, emptyResultMessage: CMS_BLOG_EMPTY_MESSAGE };
     return settings;
   }
 

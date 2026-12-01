@@ -205,6 +205,9 @@ export class QuerySourcePanel {
       selectExtent: this.options.selectExtent,
       composeQuery: (item, values) => resolveQueryParameters(item.query, values, item.filterForm),
       runtimeMode: 'main',
+      // searches on open and Reset unless "Don't search when the form is empty" (2026-12-01); not on open when the
+      // result is already the search of these values
+      autoSearch: !keepResults,
       // no Builder button in the simplified interface (2026-10-15)
       onOpenBuilder: this.options.simplified === true ? null : () => this._openFilterFormBuilder(),
       onClose: () => void this.closeFilterForm({ clearEditor: this.options.simplified === true }),
