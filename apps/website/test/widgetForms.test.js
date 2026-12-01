@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { installFakeDom } from '../../../shared/test/helpers/fakeDom.js';
 
 installFakeDom();
-const { captionValue, cardTemplateTerms, presentationSettings, fieldDetails, fileFieldTerms, fieldSnapshot, fieldTerms, manualIds, manualQuery, mediaActionSettings, mediaActionValues, mediaFormFields, mediaSizeValue, parseCardsQuery, parseFieldReference, readCaption, reportFiles, reportNotPublic, teamReportBody, visibleToGuests } = await import('../src/designer/widgetForms.js');
+const { captionValue, cardsLimit, cardTemplateTerms, presentationSettings, fieldDetails, fileFieldTerms, fieldSnapshot, fieldTerms, manualIds, manualQuery, mediaActionSettings, mediaActionValues, mediaFormFields, mediaSizeValue, parseCardsQuery, parseFieldReference, readCaption, reportFiles, reportNotPublic, teamReportBody, visibleToGuests } = await import('../src/designer/widgetForms.js');
 const { CmsRecordDocument, cmsPageStarter } = await import('#shared/site/cmsEdit.js');
 const { buildCmsGalleryItem } = await import('#shared/site/cmsMedia.js');
 const { recordActionFields, recordActionIssues, recordActionSettings, recordActionTerms, recordActionValues, recordPageTerms, sitePageTerms } = await import('../src/designer/recordPageField.js');
@@ -309,4 +309,13 @@ test('media alignment (2026-11-14): data-h-align of the figure, centre and right
   assert.match(doc.serialize().parts.content, /data-h-align="center"/);
   doc.setMedia('m', { settings: { file: 'abc', align: 'left' }, html: '<img src="x" />' });
   assert.doesNotMatch(doc.serialize().parts.content, /data-h-align/);
+});
+
+test('cards limit (plan 27i1 review 1): at most N cards of a query or a query source, none at the hard limit or for picked records', () => {
+  assert.deepEqual(cardsLimit('query', 5), { limit: 5 });
+  assert.deepEqual(cardsLimit('source', '7'), { limit: 7 });
+  assert.deepEqual(cardsLimit('query', ''), {});
+  assert.deepEqual(cardsLimit('query', 50), {});
+  assert.deepEqual(cardsLimit('manual', 5), {});
+  assert.deepEqual(cardsLimit('url', 5), {});
 });

@@ -18,6 +18,10 @@ page → Blog with three layouts (Simple list, Cards: featured carousel + news f
 Data module); three `.tpl` samples in `admin/setup/dbcreate/smarty-templates` registered once per database (a new report
 of a sample name gets the sample, no copies); Query Source "Blog posts" made once; Blog entry 2-7 imported by the website
 setup from the Blog form. Implemented 2026-11-30, not committed, website and explorer deployed, no browser check.
+Review 1 (2026-12-01, §8, as Artem's pages #210297 / #210300 / #210296): Cards = feed left (300px) + featured carousel
+right (max 5, new Record cards setting `limit` / *Max count*); Dynamic: Data module height 100%, page size 10 (new
+choice 10 in Data module and HRecordList); record page: feed left, post right with Back button below. Implemented,
+all apps deployed, not committed, no browser check.
 
 **2026-11-30: `21a Query-Source-Manager-Plan.md`** (agreed 2026-11-30; roadmap stage A *Saved filters manager*):
 Query Source manager on HRecordManager (filter form, Sort / Show owners, Filter Builder at once, full editor, delete),

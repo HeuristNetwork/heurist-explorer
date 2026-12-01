@@ -977,3 +977,5 @@
 #Map with panels#Map with panels
 #Gap of overlays#Gap of overlays
 #e.g. 12px; between a panel or popup and the edge of its stage (Layers)#e.g. 12px; between a panel or popup and the edge of its stage (Layers)
+#Max count#Max count
+#Empty: all records, at most#Empty: all records, at most

@@ -36,7 +36,7 @@ import template from "./HRecordList.html?raw";
 import "./HRecordList.css";
 import "../site/siteTabs.css";
 
-const PAGE_SIZES = [50, 100, 500, 1000, 5000];
+const PAGE_SIZES = [10, 50, 100, 500, 1000, 5000];
 // "full": Full record view - one record with the Extended template, prev / next or tabs instead of the
 // pagination (the story map, plan 27q1 §15)
 const VIEW_MODES = ["list", "card", "row", "big", "full"];

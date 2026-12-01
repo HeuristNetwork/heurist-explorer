@@ -1527,18 +1527,25 @@ export function cmsPageStarter(preset, title, { template = null, layout = null, 
     // a record page (plan 27g §6): an action menu with Back, then one Record cards widget showing the record of the
     // URL with a Smarty report, padding 20px (2026-11-12)
     const instanceOf = (node) => doc.find(node).node.attrs.find(([name]) => name === 'data-h-instance')[1];
-    const back = doc.insertElement('content', 'actionmenu');
-    doc.setInstance(instanceOf(back), { settings: { presentation: 'links',
-      items: [{ label: 'Back', icon: 'fa-solid fa-arrow-left', action: 'back' }] } });
-    // a blog record page (plan 27i1): the news feed on the left, the record on the right
+    const items = [{ label: 'Back', icon: 'fa-solid fa-arrow-left', action: 'back' }];
+    // a blog record page (plan 27i1, review 1 as Artem's page #210296): the news feed on the left; on the right the
+    // post, then Back as a button
     const row = templateOptions.feed ? doc.insertElement('content', 'group') : null;
     if (row) {
       doc.setNodeStyle(row, { ...doc.nodeStyle(row), ...sideColumns('1fr', '3fr') });
       addBlogFeed(doc, row, templateOptions.feed);
+    } else {
+      const back = doc.insertElement('content', 'actionmenu');
+      doc.setInstance(instanceOf(back), { settings: { presentation: 'links', items } });
     }
-    const cards = doc.insertElement('content', 'cards', row ? { id: row, position: 'inside' } : undefined);
+    const column = row ? doc.insertElement('content', 'group', { id: row, position: 'inside' }) : null;
+    const cards = doc.insertElement('content', 'cards', column ? { id: column, position: 'inside' } : undefined);
     doc.setInstance(instanceOf(cards), { settings: { mode: 'url', query: null, template, presentation: 'list', action: 'none' } });
     doc.setNodeStyle(cards, { ...doc.nodeStyle(cards), padding: '20px' });
+    if (column) {
+      const back = doc.insertElement('content', 'actionmenu', { id: column, position: 'inside' });
+      doc.setInstance(instanceOf(back), { settings: { presentation: 'row', style: 'buttons', items } });
+    }
     const { parts, configuration } = doc.serialize();
     return { content: parts.content, configuration, configure: [] };
   }

@@ -19,7 +19,7 @@ import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { cmsPageStarter } from '../src/site/cmsEdit.js';
 import {
-  CMS_ABOUT_TOPICS, CMS_BANNERS, CMS_BLOG_TEMPLATES, CMS_PLACEHOLDERS, CMS_TEAM_TEMPLATE, CMS_TEMPLATE_ELEMENTS, CMS_TEMPLATE_PAGES,
+  CMS_ABOUT_TOPICS, CMS_BANNERS, CMS_BLOG_FEATURED, CMS_BLOG_TEMPLATES, CMS_PLACEHOLDERS, CMS_TEAM_TEMPLATE, CMS_TEMPLATE_ELEMENTS, CMS_TEMPLATE_PAGES,
   cmsBlogQuery, pickBanners
 } from '../src/site/cmsPageTemplates.js';
 import { buildCmsMedia, buildCmsPlaceholder, cmsAssetUrl } from '../src/site/cmsMedia.js';
@@ -181,14 +181,15 @@ test('blog (plan 27i1): simple list, cards (featured carousel + news feed to the
   // without the record type: cards without records, the sample file named
   const empty = Object.values(built('blog', 'News', {}).config.instances)[0];
   assert.deepEqual([empty.settings.mode, empty.settings.query, empty.settings.template], ['manual', null, CMS_BLOG_TEMPLATES.post]);
-  // cards: two columns, both open the blog record page
+  // cards (review 1): the news feed (300px) left, at most 5 featured posts right, both open the blog record page
   const cards = built('blog', 'News', { values: { layout: 'cards', blogType: 7, reports, recordPage: 40 } });
   assert.deepEqual(cards.issues, []);
-  const [featured, feed] = Object.values(cards.config.instances);
-  assert.deepEqual([featured.settings.template, featured.settings.presentation, featured.settings.action, featured.settings.recordPage],
-    [23, 'carousel', 'recordPage', 40]);
+  const [feed, featured] = Object.values(cards.config.instances);
+  assert.deepEqual([featured.settings.template, featured.settings.presentation, featured.settings.action, featured.settings.recordPage,
+    featured.settings.limit], [23, 'carousel', 'recordPage', 40, CMS_BLOG_FEATURED]);
   assert.deepEqual([feed.settings.template, feed.settings.presentation, feed.settings.recordPage], [22, 'list', 40]);
-  assert.ok(styles(cards.config).some((style) => style['grid-template-columns'] === 'minmax(0, 2fr) minmax(0, 1fr)'));
+  assert.ok(styles(cards.config).some((style) => style['grid-template-columns'] === 'minmax(0, 1fr) minmax(0, 2fr)'));
+  assert.ok(styles(cards.config).some((style) => style.width === '300px'));
   // dynamic: the Filter of the Query Source and the Data module with the given settings
   const dataSettings = { config: { defaults: { engine: 'recordlist', viewMode: 'big', viewTemplate: '21' } } };
   const dynamic = built('blog', 'News', { values: { layout: 'dynamic', blogType: 7, reports, querySource: 55, dataSettings } });
@@ -197,11 +198,13 @@ test('blog (plan 27i1): simple list, cards (featured carousel + news feed to the
   assert.deepEqual(filter.settings, { items: [{ kind: 'source', id: 55, title: 'Blog posts' }], active: 'source:55', mode: 'buttons' });
   assert.equal(data.type, 'data');
   assert.deepEqual(data.settings, dataSettings);
-  // the blog record page: the news feed (to this page) beside the record of the URL
+  assert.ok(styles(dynamic.config).some((style) => style.height === '100%'), 'the Data module as high as its column');
+  // the blog record page (review 1): the news feed (to this page) beside the record of the URL, then Back as a button
   const record = cmsPageStarter('record', 'Blog post', { template: 21, feed: { template: 22, blogType: 7, recordPage: 40 } });
   const instances = Object.values(parseCmsConfig(record.configuration).config.instances);
-  assert.deepEqual(instances.map((item) => [item.type, item.settings.mode ?? null]), [['actionmenu', null], ['cards', 'query'], ['cards', 'url']]);
-  assert.deepEqual([instances[1].settings.template, instances[1].settings.recordPage, instances[2].settings.template], [22, 40, 21]);
+  assert.deepEqual(instances.map((item) => [item.type, item.settings.mode ?? null]), [['cards', 'query'], ['cards', 'url'], ['actionmenu', null]]);
+  assert.deepEqual([instances[0].settings.template, instances[0].settings.recordPage, instances[1].settings.template], [22, 40, 21]);
+  assert.deepEqual([instances[2].settings.presentation, instances[2].settings.style], ['row', 'buttons']);
 });
 
 test('contact: address and contact left, email form right, follow us with Email; sections left out when not ticked', () => {

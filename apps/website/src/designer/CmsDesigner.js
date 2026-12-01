@@ -32,7 +32,7 @@ import { CMS_CONTROLS, CMS_ELEMENTS, CMS_PAGE_PRESETS, CMS_TEAM_TEMPLATE, cmsPag
 import { CMS_NAME } from '#shared/site/cmsDocument.js';
 import { cmsAnchorsOf, isCmsPopup } from '#shared/site/cmsLayers.js';
 import {
-  buildTemplatePage, CMS_BLOG_SOURCE_NAME, CMS_BLOG_TEMPLATES, CMS_TEMPLATE_ELEMENTS, cmsBlogQuery
+  buildTemplatePage, CMS_BLOG_PAGE_SIZE, CMS_BLOG_SOURCE_NAME, CMS_BLOG_TEMPLATES, CMS_TEMPLATE_ELEMENTS, cmsBlogQuery
 } from '#shared/site/cmsPageTemplates.js';
 import { RecordEditClient } from '#shared/data/RecordEditClient.js';
 import { normalizeRecordLimits } from '#shared/recordview/recordLimits.js';
@@ -2297,7 +2297,7 @@ export class CmsDesigner {
     const controls = settings.options.nativeControls || {};
     settings.options.nativeControls = Object.fromEntries(Object.keys(controls).map((key) => [key, false]));
     settings.config ||= {};
-    settings.config.defaults = { ...(settings.config.defaults || {}), engine: 'recordlist', viewMode: 'big', pageSize: 100,
+    settings.config.defaults = { ...(settings.config.defaults || {}), engine: 'recordlist', viewMode: 'big', pageSize: CMS_BLOG_PAGE_SIZE,
       viewTemplate: viewTemplate ? String(viewTemplate) : null };
     return settings;
   }

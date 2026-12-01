@@ -993,3 +993,5 @@
 #Map with panels#Carte avec panneaux
 #Gap of overlays#Écart des superpositions
 #e.g. 12px; between a panel or popup and the edge of its stage (Layers)#p. ex. 12px ; entre un panneau ou une fenêtre contextuelle et le bord de son groupe (Calques)
+#Max count#Nombre maximal
+#Empty: all records, at most#Vide : tous les enregistrements, au plus

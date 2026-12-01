@@ -495,7 +495,7 @@ export class DataTablesAdapter extends DataEngineAdapter {
     this.instance = new DataTable(this.tableElement, {
       columns,
       pageLength: Number(this.options.pageLength) || 100,
-      lengthMenu: [50, 100, 500, 1000, 5000],
+      lengthMenu: [10, 50, 100, 500, 1000, 5000],
       layout: this._layoutOptions(),
       // every drawn row gets its selected / collected state here: the first draw runs
       // inside the constructor, before this.instance is set (2026-10-15)

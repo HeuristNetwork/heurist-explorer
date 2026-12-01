@@ -1062,6 +1062,9 @@ export async function openCardsForm({ settings = {}, dbdefs, apiClient, services
             { id: 'url', label: 'Record of the page URL' }] },
         { name: 'records', type: 'resource', label: 'Source records', max: 0, targetTypes: [], pointerMode: 'browseonly', showWhen: { mode: 'manual' } },
         { name: 'query', type: 'freetext', label: 'Query', max: 1, special: cardsQuerySpecial(services), showWhen: { mode: 'query' } },
+        // at most N cards of a query (plan 27i1 review 1: 5 featured posts); empty = CARD_LIMIT
+        { name: 'limit', type: 'integer', label: 'Max count', max: 1, minValue: 1, maxValue: CARD_LIMIT, req: 'optional',
+          help: `${$HR('Empty: all records, at most')} ${CARD_LIMIT}`, showWhen: { mode: ['query', 'source'] } },
         // a selector also for a few templates (not the radios of a small vocabulary)
         { name: 'template', type: 'enum', label: 'Smarty template', mode: 'select', max: 1, terms: templates.terms,
           help: reports.length ? '' : 'Mark a report "Single record (card)" to use it here' },
@@ -1077,6 +1080,7 @@ export async function openCardsForm({ settings = {}, dbdefs, apiClient, services
       records: manualIds(['query', 'source', 'url'].includes(settings.mode) ? null : settings.query),
       query: copied || (settings.mode === 'query' && settings.query ? JSON.stringify(settings.query) : ''),
       template: templates.value,
+      limit: Number(settings.limit) > 0 ? Number(settings.limit) : '',
       ...presentationValues(settings),
       ...recordActionValues(settings),
       savedFilter: ''
@@ -1120,10 +1124,23 @@ export async function openCardsForm({ settings = {}, dbdefs, apiClient, services
       ...(mode === 'source' ? { querySource: storedSource } : {}),
       // a report id, or the file name of a template without a report
       template: /^\d+$/.test(template) ? Number(template) : template,
+      ...cardsLimit(mode, values.limit),
       ...presentationSettings(values),
       ...recordActionSettings(values, { allowed: mode !== 'url', filter: filter.value })
     };
-  }, { inline, sections: { source: ['mode', 'records', 'query'], behaviour: ['action', 'recordAction', 'recordPage', 'page', 'savedFilter'] } });
+  }, { inline, sections: { source: ['mode', 'records', 'query', 'limit'], behaviour: ['action', 'recordAction', 'recordPage', 'page', 'savedFilter'] } });
+}
+
+/**
+ * The `limit` of Record cards (plan 27i1 review 1): at most N cards of a query or query source; none = CARD_LIMIT.
+ *
+ * @param {string} mode Source of the cards.
+ * @param {number|string} value Value of the field Max count.
+ * @returns {{limit?: number}}
+ */
+export function cardsLimit(mode, value) {
+  const limit = Math.floor(Number(value));
+  return ['query', 'source'].includes(mode) && limit > 0 && limit < CARD_LIMIT ? { limit } : {};
 }
 
 /** A help text above a form. */

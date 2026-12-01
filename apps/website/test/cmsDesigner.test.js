@@ -1076,7 +1076,7 @@ test('Blog (plan 27i1): reports found by file name or made from the sample, the 
   assert.ok(!requests.some(([method]) => method === 'POST'));
   // the Data module: its defaults, no controls, the extended view by the report
   assert.deepEqual(await designer._blogDataSettings(5), { options: { nativeControls: { search: false, sort: false } },
-    config: { defaults: { engine: 'recordlist', viewMode: 'big', pageSize: 100, viewTemplate: '5' } } });
+    config: { defaults: { engine: 'recordlist', viewMode: 'big', pageSize: 10, viewTemplate: '5' } } });
 });
 
 test('designer: Layers of a group (plan 27o §3.6): layout of a stage, overlay kind, place, collapse, hints, tree icons', async () => {

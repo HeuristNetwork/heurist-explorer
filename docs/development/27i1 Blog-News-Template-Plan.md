@@ -1,7 +1,9 @@
 # 27i1 Blog / news page template
 
 **Status: agreed with Artem 2026-11-30 (§2); implemented 2026-11-30 (§3-§7), not committed, website and explorer deployed,
-server test `tests/BlogTemplatesTest.php` passes (28 checks with `--write` in osmak_mapping), no browser check.**
+server test `tests/BlogTemplatesTest.php` passes (28 checks with `--write` in osmak_mapping), no browser check.
+Review 1 (2026-12-01, §8): layouts as Artem's sample pages, cards `limit`, page size 10; implemented, deployed, not
+committed.**
 Roadmap stage A row *Blog / news template*. Builds on `27i DONE Website-Page-Templates-Plan.md` (Add page templates,
 the Blog entry was `pending`), `27g` record pages, `27l` Filter element, `27q3` Presentation sets (reports).
 
@@ -100,3 +102,27 @@ page action; not added now).
 - The featured carousel shows all posts (up to 50): a query has no limit of its own.
 - Browser check to do: each layout in osmak_mapping; a second Blog page makes no new report, file or Query Source;
   the published page as a guest; a database without 2-7 (install button).
+
+## 8. Review 1 (Artem, 2026-12-01)
+
+Artem made the three pages by hand in osmak_mapping as the pattern: #210297 (Cards), #210300 (Dynamic), #210296 (the
+blog record page). The Simple list stays as it is. Changes:
+
+- **Cards:** two columns 1fr / 2fr (was 2fr / 1fr): the *News feed* on the left, the *Featured* carousel on the right
+  with **at most 5 posts** (`CMS_BLOG_FEATURED`). The feed is 300px wide (`CMS_BLOG_FEED_WIDTH`, max-width 100%; also
+  on the record page). `sideColumns` aligns the columns at the top (`align-items: start`, as all three samples).
+- **Record cards `limit`** (new setting, needed for the 5 featured): at most N cards of a query or query source;
+  `PageContent::cards` uses `min(limit, CARD_LIMIT)`, none or 0 = CARD_LIMIT. Form of Record cards: *Max count*
+  (integer, optional, Source section, for Query / Query source only); `cardsLimit` stores it only below 50.
+- **Dynamic:** the Data module element has `height: 100%`; its page size is **10** (`CMS_BLOG_PAGE_SIZE`).
+- **Page size 10** added to the choices of the Data module and HRecordList: `[10, 50, 100, 500, 1000, 5000]`
+  (`HRecordList.js` / `.html`, `dataConfigurationSchema.js`, `dataConfigurationForm.json`, DataTables `lengthMenu`).
+- **Blog record page:** no Back link above; columns 1fr / 3fr: the news feed on the left; on the right a group with
+  the post (padding 20px) and below it **Back as a button** (action menu `presentation: row`, `style: buttons`). Other
+  record pages are unchanged (Back link above the record).
+- Tests: `shared/test/cmsPageTemplates.test.js` (blog), `apps/website/test/cmsDesigner.test.js` (page size),
+  `apps/website/test/widgetForms.test.js` (`cardsLimit`), server `tests/WebsiteContentTest.php` (limit 5 / 500; that
+  test stops earlier at line 107 in osmak_mapping now, because its test website #207627 is not public, so the limit was
+  checked with a separate script: 5 → 5 asked, 500 → 50).
+- Existing pages are not changed: a Cards Blog made before review 1 keeps its old layout.
+
