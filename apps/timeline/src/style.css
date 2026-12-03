@@ -94,3 +94,5 @@
 .heurist-module-control-panel{z-index:500}
 
 .heurist-module-control-panel{ border: none; }
+/* Hide band labels (options.timeline.hideBandLabels): vis-timeline then gives the label column no width */
+.htl-hide-band-labels .vis-labelset{display:none}

@@ -6,6 +6,16 @@
       "label": "Interface",
       "children": [
         {
+          "name": "options.ui.enabled",
+          "type": "boolean",
+          "label": "Show control panel",
+          "help": "Off: the graph has no control panel and no button to open it.",
+          "req": "recommended",
+          "default": true,
+          "mode": "checkbox",
+          "clearable": false
+        },
+        {
           "name": "options.ui.showSourceHeader",
           "type": "boolean",
           "label": "Show header",
@@ -21,7 +31,10 @@
           "req": "recommended",
           "default": false,
           "mode": "checkbox",
-          "clearable": false
+          "clearable": false,
+          "showWhen": {
+            "options.ui.enabled": true
+          }
         },
         {
           "name": "options.ui.showExpand",
@@ -31,6 +44,9 @@
           "default": true,
           "mode": "checkbox",
           "clearable": false,
+          "showWhen": {
+            "options.ui.enabled": true
+          },
           "help": "Expand, prune and level controls"
         },
         {

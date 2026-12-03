@@ -16,6 +16,20 @@
 /** Maximum zoom out: 500 000 years in milliseconds. */
 export const TIMELINE_ZOOM_MAX = 31536000000 * 500000;
 
+/** One unit of the zoom limits in milliseconds (a month = 30 days, a year = 365 days). */
+export const TIMELINE_ZOOM_UNITS = Object.freeze({
+  millennia: 31536000000 * 1000,
+  centuries: 31536000000 * 100,
+  decades: 31536000000 * 10,
+  years: 31536000000,
+  months: 86400000 * 30,
+  days: 86400000,
+  hours: 3600000,
+});
+
+/** Allowed values of the record limit per band (the same as the map). */
+export const TIMELINE_FEATURE_LIMITS = Object.freeze([500, 1000, 2000, 5000]);
+
 export const HEURIST_TIMELINE_OPTIONS_DEFAULTS = Object.freeze({
   ui: Object.freeze({
     enabled: true,
@@ -33,10 +47,27 @@ export const HEURIST_TIMELINE_OPTIONS_DEFAULTS = Object.freeze({
     stack: true,
     showToolbar: true,
     zoomMax: TIMELINE_ZOOM_MAX,
+    // icon of the record type before the label (.htl-marker)
+    showRectypeIcon: true,
+    // no band labels (.vis-labelset) on the left
+    hideBandLabels: false,
+    // scroll limits (2026-12-03): years, null = no limit; limitToExtent keeps the view on the extent of the items
+    minYear: null,
+    maxYear: null,
+    limitToExtent: false,
+    // zoom limits: one of TIMELINE_ZOOM_UNITS, "" = no limit
+    zoomInLimit: "",
+    zoomOutLimit: "",
+    // records loaded per band (as the map, 2026-12-03); a band's own limit wins
+    maxAllowedFeatures: 1000,
   }),
   mapDocuments: Object.freeze({
     allowed: null,
     initiallyActive: "dynamic",
+  }),
+  behaviour: Object.freeze({
+    // fit the items into the view when the timeline starts
+    zoomToExtent: true,
   }),
   interaction: Object.freeze({
     // Edit of map documents and layers (as in the other modules, plan 29)

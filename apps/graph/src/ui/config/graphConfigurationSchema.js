@@ -76,6 +76,7 @@ function normalizeOptions(source, defaults) {
   const interaction = source.interaction || {};
   return {
     ui: {
+      enabled: boolean(ui.enabled, defaults.ui.enabled),
       initiallyExpanded: boolean(
         ui.initiallyExpanded,
         defaults.ui.initiallyExpanded,

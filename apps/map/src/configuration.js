@@ -22,10 +22,12 @@ import {
   serializeMapConfigurationSettings,
 } from "./ui/config/mapConfigurationSchema.js";
 import { prepareMapPublication } from "./ui/config/mapPublication.js";
+import { mapFormLists } from "./ui/config/mapFormLists.js";
 
 /**
- * The configuration of heurist-map: form JSON, defaults, normalizer, serializer and the
- * publication options (`preparePublication`, run by heurist-explorer's publication form).
+ * The configuration of heurist-map: form JSON, defaults, normalizer, serializer, the
+ * publication options (`preparePublication`, run by heurist-explorer's publication form) and
+ * the lists of the form for a host without a running map (`formLists`).
  */
 export const mapConfiguration = Object.freeze({
   type: "map",
@@ -34,4 +36,6 @@ export const mapConfiguration = Object.freeze({
   normalize: normalizeMapConfigurationSettings,
   serialize: serializeMapConfigurationSettings,
   preparePublication: prepareMapPublication,
+  formLists: mapFormLists,
 });
+

@@ -121,7 +121,7 @@ export class TimelineApplication extends EventTarget {
       const controller = new AbortController();
       this.abortControllers.set(context.id, controller);
       try {
-        const response = await this.provider.load({ ...context, signal: controller.signal });
+        const response = await this.provider.load({ ...context, limit: Number(context.limit) || this.config.settings?.maxAllowedFeatures, signal: controller.signal });
         return { ...context, response, items: TemporalAdapter.convertContext(context, response) };
       } finally {
         this.abortControllers.delete(context.id);

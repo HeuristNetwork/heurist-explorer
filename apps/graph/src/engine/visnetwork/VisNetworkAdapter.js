@@ -187,6 +187,14 @@ export class VisNetworkAdapter extends GraphEngineAdapter {
   rearrange(onSettle) {
     if (!this.nodes?.length) { onSettle?.(); return; }
     this.#hidePopup();
+    // Hierarchical: place the nodes on their levels again. vis-network keeps a level
+    // only while the node is fixed on it; any node refresh (new groups after a
+    // configuration change, another layout before) drops that, and physics then moves
+    // the nodes like a force layout. Setting the layout option re-runs the placement.
+    const options = networkOptions(this.options);
+    if (options.layout.hierarchical.enabled) {
+      this.network?.setOptions({ layout: options.layout, edges: options.edges });
+    }
     // Apply fixed-layout positions before `onSettle` can fire (a fixed layout
     // settles synchronously inside `arrange()`), so a requested fit frames the
     // final positions instead of whatever vis-network's own initial layout put down.

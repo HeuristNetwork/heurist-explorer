@@ -3518,11 +3518,22 @@ export class CmsDesigner {
       apply.disabled = true;
       headApply.disabled = true;
       try {
+        // not applied: say why (a problem may be in a field that is not shown, 2026-12-02)
         const own = syncSection ? syncSection.read() : {};
-        if (!own) return;
+        if (!own) {
+          const messages = [...new Set((syncSection.issues?.() || []).map((issue) => issue.message).filter(Boolean))];
+          HMsg.showMsgErr?.(`${$HR('Not applied')} (${$HR('Records and selection')}): ${messages.join('; ') || $HR('fix the marked fields')}`);
+          return;
+        }
         const value = await panel.read();
         const current = instanceOf();
-        if (!value || !current?.instance) return;
+        if (!value) {
+          const problems = [...new Set((panel.issues?.() || [])
+            .map((issue) => `${issue.label ? `${$HR(issue.label)}: ` : ''}${issue.message}`).filter(Boolean))];
+          HMsg.showMsgErr?.(`${$HR('Not applied')}: ${problems.join('; ') || $HR('fix the marked fields')}`);
+          return;
+        }
+        if (!current?.instance) return;
         const { records, selection, dataSource } = own;
         const changed = this._applyEdit((doc) => {
           if (child) return doc.setInstance(current.instanceId, { settings: withExplorerModuleSettings(current.instance.settings, child.type, value) });

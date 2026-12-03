@@ -28,7 +28,7 @@ test('settings: defaults for empty, invalid and draft configurations', () => {
 test('settings: given values are kept, wrong ones fall back', () => {
   const settings = normalizeStoryMapSettings(JSON.stringify({
     story: { rule: { query: { t: 48, 'lf:240': [] } }, order: { by: 'manual', dir: 'desc', manual: { 153: [5, 'x', 6], x: [1] } },
-      limit: 900 },
+      limit: 1500 },
     element: { template: '12' },
     start: { mode: 'header', text: { def: 'Life of {title}', fre: 3 } },
     end: { mode: 'header' },

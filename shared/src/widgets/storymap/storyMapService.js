@@ -19,7 +19,7 @@
  */
 
 import {
-  PATH_ROLES, normalizeStoryMapSettings, sortStoryElements, storyQuery, temporalSortValue, temporalSpan
+  PATH_ROLES, STORY_LIMIT, normalizeStoryMapSettings, sortStoryElements, storyQuery, temporalSortValue, temporalSpan
 } from './storyMapModel.js';
 import { ELEMENT_MAP_FIELD, elementMapSettings } from './storyMapPatterns.js';
 
@@ -31,8 +31,6 @@ export const PRESENTATION_FIELDS = Object.freeze({
 /** Concept code of the term StoryMap of Presentation Type. */
 export const STORYMAP_TERM = '2-10644';
 
-/** Most story elements read for one story. */
-export const STORY_LIMIT = 500;
 
 /** Text of a stored value (`{value}` of a translated value). */
 const textOf = (value) => (value != null && typeof value === 'object' ? String(value.value ?? '') : String(value ?? ''));
@@ -201,7 +199,7 @@ export class StoryMapService {
    */
   async loadStory(settings, sourceId) {
     const query = storyQuery(settings, sourceId);
-    const limit = Math.min(Number(settings.story?.limit) || STORY_LIMIT, STORY_LIMIT);
+    const limit = Math.min(Number(settings.story?.limit) || STORY_LIMIT.max, STORY_LIMIT.max);
     const [found, head] = await Promise.all([
       query ? this.get('/records', { q: query, fields: '_all', limit }) : Promise.resolve({ records: [] }),
       this.get('/records', { q: `ids:${Number(sourceId)}`, fields: 'rec_ID,rec_Title', limit: 1 }).catch(() => null)

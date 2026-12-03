@@ -450,6 +450,8 @@
 #Apply the configuration to the page (saved with Save Page)#Apply the configuration to the page (saved with Save Page)
 #Applied: Save Page saves it#Applied: Save Page saves it
 #No changes#No changes
+#Not applied#Not applied
+#fix the marked fields#fix the marked fields
 #Explorer#Explorer
 #Result#Result
 #Map#Map

@@ -14,6 +14,8 @@
  */
 export const HEURIST_GRAPH_OPTIONS_DEFAULTS = Object.freeze({
   ui: Object.freeze({
+    // false: no control panel and no button to open it (like map and timeline)
+    enabled: true,
     initiallyExpanded: false,
     showSourceHeader: false,
     showOptions: true,

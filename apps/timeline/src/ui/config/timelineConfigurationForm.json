@@ -186,6 +186,168 @@
           "clearable": false
         },
         {
+          "name": "options.timeline.showRectypeIcon",
+          "type": "boolean",
+          "label": "Show record type icon",
+          "help": "Off: the items have no icon before the label.",
+          "req": "optional",
+          "default": true,
+          "mode": "checkbox",
+          "clearable": false
+        },
+        {
+          "name": "options.timeline.hideBandLabels",
+          "type": "boolean",
+          "label": "Hide band labels",
+          "help": "On: no band names on the left of the timeline.",
+          "req": "optional",
+          "default": false,
+          "mode": "checkbox",
+          "clearable": false
+        },
+        {
+          "name": "options.timeline.maxAllowedFeatures",
+          "type": "enum",
+          "label": "Maximum allowed features",
+          "help": "Records loaded per band; a band shows that it is partial when there are more.",
+          "req": "optional",
+          "terms": [
+            {
+              "id": 500,
+              "label": "500"
+            },
+            {
+              "id": 1000,
+              "label": "1000"
+            },
+            {
+              "id": 2000,
+              "label": "2000"
+            },
+            {
+              "id": 5000,
+              "label": "5000"
+            }
+          ],
+          "default": 1000,
+          "mode": "select",
+          "clearable": false
+        },
+        {
+          "name": "options.timeline.minYear",
+          "type": "integer",
+          "label": "Earliest year",
+          "help": "No scroll before this year (negative = BCE). Empty: no limit.",
+          "req": "optional",
+          "width": 6
+        },
+        {
+          "name": "options.timeline.maxYear",
+          "type": "integer",
+          "label": "Latest year",
+          "help": "No scroll after this year. Empty: no limit.",
+          "req": "optional",
+          "width": 6
+        },
+        {
+          "name": "options.timeline.limitToExtent",
+          "type": "boolean",
+          "label": "Limit scroll to the extent of the items",
+          "help": "No scroll before the first or after the last item; the years above, when given, are used instead.",
+          "req": "optional",
+          "default": false,
+          "mode": "checkbox",
+          "clearable": false
+        },
+        {
+          "name": "options.timeline.zoomInLimit",
+          "type": "enum",
+          "label": "Maximum zoom in",
+          "help": "The smallest period shown: one unit.",
+          "req": "optional",
+          "terms": [
+            {
+              "id": "",
+              "label": "No limit"
+            },
+            {
+              "id": "millennia",
+              "label": "Millennia"
+            },
+            {
+              "id": "centuries",
+              "label": "Centuries"
+            },
+            {
+              "id": "decades",
+              "label": "Decades"
+            },
+            {
+              "id": "years",
+              "label": "Years"
+            },
+            {
+              "id": "months",
+              "label": "Months"
+            },
+            {
+              "id": "days",
+              "label": "Days"
+            },
+            {
+              "id": "hours",
+              "label": "Hours"
+            }
+          ],
+          "default": "",
+          "mode": "select",
+          "clearable": false
+        },
+        {
+          "name": "options.timeline.zoomOutLimit",
+          "type": "enum",
+          "label": "Maximum zoom out",
+          "help": "The largest period shown: ten units.",
+          "req": "optional",
+          "terms": [
+            {
+              "id": "",
+              "label": "No limit"
+            },
+            {
+              "id": "millennia",
+              "label": "Millennia"
+            },
+            {
+              "id": "centuries",
+              "label": "Centuries"
+            },
+            {
+              "id": "decades",
+              "label": "Decades"
+            },
+            {
+              "id": "years",
+              "label": "Years"
+            },
+            {
+              "id": "months",
+              "label": "Months"
+            },
+            {
+              "id": "days",
+              "label": "Days"
+            },
+            {
+              "id": "hours",
+              "label": "Hours"
+            }
+          ],
+          "default": "",
+          "mode": "select",
+          "clearable": false
+        },
+        {
           "name": "options.timeline.showToolbar",
           "type": "boolean",
           "req": "forbidden",
@@ -208,6 +370,22 @@
           "type": "freetext",
           "req": "forbidden",
           "default": "dynamic"
+        }
+      ]
+    },
+    {
+      "id": "behaviour",
+      "label": "Behaviour",
+      "children": [
+        {
+          "name": "options.behaviour.zoomToExtent",
+          "type": "boolean",
+          "label": "Zoom to extent on init",
+          "help": "Off: the view starts at the earliest/latest years when given, else at the default period.",
+          "req": "recommended",
+          "default": true,
+          "mode": "checkbox",
+          "clearable": false
         }
       ]
     },

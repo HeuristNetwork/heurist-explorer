@@ -149,6 +149,33 @@
 #Top#Top
 #Bottom#Bottom
 #Stack overlapping items#Stack overlapping items
+#Show record type icon#Show record type icon
+#Off: the items have no icon before the label.#Off: the items have no icon before the label.
+#Hide band labels#Hide band labels
+#On: no band names on the left of the timeline.#On: no band names on the left of the timeline.
+#Maximum allowed features#Maximum allowed features
+#Records loaded per band; a band shows that it is partial when there are more.#Records loaded per band; a band shows that it is partial when there are more.
+#Earliest year#Earliest year
+#No scroll before this year (negative = BCE). Empty: no limit.#No scroll before this year (negative = BCE). Empty: no limit.
+#Latest year#Latest year
+#No scroll after this year. Empty: no limit.#No scroll after this year. Empty: no limit.
+#Limit scroll to the extent of the items#Limit scroll to the extent of the items
+#No scroll before the first or after the last item; the years above, when given, are used instead.#No scroll before the first or after the last item; the years above, when given, are used instead.
+#Maximum zoom in#Maximum zoom in
+#The smallest period shown: one unit.#The smallest period shown: one unit.
+#Maximum zoom out#Maximum zoom out
+#The largest period shown: ten units.#The largest period shown: ten units.
+#No limit#No limit
+#Millennia#Millennia
+#Centuries#Centuries
+#Decades#Decades
+#Years#Years
+#Months#Months
+#Days#Days
+#Hours#Hours
+#Behaviour#Behaviour
+#Zoom to extent on init#Zoom to extent on init
+#Off: the view starts at the earliest/latest years when given, else at the default period.#Off: the view starts at the earliest/latest years when given, else at the default period.
 #Edit of map documents and layers#Edit of map documents and layers
 #Timeline options#Timeline options
 #Publish timeline#Publish timeline

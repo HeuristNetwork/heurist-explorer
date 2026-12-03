@@ -999,6 +999,8 @@ export function createRecordsSection({ instance, instances = {}, sources = [], s
   return {
     element,
     read: () => (form.validate().length ? null : recordsResult({ ...form.getValues(), source: stored }, instance.type, instances)),
+    /** The problems of the last check (`read`): `[{field, message}]`, also of fields that are not shown. */
+    issues: () => (form.validationIssues || []).filter((issue) => issue.severity === 'error'),
     from: () => [form.getValues().from].flat().filter(Boolean),
     destroy: () => form.destroy()
   };

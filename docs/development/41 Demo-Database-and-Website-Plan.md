@@ -2,8 +2,11 @@
 
 **Status: proposal 2026-12-01; scope, datasets, MySQL transfer, one website, the import rule, §4.1 and the schedule
 agreed with Artem the same day (§2). Phase A implemented 2026-12-01: heat map (§4.2) and map filter by the
-Timeline range (§4.3), both repos, map / timeline / explorer / website deployed, not committed, no browser check. Next:
-browser check of phase A, then phase B.** Roadmap stage A, item *Demo database and website*.
+Timeline range (§4.3), both repos, map / timeline / explorer / website deployed, not committed, no browser check.
+Phases B–E done 2026-12-01 (§10): database `Demo_Presentation` with 12,788 records of 8 datasets, first versions of
+the presentations by script; D2 and D8 from Wikidata instead of the planned sources (§10.1). Next: browser check of the
+presentations, map documents in Explorer (§10.5), then phase F (website).** **Map documents by script and story map
+limit 1000 (§10.6); website built by script 2026-12-01 (§11.1), validated on the server, no browser check.** Roadmap stage A, item *Demo database and website*.
 
 ## 1. Context
 
@@ -32,14 +35,14 @@ Each source is checked for availability and licence first (phase B1); the fallba
 | # | Scenario / page | Source (fallback) | Subset | Licence |
 |---|---|---|---|---|
 | D1 | Royal family on the map | Wikidata SPARQL, House of Habsburg | ~80 persons, 4–5 generations: parents, spouses, birth / marriage / death / burial places with coordinates, reigns (position held + capital), portraits as URLs | CC0 |
-| D2 | Cities (founding) | *Princes and Towns*, D. Cantoni (Harvard Dataverse) | 500–1000 most important towns (by the size field of the dataset), always those used in D1 / D3 | CC BY |
+| D2 | Cities (founding) | ~~*Princes and Towns*, D. Cantoni~~ → **Wikidata** (§10.1) | 500–1000 most important towns (by the size field of the dataset), always those used in D1 / D3 | CC BY |
 | D3 | Plague outbreaks | *Years of the Plague* (Büntgen et al., Zenodo) | outbreaks in the D2 region 1347–1900, linked to the D2 towns | CC BY |
 | D4 | Expedition route | Lewis and Clark National Historic Trail, NPS / data.gov: campsites + route | ~100 dated campsites, route line in segments | public domain |
 | D5 | Empire polygons | Cliopatria (Seshat, Zenodo); AtlasPI if it exists and is better | Habsburg Monarchy (ties to D1), ~10 time slices; Roman Empire as a second one if time allows | CC BY |
 | D6 | Migration flows | Zenodo bilateral migration 1990–2023 (fallback UN DESA International Migrant Stock) | 6–8 countries, capitals as places, 5-year steps | CC BY |
 | D7 | Mammal taxonomy | Mammal Diversity Database `mdd.csv` | one order (Carnivora, ~300 species) up to Class | CC BY |
 | D7a | Ranges of the D7 species | MDD column *countryDistribution* + Natural Earth country polygons | species → countries; the range is shown as the country polygons. IUCN range maps are not used: their licence forbids redistribution | CC BY / public domain |
-| D8 | Life paths of writers and artists | WikiLifeTrajectory (*Paths of a Million People*) | 10 prominent writers / artists (e.g. Goethe, Dürer, Rubens, Voltaire, Tolstoy) with (time, place, coordinates) | as given by the authors (checked in B1) |
+| D8 | Life paths of writers and artists | ~~WikiLifeTrajectory~~ → **Wikidata** (§10.1) | 10 prominent writers / artists (e.g. Goethe, Dürer, Rubens, Voltaire, Tolstoy) with (time, place, coordinates) | as given by the authors (checked in B1) |
 
 Not in scope: GIATAR (invasive species), Human Lineage age histogram.
 
@@ -170,3 +173,203 @@ accordingly (agreed 2026-12-01).
 - `/api/Demo_Presentation/records?q=t:<type>` returns the records; every place has a geo value.
 - Every row of the feature table (§5) opened in a browser (Explorer and website page) and ticked here.
 - Transfer: the website opens from the trial restore, then from the server.
+
+## 10. Phases B–E — implemented 2026-12-01
+
+All scripts are in the git-ignored `heurist/tests` folder: `DemoCreateDb.php`, `DemoDefinitions.php`,
+`DemoDataImport.php`, `DemoPresentations.php`, helpers in `tests/demo/` (`q.php`, `deflist.php`, `terms.php`,
+`retitle.php`, `delkeys.php`, `dbinfo.php`). Downloads in `tests/demo/raw/<source>/`, normalised JSON in
+`tests/demo/data/`, record keys in `tests/demo/data/keys.json`. The preparation scripts (Python, run with `-I`) are in
+`tests/demo/prep/`: `prepare.py` (all datasets), `wd_persons.py`, `wd_towns.py`, `sparql.py`.
+
+### 10.1 Sources — changes from §3
+
+| # | Planned | Used | Why |
+|---|---|---|---|
+| D2 | Princes and Towns (Cantoni) | Wikidata: European cities and towns (classes city, big city, urban municipality of Germany …) with inception (P571) before 1900 and population; 712 towns west of 45°E | the Cantoni data is not published (on request only) |
+| D3 | Years of the Plague (Zenodo) | the same data on EnviDat (doi:10.16904/envidat.181), **ODbL** | the Lat/Lon columns of the source are swapped; the Eisleben rows are broken (comma in the name, no latitude: 51.528 added); Seville year 9999 dropped |
+| D5 | Cliopatria | Cliopatria (GitHub, CC BY 4.0): *Habsburg Monarchy* + *Austrian Empire* + *Austria-Hungary* as one polity (11 slices), *Roman Empire* (11 slices) | |
+| D6 | migration | Zenodo 17344747 `mig_bilateral.csv` (IIASA, CC BY 4.0): 9 countries (DE, GB, FR, ES, IT, PL, UA, TR, SY), years 1990, 1995 … 2020, 2023, flows of 1000 and more | |
+| D7 | MDD | MDD v2.4 (Zenodo 18135819, CC BY 4.0): Carnivora, living species; ranges from *countryDistribution* + Natural Earth 50m | |
+| D8 | WikiLifeTrajectory | Wikidata: residence (P551), work location (P937), education (P69) with dates, birth, death, burial; the 10 painters / writers with the most dated places: van Gogh, Michelangelo, Velázquez, Dalí, Goya, Raphael, Rembrandt, Dürer, Rubens, Apollinaire | WikiLifeTrajectory has places as raw text without coordinates ("he, four years, Rio de Janeiro"); its annotated set is in pickle files, which are not loaded from an outside source |
+
+### 10.2 Database and definitions
+
+- `DemoCreateDb.php`: `DbUtils::databaseCreateFull` with the core definitions, owner copied from user 2 of
+  `osmak_mapping` (same login). In CLI `HEURIST_DIR` must be defined before the autoloader.
+- `DemoDefinitions.php` (can run again):
+  1. Legacy definitions import (`DbsImport` with `databaseURL` = the local `osmak_mapping`): Generated report 2-1105,
+     File resource 2-1106, the system entity types 2-1107 … 2-1111 and Presentation set 2-1112 — they are not in the
+     reference database 2 yet ("Unable to get rectype definition with id#1112 from registered database #2").
+     The reference database (2) is **Heurist_Core_Definitions on heuristref.net**:
+     `https://heuristref.net/heurist/?db=Heurist_Core_Definitions` (Artem, 2026-12-01). New definitions of the plans
+     (Presentation set, system entity types, query source fields 2-1160 … 2-1165) should be added there, so new
+     databases get them by the normal import.
+  2. Terms: life event types *Reigned*, *Studied at*, *Worked at*; place types *Campsite*, *Territory*; vocabularies
+     *Taxonomic rank* (Class … Species) and *IUCN Red List category* (codes LC … DD).
+  3. New record types (concept codes 0-121 … 0-125, the database is not registered): **Taxon**, **Plague outbreak**,
+     **Migration flow**, **Expedition**, **Polity**; new fields *Wikidata ID* (Person, Place), *Population* (Place),
+     *Number of migrants*, *Taxonomic rank*, *Parent taxon*, *Taxonomic authority*, *IUCN status*, *Distribution
+     (countries)*. Structures written into `defRecStructure`; existing fields reused (2-134 / 2-864 as origin /
+     destination, 1414-1089 story element list, 2-9, 2-10, 2-11, 2-28 …).
+  4. Title masks: Story element `[2-1]` (the core mask put HTML and line breaks into titles); Life event
+     `[2-247.2-1]: [9-77.code] [2-9] @ [2-134.2-1]` — a term in a title mask always has its parent labels
+     (*Life.Birth*), so the life event types got their label as code.
+  5. Query source (3-1021), map document, map layer: structure taken over from `osmak_mapping` (fields 2-1160 … 2-1165
+     imported; the bounding rectangle optional).
+  - Found: `DbsImport` leaves the connection in a transaction — the script commits after it.
+
+### 10.3 Data (`DemoDataImport.php --dataset=D1|D2|D4|D5|D6|D7|D8|all --write|--delete`)
+
+Saved in process with the srv record edit controller (title masks, date index, links), public, marked in
+`rec_ScratchPad`: `demo-places` (shared places) / `demo-<dataset>`. Portraits are remote files (Wikimedia Commons URL,
+width 600) registered with the srv file controller. About 0.18 s per record (D2: 34 min).
+
+Species images (2026-12-02): Taxon got the field *Image* (2-39, optional). The image of each species is its Wikidata
+image (P18, a Wikimedia Commons file, free licence on its Commons page), found by scientific name (P225); names MDD
+writes differently were looked up under the Wikidata name (e.g. *Lutra cinerea* → *Aonyx cinereus*,
+`tests/demo/raw/mdd/species_alt_names.json`). 297 of 314 species have one; 17 rare species have no image on Commons.
+The URL is in `image` of `D7_mammals.json` (a new import registers it); the records imported before got it with
+`php tests/DemoDataImport.php --dataset=D7 --images` (remote files, width 600, as the portraits). MDD pages and the
+Mammal Society image library were not used: their images are not offered for reuse.
+
+| Dataset | Records |
+|---|---|
+| Places (all datasets) | 2,914: towns, plague locations, Wikidata places, countries with Natural Earth polygons, 641 campsites, 22 territories |
+| D1 Habsburgs | 175 persons (90 best-known Habsburgs born 1400–1900 + their spouses), 884 life events (birth, marriage, reign at the capital of the title, death, burial), 273 relationships (IsFatherOf / IsMotherOf / IsMarriedTo), 185 portraits |
+| D2 + D3 | 712 towns with founding date and population; 6,837 plague outbreaks (place and year; duplicates of the source merged) |
+| D4 | 1 expedition, 641 camps as story elements (begin = previous camp, end = this camp) |
+| D5 | 2 polities, 22 story elements (begin = previous slice, end = this slice; polygons simplified) |
+| D6 | 430 migration flows |
+| D7 | 460 taxa (1 class, 1 order, 16 families, 128 genera, 314 species) with their countries; 297 species with an image (2026-12-02) |
+| D8 | 10 persons, 120 life events |
+
+### 10.4 Presentations (`DemoPresentations.php --write`, first versions)
+
+| Kind | Name | Settings |
+|---|---|---|
+| Card report | Record card | `Record card.tpl`; template of the story elements |
+| Query sources | Habsburg family, Writers and artists, Towns, Plague outbreaks, Towns and plague outbreaks, Migration flows, Carnivora, Lewis and Clark camps | for the website pages and map layers |
+| Story map | Habsburg lives | topics = the Habsburgs, Person → Life event, connect auto, *Fly and fade in* |
+| Story map | Life paths of artists | the 10 artists, connect path, *Follow the path*, keep |
+| Story map | Lewis and Clark Expedition | Expedition → camps, connect path, *Draw the path*, keep; limit 1000 (§10.6) |
+| Story map | Territory of the Habsburg Monarchy | Polity → slices, connect change, *Change* (morph), carousel |
+| Story map | Migration between European countries | topic = a country, the flows to it (`lt:864`), connect arc, *Draw the path* |
+| Crosstab | Plague outbreaks: country × century | heat map, table and chart, drill-down |
+| Crosstab | Plague outbreaks per decade | bar chart (peak in the 1630s) |
+| Crosstab | Migration: year × destination | sum of *Number of migrants*, line chart |
+| Crosstab | Towns: country × founding century | stacked bars |
+| Crosstab | Carnivora: family × IUCN status | species only, family = 2 hops over *Parent taxon* |
+
+Checked on the server: all crosstabs answer `/records/aggregate?op=crosstab` (e.g. 30 countries × 7 centuries, 6,837
+outbreaks); the story rules give the elements of a topic (Maria Theresa 6, Lewis and Clark 641, Habsburg territory 11,
+migration to Germany 64).
+
+### 10.5 Open (next)
+
+1. **Browser check** of every presentation in Explorer (story maps: places, animation, timeline band; crosstabs: chart
+   types, heat map).
+2. ~~Map documents~~ — made by script (§10.6).
+3. ~~Lewis and Clark limit~~ — the limit is 1000 now (§10.6).
+4. Graph page configuration: *Hierarchical (top down)* for the taxa, expansion levels for the family.
+5. Phase F (website, §11) and G (transfer).
+
+### 10.6 Map documents and story map limit (2026-12-01, Artem: limit up to 1000, map documents by script)
+
+- **Story map limit 1000** (was 500): `STORY_LIMIT.max` in `shared/src/widgets/storymap/storyMapModel.js` (the story
+  service uses it, its own constant 500 removed), `StoryMapSettings::MAX_LIMIT` on the server; test input changed to
+  1500. The Lewis and Clark story map has limit 1000. Explorer and website deployed.
+- `heurist/tests/DemoMaps.php --write` (mark `demo-maps`): a query source, a vector layer and its symbology per layer,
+  and four map documents with bounding box, zoom bookmarks (with years) and base map:
+
+| Map document | Layers | Symbology |
+|---|---|---|
+| Towns and plague | Towns (695), Plague outbreaks (6,837) | towns: `fa-city`, thematic *Founding century* 1000–1899 (blue); outbreaks: circles, thematic *Century of the outbreak* 1300–1899 (yellow → brown) |
+| Empires | Territories (22 polygons with dates) | purple fill, 25 % |
+| Mammal ranges | Countries of the Carnivora (179) | green fill, 40 % |
+| Lewis and Clark | Camps (641) | `fa-campground` |
+
+## 11. Website (phase F) — plan 2026-12-01
+
+**Approach:** built by script, as *Add page* builds pages. The page templates are plain JS on `CmsRecordDocument`
+(`shared/src/site/cmsPageTemplates.js` `buildTemplatePage`, catalog entries of `designerCatalog.js` such as *Map with
+panels*); a Node script (run like the tests, with the CSS loader) builds the content and configuration of each page into
+JSON, `heurist/tests/DemoWebsite.php` saves the website (setup action, then the CMS home and the menu pages) through the
+srv record / website services. Artem then polishes the pages in the designer. No new endpoints.
+
+| Page | Template / elements | Data and links |
+|---|---|---|
+| Home | Cover (banner, title, short text) + Features: one card per scenario with image and link | portraits / maps as card images |
+| Royal family | Graph (levels 0–2, family relations) beside the Story map *Habsburg lives*; Map + Timeline below | Graph *Selection* → story topic (`topicFrom`); query source *Habsburg family* |
+| Cities and the plague | **Map with panels** (multilevel 27o): map document *Towns and plague* as the base; panels: Filter (century, country), Crosstab *country × century* (heat map), record card of the selected town; Timeline band at the bottom | timeline range filters the map (§4.3); crosstab drill-down → map selection |
+| Expedition | Story map page template (published layout): *Lewis and Clark Expedition* + its Map + Timeline | |
+| Empires | Story map *Territory of the Habsburg Monarchy* (carousel, morph) + map document *Empires* + Timeline | |
+| Migration | Story map *Migration between European countries* (topic list = countries) + Crosstab *Migration: year × destination* (line) | |
+| Mammals | Graph (hierarchical top down, query *Carnivora*) + Data list + Map *Mammal ranges* | On selection: map shows `lf:distribution` of the selected species ($SELECTED$, 27l1) |
+| Life paths | Story map *Life paths of artists* with topic list (10 persons), own Map + Timeline | |
+| Charts | Crosstabs: plague per decade (bar), towns by century (stacked), Carnivora by IUCN (stacked) | |
+| Explore | Discover template: Explorer 80vh | |
+| About the data | About template: sources and licences (CC0, CC BY 4.0, ODbL, public domain), links to the datasets | §3, §10.1 |
+
+Order: Home, About, Explore (simple templates) first, then the story map pages (the Story map template exists), then
+Royal family / Mammals (module links), Cities and the plague (multilevel) last. Estimate 1 day.
+
+### 11.1 Implemented 2026-12-01
+
+- `heurist/tests/DemoWebsite.php --write` (mark `demo-website`; `--write` deletes the website of an earlier run):
+  1. `POST /website/setup` in process (the record edit controller with `hserv\web\WebsiteDefinitions`, as
+     `hserv/controller/api.php` gives it). It needs field 2-1202 (*Presentations on this page*), which is not in the
+     reference database: `DemoDefinitions.php` now aligns 99-51 / 99-52 with `osmak_mapping` too (2-1202 and the page
+     translations field imported).
+  2. `POST /website/0` with the title: the server writes the starter header, footer, home and an *About* page; the
+     starter page is taken out of the menu and deleted.
+  3. `tests/demo/website/build.mjs` (Node) builds the pages with the designer code (`CmsRecordDocument`,
+     `buildTemplatePage` for the Story map and Discover templates, `insertElement('mapPanels')`, `setInstance` with
+     `settings` / `records` / `dataSource`) from `ids.json` (presentations, map documents, query sources by title).
+  4. Each page `POST /page/0` (name, version 4, content, configuration), then `POST /website/{id}/assign`.
+  5. Second pass of the builder (`--home`): the home content (introduction + one card per page with an *Open* link to
+     the page id), `PATCH /website/{id}`.
+- Website **12852** *Heurist presentation demo*: `http://127.0.0.1/heurist/Demo_Presentation/site/12852`. Server
+  validation (`GET /website/12852/validate`): no issues; all pages render (`/site/12852/{page}`).
+
+| Page | Id | Elements |
+|---|---|---|
+| Royal family | 12853 | Graph (own records: query source *Habsburg family*) + Story map *Habsburg lives* with `topicFrom` = the graph, its own Map and Timeline |
+| Cities and the plague | 12854 | Map with panels (stage *window*): map document *Towns and plague*; panel *Outbreaks per country and century* (34em) with the heat map crosstab; Timeline below (own records: *Towns and plague outbreaks*) — the page timeline filters the map |
+| Expedition | 12855 | Story map template: *Lewis and Clark Expedition* + Map + Timeline |
+| Empires | 12856 | Story map template: *Territory of the Habsburg Monarchy* |
+| Migration | 12857 | Story map template: *Migration between European countries* + crosstab *year × destination* (line) |
+| Mammals | 12858 | Graph *Hierarchical (top down)* + Data list (own: *Carnivora*); Map *Mammal ranges* with On selection of both: `[{t:Place},{lf:Distribution:[{ids:$SELECTED$}]}]` |
+| Life paths | 12859 | Story map template: *Life paths of artists* (topic list) |
+| Charts | 12860 | Crosstabs: plague per decade, towns by century, Carnivora by IUCN status |
+| Explore | 12861 | Discover template (Explorer 80vh) |
+| About the data | 12862 | Sources and licences table |
+
+Not checked (browser): the look of every page; graph own records and the story topic from its selection; the
+multilevel page (panel width, heat map in the panel, timeline filter of the document layers); Mammals On selection;
+story map pages with their presets. Header and footer are the server starter (title, menu, copyright).
+
+### 11.2 Review item 5 — Timeline options (Artem, 2026-12-03), implemented 2026-12-03
+
+New options of the timeline form; (a)–(d) in *Default settings*, Advanced only; not committed, no browser check.
+
+- (a) `options.timeline.minYear` / `maxYear` (*Earliest / Latest year*, integer, negative = BCE, empty = no limit) →
+  vis-timeline `min` / `max`; `limitToExtent` (*Limit scroll to the extent of the items*): the first / last item plus
+  5 % (at least half a year); given years win. With both years the start window is these years.
+- (b) `zoomInLimit` / `zoomOutLimit` (*Maximum zoom in / out*): Millennia … Hours, "" = no limit. Zoom in = the
+  smallest shown period is one unit (`zoomMin`); zoom out = the largest is ten units (`zoomMax`, the old fixed
+  500 000 years when not set).
+- (c) `showRectypeIcon` (*Show record type icon*, default on): off → no `.htl-marker` in the item.
+- (d) `maxAllowedFeatures` 500 / 1000 / 2000 / 5000, default 1000 (as the map): records loaded **per band** (a band's
+  own `limit` or its request's `limit` wins); before it was 100 000. The layer panel already marks a band as partial.
+  A change of the value loads the bands again.
+- (g) `hideBandLabels` (*Hide band labels*, default off, Advanced): on → class `htl-hide-band-labels` on the
+  container hides `.vis-labelset`; vis-timeline then gives the label column no width.
+- (e) New group *Behaviour*: `options.behaviour.zoomToExtent` (*Zoom to extent on init*, default on). Off: the first
+  load does not fit the items — the view stays on the years of (a), else on the vis default period.
+- (f) *Enable edit* (`options.interaction.editEnabled`, existing) — confirmed: it shows the pencil of the map document
+  and of each band (layer) and the *Add map document* button; default off on websites, always off in a published page.
+
+Code: `timelineConfigurationDefaults.js` / `Schema.js` / `Form.json`, `VisTimelineEngine` (`_limitOptions`,
+`_yearWindow`), `TimelineDocumentApplication` (`starting`, `reloadAllBands`, limit in `loadBand`), localization eng/fre,
+test `apps/timeline/test/timelineLimits.test.js`.

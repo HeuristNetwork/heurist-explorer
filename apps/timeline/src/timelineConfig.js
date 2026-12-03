@@ -87,6 +87,7 @@ export function createHeuristTimelineConfig(bootstrap, { bridge = null, containe
     explorerHost: bridge?.getHostContext?.()?.name === 'heurist-explorer',
     initialState: bootstrap.state?.moduleState || bootstrap.state || null,
     interaction: normalized.options.interaction,
+    behaviour: normalized.options.behaviour,
     documents: {
       query: normalized.options.mapDocuments.allowed,
       initiallyActive: normalized.options.mapDocuments.initiallyActive

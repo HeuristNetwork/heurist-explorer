@@ -149,6 +149,33 @@
 #Top#En haut
 #Bottom#En bas
 #Stack overlapping items#Empiler les éléments qui se chevauchent
+#Show record type icon#Afficher l’icône du type d’enregistrement
+#Off: the items have no icon before the label.#Désactivé : les éléments n’ont pas d’icône avant le libellé.
+#Hide band labels#Masquer les libellés des bandes
+#On: no band names on the left of the timeline.#Activé : pas de noms de bandes à gauche de la frise chronologique.
+#Maximum allowed features#Nombre maximal d’entités autorisées
+#Records loaded per band; a band shows that it is partial when there are more.#Enregistrements chargés par bande ; une bande indique qu’elle est partielle s’il y en a davantage.
+#Earliest year#Première année
+#No scroll before this year (negative = BCE). Empty: no limit.#Pas de défilement avant cette année (négative = av. J.-C.). Vide : pas de limite.
+#Latest year#Dernière année
+#No scroll after this year. Empty: no limit.#Pas de défilement après cette année. Vide : pas de limite.
+#Limit scroll to the extent of the items#Limiter le défilement à l’étendue des éléments
+#No scroll before the first or after the last item; the years above, when given, are used instead.#Pas de défilement avant le premier ou après le dernier élément ; les années ci-dessus, si elles sont indiquées, sont utilisées à la place.
+#Maximum zoom in#Zoom avant maximal
+#The smallest period shown: one unit.#La plus petite période affichée : une unité.
+#Maximum zoom out#Zoom arrière maximal
+#The largest period shown: ten units.#La plus grande période affichée : dix unités.
+#No limit#Pas de limite
+#Millennia#Millénaires
+#Centuries#Siècles
+#Decades#Décennies
+#Years#Années
+#Months#Mois
+#Days#Jours
+#Hours#Heures
+#Behaviour#Comportement
+#Zoom to extent on init#Zoomer sur l’étendue au démarrage
+#Off: the view starts at the earliest/latest years when given, else at the default period.#Désactivé : la vue commence aux première/dernière années si elles sont indiquées, sinon à la période par défaut.
 #Edit of map documents and layers#Modification des documents cartographiques et des couches
 #Timeline options#Options de la frise chronologique
 #Publish timeline#Publier la frise chronologique

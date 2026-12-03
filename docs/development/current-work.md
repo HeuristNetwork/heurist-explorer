@@ -10,7 +10,12 @@ Cliopatria polygons, migration flows, MDD mammals + ranges, WikiLifeTrajectory),
 first the map filter by the Timeline range and the Crosstabs heat map; definitions and data by temporary scripts in
 `heurist/tests/`; table name case fixed at the transfer. **Phase A implemented 2026-12-01** (§4.2 heat map, §4.3 map
 filter by the Timeline range incl. story map background), both repos, map / timeline / explorer / website deployed, not
-committed, no browser check. Next: browser check, phase B (database, data preparation).
+committed, no browser check. **Phases B–E done 2026-12-01** (§10): `Demo_Presentation` with 12,788 records
+(Habsburgs, towns + plague, Lewis and Clark, Cliopatria, migration, Carnivora, artists), first presentations by script
+(5 story maps, 5 crosstabs, query sources); scripts in `heurist/tests/Demo*.php`. Next: browser check, map documents,
+Lewis and Clark limit (§10.5), phase F website. **2026-12-01 later:** story map limit 1000, map documents by script
+(§10.6), **website 12852 built by script** (`heurist/tests/DemoWebsite.php`, §11.1), validated on the server, no browser
+check.
 
 **2026-12-01: `27n2 Preview-Actions-and-Page-Editing-Plan.md`** (agreed 2026-12-01, CMS editor review item 3): the
 preview follows every link to a page of the website (record page, Saved filter, search box), Back and popup buttons;

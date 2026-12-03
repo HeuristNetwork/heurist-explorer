@@ -450,6 +450,8 @@
 #Apply the configuration to the page (saved with Save Page)#Appliquer la configuration à la page (enregistrée avec Enregistrer la page)
 #Applied: Save Page saves it#Appliqué : Enregistrer la page l'enregistre
 #No changes#Aucun changement
+#Not applied#Non appliqué
+#fix the marked fields#corrigez les champs marqués
 #Explorer#Explorer
 #Result#Résultat
 #Map#Carte

@@ -88,8 +88,14 @@ export class TimelineDocumentApplication extends TimelineApplication {
       this.rebuildDynamicBands();
     }
     const state = this.config.initialState;
-    if (state?.activeDocumentId != null || state?.currentDataSource || state?.workspaceDataSources) await this.restoreState(state);
-    else await this.activateMapDocument(this.config.documents?.initiallyActive || 'dynamic', { force: true });
+    // Zoom to extent on init off: the first load keeps the start window (the years of the settings)
+    this.starting = true;
+    try {
+      if (state?.activeDocumentId != null || state?.currentDataSource || state?.workspaceDataSources) await this.restoreState(state);
+      else await this.activateMapDocument(this.config.documents?.initiallyActive || 'dynamic', { force: true });
+    } finally {
+      this.starting = false;
+    }
     return this;
   }
 
@@ -352,7 +358,22 @@ export class TimelineDocumentApplication extends TimelineApplication {
   async loadVisibleBands({ fit = false } = {}) {
     const generation = this.generation;
     await Promise.all(this.contexts.filter((band) => band.visible && !band.emptyStub && band.loadState === 'deferred').map((band) => this.loadBand(band)));
+    if (this.starting && this.config.behaviour?.zoomToExtent === false) fit = false;
     if (generation === this.generation) await this.renderBands({ fit });
+  }
+
+  /**
+   * Load every band of the active document again (the record limit changed).
+   *
+   * @returns {Promise<void>} Resolves once loading and rendering complete.
+   */
+  async reloadAllBands() {
+    this.cancelBandLoads();
+    for (const band of this.contexts) if (band.loadState !== 'loading') band.loadState = 'deferred';
+    for (const bands of this.documentBands.values()) {
+      for (const band of bands) if (!this.contexts.includes(band) && band.loadState === 'loaded') band.loadState = 'deferred';
+    }
+    await this.loadVisibleBands();
   }
 
   /**
@@ -369,7 +390,9 @@ export class TimelineDocumentApplication extends TimelineApplication {
     band.loadState = 'loading';
     this.dispatch('heurist-timeline-layer-state-changed', {});
     try {
-      const response = await this.provider.load({ ...band.request, ...band, signal: controller.signal });
+      // records per band: Maximum allowed features of the settings, unless the band has its own limit
+      const limit = Number(band.limit ?? band.request?.limit) || this.config.settings?.maxAllowedFeatures;
+      const response = await this.provider.load({ ...band.request, ...band, limit, signal: controller.signal });
       if (controller.signal.aborted || !this.contexts.includes(band)) return;
       band.response = response;
       band.items = TemporalAdapter.convertContext(band, response);

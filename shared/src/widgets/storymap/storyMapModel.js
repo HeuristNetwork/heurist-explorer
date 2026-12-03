@@ -46,7 +46,7 @@ export const STORY_ORDERS = Object.freeze(['date', 'rule', 'manual']);
 export const PATH_ROLES = Object.freeze(['begin', 'transition', 'end']);
 
 /** Story elements read for one topic: default and most. */
-export const STORY_LIMIT = Object.freeze({ default: 100, max: 500 });
+export const STORY_LIMIT = Object.freeze({ default: 100, max: 1000 });
 
 /**
  * Fields used as places of a new story by default (when the element type has them): concept codes per role. 2-28 is

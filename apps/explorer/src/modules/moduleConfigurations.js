@@ -125,14 +125,18 @@ export async function createModuleConfigurationPanel(request = {}, context = {})
   ]);
   const templates = new ReportTemplateProvider({ baseUrl: context.baseUrl, database: context.database });
   const services = (await context.formServices?.().catch?.(() => null)) || {};
+  // the lists of the module (the map: map documents, base maps) when the host gives none (2026-12-02)
+  const lists = !request.terms && configuration.formLists
+    ? await configuration.formLists({ apiClient: context.apiClient || services.apiClient || null }).catch(() => null)
+    : null;
   const panel = await createModuleConfigurationForm({
-    form: patchFormFields(configuration.form, request.fields),
+    form: patchFormFields(configuration.form, request.fields || lists?.fields),
     formId: configuration.type,
     mode,
     value: request.value || null,
     defaults: configuration.defaults,
     normalize: configuration.normalize,
-    termsProviders: { smartyTemplates: smartyTemplateTerms(templates), ...termsOf(request.terms) },
+    termsProviders: { smartyTemplates: smartyTemplateTerms(templates), ...termsOf(request.terms || lists?.terms) },
     formOptions: { ...services, specialEditors: specialEditors(context) },
     advanced: request.advanced === true,
     advancedSwitch: request.advancedSwitch !== false
@@ -140,11 +144,33 @@ export async function createModuleConfigurationPanel(request = {}, context = {})
   return {
     element: panel.element,
     read: () => (panel.validate().length ? null : panel.getValue()),
+    /** The problems of the last `read`: `[{field, label, message}]`, also of fields that are not shown. */
+    issues: () => (panel.form?.validationIssues || []).filter((issue) => issue.severity === 'error')
+      .map((issue) => ({ ...issue, label: formFieldLabel(configuration.form, issue.field) })),
     reset: () => panel.reset(true),
     isDirty: () => panel.isDirty(),
     setAdvanced: (shown) => panel.setAdvanced(shown),
     destroy: () => panel.destroy()
   };
+}
+
+/**
+ * The label of a field of a configuration form (its name when it has none).
+ *
+ * @param {object} form Form JSON (`groups` with `children`, nested).
+ * @param {string} name Field name.
+ * @returns {string}
+ */
+function formFieldLabel(form, name) {
+  const find = (items) => {
+    for (const item of items || []) {
+      if (item?.name === name) return item.label || name;
+      const found = find(item?.children);
+      if (found) return found;
+    }
+    return '';
+  };
+  return find(form?.groups) || String(name || '');
 }
 
 /**

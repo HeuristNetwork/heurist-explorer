@@ -19,6 +19,8 @@
 #Interaction#Interaction
 #Query Sources#Query Sources
 #Filters#Filters
+#Show control panel#Show control panel
+#Off: the graph has no control panel and no button to open it.#Off: the graph has no control panel and no button to open it.
 #Initially expanded#Initially expanded
 #Columns picker (for current active Query Source)#Columns picker (for current active Query Source)
 #Options#Options

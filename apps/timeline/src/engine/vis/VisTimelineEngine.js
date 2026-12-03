@@ -16,6 +16,7 @@
 import { Timeline } from "vis-timeline/standalone";
 import { DataSet } from "vis-data";
 import "vis-timeline/styles/vis-timeline-graph2d.min.css";
+import { TIMELINE_ZOOM_UNITS } from "../../ui/config/timelineConfigurationDefaults.js";
 
 /** Locales of vis-timeline (and its moment.js) by the Heurist language code; others: English. */
 const VIS_LOCALES = Object.freeze({
@@ -51,6 +52,8 @@ export class VisTimelineEngine {
     this.groups = new DataSet();
     this.items = new DataSet();
     this.recordItemIds = new Map();
+    // Hide band labels: the label column gets no width (style.css)
+    container.classList.toggle("htl-hide-band-labels", settings.hideBandLabels === true);
 
     this.timeline = new Timeline(container, this.items, this.groups, {
       orientation: settings.orientation || "both",
@@ -69,7 +72,9 @@ export class VisTimelineEngine {
       groupOrder: 'order',
       stack: settings.stack !== false,
       margin: 1,
-      zoomMax: settings.zoomMax,
+      // scroll and zoom limits (2026-12-03); the start window = the years when given
+      ...this._limitOptions(),
+      ...this._yearWindow(),
       order: (a, b) => new Date(a.start) - new Date(b.start),
       template: (item) => this._itemElement(item),
     });
@@ -107,6 +112,8 @@ export class VisTimelineEngine {
     this.items.add(items);
     this.timeline.setGroups(this.groups);
     this.timeline.setItems(this.items);
+    // the extent of the items changed: new scroll limits before the fit
+    if (this.settings.limitToExtent) this.timeline.setOptions(this._limitOptions());
     if (fit && items.length) this.zoomToAll();
   }
 
@@ -196,16 +203,82 @@ export class VisTimelineEngine {
    */
   setOptions(options = {}) {
     this.settings = { ...this.settings, ...options };
+    this.container?.classList.toggle("htl-hide-band-labels", this.settings.hideBandLabels === true);
     this.timeline.setOptions({
       stack: this.settings.stack !== false,
       orientation: this.settings.orientation || "both",
       template: (item) => this._itemElement(item),
+      ...this._limitOptions(),
     });
     // Re-bind the items so vis-timeline re-runs the template and re-measures
     // every item width for stacking. A bare redraw() keeps the cached widths,
     // so switching e.g. hidden -> full leaves the items jammed together.
     this.timeline.setItems(this.items);
     this.timeline.redraw();
+  }
+
+  /**
+   * The scroll and zoom limits of the settings (vis-timeline options min, max, zoomMin, zoomMax).
+   * Earliest/latest year win over the extent of the items; a zoom out limit is ten units.
+   *
+   * @returns {{min: Date|null, max: Date|null, zoomMin: number, zoomMax: number}}
+   */
+  _limitOptions() {
+    const settings = this.settings || {};
+    let min = settings.minYear != null ? yearStart(settings.minYear) : null;
+    let max = settings.maxYear != null ? yearStart(settings.maxYear + 1) : null;
+    const extent = settings.limitToExtent && this.items?.length ? this._itemExtent() : null;
+    if (extent) {
+      min = min ?? extent.min;
+      max = max ?? extent.max;
+    }
+    if (min && max && min >= max) max = null;
+
+    const zoomMin = TIMELINE_ZOOM_UNITS[settings.zoomInLimit] || 10;
+    let zoomMax = TIMELINE_ZOOM_UNITS[settings.zoomOutLimit] ? TIMELINE_ZOOM_UNITS[settings.zoomOutLimit] * 10 : settings.zoomMax;
+    if (!(zoomMax > zoomMin)) zoomMax = settings.zoomMax;
+    return { min, max, zoomMin, zoomMax: zoomMax ?? null };
+  }
+
+  /**
+   * The first and last date of the items with a margin of 5% (labels at the edges stay visible).
+   *
+   * @returns {{min: Date, max: Date}|null}
+   */
+  _itemExtent() {
+    let first = Infinity;
+    let last = -Infinity;
+
+    this.items.forEach((item) => {
+      const start = new Date(item.start).valueOf();
+      const end = item.end != null ? new Date(item.end).valueOf() : start;
+      if (Number.isFinite(start)) first = Math.min(first, start);
+      if (Number.isFinite(end)) last = Math.max(last, end);
+    });
+
+    if (!Number.isFinite(first) || !Number.isFinite(last)) return null;
+    // a single date: one year around it
+    const margin = Math.max((last - first) * 0.05, TIMELINE_ZOOM_UNITS.years / 2);
+    return { min: new Date(first - margin), max: new Date(last + margin) };
+  }
+
+  /**
+   * The start window from the earliest and latest years, when both are given.
+   *
+   * @returns {{start?: Date, end?: Date}}
+   */
+  _yearWindow() {
+    const { minYear, maxYear } = this.settings || {};
+    return minYear != null && maxYear != null && minYear <= maxYear
+      ? { start: yearStart(minYear), end: yearStart(maxYear + 1) } : {};
+  }
+
+  /**
+   * Shows the years of the settings (the start when the timeline does not zoom to its extent).
+   */
+  showYearWindow() {
+    const window = this._yearWindow();
+    if (window.start) this.timeline.setWindow(window.start, window.end, { animation: false });
   }
 
   /**
@@ -271,8 +344,9 @@ export class VisTimelineEngine {
     const labelText = escapeHtml(labelMode === "hidden" ? "" : item.content || "");
     const tooltip = escapeHtml(item.temporal?.label || item.title || item.content || "");
 
-    const iconUrl = this._iconUrl(item.rectypeId);
-    const marker = iconUrl
+    // no icon at all (Show record type icon off)
+    const iconUrl = this.settings.showRectypeIcon === false ? null : this._iconUrl(item.rectypeId);
+    const marker = iconUrl === null ? "" : iconUrl
       ? `<img class="htl-marker" width="16" height="16" alt="" src="${escapeHtml(iconUrl)}" title="${tooltip}">`
       : `<span class="htl-marker htl-marker-blank"></span>`;
     const lead = `<span class="htl-lead">${marker}<span class="htl-label">${labelText}</span></span>`;
@@ -315,6 +389,18 @@ export class VisTimelineEngine {
     if (!base || !db || rectypeId == null || rectypeId === "") return "";
     return `${base}?db=${encodeURIComponent(db)}&icon=${encodeURIComponent(rectypeId)}`;
   }
+}
+
+/**
+ * The first moment of a year (negative = BCE; years 0-99 are not taken as 1900-1999).
+ *
+ * @param {number} year Year.
+ * @returns {Date}
+ */
+function yearStart(year) {
+  const date = new Date(Date.UTC(2000, 0, 1));
+  date.setUTCFullYear(year);
+  return date;
 }
 
 /**

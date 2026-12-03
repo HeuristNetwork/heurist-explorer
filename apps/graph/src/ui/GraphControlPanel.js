@@ -377,6 +377,8 @@ export class GraphControlPanel {
    */
   applyVisibility() {
     if (!this.element) return;
+    // Show control panel off: no panel and no button to open it; the header stays separate
+    this.element.hidden = this.options.enabled === false;
     this.element.classList.toggle(
       "heurist-graph-runtime-main",
       this.options.runtimeMode === "main",

@@ -19,6 +19,8 @@
 #Interaction#Interaction
 #Query Sources#Sources de requête
 #Filters#Filtres
+#Show control panel#Afficher le panneau de contrôle
+#Off: the graph has no control panel and no button to open it.#Désactivé : le graphe n’a ni panneau de contrôle ni bouton pour l’ouvrir.
 #Initially expanded#Développé initialement
 #Columns picker (for current active Query Source)#Sélecteur de colonnes (pour la source de requête active)
 #Options#Options

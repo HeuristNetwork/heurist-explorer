@@ -71,6 +71,7 @@ export class HeuristTimelinePublicApi extends HeuristModulePublicApi {
         ui: config.ui,
         timeline: config.settings,
         mapDocuments: { allowed: config.documents?.query ?? null, initiallyActive: config.documents?.initiallyActive ?? 'dynamic' },
+        behaviour: config.behaviour,
         interaction: config.interaction,
       },
       config: {},
@@ -86,14 +87,18 @@ export class HeuristTimelinePublicApi extends HeuristModulePublicApi {
   applySettings(settings) {
     const value = normalizeTimelineConfigurationSettings(settings);
     const config = this.application.config;
+    const limitChanged = config.settings?.maxAllowedFeatures !== value.options.timeline.maxAllowedFeatures;
     this.application.engine.setOptions(value.options.timeline);
     config.settings = value.options.timeline;
     config.ui = { ...value.options.ui, ...(config.simplified === true ? { initiallyExpanded: false } : {}) };
     config.interaction = value.options.interaction;
+    config.behaviour = value.options.behaviour;
     config.documents = { ...(config.documents || {}), query: value.options.mapDocuments.allowed,
       initiallyActive: value.options.mapDocuments.initiallyActive };
     // the panel is made again: icons, Enable edit
     this.application.controlPanel?.applyOptions(config.ui);
+    // the bands are loaded again with the new record limit
+    if (limitChanged) this.application.reloadAllBands?.();
     const applied = this.getConfiguration();
     this.application.host?.bridge?.updateSettings?.({ options: applied.options, config: applied.config });
     this.application.dispatch('heurist-timeline-options-changed', { ...config.settings });

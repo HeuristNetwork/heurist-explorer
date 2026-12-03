@@ -2311,6 +2311,8 @@ export class ExplorerApplication {
     return createModuleConfigurationPanel({ ...request, mode: request.mode || 'website' }, {
       baseUrl: this.config.baseUrl,
       database: this.config.database,
+      // the lists of the form (the map documents of the map)
+      apiClient: this.apiClient,
       formServices: async () => (await this.recordEditing?.formServices?.()) || {},
       editSymbology: (value, options) => this.recordEditing.symbology.edit(value, options)
     });

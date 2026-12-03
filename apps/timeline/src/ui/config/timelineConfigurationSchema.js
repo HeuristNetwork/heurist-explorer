@@ -12,7 +12,7 @@
  * @license     https://www.gnu.org/licenses/gpl-3.0.txt GNU License 3.0
  * @since       8.0
  */
-import { createTimelineConfigurationDefaults } from "./timelineConfigurationDefaults.js";
+import { TIMELINE_FEATURE_LIMITS, TIMELINE_ZOOM_UNITS, createTimelineConfigurationDefaults } from "./timelineConfigurationDefaults.js";
 import {
   CONFIGURATION_MODES,
   boolean,
@@ -27,6 +27,7 @@ import {
 const LABEL_MODES = ["full", "truncate", "hidden"];
 const LABEL_POSITIONS = ["bar", "above"];
 const ORIENTATIONS = ["both", "top", "bottom"];
+const ZOOM_LIMITS = ["", ...Object.keys(TIMELINE_ZOOM_UNITS)];
 const LANGUAGES = ["auto", "eng", "fre", "ger", "por"];
 
 /**
@@ -50,6 +51,9 @@ export function normalizeTimelineConfigurationSettings(value = {}) {
         allowed: nullableList(options.mapDocuments?.allowed, { numeric: true }),
         initiallyActive: nullableIdentifier(options.mapDocuments?.initiallyActive, { allowDynamic: true })
           ?? defaults.options.mapDocuments.initiallyActive,
+      },
+      behaviour: {
+        zoomToExtent: boolean(options.behaviour?.zoomToExtent, defaults.options.behaviour.zoomToExtent),
       },
       interaction: {
         editEnabled: boolean(options.interaction?.editEnabled, defaults.options.interaction.editEnabled),
@@ -103,5 +107,20 @@ function normalizeTimeline(timeline, defaults) {
     stack: boolean(timeline.stack, defaults.stack),
     showToolbar: boolean(timeline.showToolbar, defaults.showToolbar),
     zoomMax: Number(timeline.zoomMax) > 0 ? boundedNumber(timeline.zoomMax, defaults.zoomMax, 1, defaults.zoomMax) : defaults.zoomMax,
+    showRectypeIcon: boolean(timeline.showRectypeIcon, defaults.showRectypeIcon),
+    hideBandLabels: boolean(timeline.hideBandLabels, defaults.hideBandLabels),
+    minYear: year(timeline.minYear),
+    maxYear: year(timeline.maxYear),
+    limitToExtent: boolean(timeline.limitToExtent, defaults.limitToExtent),
+    zoomInLimit: enumValue(timeline.zoomInLimit, ZOOM_LIMITS, defaults.zoomInLimit),
+    zoomOutLimit: enumValue(timeline.zoomOutLimit, ZOOM_LIMITS, defaults.zoomOutLimit),
+    maxAllowedFeatures: enumValue(Number(timeline.maxAllowedFeatures), TIMELINE_FEATURE_LIMITS, defaults.maxAllowedFeatures),
   };
+}
+
+/** A year of a scroll limit (negative = BCE), null when empty or not a whole number. */
+function year(value) {
+  if (value == null || value === "") return null;
+  const number = Number(value);
+  return Number.isInteger(number) ? number : null;
 }

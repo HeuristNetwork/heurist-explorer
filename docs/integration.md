@@ -85,8 +85,10 @@ on the generic record controller (plan 27d; heurist `srv/Website/WebsiteEntityHa
 The CMS designer (plan 27c) opens from the manager (*Open editor*, `openDesigner(id, {page})` of the mount API)
 over the whole screen, only inside Explorer: the bridge also gives `openConfiguration` (module forms in `website`
 mode) and `configureExplorerInstance`, and since 2026-11-14 the same forms without a dialog for the inline form below the
-page tree: `createConfigurationPanel({moduleType, mode: 'website', value})` → `{element, read(), reset(), isDirty(),
-destroy()}` (`read`: the normalized settings, null while the form has errors) and `createExplorerInstancePanel({value})` →
+page tree: `createConfigurationPanel({moduleType, mode: 'website', value})` → `{element, read(), issues(), reset(), isDirty(),
+destroy()}` (`read`: the normalized settings, null while the form has errors; `issues`: those errors with field labels,
+2026-12-02; the lists of the module form, e.g. the base maps and map documents of the map, come from `formLists` of its
+configuration entry when the request has no `terms`) and `createExplorerInstancePanel({value})` →
 `{element, read(): Promise<{settings, state}|null>, reset(), destroy()}` (filters, layout of the presentation modules,
 `apps/explorer/src/ui/config/explorerWebsitePanel.js`), and since 2026-11-15 `websiteDefaults({moduleType})` →
 `{settings, state}` (the website defaults of a module, or of an Explorer with all its presentation modules) for a module
