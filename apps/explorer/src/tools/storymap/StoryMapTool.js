@@ -940,6 +940,12 @@ export class StoryMapTool extends HBaseWidget {
 
   /** @private Close and clear: no story map, no story, no own map and timeline. */
   async _clearAll() {
+    // the layers of the map and the band of the timeline first: an error below must not leave them (8a, 2026-12-03)
+    await Promise.all([
+      this.binding?.clear?.().catch((error) => console.warn('Story map: clear the map', error)),
+      this._hostTimeline.reset(),
+      Promise.resolve(this._timeline.reset())
+    ]);
     if (this.list) await this.toggleList(false);
     if (this.preset?.id) globalThis.sessionStorage?.removeItem(`${SCOPE_KEY}-${this.preset.id}`);
     this.preset = null;

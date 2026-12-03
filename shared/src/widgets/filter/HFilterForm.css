@@ -15,10 +15,26 @@
   font-size: var(--h-font-size-large);
 }
 
-.h-filter-form-horizontal .h-filter-form-group {
+/* Horizontal: fields and the actions (Filter, Reset) in one flow that wraps in a narrow pane; groups give up their
+ * box, a group heading takes a full row (2026-12-03, before only in the Explorer north pane and the crosstab) */
+.h-filter-form-horizontal .h-filter-form-body {
   flex-direction: row;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: flex-start;
+  column-gap: 16px;
+}
+
+.h-filter-form-horizontal .h-filter-form-group {
+  display: contents;
+}
+
+.h-filter-form-horizontal .h-filter-form-group > h3 {
+  flex: 0 0 100%;
+}
+
+/* the fields share the width of the row (at least 200px each, then they wrap); the buttons keep their size */
+.h-filter-form-horizontal .h-filter-form-field {
+  flex: 1 1 200px;
 }
 
 .h-filter-form-field {
@@ -49,6 +65,17 @@
   background: var(--h-color-bg);
   border-top: 1px solid var(--h-color-border);
   z-index: 1;
+}
+
+/* top margin = a field's label line + its gap, so the buttons line up with the inputs */
+.h-filter-form-horizontal .h-filter-form-actions {
+  position: static;
+  flex: 0 0 auto;
+  padding: 0;
+  border-top: 0;
+  flex-wrap: wrap;
+  margin-top: calc(1.2em + var(--h-gap));
+  margin-top: calc(1lh + var(--h-gap));
 }
 
 .h-filter-form-errors {

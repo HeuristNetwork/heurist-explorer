@@ -117,6 +117,13 @@ export class HInputResource extends HInput {
   setValue(value) {
     super.setValue(Number(value) > 0 ? Number(value) : null);
     this._showValue();
+    // a record chosen outside the picker (the selection of a story map, 8b 2026-12-03): its title, not its id
+    const id = this.value;
+    if (id != null && !this.source.labelFor?.(id)) {
+      void this.source.fetchLabels?.([id]).then(() => {
+        if (this.value === id) this._showValue();
+      }).catch(() => {});
+    }
     return this;
   }
 

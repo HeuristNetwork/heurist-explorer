@@ -175,3 +175,11 @@ test('topic record type: stored, else the first type of the query (Story map rev
   assert.equal(storyTopicType(none, 'f:1:"abc"'), null);
   assert.equal(storyTopicType(none, null), null);
 });
+
+test('elementFeatures: the title of the story record for the popup of the map (8c, 2026-12-03)', () => {
+  const element = { id: 3710, title: 'Born in <b>Vienna</b>', rectype: 12, places: { begin: [{ type: 'Point', coordinates: [16, 48] }] } };
+  const [feature] = elementFeatures(element);
+  assert.equal(feature.properties.rec_Title, 'Born in Vienna');
+  assert.equal(feature.properties.rec_RecTypeID, 12);
+  assert.equal(feature.properties.rec_ID, 3710);
+});

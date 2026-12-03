@@ -53,19 +53,6 @@
 .h-query-source-panel.is-horizontal > .h-query-source-editor-host { flex:1 1 auto; min-height:0; }
 .h-query-source-panel.is-horizontal.is-loading::after { top:50%; left:40%; }
 .h-query-source-panel.is-horizontal > .h-query-source-stop { top:50%; transform:translate(10px, -50%); }
-/* a horizontal Filter Form stays in the north pane: fields and actions wrap in one
- * flow (groups give up their box; a group heading takes a full row), top aligned */
-.h-query-source-panel.is-horizontal .h-filter-form-horizontal .h-filter-form-body {
-  flex-direction:row; flex-wrap:wrap; align-items:flex-start;
-}
-.h-query-source-panel.is-horizontal .h-filter-form-horizontal .h-filter-form-group { display:contents; }
-.h-query-source-panel.is-horizontal .h-filter-form-horizontal .h-filter-form-group > h3 { flex:0 0 100%; }
-.h-query-source-panel.is-horizontal .h-filter-form-field { max-width:300px; }
+/* a horizontal Filter Form stays in the north pane: fields and actions in one flow (HFilterForm.css) */
 .h-query-source-panel.is-horizontal .h-filter-form-horizontal { padding:8px 8px; }
-/* top margin = a field's label line + its gap, so the buttons line up with the inputs */
-.h-query-source-panel.is-horizontal .h-filter-form-horizontal .h-filter-form-actions {
-  position:static; max-width:300px; padding:0; border-top:0; flex-wrap:wrap;
-  margin-top:calc(1.2em + var(--h-gap));
-  margin-top:calc(1lh + var(--h-gap));
-}
 .h-query-source-panel.is-horizontal.is-filter-form-open { height:auto; min-height:100%; }

@@ -373,3 +373,39 @@ New options of the timeline form; (a)–(d) in *Default settings*, Advanced only
 Code: `timelineConfigurationDefaults.js` / `Schema.js` / `Form.json`, `VisTimelineEngine` (`_limitOptions`,
 `_yearWindow`), `TimelineDocumentApplication` (`starting`, `reloadAllBands`, limit in `loadBand`), localization eng/fre,
 test `apps/timeline/test/timelineLimits.test.js`.
+
+### 11.3 Review item 6 — horizontal Filter Form (Artem, 2026-12-03), implemented 2026-12-03
+
+A horizontal Filter Form puts the Filter / Reset buttons (`.h-filter-form-actions`) in the same row as the fields;
+fields and buttons wrap when the pane is narrow, groups give up their box (a group heading takes a full row).
+Review 2026-12-03 (fields jammed in the left half): the fields share the width of the row (`flex: 1 1 200px`, no
+max-width), 16px between them, the buttons keep their size. Before, only the Explorer north pane (`QuerySourcePanel.css`) and the crosstab (`crosstabParams.css`) did
+this; the rules are now in `shared/src/widgets/filter/HFilterForm.css` for every horizontal form (website pages,
+reports) and removed from those two files. Explorer, reports, website deployed; not committed, no browser check.
+
+### 11.4 Review item 8 — Story map (Artem, 2026-12-03), implemented 2026-12-03
+
+- (a) Close and clear left the story layer on the map and the band on the timeline. **Cause (found by Artem):** on
+  the first story two layers *StoryMap: <topic>* were added, both with the place of the first element; the next
+  element replaced only the second, Clear removed only the second. Two `showElement` calls at once: the first one,
+  stopped by the second while its layer was being added, still stored the layer, and the second overwrote it, so the
+  first layer was orphaned. Fix in `StoryMapBinding`: a stopped `showElement` (and an older `showStory`) removes the
+  layer it has just added instead of storing it (`_drop`); test `shared/test/storyMapBindingRace.test.js` (fails on
+  the old code). Also: `StoryMapTool._clearAll` removes the map
+  layers and the timeline bands **first** (before an error of the List, form or picker could stop it);
+  `StoryMapBinding._add` removes a layer that was still being added when `clear` / `clearStory` ran;
+  `storyTimelineLayer.sync` stops when a reset ran while it waited for the timeline. Browser check needed; if it is
+  still there, the console warning of *Story map: Close and clear* tells where it stops.
+- (b) A topic chosen outside the picker (selection from another element with the topic list shown) showed `#id` in
+  the picker: `HInputResource.setValue` now fetches the title of a record it has no title for (before: only when the
+  input was drawn). Applies to every record picker in dropdown mode.
+- (c) The popup of a story place on the map showed `rec_ID 3710 story_ID 3710 role begin`: `elementFeatures` now
+  gives `rec_Title` (the element title without formatting tags) and `rec_RecTypeID`, so the map's minimal popup shows
+  the title and the ID.
+
+### 11.5 Review item 9 — selected node of the Graph (Artem, 2026-12-03), implemented 2026-12-03
+
+No configuration option (as agreed). `VisNetworkAdapter` gives vis-network `chosen.node` / `chosen.label`: a selected
+node has a red border (`#e0201b`, 4px), a red glow (also visible on image nodes, which have no border), 30 % more
+size and a bold label; a hovered node a 2px border (the default hover colour change is replaced). Test
+`apps/graph/test/selectedNode.test.js`. Graph deployed; not committed, no browser check.

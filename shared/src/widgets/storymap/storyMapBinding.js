@@ -93,6 +93,10 @@ export class StoryMapBinding {
     this._animation = null;
     // the bounds of the last flight: the same place again is not flown to
     this._flown = null;
+    // counts clear / clearStory: a layer added while one ran is removed at once (8a, 2026-12-03)
+    this._clears = 0;
+    // counts showStory: an older call does not keep its layer
+    this._storyTurn = 0;
   }
 
   /**
@@ -144,11 +148,18 @@ export class StoryMapBinding {
    * @returns {Promise<void>}
    */
   async showStory(features) {
+    const turn = ++this._storyTurn;
     const api = await this._api();
-    if (!api) return;
+    if (!api || turn !== this._storyTurn) return;
     await this._remove(api, 'story');
     if (!this.map.keep || !features?.length) return;
-    this.layers.story = await this._add(api, `${this._title()} (${$HR('all places')})`, inline(features), STORY_STYLE);
+    const layer = await this._add(api, `${this._title()} (${$HR('all places')})`, inline(features), STORY_STYLE);
+    // a newer story while it was added: this one goes (as showElement)
+    if (turn !== this._storyTurn) {
+      await this._drop(api, layer);
+      return;
+    }
+    this.layers.story = layer;
   }
 
   /**
@@ -185,8 +196,14 @@ export class StoryMapBinding {
       const style = role === 'line' ? symbology.line || DEFAULT_LINE_STYLE
         : (role === 'arrow' ? arrowStyle(symbology.line) : symbology[role === 'place' ? 'begin' : role] || DEFAULT_ELEMENT_STYLE);
       const title = role === 'line' || role === 'arrow' ? `${this._title()} (${$HR('path')})` : this._title();
-      this.layers[role] = await this._add(api, title, inline(role === 'arrow' ? turnedArrows(found) : found), style);
-      if (animation.signal.aborted) return;
+      const layer = await this._add(api, title, inline(role === 'arrow' ? turnedArrows(found) : found), style);
+      // a newer element started while this layer was added (the first story: two calls at once, 8a 2026-12-03):
+      // the layer is removed, else the newer call overwrites it here and it stays on the map
+      if (animation.signal.aborted) {
+        await this._drop(api, layer);
+        return;
+      }
+      this.layers[role] = layer;
     }
     // the scopes that appear later start hidden
     if (animated) {
@@ -212,6 +229,7 @@ export class StoryMapBinding {
 
   /** Remove every layer of the story map (and its time filter of the background map). */
   async clear() {
+    this._clears += 1;
     this._animation?.abort();
     this._flown = null;
     const api = await this._api();
@@ -225,6 +243,7 @@ export class StoryMapBinding {
 
   /** Remove the layers of the story (the background map stays). */
   async clearStory() {
+    this._clears += 1;
     this._animation?.abort();
     this._flown = null;
     const api = await this._api();
@@ -297,9 +316,23 @@ export class StoryMapBinding {
     if (typeof api.addLayer !== 'function') return null;
     // the background map document of the story (review 3, 2026-11-20), else the active one
     const documentId = Number(this.map.background?.mapDocument) || (api.getActiveMapDocument?.()?.id ?? null);
+    const clears = this._clears;
     const layer = await api.addLayer({ title, visible: true, selectable: true, source, style: { ...style } },
       documentId != null ? { documentId } : {});
-    return layer?.id != null ? { id: layer.id, documentId } : null;
+    if (layer?.id == null) return null;
+    const added = { id: layer.id, documentId };
+    if (clears !== this._clears) {
+      // cleared while it was added: it would stay on the map
+      await this._drop(api, added);
+      return null;
+    }
+    return added;
+  }
+
+  /** @private Remove a layer that is not kept in `this.layers` (it may be gone already). */
+  async _drop(api, layer) {
+    if (!layer) return;
+    await Promise.resolve(api.removeLayer?.(layer.id, layer.documentId != null ? { documentId: layer.documentId } : {})).catch(() => {});
   }
 
   /** @private Remove one of the layers from its document (it may be gone already). */

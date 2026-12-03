@@ -62,7 +62,10 @@ const STORY_LAYER_ID = 'storymap-story';
 export function storyTimelineLayer(getTimeline, getTitle) {
   let shown = 0;
   let added = null;
+  // a reset during a sync: the sync stops (its band would stay after Close and clear, 8a 2026-12-03)
+  let serial = 0;
   const remove = async () => {
+    serial += 1;
     const timeline = added;
     added = null;
     shown = 0;
@@ -71,7 +74,9 @@ export function storyTimelineLayer(getTimeline, getTitle) {
   return {
     reset: remove,
     async sync(story, item = null) {
+      const turn = serial;
       const timeline = await Promise.resolve(getTimeline()).catch(() => null);
+      if (turn !== serial) return;
       if (!timeline || typeof timeline.addLayer !== 'function') {
         await remove();
         return;

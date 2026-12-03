@@ -541,6 +541,38 @@ function popupPlaceholderContent() {
   return span;
 }
 
+/** Border and glow of a selected node. */
+export const SELECTED_NODE_COLOR = "#e0201b";
+
+/**
+ * vis-network `chosen.node`: a selected node gets a red border, a red glow (shown also for image nodes, which have no
+ * border) and 30% more size; a hovered one a wider border. Changes only the drawing, not the node data.
+ *
+ * @param {object} values Drawing values of the node (changed in place).
+ * @param {*} id Node id.
+ * @param {boolean} selected
+ * @param {boolean} hovering
+ */
+export function chosenNode(values, id, selected, hovering) {
+  if (selected) {
+    values.borderColor = SELECTED_NODE_COLOR;
+    values.borderWidth = 4;
+    if (Number(values.size) > 0) values.size *= 1.3;
+    values.shadow = true;
+    values.shadowColor = "rgba(224, 32, 27, 0.7)";
+    values.shadowSize = 14;
+    values.shadowX = 0;
+    values.shadowY = 0;
+  } else if (hovering) {
+    values.borderWidth = Math.max(Number(values.borderWidth) || 1, 2);
+  }
+}
+
+/** vis-network `chosen.label`: the label of a selected node in bold. */
+export function chosenLabel(values, id, selected) {
+  if (selected) values.mod = "bold";
+}
+
 /** Build vis-network's `Network` constructor options from the graph's engine options. */
 function networkOptions(options) {
   const scalingEnabled = options.scaling !== false;
@@ -570,6 +602,8 @@ function networkOptions(options) {
       borderWidth: 1,
       borderWidthSelected: 3,
       shadow: false,
+      // a selected node stands out (review item 9, 2026-12-03): red border and glow, bigger, bold label
+      chosen: { node: chosenNode, label: chosenLabel },
       ...(scalingEnabled ? { scaling: { min: 10, max: 30 } } : {}),
       ...options.nodes,
     },

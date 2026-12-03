@@ -397,7 +397,11 @@ function anchorOf(geometry) {
  */
 export function elementFeatures(element, { connect = 'none' } = {}) {
   const storyId = positiveId(element?.id);
-  const feature = (geometry, role) => ({ type: 'Feature', geometry, properties: { rec_ID: storyId, story_ID: storyId, role } });
+  // the title for the popup of the map (8c, 2026-12-03: it showed rec_ID, story_ID and role); formatting tags removed
+  const title = String(element?.title ?? '').replace(/<[^>]*>/g, '').trim();
+  const rectype = Number(element?.rectype) || null;
+  const feature = (geometry, role) => ({ type: 'Feature', geometry, properties: {
+    rec_ID: storyId, ...(title ? { rec_Title: title } : {}), ...(rectype ? { rec_RecTypeID: rectype } : {}), story_ID: storyId, role } });
   const features = [];
   const anchors = {};
   const polygons = {};
