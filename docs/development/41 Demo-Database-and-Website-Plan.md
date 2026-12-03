@@ -409,3 +409,18 @@ No configuration option (as agreed). `VisNetworkAdapter` gives vis-network `chos
 node has a red border (`#e0201b`, 4px), a red glow (also visible on image nodes, which have no border), 30 % more
 size and a bold label; a hovered node a 2px border (the default hover colour change is replaced). Test
 `apps/graph/test/selectedNode.test.js`. Graph deployed; not committed, no browser check.
+
+### 11.6 Review item 10 — record card templates (Artem, 2026-12-03), implemented 2026-12-03
+
+- Smarty report *recordCardRow* for Demo_Presentation (given as code, Artem adds it): squared thumbnail 120×120
+  (`object-fit:cover`, the record type icon faded when there is none) and the plain title below (2 lines).
+- HRecordList sizes (before): Rows a fixed 280px wide (all as high as the tallest), Cards grid columns of at least
+  190px and at least 150px high, Extended at least 240px high — not taken from the template.
+- Two new options of the Data module (`config.defaults`, form after *Extended view template*, Advanced, shown for
+  Cards / Rows / Extended), given to HRecordList as `fitTemplate` / `hideRecordInfo` (classes on the content):
+  - *Take card size from template* (`fitTemplate`): report-template cards only. Rows: `width:max-content` (at most
+    the pane); Cards: no minimum height, each card as high as its template; Extended: as high as the template. Minimum sizes so lazy loading does not load too many cards at once
+    (2026-12-03): Rows at least 120px wide, Extended at least 120px high, a Card 120px high while its template loads.
+  - *Suppress record info* (`hideRecordInfo`): no `.h-recordlist-card-top` (record type icon, owner info) above the
+    template, the template fills the card; the collection checkbox stays when it is shown.
+- Test `shared/test/recordListTemplateCards.test.js`. All modules deployed; not committed, no browser check.

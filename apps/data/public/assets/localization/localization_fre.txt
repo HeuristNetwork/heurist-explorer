@@ -264,3 +264,8 @@
 #Record types by their groups#Types d'enregistrement par groupe
 #Record types without records are not offered (the chosen ones stay)#Les types d'enregistrement sans enregistrements ne sont pas proposés (ceux choisis restent)
 #Show data#Afficher les données
+
+#Take card size from template#Taille de la carte selon le modèle
+#Report templates only. Rows: the card is as wide as the template; Cards and Extended: as high as the template.#Modèles de rapport uniquement. Lignes : la carte a la largeur du modèle ; Cartes et Étendu : la hauteur du modèle.
+#Suppress record info#Masquer les informations de l’enregistrement
+#Report templates only. No record type icon and owner info above the template, so it takes the full card.#Modèles de rapport uniquement. Pas d’icône de type d’enregistrement ni d’informations sur le propriétaire au-dessus du modèle, qui occupe toute la carte.

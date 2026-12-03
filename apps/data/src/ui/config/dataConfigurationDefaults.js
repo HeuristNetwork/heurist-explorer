@@ -52,6 +52,9 @@ export const HEURIST_DATA_CONFIG_DEFAULTS = Object.freeze({
     colorScheme: "default",
     emptyResultMessage: "No records",
     cardTemplate: null,
+    // report-template cards (2026-12-03): the size from the template, no record info above it
+    fitTemplate: false,
+    hideRecordInfo: false,
     // Extended view: null is the Built-in record view, "standard" the legacy one
     viewTemplate: null,
     // "i" action popup: null is Built-in, "none" hides the action

@@ -264,3 +264,8 @@
 #Record types by their groups#Record types by their groups
 #Record types without records are not offered (the chosen ones stay)#Record types without records are not offered (the chosen ones stay)
 #Show data#Show data
+
+#Take card size from template#Take card size from template
+#Report templates only. Rows: the card is as wide as the template; Cards and Extended: as high as the template.#Report templates only. Rows: the card is as wide as the template; Cards and Extended: as high as the template.
+#Suppress record info#Suppress record info
+#Report templates only. No record type icon and owner info above the template, so it takes the full card.#Report templates only. No record type icon and owner info above the template, so it takes the full card.

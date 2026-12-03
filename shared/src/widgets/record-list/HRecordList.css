@@ -78,6 +78,16 @@
 .h-recordlist-big { flex:0 0 auto; height:auto; min-height:240px; padding:10px; }
 .h-recordlist-template-content { position:relative; z-index:0; display:flow-root; min-width:0; height:auto; }
 .h-recordlist-big .h-recordlist-template-content.h-recordlist-placeholder { min-height:240px; }
+/* Take card size from template (fitTemplate, 2026-12-03): report-template cards only. Rows: the width of the template
+   (at most the pane); Cards: the height of the template (not the tallest card of the line); Extended: its height.
+   A minimum size, so not too many cards are in view at once while their templates load (lazy loading). */
+.h-recordlist-fit-template > .h-recordlist-row.h-recordlist-template-item { flex:0 0 auto; width:max-content; max-width:100%; min-width:120px; min-height:0; }
+.h-recordlist-fit-template > .h-recordlist-card.h-recordlist-template-item { min-height:0; align-self:start; }
+.h-recordlist-fit-template > .h-recordlist-card .h-recordlist-template-content.h-recordlist-placeholder { min-height:120px; }
+.h-recordlist-fit-template > .h-recordlist-big.h-recordlist-template-item { min-height:120px; }
+.h-recordlist-fit-template > .h-recordlist-big .h-recordlist-template-content.h-recordlist-placeholder { min-height:120px; }
+/* Suppress record info (hideRecordInfo): no card top, the template fills the card */
+.h-recordlist-hide-info > .h-recordlist-card.h-recordlist-template-item:not(:has(> .h-recordlist-card-top, > .h-recordlist-record-tools)) { grid-template-rows:minmax(0,1fr); }
 .h-recordlist-placeholder { min-height:90px; display:grid; place-items:center; color:var(--h-color-text-muted); }
 .h-recordlist-message { height:100%; display:grid; place-items:center; color:var(--h-color-text-muted); }
 .h-recordlist-hidden { display:none !important; }

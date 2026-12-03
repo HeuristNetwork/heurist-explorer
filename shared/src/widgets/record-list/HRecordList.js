@@ -408,6 +408,10 @@ export class HRecordList extends HBaseWidget {
     this.renderGeneration = (this.renderGeneration || 0) + 1;
     this.content.replaceChildren();
     this.content.dataset.viewMode = this.options.viewMode;
+    // report-template cards (2026-12-03): the size from the template (row: width; card, extended: height), no record
+    // info above the template (record type icon, owner)
+    this.content.classList.toggle("h-recordlist-fit-template", this.options.fitTemplate === true);
+    this.content.classList.toggle("h-recordlist-hide-info", this.options.hideRecordInfo === true);
     const visible = this.showSelectionOnly
       ? this.records.filter((record) => this.selected.has(recordId(record)))
       : this.records;
@@ -686,7 +690,11 @@ export class HRecordList extends HBaseWidget {
     const loader =
       '<div class="h-recordlist-template-content h-recordlist-placeholder">' +
       '<span class="h-spinner" aria-hidden="true"></span></div>';
-    return `<div class="h-recordlist-card-top">${this._collectionHtml(record)}${this._typeIconHtml(record)}${this._adminHtml(record)}</div>${loader}${this._actionsHtml(record)}`;
+    // Suppress record info: only the collection checkbox stays (when there is one), the template takes the card
+    const top = this.options.hideRecordInfo === true
+      ? this._collectionHtml(record)
+      : `${this._collectionHtml(record)}${this._typeIconHtml(record)}${this._adminHtml(record)}`;
+    return `${top ? `<div class="h-recordlist-card-top">${top}</div>` : ""}${loader}${this._actionsHtml(record)}`;
   }
 
   /**

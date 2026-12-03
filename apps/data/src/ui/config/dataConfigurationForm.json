@@ -376,6 +376,40 @@
           }
         },
         {
+          "name": "config.defaults.fitTemplate",
+          "type": "boolean",
+          "label": "Take card size from template",
+          "help": "Report templates only. Rows: the card is as wide as the template; Cards and Extended: as high as the template.",
+          "req": "optional",
+          "default": false,
+          "mode": "checkbox",
+          "clearable": false,
+          "showWhen": {
+            "config.defaults.viewMode": [
+              "card",
+              "row",
+              "big"
+            ]
+          }
+        },
+        {
+          "name": "config.defaults.hideRecordInfo",
+          "type": "boolean",
+          "label": "Suppress record info",
+          "help": "Report templates only. No record type icon and owner info above the template, so it takes the full card.",
+          "req": "optional",
+          "default": false,
+          "mode": "checkbox",
+          "clearable": false,
+          "showWhen": {
+            "config.defaults.viewMode": [
+              "card",
+              "row",
+              "big"
+            ]
+          }
+        },
+        {
           "name": "config.defaults.popupTemplate",
           "type": "enum",
           "label": "Popup template",

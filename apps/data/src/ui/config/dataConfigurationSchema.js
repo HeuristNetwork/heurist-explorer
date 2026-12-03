@@ -206,6 +206,8 @@ function normalizeConfig(source, defaults) {
       popupTemplate:
         nullableString(configured.popupTemplate) ??
         defaults.defaults.popupTemplate,
+      fitTemplate: boolean(configured.fitTemplate, defaults.defaults.fitTemplate),
+      hideRecordInfo: boolean(configured.hideRecordInfo, defaults.defaults.hideRecordInfo),
     },
   };
 }
