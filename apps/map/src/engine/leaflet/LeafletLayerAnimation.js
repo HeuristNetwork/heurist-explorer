@@ -17,6 +17,7 @@
 
 import L from 'leaflet';
 import { pointAlong } from '#shared/widgets/storymap/storyMapPatterns.js';
+import { largestOuterRing, largestPartIndex, polygonParts } from './polygonParts.js';
 
 /** Duration of a step without one (ms). */
 const DEFAULT_DURATION = 600;
@@ -178,26 +179,21 @@ async function followPath(entry, children, duration, signal, style = null) {
   }, signal);
 }
 
-/** @private The outer ring of a polygon geometry ([lng, lat] points; a multi-polygon: its largest part). */
-function outerRing(geometry) {
-  if (geometry?.type === 'Polygon') return geometry.coordinates?.[0] || null;
-  if (geometry?.type !== 'MultiPolygon') return null;
-  const area = (ring) => Math.abs(ring.reduce((sum, point, index) => {
-    const next = ring[(index + 1) % ring.length];
-    return sum + point[0] * next[1] - next[0] * point[1];
-  }, 0)) / 2;
-  return (geometry.coordinates || []).map((polygon) => polygon?.[0]).filter(Boolean).sort((a, b) => area(b) - area(a))[0] || null;
-}
-
-/** @private Morph: the first polygon of the layer takes the shape of the target polygon (flubber, a lazy chunk). */
-async function morph(children, target, duration, signal) {
+/**
+ * @private Morph: the polygon of the layer takes the shape of the target polygon (flubber, a lazy chunk). Multi-polygons
+ * (plan 41 §12): the largest part of the layer morphs into the largest part of the target; the other parts of the
+ * layer fade out meanwhile (in a temporary polygon of the same style, removed at the end).
+ */
+async function morph(entry, children, target, duration, signal) {
   const polygon = children.find((child) => child instanceof L.Polygon);
-  const to = outerRing(target);
+  const to = largestOuterRing(target);
   if (!polygon || !to) return;
-  let latlngs = polygon.getLatLngs();
-  while (Array.isArray(latlngs[0]) && Array.isArray(latlngs[0][0])) latlngs = latlngs[0];
-  const ring = (Array.isArray(latlngs[0]) ? latlngs[0] : latlngs).map((point) => [point.lng, point.lat]);
+  const toXY = (point) => [point.lng, point.lat];
+  const parts = polygonParts(polygon.getLatLngs());
+  const index = largestPartIndex(parts, toXY);
+  const ring = index < 0 ? [] : parts[index][0].map(toXY);
   if (ring.length < 3) return;
+  const others = parts.filter((part, partIndex) => partIndex !== index);
   const { interpolate } = await import('flubber');
   // a segment length in degrees: about 1/50 of the larger shape
   const size = Math.max(...[ring, to].map((points) => {
@@ -206,11 +202,21 @@ async function morph(children, target, duration, signal) {
     return Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
   }));
   const shape = interpolate(ring, to, { string: false, maxSegmentLength: size / 50 || 0.01 });
+  const group = typeof entry?.layer?.addLayer === 'function' ? entry.layer : null;
+  const base = baseOf(polygon);
+  let rest = null;
+  if (others.length && group) {
+    rest = L.polygon(others, { ...polygon.options, interactive: false });
+    group.addLayer(rest);
+  }
+  const keep = rest ? [] : others;
   setVisibility([polygon], 1);
   await tween(duration, (t) => {
-    const points = t >= 1 ? to : shape(t);
-    polygon.setLatLngs(points.map((point) => [point[1], point[0]]));
+    const points = (t >= 1 ? to : shape(t)).map((point) => [point[1], point[0]]);
+    polygon.setLatLngs(keep.length ? [[points], ...keep] : points);
+    rest?.setStyle({ opacity: base.opacity * (1 - t), fillOpacity: base.fillOpacity * (1 - t) });
   }, signal);
+  if (rest) group.removeLayer(rest);
 }
 
 /**
@@ -248,7 +254,7 @@ export async function animateLeafletLayer(entry, step, { signal = null } = {}) {
       await followPath(entry, children, duration, signal, step.style || null);
       return true;
     case 'morph':
-      await morph(children, step.target, duration, signal);
+      await morph(entry, children, step.target, duration, signal);
       return true;
     default:
       return false;
