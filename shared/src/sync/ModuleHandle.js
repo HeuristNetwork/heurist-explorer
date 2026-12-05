@@ -182,7 +182,9 @@ export class ModuleHandle extends EventTarget {
         return await (api.selectRecords?.('current-results', this.selection, { replace: true, zoom: false }) ?? this.selection);
       }
 
-      return await (api.setSelection?.(this.selection, { replace: true, zoom: false }) ?? this.selection);
+      // external: a selection from another module; the module zooms to it when its option "Zoom to selection" is on
+      // (interaction.zoomToSelection, 2026-12-05)
+      return await (api.setSelection?.(this.selection, { replace: true, external: true }) ?? this.selection);
     } finally {
       this._applyingSelection = false;
     }

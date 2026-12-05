@@ -170,12 +170,14 @@ export class TimelineApplication extends EventTarget {
    * Set the selected record identifiers and apply them to the engine.
    *
    * @param {Array<number>} ids Selected record IDs.
-   * @param {object} [options] Additional selection options, forwarded to the engine.
+   * @param {object} [options] Additional selection options, forwarded to the engine; `external`: a selection from
+   *        another module, zoomed to with the option *Zoom to selection* (`interaction.zoomToSelection`, 2026-12-05).
    * @returns {Promise<Array<number>>} Updated selection list.
    */
   async setSelection(ids, options = {}) {
     this.selection = normalizeIds(ids);
-    await this.engine.setSelection(this.selection, options);
+    const zoom = options.zoom === true || (options.external === true && this.config?.interaction?.zoomToSelection === true);
+    await this.engine.setSelection(this.selection, { ...options, zoom });
     return [...this.selection];
   }
 

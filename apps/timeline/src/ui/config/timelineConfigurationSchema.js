@@ -57,6 +57,7 @@ export function normalizeTimelineConfigurationSettings(value = {}) {
       },
       interaction: {
         editEnabled: boolean(options.interaction?.editEnabled, defaults.options.interaction.editEnabled),
+        zoomToSelection: boolean(options.interaction?.zoomToSelection, defaults.options.interaction.zoomToSelection),
       },
     },
     config: {},

@@ -15,7 +15,7 @@
 
 import { DataSet, Network } from "vis-network/standalone";
 import { GraphEngineAdapter } from "../GraphEngineAdapter.js";
-import { NavControls } from "./NavControls.js";
+import { NavControls, zoomToNodes } from "./NavControls.js";
 import { layoutOptions, NetworkMovement, fixedPositions } from "./NetworkLayout.js";
 
 /** Default label length; longer titles are truncated with an ellipsis. */
@@ -298,6 +298,17 @@ export class VisNetworkAdapter extends GraphEngineAdapter {
       .map(Number)
       .filter((id) => this.nodes.get(id) != null);
     this.network.selectNodes(ids, false);
+  }
+
+  /**
+   * Zoom to the selected nodes and centre them, not closer than their natural size (2026-12-05). Nothing while the
+   * container is hidden.
+   *
+   * @returns {Promise<boolean>} Whether there was a selection to zoom to.
+   */
+  async zoomToSelection() {
+    if (!this.network || !this.#isContainerVisible()) return false;
+    return zoomToNodes(this.network);
   }
 
   /**

@@ -266,3 +266,16 @@ Agreed and implemented 2026-11-29 (not committed, no browser check):
 Files: `shared/src/widgets/storymap/storyMapConfiguration.js`, `apps/website/src/designer/widgetForms.js`
 (`openStoryMapForm`), `CmsDesigner.js` (modules), `PageSync.js` (`instanceLinks`, `StoryMapMember`, `_ownSelections`),
 localization website eng / fre; tests `pageSync.test.js`, `storyMapConfiguration.test.js`. `npm test` 1,986 pass.
+
+## 12. Selection in a module without an expansion rule (Artem 2026-12-05, plan 41 review item 2)
+
+The *Expansion rule* of *Selection in a module* is **optional**. Without a rule the module shows the selected records
+themselves: stored as the query action `{query: [{ids: "$SELECTED$"}]}` (`CMS_SELECTED_RECORDS_QUERY` in
+`shared/src/site/cmsDocument.js`; the runtime ran query actions already). A query action stored by script (the Mammals
+map: `[{t: <Taxon>}, {ids: "$SELECTED$"}]`) is kept on Apply while no rule is given; a rule replaces it. *Selection in a
+module* is offered also without the rules dialog. Help of *Records from*: "When the visitor selects records in the
+chosen module, this module shows them, or with an expansion rule the records found from them. An empty selection keeps
+the last records."; of the rule: "Optional: … Without a rule this module shows the selected records." Module links
+dialog: "Selected records" for this action. Files: `widgetForms.js` (`recordsForm`, `recordsValues` `selQuery`,
+`recordsResult`, `recordsIssues`, `createRecordsSection`), `moduleLinks.js`, `cmsDocument.js`, localization website
+eng / fre; tests `moduleLinks.test.js`. Website deployed, not committed, no browser check.

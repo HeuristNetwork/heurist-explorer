@@ -918,17 +918,16 @@
 #Data of#Données de
 #All#Tous
 #Choose the module#Choisissez le module
-#Define the expansion rule with Edit#Définissez la règle d’expansion avec Modifier
 #Only the records of the own query. The module does not react to searches on the page.#Seulement les fiches de la requête propre. Le module ne réagit pas aux recherches de la page.
 #Searches of this page: a Filter widget, or a saved filter sent by a link (the action Saved filter in a menu, Record field, Media gallery or Record cards, on this page or another page).#Les recherches de cette page : un widget Filtre, ou un filtre enregistré envoyé par un lien (l’action Filtre enregistré d’un menu, d’un Champ de fiche, d’une Galerie de médias ou de Cartes de fiches, sur cette page ou une autre).
 #The same records as the chosen module. When that module shows several datasets (Map layers, Timeline bands, Graph levels), the visitor chooses one with the Show data button.#Les mêmes fiches que le module choisi. Quand ce module montre plusieurs jeux de données (couches de carte, bandes de frise, niveaux du graphe), le visiteur en choisit un avec le bouton Afficher les données.
-#When the visitor selects records in the chosen module, this module runs the expansion rule from them and shows the records found. An empty selection keeps the last records.#Quand le visiteur sélectionne des fiches dans le module choisi, ce module applique la règle d’expansion à partir d’elles et montre les fiches trouvées. Une sélection vide garde les dernières fiches.
+#When the visitor selects records in the chosen module, this module shows them, or with an expansion rule the records found from them. An empty selection keeps the last records.#Quand le visiteur sélectionne des fiches dans le module choisi, ce module les montre, ou avec une règle d’expansion les fiches trouvées à partir d’elles. Une sélection vide garde les dernières fiches.
 #The records the module shows. A query without parameters.#Les fiches que le module montre. Une requête sans paramètres.
 #Optional: the records shown at start, until the source sends records. A query without parameters.#Facultatif : les fiches montrées au départ, jusqu’à ce que la source envoie des fiches. Une requête sans paramètres.
 #Which Filter widget of the page this module listens to#Le widget Filtre de la page que ce module écoute
 #The module of this page that sends the records#Le module de cette page qui envoie les fiches
 #The module of this page whose selection is used#Le module de cette page dont la sélection est utilisée
-#Steps from the selected records to the records to show, e.g. Person → born in → Place#Étapes des fiches sélectionnées vers les fiches à montrer, p. ex. Personne → née à → Lieu
+#Optional: steps from the selected records to the records to show, e.g. Person → born in → Place. Without a rule this module shows the selected records.#Facultatif : étapes des fiches sélectionnées vers les fiches à montrer, p. ex. Personne → née à → Lieu. Sans règle, ce module montre les fiches sélectionnées.
 #The step of the rule whose records are shown#L’étape de la règle dont les fiches sont montrées
 #Selecting records here selects the same records in the other modules that share the selection, and the other way. Untick it for a module that follows the selection in another module, if its own selection should stay separate.#Sélectionner des fiches ici sélectionne les mêmes fiches dans les autres modules qui partagent la sélection, et inversement. Décochez-le pour un module qui suit la sélection d’un autre module, si sa propre sélection doit rester séparée.
 #The story shown first (else the selected record of the chosen module, or the only record of the range)#Le récit montré d’abord (sinon la fiche sélectionnée dans le module choisi, ou la seule fiche de la plage)

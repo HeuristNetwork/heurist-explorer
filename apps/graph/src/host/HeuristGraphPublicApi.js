@@ -159,6 +159,15 @@ export class HeuristGraphPublicApi extends HeuristModulePublicApi {
   }
 
   /**
+   * Zoom to the selected records and centre them, not closer than their natural size (2026-12-05).
+   *
+   * @returns {Promise<boolean>} Whether there was a selection to zoom to.
+   */
+  zoomToSelection() {
+    return this.application.engine.zoomToSelection();
+  }
+
+  /**
    * Serialize and download the current graph as Gephi-compatible JSON.
    *
    * @returns {*} Result of the application's export call.

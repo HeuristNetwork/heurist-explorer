@@ -110,6 +110,10 @@ function normalizeOptions(source, defaults) {
         interaction.popupEnabled,
         defaults.interaction.popupEnabled,
       ),
+      zoomToSelection: boolean(
+        interaction.zoomToSelection,
+        defaults.interaction.zoomToSelection,
+      ),
     },
   };
 }

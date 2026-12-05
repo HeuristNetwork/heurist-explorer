@@ -454,6 +454,19 @@ P22).
   map *Habsburg lives*: `t:10 f:1045:10796`, now 184 records), and the id list of the query source *Habsburg family*
   (12812, the graph of the *Royal family* page) has all 183 D1 persons.
 
+### 11.8 Review 2026-12-05 items 3–4 — Zoom to selection (Artem), implemented 2026-12-05
+
+- **Option *Zoom to selection*** (`options.interaction.zoomToSelection`, default off) in the Interaction section of
+  Graph, Map and Timeline: the module zooms to records **selected in another module**. `ModuleHandle.setSelection`
+  (Explorer and website pages) now gives `{replace: true, external: true}` instead of `zoom: false`; each application
+  zooms on `external` with the option (`MapApplication` / `TimelineApplication` / `GraphApplication#setSelection`).
+  The Map's own *Zoom on selection* (a selection made on the map) stays separate; both got a help text.
+- **Graph: Zoom to selection button** (`fa-crosshairs`, zoom group after *Fit graph*): native vis-network
+  `fit({nodes: selected, maxZoomLevel: 1})` — centred, not closer than the natural node size (`zoomToNodes` in
+  `NavControls.js`, `VisNetworkAdapter#zoomToSelection`, public API `zoomToSelection()`).
+- Localization map / graph / timeline eng + fre. Tests: `apps/{map,timeline,graph}/test/…zoomToSelection*.test.js`,
+  `shared/test/moduleHandle.test.js`. Deployed; not committed, no browser check.
+
 ## 12. New demo database demo_4 — preparation and port (agreed with Artem 2026-12-04)
 
 `Demo_Presentation` was made from a local copy of the reference database, so many definitions are out of date. Artem

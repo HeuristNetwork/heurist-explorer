@@ -262,3 +262,5 @@
 #Show data#Afficher les données
 #Graph#Graphe
 #levels#niveaux
+#Zoom to selection#Zoom sur la sélection
+#Zoom to the records selected in another module#Zoomer sur les fiches sélectionnées dans un autre module

@@ -933,9 +933,13 @@ export class MapApplication {
    * @param {number|Array<number>} recordIds Record ID or IDs to select.
    * @param {Object} [options={}] Selection options.
    * @param {boolean} [options.zoom] Whether to zoom to the resulting selection.
+   * @param {boolean} [options.external] A selection from another module: zoom to it with the option *Zoom to
+   *        selection* (`interaction.zoomToSelection`, 2026-12-05).
    * @returns {Promise<?Object>} Resolves with the resulting selection, or `null` when cleared.
    */
   async setSelection(recordIds, options = {}) {
+    const zoom = options.zoom === true
+      || (options.external === true && this.config.interaction?.zoomToSelection === true);
     const ids = [...new Set((Array.isArray(recordIds) ? recordIds : [recordIds])
       .map(normalizeSelectedRecordId).filter((value) => value != null))];
     if (!ids.length) return this.clearSelection();
@@ -943,7 +947,7 @@ export class MapApplication {
       .filter((layer) => layer.visible !== false && layer.selectable !== false && layer.loadState === 'loaded');
     for (const layer of candidates) {
       const hasMatch = ids.some((id) => this.mapEngine.getFeatureIdsByRecord(layer.id, id).length > 0);
-      if (hasMatch) return this.selectRecords(layer.id, ids, { replace: true, zoom: options.zoom === true });
+      if (hasMatch) return this.selectRecords(layer.id, ids, { replace: true, zoom });
     }
     return this.clearSelection();
   }

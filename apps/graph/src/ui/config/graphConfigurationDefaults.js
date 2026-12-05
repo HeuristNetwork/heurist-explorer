@@ -33,6 +33,8 @@ export const HEURIST_GRAPH_OPTIONS_DEFAULTS = Object.freeze({
     editEnabled: true,
     selectionEnabled: true,
     popupEnabled: true,
+    // zoom to records selected in another module (2026-12-05)
+    zoomToSelection: false,
   }),
 });
 

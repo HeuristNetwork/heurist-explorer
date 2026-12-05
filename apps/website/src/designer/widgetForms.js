@@ -40,7 +40,7 @@ import {
 } from './recordPageField.js';
 import { cmsFilterSettings, cmsFilterTarget } from '#shared/site/cmsSavedFilter.js';
 import { CMS_FILTER_WIDGET_MODES, cmsFilterItemKey, cmsFilterWidgetSettings, storedCmsFilterWidget } from '#shared/site/cmsFilterWidget.js';
-import { cmsInstanceDataSource, cmsSelectAction } from '#shared/site/cmsDocument.js';
+import { cmsInstanceDataSource, cmsSelectAction, CMS_SELECTED_RECORDS_QUERY } from '#shared/site/cmsDocument.js';
 import { cmsTabsLook } from '#shared/site/cmsEdit.js';
 import { cmsDefaultRecordsFrom, cmsInstanceRecords } from '#shared/site/cmsRecords.js';
 import { rulesDepth } from '#shared/data/expansionRules.js';
@@ -656,7 +656,7 @@ export const RECORDS_FROM_HELP = Object.freeze({
   own: 'Only the records of the own query. The module does not react to searches on the page.',
   page: 'Searches of this page: a Filter widget, or a saved filter sent by a link (the action Saved filter in a menu, Record field, Media gallery or Record cards, on this page or another page).',
   module: 'The same records as the chosen module. When that module shows several datasets (Map layers, Timeline bands, Graph levels), the visitor chooses one with the Show data button.',
-  select: 'When the visitor selects records in the chosen module, this module runs the expansion rule from them and shows the records found. An empty selection keeps the last records.'
+  select: 'When the visitor selects records in the chosen module, this module shows them, or with an expansion rule the records found from them. An empty selection keeps the last records.'
 });
 
 /** Help of the own query: the only source, or the records shown at start. */
@@ -769,9 +769,10 @@ export function recordsForm({ type, sources = [], selections = [], services = {}
       ...(terms.selections.length ? [
         { name: 'selectModule', type: 'enum', label: 'Module', mode: 'select', max: 1, terms: terms.selections,
           showWhen: { recordsFrom: 'select' }, help: 'The module of this page whose selection is used' },
+        // optional (2026-12-05): without a rule the selected records themselves
         { name: 'selRules', type: 'freetext', label: 'Expansion rule', max: 1, special: selectRulesSpecial(services),
           showWhen: { recordsFrom: 'select' },
-          help: 'Steps from the selected records to the records to show, e.g. Person → born in → Place' },
+          help: 'Optional: steps from the selected records to the records to show, e.g. Person → born in → Place. Without a rule this module shows the selected records.' },
         { name: 'selLevel', type: 'enum', label: 'Level', mode: 'select', max: 1,
           terms: SELECT_LEVELS.map((level) => ({ id: String(level), label: String(level) })), showWhen: { recordsFrom: 'select' },
           help: 'The step of the rule whose records are shown' }
@@ -808,7 +809,7 @@ function recordsChoice(from) {
  *
  * @param {object} instance Instance configuration.
  * @param {object} [instances] The instances of the page.
- * @returns {object} `recordsFrom`, `filterWidget`, `dataModule`, `selectModule`, `selRules`, `selLevel`, `source` (a stored
+ * @returns {object} `recordsFrom`, `filterWidget`, `dataModule`, `selectModule`, `selRules`, `selLevel`, `selQuery`, `source` (a stored
  *          query source / saved filter), `query`, `selection`; Record View `shows`, `record`; Explorer `from`.
  */
 export function recordsValues(instance = {}, instances = {}) {
@@ -826,6 +827,8 @@ export function recordsValues(instance = {}, instances = {}) {
     selectModule: recordsFrom === 'select' ? token : null,
     selRules: rules ? JSON.stringify(rules) : '',
     selLevel: String(action?.level || (rules ? Math.min(rulesDepth(rules), SELECT_LEVELS.length) : 1)),
+    // a query on the selection (stored by script, e.g. a record type and $SELECTED$): kept while no rule is given
+    selQuery: action?.query ? JSON.stringify(action.query) : '',
     source: links.from.includes('own') && source.source ? `source:${source.source}`
       : (links.from.includes('own') && source.filter ? `filter:${source.filter}` : ''),
     query: links.from.includes('own') && source.query ? JSON.stringify(source.query) : '',
@@ -876,7 +879,17 @@ export function recordsResult(values = {}, type = '', instances = {}) {
     from = [oneValue(values.dataModule)];
   } else if (choice === 'select' && oneValue(values.selectModule)) {
     const token = oneValue(values.selectModule);
-    const action = cmsSelectAction({ rules: parseSelectRules(values.selRules), level: Number(oneValue(values.selLevel)) || 1 });
+    // the rule; without one the stored query on the selection, else the selected records themselves (2026-12-05)
+    const rules = parseSelectRules(values.selRules);
+    let query = null;
+    try {
+      query = values.selQuery ? JSON.parse(values.selQuery) : null;
+    } catch {
+      query = null;
+    }
+    const action = rules
+      ? cmsSelectAction({ rules, level: Number(oneValue(values.selLevel)) || 1 })
+      : cmsSelectAction({ query: query || CMS_SELECTED_RECORDS_QUERY.map((part) => ({ ...part })) });
     if (action) {
       from = [token];
       select = { [token.slice(7)]: action };
@@ -890,7 +903,7 @@ export function recordsResult(values = {}, type = '', instances = {}) {
 
 /**
  * Problems of recordsForm values: Own query only without a query, a query that can not be used, a module not chosen, a
- * selection without an expansion rule, a Record View without its record.
+ * Record View without its record (the expansion rule of a selection is optional, 2026-12-05).
  *
  * @param {object} values
  * @param {string} type Module type.
@@ -906,7 +919,6 @@ export function recordsIssues(values = {}, type = '') {
   if (choice === 'module' && !oneValue(values.dataModule)) issues.push({ field: 'dataModule', message: $HR('Choose the module') });
   if (choice === 'select') {
     if (!oneValue(values.selectModule)) issues.push({ field: 'selectModule', message: $HR('Choose the module') });
-    if (!parseSelectRules(values.selRules)) issues.push({ field: 'selRules', message: $HR('Define the expansion rule with Edit') });
   }
   const text = String(values.query ?? '').trim();
   if (values.source) return issues;
@@ -924,8 +936,7 @@ export function recordsIssues(values = {}, type = '') {
  * @param {object} options.instance Instance configuration.
  * @param {object} [options.instances] The instances of the page.
  * @param {Array<{id: string, label: string}>} [options.sources] recordsForm `sources`.
- * @param {Array<{id: string, label: string}>} [options.selections] recordsForm `selections` (plan 27l1); offered only
- *        with `services.editRules` (the rule can not be made without it) or when one is stored.
+ * @param {Array<{id: string, label: string}>} [options.selections] recordsForm `selections` (plan 27l1).
  * @param {object} [options.services] The services of the designer forms (`editQuery`, `describeQuery`, `editRules`, `browseRecords`,
  *        `createRecordBrowser`, `valueLimit`, `querySources`, `querySourceDefinition`, `savedFilters`, `savedFilterDefinition`).
  * @param {object} [options.apiClient]
@@ -941,9 +952,8 @@ export function recordsIssues(values = {}, type = '') {
 export function createRecordsSection({ instance, instances = {}, sources = [], selections = [], services = {}, apiClient = null,
   dbdefs = null, inline = false, onFromChange = null }) {
   const values = recordsValues(instance, instances);
-  // Selection in a module: the record modules only, and only when the rule can be edited (or one is stored)
-  const onSelection = ['explorer', 'recordview'].includes(instance.type) || (typeof services.editRules !== 'function' && values.recordsFrom !== 'select')
-    ? [] : selections;
+  // Selection in a module: the record modules only (the rule is optional, 2026-12-05)
+  const onSelection = ['explorer', 'recordview'].includes(instance.type) ? [] : selections;
   // a stored query source / saved filter: kept until its query is read (or when it can not be read)
   let stored = values.source || '';
   const terms = recordsTerms(sources, onSelection, values.from);
@@ -998,7 +1008,8 @@ export function createRecordsSection({ instance, instances = {}, sources = [], s
   }).render();
   return {
     element,
-    read: () => (form.validate().length ? null : recordsResult({ ...form.getValues(), source: stored }, instance.type, instances)),
+    read: () => (form.validate().length ? null
+      : recordsResult({ ...form.getValues(), source: stored, selQuery: values.selQuery }, instance.type, instances)),
     /** The problems of the last check (`read`): `[{field, message}]`, also of fields that are not shown. */
     issues: () => (form.validationIssues || []).filter((issue) => issue.severity === 'error'),
     from: () => [form.getValues().from].flat().filter(Boolean),

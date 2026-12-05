@@ -38,6 +38,15 @@ export class GraphEngineAdapter {
   /** Apply updated engine options to an already-initialized engine, live. */
   async applyConfiguration() {}
 
+  /**
+   * Zoom to the selected records and centre them (2026-12-05).
+   *
+   * @returns {Promise<boolean>} Whether there was a selection to zoom to.
+   */
+  async zoomToSelection() {
+    return false;
+  }
+
   /** Fit the viewport to the rendered graph. Concrete engines must override this. */
   async fit() {
     throw new Error("GraphEngineAdapter.fit() is not implemented");

@@ -378,3 +378,7 @@
 #hide without records#masquer sans enregistrements
 #Record types by their groups#Types d'enregistrement par groupe
 #Record types without records are not offered (the chosen ones stay)#Les types d'enregistrement sans enregistrements ne sont pas proposés (ceux choisis restent)
+
+#Zoom to selection#Zoom sur la sélection
+#Zoom to the records selected in another module#Zoomer sur les fiches sélectionnées dans un autre module
+#Zoom to the features the user selects on this map#Zoomer sur les entités que l’utilisateur sélectionne sur cette carte

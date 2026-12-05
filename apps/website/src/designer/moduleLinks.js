@@ -17,6 +17,7 @@
 
 import { $HR } from '#shared/ui';
 import { cmsInstanceRecords } from '#shared/site/cmsRecords.js';
+import { cmsSelectsRecordsOnly } from '#shared/site/cmsDocument.js';
 
 /** Instance types listed in the dialog. */
 export const MODULE_LINK_TYPES = Object.freeze(['explorer', 'data', 'map', 'timeline', 'graph', 'recordview']);
@@ -54,7 +55,8 @@ export function moduleLinkRows(items, instances, sources = []) {
     }
     if (instance.type === 'recordview' && !links.from.length) from.push($HR('Selected record'));
     const onSelection = Object.entries(links.select || {}).map(([sourceId, action]) => {
-      const what = action.rules ? `${$HR('Expansion rule')} (${$HR('level')} ${action.level})` : $HR('Query');
+      const what = action.rules ? `${$HR('Expansion rule')} (${$HR('level')} ${action.level})`
+        : $HR(cmsSelectsRecordsOnly(action) ? 'Selected records' : 'Query');
       return `${$HR('Selection in')} ${names.get(sourceId) || sourceId}: ${what}`;
     });
     rows.push({

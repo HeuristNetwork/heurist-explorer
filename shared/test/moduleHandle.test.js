@@ -86,3 +86,10 @@ test('ModuleHandle sends map document changes of the visitor only', async () => 
   assert.deepEqual(sent, ['13']);
   assert.equal(await new ModuleHandle({ type: 'data', api: {} }).setActiveMapDocument(1), false);
 });
+
+test('ModuleHandle gives a selection as external (the module zooms with its option Zoom to selection)', async () => {
+  const calls = [];
+  const handle = new ModuleHandle({ type: 'graph', api: { setSelection: async (ids, options) => { calls.push([ids, options]); return ids; } } });
+  await handle.setSelection([5]);
+  assert.deepEqual(calls, [[[5], { replace: true, external: true }]]);
+});

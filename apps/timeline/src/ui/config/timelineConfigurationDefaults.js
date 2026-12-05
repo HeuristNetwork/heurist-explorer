@@ -72,6 +72,8 @@ export const HEURIST_TIMELINE_OPTIONS_DEFAULTS = Object.freeze({
   interaction: Object.freeze({
     // Edit of map documents and layers (as in the other modules, plan 29)
     editEnabled: true,
+    // zoom to records selected in another module (2026-12-05)
+    zoomToSelection: false,
   }),
 });
 

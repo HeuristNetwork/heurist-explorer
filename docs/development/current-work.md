@@ -4,6 +4,14 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-05: `41` §11.8** (Artem, review items 3–4): option *Zoom to selection* (`interaction.zoomToSelection`) in
+Graph, Map, Timeline for selections from another module; Graph *Zoom to selection* button (native `fit` on the selected
+nodes). Deployed, not committed, no browser check.
+
+**2026-12-05: `27l1` §12** (Artem, plan 41 review item 2): *Expansion rule* of *Selection in a module* optional —
+without it the module shows the selected records (`{ids:"$SELECTED$"}`); a stored query action (Mammals map) is kept;
+help texts corrected. Website deployed, not committed, no browser check.
+
 **2026-12-05: `41` §11.6 review** (Artem): *Take card size from template* simplified — the first loaded template item
 gives the size of all cards (Cards width + min-height, Rows width; Extended 100 % wide, at least 120px), the record
 scrolled to stays in view while templates load. `HRecordList` only; tests pass. Not committed, no browser check.

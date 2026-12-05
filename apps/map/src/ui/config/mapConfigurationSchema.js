@@ -133,6 +133,7 @@ function normalizeOptions(source, defaults) {
       selectionEnabled: boolean(interaction.selectionEnabled, defaults.interaction.selectionEnabled),
       popupEnabled: boolean(interaction.popupEnabled, defaults.interaction.popupEnabled),
       zoomOnSelection: boolean(interaction.zoomOnSelection, defaults.interaction.zoomOnSelection),
+      zoomToSelection: boolean(interaction.zoomToSelection, defaults.interaction.zoomToSelection),
       timeFilter: boolean(interaction.timeFilter, defaults.interaction.timeFilter)
     }
   };

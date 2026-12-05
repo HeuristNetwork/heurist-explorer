@@ -33,6 +33,21 @@ export const CMS_SOURCE_MODULES = Object.freeze(['data', 'map', 'timeline', 'gra
  */
 export const CMS_RECORDS_TOKEN = /^(own|links|filter:[A-Za-z0-9_-]+|module:[A-Za-z0-9_-]+|select:[A-Za-z0-9_-]+)$/;
 
+/** The action *Selection in a module* without an expansion rule: the selected records themselves (2026-12-05). */
+export const CMS_SELECTED_RECORDS_QUERY = Object.freeze([Object.freeze({ ids: '$SELECTED$' })]);
+
+/**
+ * Whether an action of `records.select` shows the selected records themselves (no expansion rule, no other condition).
+ *
+ * @param {*} action cmsSelectAction.
+ * @returns {boolean}
+ */
+export function cmsSelectsRecordsOnly(action) {
+  const query = action?.query;
+  return Array.isArray(query) && query.length === 1 && Object.keys(query[0] || {}).length === 1
+    && query[0].ids === '$SELECTED$';
+}
+
 /**
  * The action of a target on the selection of a source module (plan 27l1 §3.5): `{query: [...]}` a query with
  * `$SELECTED$` (the selected ids), or `{rules: [...], level: 1-4}` expansion rules run from the selected records.

@@ -23,6 +23,22 @@ import { $HR } from "#shared/ui";
 
 const ZOOM_STEP = 1.2;
 const PAN_STEP = 80; // canvas pixels per press
+// Zoom to selection: not closer than the natural size of the nodes (vis-network scale 1)
+const SELECTION_MAX_ZOOM = 1;
+
+/**
+ * Zoom to the selected nodes and centre them (2026-12-05): the native `fit` of vis-network on these nodes, not closer
+ * than the natural size (one node is not blown up).
+ *
+ * @param {import("vis-network/standalone").Network} network
+ * @param {Array<number|string>} [nodeIds] Nodes; default the selected nodes.
+ * @returns {boolean} Whether there was a node to zoom to.
+ */
+export function zoomToNodes(network, nodeIds = network?.getSelectedNodes?.() || []) {
+  if (!network || !nodeIds.length) return false;
+  network.fit({ nodes: nodeIds, maxZoomLevel: SELECTION_MAX_ZOOM, animation: { duration: 250 } });
+  return true;
+}
 
 /** One button: `<button><span class="fa-solid fa-*"></span></button>`. */
 function navButton(iconClass, title, onClick) {
@@ -67,6 +83,7 @@ export class NavControls {
       navButton("fa-plus", "Zoom in", () => this.#zoom(ZOOM_STEP)),
       navButton("fa-minus", "Zoom out", () => this.#zoom(1 / ZOOM_STEP)),
       navButton("fa-expand", "Fit graph", () => this.#fit()),
+      navButton("fa-crosshairs", $HR("Zoom to selection"), () => zoomToNodes(this.network)),
     );
 
     this.rearrangeButton = navButton("fa-rotate-right", $HR("Rearrange"), onRearrange);

@@ -54,13 +54,27 @@ test('recordsValues / recordsResult: each choice and back; several stored source
   assert.equal(recordsValues({ type: 'data', records: { from: ['own', 'module:m1'] }, dataSource: { query: [{ t: '1' }] } }).query, '[{"t":"1"}]');
 });
 
-test('recordsIssues: Own query only needs a query, a module and a rule are required', () => {
+test('recordsIssues: Own query only needs a query, a module is required, the rule is optional', () => {
   assert.equal(recordsIssues({ recordsFrom: 'own', query: '' }, 'data')[0].field, 'query');
   assert.deepEqual(recordsIssues({ recordsFrom: 'page', query: '' }, 'data'), [], 'the query is optional');
   assert.equal(recordsIssues({ recordsFrom: 'page', query: 'not json' }, 'data')[0].field, 'query');
   assert.equal(recordsIssues({ recordsFrom: 'module', query: '' }, 'data')[0].field, 'dataModule');
-  assert.deepEqual(recordsIssues({ recordsFrom: 'select', selectModule: 'select:d1', selRules: '' }, 'data').map((issue) => issue.field), ['selRules']);
+  assert.deepEqual(recordsIssues({ recordsFrom: 'select', selectModule: 'select:d1', selRules: '' }, 'data'), [], 'no rule: the selected records');
+  assert.equal(recordsIssues({ recordsFrom: 'select', selRules: '' }, 'data')[0].field, 'selectModule');
   assert.deepEqual(recordsIssues({ recordsFrom: 'select', selectModule: 'select:d1', selRules: JSON.stringify(RULES) }, 'data'), []);
+});
+
+test('Selection in a module without a rule: the selected records, or the stored query on the selection (2026-12-05)', () => {
+  assert.deepEqual(recordsResult({ recordsFrom: 'select', selectModule: 'select:d1', selRules: '', query: '' }, 'data', {}).records,
+    { from: ['select:d1'], select: { d1: { query: [{ ids: '$SELECTED$' }] } } });
+  const stored = [{ t: '10' }, { ids: '$SELECTED$' }];
+  const values = recordsValues({ type: 'map', records: { from: ['select:d1'], select: { d1: { query: stored } } } }, {});
+  assert.equal(values.recordsFrom, 'select');
+  assert.equal(values.selRules, '');
+  assert.deepEqual(recordsResult(values, 'map', {}).records, { from: ['select:d1'], select: { d1: { query: stored } } },
+    'kept on Apply');
+  assert.deepEqual(recordsResult({ ...values, selRules: JSON.stringify(RULES), selLevel: '1' }, 'map', {}).records.select,
+    { d1: { rules: RULES, level: 1 } }, 'a rule replaces it');
 });
 
 test('setInstance keeps records.select', () => {
@@ -88,6 +102,9 @@ test('moduleLinkRows: sources, actions On selection and sharing per module; the 
   assert.equal(rows[1].onSelection, 'Selection in Data (a): Expansion rule (level 1)');
   assert.equal(rows[1].shares, false);
   assert.equal(rows[2].from, 'Own query');
+  const plain = moduleLinkRows([{ instanceId: 'm2', nodeId: 'm2', name: 'Map' }],
+    { m2: { kind: 'module', type: 'map', records: { from: ['select:d1'], select: { d1: { query: [{ ids: '$SELECTED$' }] } } } } }, []);
+  assert.equal(plain[0].onSelection, 'Selection in d1: Selected records', 'no rule');
   const edited = [];
   const table = moduleLinksTable(rows, (row) => edited.push(row.instanceId));
   const pens = table.querySelectorAll('button');

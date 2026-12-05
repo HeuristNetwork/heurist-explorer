@@ -416,6 +416,16 @@
           "default": true,
           "mode": "checkbox",
           "clearable": false
+        },
+        {
+          "name": "options.interaction.zoomToSelection",
+          "type": "boolean",
+          "label": "Zoom to selection",
+          "req": "recommended",
+          "default": false,
+          "mode": "checkbox",
+          "clearable": false,
+          "help": "Zoom to the records selected in another module"
         }
       ],
       "req": "optional"

@@ -176,7 +176,7 @@ export class HeuristTimelinePublicApi extends HeuristModulePublicApi {
         ? (this.application.config?.language || 'eng') : value.options.ui.language },
       mapDocuments: { allowed: value.options.mapDocuments.allowed, initiallyActive: this.application.activeDocumentId },
       // a published timeline does not edit (plan 29)
-      interaction: { editEnabled: false },
+      interaction: { ...value.options.interaction, editEnabled: false },
     };
     return serializeTimelineConfigurationSettings({ options, config: {} });
   }

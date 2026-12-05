@@ -1238,12 +1238,18 @@ export class GraphApplication extends EventTarget {
    * Set the selected record IDs, syncing the engine and notifying the host and public API listeners.
    *
    * @param {Array<number>} recordIds Selected record IDs.
-   * @param {{fromEngine?: boolean}} [options] Pass `fromEngine: true` when the selection originated from the engine, to avoid echoing it back.
+   * @param {{fromEngine?: boolean, zoom?: boolean, external?: boolean}} [options] Pass `fromEngine: true` when the
+   *        selection originated from the engine, to avoid echoing it back. `zoom`: zoom to the selection; `external`: a
+   *        selection from another module, zoomed to with the option *Zoom to selection* (`interaction.zoomToSelection`,
+   *        2026-12-05).
    * @returns {Promise<Array<number>>} The applied selection.
    */
-  async setSelection(recordIds, { fromEngine = false } = {}) {
+  async setSelection(recordIds, { fromEngine = false, zoom = false, external = false } = {}) {
     this.selection = normalizeIds(recordIds);
     if (!fromEngine) await this.engine.setSelection(this.selection);
+    const zoomTo = zoom === true
+      || (external === true && this.config.persistedSettings?.options?.interaction?.zoomToSelection === true);
+    if (!fromEngine && zoomTo && this.selection.length) await this.engine.zoomToSelection?.();
     this.dispatchEvent(
       new CustomEvent("heurist-graph-selection-changed", {
         detail: { recordIds: [...this.selection] },

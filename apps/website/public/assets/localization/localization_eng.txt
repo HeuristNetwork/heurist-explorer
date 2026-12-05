@@ -902,17 +902,16 @@
 #Data of#Data of
 #All#All
 #Choose the module#Choose the module
-#Define the expansion rule with Edit#Define the expansion rule with Edit
 #Only the records of the own query. The module does not react to searches on the page.#Only the records of the own query. The module does not react to searches on the page.
 #Searches of this page: a Filter widget, or a saved filter sent by a link (the action Saved filter in a menu, Record field, Media gallery or Record cards, on this page or another page).#Searches of this page: a Filter widget, or a saved filter sent by a link (the action Saved filter in a menu, Record field, Media gallery or Record cards, on this page or another page).
 #The same records as the chosen module. When that module shows several datasets (Map layers, Timeline bands, Graph levels), the visitor chooses one with the Show data button.#The same records as the chosen module. When that module shows several datasets (Map layers, Timeline bands, Graph levels), the visitor chooses one with the Show data button.
-#When the visitor selects records in the chosen module, this module runs the expansion rule from them and shows the records found. An empty selection keeps the last records.#When the visitor selects records in the chosen module, this module runs the expansion rule from them and shows the records found. An empty selection keeps the last records.
+#When the visitor selects records in the chosen module, this module shows them, or with an expansion rule the records found from them. An empty selection keeps the last records.#When the visitor selects records in the chosen module, this module shows them, or with an expansion rule the records found from them. An empty selection keeps the last records.
 #The records the module shows. A query without parameters.#The records the module shows. A query without parameters.
 #Optional: the records shown at start, until the source sends records. A query without parameters.#Optional: the records shown at start, until the source sends records. A query without parameters.
 #Which Filter widget of the page this module listens to#Which Filter widget of the page this module listens to
 #The module of this page that sends the records#The module of this page that sends the records
 #The module of this page whose selection is used#The module of this page whose selection is used
-#Steps from the selected records to the records to show, e.g. Person → born in → Place#Steps from the selected records to the records to show, e.g. Person → born in → Place
+#Optional: steps from the selected records to the records to show, e.g. Person → born in → Place. Without a rule this module shows the selected records.#Optional: steps from the selected records to the records to show, e.g. Person → born in → Place. Without a rule this module shows the selected records.
 #The step of the rule whose records are shown#The step of the rule whose records are shown
 #Selecting records here selects the same records in the other modules that share the selection, and the other way. Untick it for a module that follows the selection in another module, if its own selection should stay separate.#Selecting records here selects the same records in the other modules that share the selection, and the other way. Untick it for a module that follows the selection in another module, if its own selection should stay separate.
 #The story shown first (else the selected record of the chosen module, or the only record of the range)#The story shown first (else the selected record of the chosen module, or the only record of the range)

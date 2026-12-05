@@ -698,7 +698,18 @@
           "req": "recommended",
           "default": false,
           "mode": "checkbox",
-          "clearable": false
+          "clearable": false,
+          "help": "Zoom to the features the user selects on this map"
+        },
+        {
+          "name": "options.interaction.zoomToSelection",
+          "type": "boolean",
+          "label": "Zoom to selection",
+          "req": "recommended",
+          "default": false,
+          "mode": "checkbox",
+          "clearable": false,
+          "help": "Zoom to the records selected in another module"
         },
         {
           "name": "options.interaction.timeFilter",
