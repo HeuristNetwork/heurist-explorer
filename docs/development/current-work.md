@@ -4,6 +4,16 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-05: `41` §11.6 review** (Artem): *Take card size from template* simplified — the first loaded template item
+gives the size of all cards (Cards width + min-height, Rows width; Extended 100 % wide, at least 120px), the record
+scrolled to stays in view while templates load. `HRecordList` only; tests pass. Not committed, no browser check.
+
+**2026-12-04: `41` §12** (agreed with Artem): new database `demo_4` with current definitions; datasets corrected in
+`Demo_Presentation` (event locations, species ranges from Zenodo MOL, 5 polities with finer borders, morph fix for
+multi-polygons, Lewis and Clark fix (srv `/map` bug over 500 records), towns dropped, species ranges for 296 species),
+then **ported** with the same record ids by `heurist/tests/DemoPort.php` (12,327 records, all counts equal, website
+validates, pages render). Not committed, no browser check. Next: browser check in demo_4, then transfer (phase G).
+
 **2026-12-01: `41 Demo-Database-and-Website-Plan.md`** (proposal; scope agreed with Artem 2026-12-01): database
 `Demo_Presentation` with 9 open datasets (Wikidata Habsburgs, Princes and Towns, Years of the Plague, Lewis and Clark,
 Cliopatria polygons, migration flows, MDD mammals + ranges, WikiLifeTrajectory), one website with a page per scenario;

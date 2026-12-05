@@ -125,6 +125,10 @@ export class HRecordList extends HBaseWidget {
     this.container.innerHTML = template;
     this.content = this.$('[data-role="content"]');
     this.topBar = this.$('[data-role="topbar"]');
+    // the user scrolls or clicks: the list no longer keeps the record scrolled to in view (_keepScrollTarget)
+    for (const type of ["wheel", "pointerdown", "keydown", "touchstart"]) {
+      this.content?.addEventListener(type, () => { this._scrollTargetUntil = 0; }, { passive: true });
+    }
     this._initializeControls();
     this._createObserver();
     this.state = "rendered";
@@ -412,6 +416,7 @@ export class HRecordList extends HBaseWidget {
     // info above the template (record type icon, owner)
     this.content.classList.toggle("h-recordlist-fit-template", this.options.fitTemplate === true);
     this.content.classList.toggle("h-recordlist-hide-info", this.options.hideRecordInfo === true);
+    this._applyFitSize(this.fitSizes?.get(this._fitKey()));
     const visible = this.showSelectionOnly
       ? this.records.filter((record) => this.selected.has(recordId(record)))
       : this.records;
@@ -615,6 +620,7 @@ export class HRecordList extends HBaseWidget {
       // the scroll does not choose another record meanwhile
       this._scrollLock = Date.now() + 800;
       item.scrollIntoView?.({ behavior: "smooth", block: "nearest", inline: "nearest" });
+      this._setScrollTarget(item);
     }
     this._notifyCurrent(this.records.find((record) => recordId(record) === Number(item.dataset.recordId)), index);
   }
@@ -828,8 +834,10 @@ export class HRecordList extends HBaseWidget {
           place(item);
         }
       });
+      this._fitFirstItem(items[0]);
       this._applyCollection();
       this._applySelection();
+      this._keepScrollTarget();
     } catch {
       if (signal?.aborted || generation !== this.renderGeneration) return;
       items.forEach((item) => {
@@ -843,6 +851,84 @@ export class HRecordList extends HBaseWidget {
         }
       });
     }
+  }
+
+  /** @private Key of the measured card size: the view mode and its template. */
+  _fitKey() {
+    return `${this.options.viewMode}|${this._templateForMode() ?? ""}`;
+  }
+
+  /**
+   * @private Set (or clear) the card size variables on the content (Take card size from template).
+   *
+   * @param {{width?: number, height?: number}|undefined} size Measured size in px.
+   * @returns {void}
+   */
+  _applyFitSize(size) {
+    const style = this.content?.style;
+    if (!style) return;
+    const fit = this.options.fitTemplate === true;
+    if (fit && size?.width) style.setProperty("--h-recordlist-fit-width", `${size.width}px`);
+    else style.removeProperty("--h-recordlist-fit-width");
+    if (fit && size?.height) style.setProperty("--h-recordlist-fit-height", `${size.height}px`);
+    else style.removeProperty("--h-recordlist-fit-height");
+  }
+
+  /**
+   * Take card size from template (2026-12-05): the first loaded template item gives the size of all cards — Cards
+   * its width and height (minimum), Rows its width. Measured once per view mode and template.
+   *
+   * @private
+   * @param {HTMLElement|undefined} item Item whose template content was just placed.
+   * @returns {void}
+   */
+  _fitFirstItem(item) {
+    const mode = this.options.viewMode;
+    if (!item || this.options.fitTemplate !== true || (mode !== "card" && mode !== "row")) return;
+    this.fitSizes ??= new Map();
+    const key = this._fitKey();
+    if (this.fitSizes.has(key)) return;
+    const style = item.style;
+    // the natural width of the template (at most the pane); a row is a flex item: its flex-basis wins over the width
+    style.flex = "0 0 auto";
+    style.width = "max-content";
+    style.minHeight = "0";
+    style.alignSelf = "start";
+    const limit = this.content.clientWidth || Infinity;
+    const width = Math.ceil(Math.min(item.getBoundingClientRect().width, limit));
+    style.width = "";
+    style.flex = "";
+    const size = { width };
+    if (mode === "card") {
+      // the height at that width (the variable sets the column width)
+      this._applyFitSize(size);
+      size.height = Math.ceil(item.getBoundingClientRect().height);
+    }
+    style.minHeight = "";
+    style.alignSelf = "";
+    if (!(width > 0)) return;
+    this.fitSizes.set(key, size);
+    this._applyFitSize(size);
+    // the cards have their final size: the record scrolled to stays in view
+    this._keepScrollTarget();
+  }
+
+  /**
+   * @private Scroll again to the record scrolled to last (current or selected record) while templates load and
+   * change the size of the cards before it.
+   *
+   * @returns {void}
+   */
+  _keepScrollTarget() {
+    const target = this._scrollTarget;
+    if (!target?.isConnected || !(Date.now() < (this._scrollTargetUntil || 0))) return;
+    target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }
+
+  /** @private Remember the record scrolled to, kept in view for a few seconds while templates load. */
+  _setScrollTarget(item) {
+    this._scrollTarget = item;
+    this._scrollTargetUntil = Date.now() + 3000;
   }
 
   /** Apply click/ctrl-click/shift-click selection semantics to a clicked record item. */
@@ -973,7 +1059,9 @@ export class HRecordList extends HBaseWidget {
     const [firstId] = this.selected;
     if (firstId == null) return;
     const item = this.$(`.h-recordlist-item[data-record-id="${firstId}"]`);
-    item?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (!item) return;
+    item.scrollIntoView({ block: "nearest", inline: "nearest" });
+    this._setScrollTarget(item);
   }
 
   /**

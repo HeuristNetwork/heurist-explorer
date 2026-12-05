@@ -6,7 +6,7 @@ Timeline range (§4.3), both repos, map / timeline / explorer / website deployed
 Phases B–E done 2026-12-01 (§10): database `Demo_Presentation` with 12,788 records of 8 datasets, first versions of
 the presentations by script; D2 and D8 from Wikidata instead of the planned sources (§10.1). Next: browser check of the
 presentations, map documents in Explorer (§10.5), then phase F (website).** **Map documents by script and story map
-limit 1000 (§10.6); website built by script 2026-12-01 (§11.1), validated on the server, no browser check.** Roadmap stage A, item *Demo database and website*.
+limit 1000 (§10.6); website built by script 2026-12-01 (§11.1), validated on the server, no browser check.** **2026-12-04 (§12): new database `demo_4`; datasets corrected in Demo_Presentation and ported with the same record ids — done, all counts equal, website validates; no browser check.** Roadmap stage A, item *Demo database and website*.
 
 ## 1. Context
 
@@ -424,3 +424,166 @@ size and a bold label; a hovered node a 2px border (the default hover colour cha
   - *Suppress record info* (`hideRecordInfo`): no `.h-recordlist-card-top` (record type icon, owner info) above the
     template, the template fills the card; the collection checkbox stays when it is shown.
 - Test `shared/test/recordListTemplateCards.test.js`. All modules deployed; not committed, no browser check.
+- **Review 2026-12-05 (Artem): simpler rule, replaces the CSS-only sizes above.** Cards overlapped the next row
+  (few cards) or stayed jammed (many); Rows grew while their templates loaded, so a record scrolled to on the right
+  moved out of view. Now the **first loaded item gives the size of all** (`HRecordList#_fitFirstItem`, measured once
+  per view mode + template, kept for the next render; CSS variables `--h-recordlist-fit-width` / `-height` on the
+  content):
+  - Cards: its width = minimum column width (grid `minmax(width,1fr)`), its height = min-height of every card
+    (before measuring 190px / 120px);
+  - Rows: its width = width of every card (before measuring 280px), at most the pane;
+  - Extended: 100 % wide, height from the content, at least 120px.
+  - The record scrolled to (selection, current record) is scrolled to again for 3 s while templates load and
+    change sizes (all view modes); a wheel / click / key / touch of the user ends that.
+
+### 11.7 Review item 11 — the male line from Rudolf I (Artem, 2026-12-03), done 2026-12-03
+
+Persons of D1 without a father in the tree (Frederick III, Albert VI, Ladislaus the Posthumous) are now connected:
+8 persons from Wikidata (Rudolf I of Germany Q76956, Albert I of Germany Q153956, Albert II of Austria Q158434,
+Albert III Q166853, Leopold III Q275651, Ernest Q276526, Albert IV Q435978, Albert II of Germany Q157112) with their
+life events (birth, reign at the capital, death, burial; no marriages, no spouses) and 12 places, and 10
+`IsFatherOf` relations only: Rudolf I → Albert I → Albert II → Albert III / Leopold III; Albert III → Albert IV →
+Albert II of Germany → Ladislaus; Leopold III → Ernest → Frederick III / Albert VI (fathers checked against Wikidata
+P22).
+
+- `tests/demo/raw/wikidata/habsburg_extra_qids.txt` → `wd_persons.py --positions` → `habsburg_extra.json`;
+  `tests/demo/prep/habsburg_extra.py raw data` adds them to `data/D1_habsburg.json` (the file before:
+  `D1_habsburg.before-extra.json`); `php tests/DemoDataImport.php --dataset=D1 --write` wrote the 58 new records
+  (one place existed already).
+- `php tests/DemoHabsburgIds.php --write`: the 8 persons got *Person role* = *Habsburg family* (the topics of the story
+  map *Habsburg lives*: `t:10 f:1045:10796`, now 184 records), and the id list of the query source *Habsburg family*
+  (12812, the graph of the *Royal family* page) has all 183 D1 persons.
+
+## 12. New demo database demo_4 — preparation and port (agreed with Artem 2026-12-04)
+
+`Demo_Presentation` was made from a local copy of the reference database, so many definitions are out of date. Artem
+created `demo_4` (`hdb_demo_4`) with the current definitions. The datasets are corrected in `Demo_Presentation` first
+(phase 1), then ported to `demo_4` (phase 2). Demos of the website: (1) Royal family and artists' lives, (2)
+Carnivora, (3) polity territories with morphing, (4) migration and plague in crosstabs / charts, (5) Lewis and Clark.
+
+### 12.1 Decisions (Artem, 2026-12-04)
+
+1. Ported as they are: Persons 10 (Habsburgs and artists), Life events 48, Relationships 1, Taxa 121, CMS home and
+   pages, Presentation sets, Query sources (and the map documents / layers they use).
+2. **Event places** = Place + new Place type term *Event location*; Artem makes Place type (3-1068) multi-value, so a
+   place shared with another dataset gets both types. Country points used by life events (Italy 2401, Spain 2408,
+   Belgium 2445, Netherlands 2446, Germany 2447) get only *Event location* — they no longer mix with the country
+   polygons.
+3. **Species ranges** from Zenodo 6644198 (Marsh et al. 2022, expert ranges harmonised to MDD v1.2, CC BY 4.0;
+   `MDD_Carnivora.zip`, GeoPackage), simplified, stored in *Mappable location* (2-28) of the species Taxon record.
+   *Distribution (countries)* stays as information. Not used: iNaturalist geomodel (predicted ranges, licence not
+   confirmed; 118552 is the domestic cat, not in MDD).
+4. **Polities**: Roman Empire, Habsburg Monarchy, Mongol Empire, Ming, Qing (Cliopatria), with finer borders; the
+   morph is fixed for multi-polygons.
+5. **Port = copy with the same record IDs** (record ids in configurations, pages and links stay valid); definitions
+   mapped by concept code, definition ids inside JSON / queries rewritten.
+6. Towns (D2) are dropped (600 towns, half of them in Poland). Plague (D3) and migration (D6) only in crosstabs and
+   charts; their story maps are deferred.
+
+### 12.2 Facts (2026-12-04)
+
+- demo_4 local ids differ and some have another meaning: Presentation Set rectype 114 → 1112; fields 1162 → 1187,
+  1163 → 1203, 1186 / 1188 / 1190 / 1191 / 1193 → 1160 / 1162 / 1164 / 1165 / 1204; terms 10610–10613 → 10642–10645.
+  The local definitions (Taxon 121 … Polity 125, fields 1178–1185, terms 10775–10796) are missing; demo_4 1182–1185
+  are other fields (1182 = *Card View Report*).
+- About 45 definition ids inside JSON of query sources, presentations, layers and the Mammals page (`"t":"121"`,
+  `"f:1179"`, `"lt:1182"`, `"lf:1185"`, `"topicType":124`, path `"123:lt134:12:28"`, `"field":1180`,
+  `"code":"122:9"`, `"f:1181":"10785"`).
+- Same users and groups in both; DP records 1 … 12933, owner 2; 489 files, all remote URLs.
+- **Morph bug** (`LeafletLayerAnimation.js` `morph`): all 22 slices are multi-polygons; the begin used its *first*
+  part, the target its *largest* part, and `setLatLngs` dropped the other parts — the morph started in North Africa
+  for 1094 / 1098 and the begin territory disappeared. 1100–1102 worked because their first part is the largest.
+- **Generalised borders**: `prepare.py` kept every n-th point (about 60 per ring).
+- Lewis and Clark (12822) uses the same place paths as the working territory story map; to check in the browser.
+
+### 12.3 Phases
+
+| # | Work | State |
+|---|---|---|
+| 1.1 | Event location term + places (`tests/DemoEventPlaces.php`), after 3-1068 is multi-value | done 2026-12-04: 299 places, 5 country points only *Event location* |
+| 1.2 | Species ranges (`tests/demo/prep/geoprep.py ranges`, `DemoDataImport.php --dataset=D7 --ranges`), 2-28 on Taxon, Mammals map / On selection | done 2026-12-04 (§12.6) |
+| 1.3 | Polities: Douglas–Peucker instead of n-th point, 5 polities, D5 re-imported, story map *Empires* with topic list | done 2026-12-04 (§12.4) |
+| 1.4 | Morph fix for multi-polygons (+ test), map deployed | done 2026-12-04 (§12.4) |
+| 1.5 | Lewis and Clark: browser check, fix | cause found and fixed 2026-12-04 (§12.4); browser check open |
+| 1.6 | Towns removed from presentations, map document and Charts page | done 2026-12-04 (§12.4) |
+| 2 | `tests/DemoPort.php --dry\|--write`: definitions into demo_4, id maps, record set + pointer closure, SQL copy with the same ids, JSON / query rewrite + scan of left ids, titles and date index, file store items; checks | done 2026-12-04 (§12.6); browser check open |
+
+### 12.4 Phase 1 — done 2026-12-04
+
+- **Morph** (`apps/map/src/engine/leaflet/LeafletLayerAnimation.js` + new `polygonParts.js`): the largest part of the begin
+  polygon morphs into the largest part of the target (both by area); the other parts of the begin are kept in a
+  temporary polygon of the same style that fades out during the morph and is removed after it. Test
+  `apps/map/test/engine/polygonParts.test.js`. Map deployed. Not checked in a browser.
+- **Polities** (`tests/demo/prep/geoprep.py polities raw data`): Douglas–Peucker 0.02°, parts and holes under 0.02 square
+  degrees dropped (the largest part stays); about 1,000 points per slice — the n-th point decimation kept about 60 per
+  ring. Cliopatria itself is not finer. 5 polities × 12 slices (Roman Empire −31…394, Habsburg Monarchy 1487…1918,
+  Mongol Empire 1206…1285, Ming 1375…1644, Qing 1645…1911). D5 deleted and imported again (the old territory places
+  deleted with `tests/demo/delkeys.php`): 60 places, 60 story elements, 5 polities. Story map 12823 renamed *Empires*
+  (topic type Polity, so the topic list has the 5 polities); map document *Empires* (12844): extent Eurasia, zoom
+  bookmarks Mongol Empire and China added (`tests/demo/empdoc.php`).
+- **Lewis and Clark** — cause: a server bug of §4.3. `MapFeatureService::featuresForIds` used `$properties` both for the
+  callback of the `when` properties and, inside the loop, for the properties of a linked feature; from the second batch
+  (500 records) `call_user_func` got an array → HTTP 500 *Unable to produce map data* for every `/map` with place paths
+  and more than 500 records (the story map reads the places of its 641 elements in one call). Fixed in
+  `srv/Records/Map/MapFeatureService.php` (callback renamed `$extraProperties`); `tests/demo/mapdbg.php` repeats the
+  call in CLI (641 features for begin and end now). The story map layer must show now; browser check open.
+- **Towns dropped** (`tests/DemoDropTowns.php`): crosstab *Towns: country × founding century*, query sources *Towns*,
+  *Towns (map)*, *Towns and plague outbreaks*, layer *Towns* deleted; map document 12841 → *Plague outbreaks* (only
+  the outbreak layer); page 12854 → *Plague outbreaks* (timeline on the query source *Plague outbreaks*); the towns
+  crosstab and its heading removed from the Charts page. Texts of the home, Empires and About pages and of the
+  Empires map document updated (`tests/DemoTexts.php`).
+- **Event location** (`tests/DemoEventPlaces.php`): term *Event location* under Place types > Thematic
+  (`DemoDefinitions.php`), added to the 299 places of life events; the 5 country points (Italy, Spain, Belgium,
+  Netherlands, Germany) have only this type now.
+
+### 12.5 Phase 2 — port script (2026-12-04)
+
+`tests/DemoPort.php [--from=Demo_Presentation] [--to=demo_4] [--clear] [--write]`; without `--write` a dry run.
+
+- Definitions in the target first: `php tests/DemoDefinitions.php --db=demo_4 --no-align` (new option: without the
+  alignment of the query source / map / CMS structures with `osmak_mapping` — demo_4 has newer ones). Local types got
+  new ids in demo_4: Taxon 1113, Plague outbreak 1114, Migration flow 1115, Expedition 1116, Polity 1117; fields
+  1205–1212; terms 10647–10668. It also adds the term *Habsburg family* (Person role) and makes Place type (Place) and
+  URL(s) (Person) repeatable, as in Demo_Presentation.
+- Maps: record types and fields by concept code, local ones by name (+ type); terms by concept code, local ones by
+  label under the mapped parent.
+- Record set: Person, Life event, Relationship, Taxon, Plague outbreak, Migration flow, Expedition, Polity, Presentation
+  set, Query source, Map document, Map layer, CMS home, CMS page + every record they point to: 12,327 records (2,334
+  places; the town-only places are left out).
+- Copy in one transaction with plain SQL (the srv save would take about 40 min): Records with the same `rec_ID`,
+  recDetails with mapped field ids and enum / relation type values, files with new ids and the same obfuscated key.
+  The triggers fill recLinks and the date index. Then the titles with the target masks and the Smarty templates of
+  the card reports (`recordCardRow.tpl`).
+- JSON rewrite (dry run): 48 texts, 20 records changed — query keys and `t` values, `topicType`, `rectype`, `field`,
+  path codes (`122:lt134:12:26` → `1114:lt134:12:26`), term values (also with an operator, `=10785`); no number left
+  to check.
+
+### 12.6 Ranges and port — done 2026-12-04
+
+- **Ranges**: `MDD_Carnivora.zip` (1.45 GB, md5 as on Zenodo) → `MDD_Carnivora.gpkg` (4.3 GB, 299 species, MDD v1.2
+  names) in `tests/demo/raw/mol/`. `geoprep.py ranges` reads it with sqlite3 + its own WKB reader, simplifies each
+  species as it reads (grid snap tol/2 for rings over 5,000 points, Douglas–Peucker 0.05°, parts under 0.05 square
+  degrees dropped): 265 million points → 449,000 (60–2,000 per species), `data/D7_ranges.json` 6 MB.
+  `DemoDataImport.php --dataset=D7 --ranges` writes them to *Range* (2-28): **296 of 314 species**; 18 renamed species
+  of MDD 2.4 found by epithet and checked by hand (`raw/mol/mdd24_to_v12_names.json`: *Arctocephalus* → *Arctophoca*,
+  *Neogale* → *Mustela*, *Otaria flavescens* = *O. byronia* …). Without a range (no map in v1.2): 16 recent splits and
+  *Canis familiaris*, *Felis catus*.
+- **Mammals map** (`tests/DemoMammalsMap.php`): query source / layer *Carnivora ranges (map)* = all species with a
+  range, fill 6 % (overlaps show where many species live); map document description; page 12858: the map takes the
+  selected species of the graph (`select` query `[{"t":"121"},{"ids":"$SELECTED$"}]`), no own records.
+- **Found: fields of the demo types were not public.** `DemoDefinitions.php` made the structure rows *viewable*
+  (logged-in users only), so a website visitor got no values of Taxon, Plague outbreak, Migration flow, Expedition,
+  Polity, nor *Population* / *Wikidata ID*. Now *public* (structure, field and type), in both databases.
+- **Title masks in demo_4**: the reference definitions have the CMS masks with escaped HTML (titles `lt;i&gt;…`) and
+  only the placeholder *Please edit any Presentation Set record …* for Presentation set. `DemoDefinitions.php` unescapes
+  the CMS masks and sets `[2-1]` for Presentation set. **To fix in Heurist_Core_Definitions too.**
+- **Port** `php tests/DemoPort.php --clear --write` (3 min): 12,327 records (Artem's 2 test records deleted), 489
+  files, JSON of 20 records rewritten; enum values mapped after the insert per field (a CAST in the insert failed on
+  text values in strict mode). Equal in both databases: records per type, recDetails 59,402, recLinks 16,707, date
+  index 10,511; no enum value without a term. Checked on the server: `/records?q=t:1113` (460), `/map` of a range,
+  crosstabs plague / migration / Carnivora with the new ids, Lewis and Clark places (641), polity story rule (60
+  elements), website 12852 validates without issues, all 11 pages render (HTTP 200).
+- Local types in demo_4: Taxon 1113, Plague outbreak 1114, Migration flow 1115, Expedition 1116, Polity 1117.
+- Open: browser check in demo_4 (story maps incl. morph and Lewis and Clark, Mammals selection → range, crosstabs,
+  Royal family); then phase G (transfer of demo_4 instead of Demo_Presentation).
+
