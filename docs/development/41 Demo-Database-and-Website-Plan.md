@@ -6,7 +6,7 @@ Timeline range (§4.3), both repos, map / timeline / explorer / website deployed
 Phases B–E done 2026-12-01 (§10): database `Demo_Presentation` with 12,788 records of 8 datasets, first versions of
 the presentations by script; D2 and D8 from Wikidata instead of the planned sources (§10.1). Next: browser check of the
 presentations, map documents in Explorer (§10.5), then phase F (website).** **Map documents by script and story map
-limit 1000 (§10.6); website built by script 2026-12-01 (§11.1), validated on the server, no browser check.** **2026-12-04 (§12): new database `demo_4`; datasets corrected in Demo_Presentation and ported with the same record ids — done, all counts equal, website validates; no browser check.** Roadmap stage A, item *Demo database and website*.
+limit 1000 (§10.6); website built by script 2026-12-01 (§11.1), validated on the server, no browser check.** **2026-12-04 (§12): new database `demo_4`; datasets corrected in Demo_Presentation and ported with the same record ids — done, all counts equal, website validates; no browser check.** **2026-12-05 (§13): barbarian migrations — Nation type and the Magyars test dataset (25 records) with the story map *Barbarian migrations* in Demo_Presentation; the full dataset (27 nations, 254 elements, 203 places + 55 route waypoints) and its story map in demo_4 (§13.3); no browser check.** Roadmap stage A, item *Demo database and website*.
 
 ## 1. Context
 
@@ -600,3 +600,89 @@ Carnivora, (3) polity territories with morphing, (4) migration and plague in cro
 - Open: browser check in demo_4 (story maps incl. morph and Lewis and Clark, Mammals selection → range, crosstabs,
   Royal family); then phase G (transfer of demo_4 instead of Demo_Presentation).
 
+
+## 13. Barbarian migrations (story map demo) — 2026-12-05
+
+The story map and its animation (27q1, 27q4) are shown with the migrations and invasions of the peoples of the
+4th–10th century. Artem gave a test dataset first (*Magyars*: 1 nation, 12 places, 12 story elements = 25 records) to
+test the whole workflow; the full dataset (several nations, several hundred story elements) follows in the same format.
+
+### 13.1 Decisions (Artem, 2026-12-05)
+
+1. Database **Demo_Presentation** (demo_4 is not touched).
+2. New record type **Nation**: Name, Short description, Date (temporal), Origin (enum). In the file the story element
+   points to its nation; in the database the **nation points to its story elements** (1414-1089, as Polity / Expedition).
+3. New enum fields: *Origin* (Germanic, Slavic, Semitic, Turkic, Uralic, Iranian, Celtic, Romance, Baltic, Hunnic,
+   Unknown) on Nation; *Movement type* (Migration, Invasion (Military intervention), Raid, Conquest, Settlement) and
+   *Outcome* (Victory, Defeat, Settlement; repeatable) on Story element.
+4. Animation per element by Movement type (field *Animation and Styles* 2-1090, 27q4 §10): Migration / Settlement →
+   `connect: path; animation: follow_path` (a moving symbol); Invasion / Raid / Conquest → `connect: arc; animation:
+   draw_path`. The story map default is arc + *Draw the path*.
+5. No website page yet (later, with the full dataset).
+
+### 13.2 Implemented
+
+- Data file `heurist/tests/demo/data/nations/magyars.json` (as given).
+- `heurist/tests/DemoNations.php [--file=magyars.json] --definitions | --write | --delete | --presentation`:
+  - `--definitions` (can run again): vocabularies *Origin (language family)*, *Movement type*, *Outcome*; fields
+    Origin 1195, Movement type 1196, Outcome 1197; record type **Nation 126** (title mask `[2-1]`); Story element
+    (100) + Movement type, Outcome; all public.
+  - `--write` (mark `demo-nations`, keys `nat:…` by name, so a later file with its own local ids shares places and
+    nations; an existing nation gets the new elements added): places = Place with `POINT`, Place type *Event location*
+    (new records — the dataset's places are regions, not the towns of D2); elements = title, the file's temporal
+    object as given in *Start date* 2-10 (circa, ranges and determination kept), Start place 1414-1092 = Begin point,
+    End place 2-864 = End point, Movement type, Outcome, description 2-3, links 3-1058, 2-1090 by Movement type;
+    nation = Name, Short description, Date 2-9, Origin, its elements in file order.
+  - `--delete`: all records of the mark.
+  - `--presentation` (mark `demo-nations-presentation`): Presentation set **Barbarian migrations** (13110), kind
+    story map, topics `t:126` (topic type Nation → topic list), rule *Nation → story elements*, order by date, limit
+    1000, layout list, places begin 1414-1092 / transition 1414-1090 / end 2-864, card *Record card* (12811), keep on.
+- Records: Magyars 13109, elements 13097–13108, places 13085–13096.
+- Checked on the server: 25 records; dates stored with `estMinDate` / `estMaxDate` (E01 *circa* 850, E04 894–895);
+  the story rule gives 12 elements; `/map` gives 12 begin and 12 end points; `--delete` removes all 25 and `--write`
+  restores them (a second `--write` adds nothing).
+- Open: browser check in Explorer (story map *Barbarian migrations*, topic Magyars: arcs for raids / invasions, a moving
+  symbol for migrations, timeline band with the circa / range dates); then the full dataset.
+- 2026-12-05: Map layer (3-1020) got field 2-1090 in Demo_Presentation (`DemoNations.php --definitions`); story
+  elements are drawn with their own 2-1090 in ordinary map layers too (27q4 §12).
+
+### 13.3 Full dataset in demo_4 (Artem, 2026-12-05)
+
+Source `heurist/tests/demo/raw/barabarians/` (README.md of the folder; `historical_movements_301_1000.zip` = the same
+files): `places.json` (203 places) + one file per nation in the Magyar schema (27 nations, 254 story elements). The
+file ids (P…, N…, E…) are global keys; the Magyar ids are those of the test file.
+
+- `DemoNations.php` generalised: `--dir=<folder in tests/demo/raw>` (places.json first, then the nation files; places
+  by id), `--file=` as before. **Crosswalk** file id → record id per database:
+  `tests/demo/data/nations/keys_<db>.json` (the Magyar keys of Demo_Presentation moved there from `keys.json`, by id;
+  the old file kept as `keys.before-nations.json`). Order as the README asks: places, nations, elements; then each
+  nation gets its elements (1414-1089) in file order. `--definitions` adds the terms of the data that are missing
+  (Origin *Mixed* for the Avar-Slav coalition).
+- **Route waypoints** (Artem's suggestion: no arcs across the sea where the route was overland):
+  `tests/demo/data/nations/routes.json` — 55 waypoints (passes, river crossings, coastal stations: Cilician Gates,
+  Syrian Gates, Dorylaeum, Nicaea, Nicomedia, Chalcedon; Dniester crossing, Noviodunum (Danube), Marcianopolis,
+  Adrianople; Emona / Ljubljana Gap, Aquileia, Siscia, Verona, Montgenèvre, Nîmes, Narbonne; Scodra, central
+  Bosnia; Rhegium / Messana; Tarraco, Dertosa, Valentia, Murcia; Roncesvalles, Burgos, León; Taza Gap, Tlemcen, Sétif,
+  Tébessa; the Libyan and Egyptian coast road from Gabès to El Alamein; Moravian Gate, Lübeck, Zealand, Øresund;
+  Carlisle, Preston) and the routes of **22 elements**: Arabs E116 E117 E118 E121 E122 E124 E131 E148, Avars E149,
+  Bulgars E165 E166 E167, Goths E028, Heruli E237, Magyars E11, Ostrogoths E052 E055, Scots E254, Vandals E062,
+  Visigoths E033 E038 E040. They are the Transition places (1414-1090) of the element; a waypoint is a Place with
+  Place type *Event location* and the short description *Route waypoint added for the map display, not part of the
+  source dataset*. Chosen by hand; **to review by Artem** (the data README itself says routes are schematic).
+- Check `tests/demo/prep/routes.py` (`python -I -X utf8 prep/routes.py raw/ne/ne_50m_admin_0_countries.geojson
+  raw/barabarians data/nations/routes.json`, from tests/demo): the line begin → waypoints → end against Natural Earth
+  50m land; *open sea* = no land within about 15 km (a line along a coast that the 50m data draws a little inland
+  does not count). Before: 63 elements over 80 km of sea; after: the 22 routed ones 0–21 km, the 40 left are sea
+  movements (Viking raids and settlements, islands, North Sea / Channel / Irish Sea crossings, Arab, Vandal and Rus
+  fleets) and stay as arcs.
+- Run (demo_4): `php tests/DemoNations.php --db=demo_4 --dir=barabarians --definitions`, then `--write` (539 records
+  in 96 s: 258 places, 27 nations, 254 elements; a second run adds nothing), then `--presentation`: story map
+  *Barbarian migrations* **13603** (topic list = the 27 nations). demo_4 ids: Nation 1118, Origin 1213, Movement type
+  1214, Outcome 1215; Map layer has 2-1090.
+- Checked on the server: elements per nation = README table; Arabs story rule 42 elements; `/map story=1` of the
+  Fatimid conquest of Egypt gives 17 transition places in the stored order.
+- **After a new `DemoPort.php --clear`** (deletes every record of demo_4) the three commands above must run again;
+  delete `keys_demo_4.json` first.
+- Helper `tests/demo/delids.php DB ID,…` (delete records by id).
+- Open: browser check of the story map in demo_4 (Arabs along the coast, Visigoths through the passes); review of the
+  waypoints.

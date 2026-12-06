@@ -4,6 +4,22 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-05: `41` §13.3** (Artem): barbarian migrations 301–1000 in **demo_4** — 27 nations, 254 story elements, 203
+places + 55 route waypoints (22 overland routes through passes / along the coast, `routes.json`, checked by
+`prep/routes.py`), story map *Barbarian migrations* 13603. `DemoNations.php --dir`, crosswalk `keys_<db>.json`. No
+browser check; waypoints to review.
+
+**2026-12-05: `27q4` §12** (Artem): *Thematic map* button for Begin / Transition / End / Line symbology (Story map
+editor and the element's *Animation and Styles* dialog); story elements in ordinary map layers drawn with their 2-1090
+(connection, styles, thematic maps) — `/map` flag `story=1`, Map `storyElementFeatures.js`; 2-1090 on Map layer =
+defaults of its story elements. Deployed, not committed, no browser check; 2-1090 on Map layer still to add to
+Heurist_Core_Definitions.
+
+**2026-12-05: `41` §13** (Artem): barbarian migrations for the story map demo, test dataset *Magyars* in
+`Demo_Presentation`: new type Nation (126) → story elements, fields Origin / Movement type / Outcome, 25 records,
+animation per element by Movement type, story map *Barbarian migrations* (13110). Script `heurist/tests/DemoNations.php`.
+No browser check; the full dataset (several nations, hundreds of elements) comes next.
+
 **2026-12-05: `41` §11.8** (Artem, review items 3–4): option *Zoom to selection* (`interaction.zoomToSelection`) in
 Graph, Map, Timeline for selections from another module; Graph *Zoom to selection* button (native `fit` on the selected
 nodes). Deployed, not committed, no browser check.

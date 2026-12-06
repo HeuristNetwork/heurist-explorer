@@ -45,7 +45,7 @@ export function arrowStyle(line) {
 }
 
 /** The arrow features with the turn of the icon (`iconRotate`, degrees) and its tip on the end of the line. */
-const turnedArrows = (features) => features.map((feature) => ({
+export const turnedArrows = (features) => features.map((feature) => ({
   ...feature,
   properties: { ...feature.properties, iconRotate: (Number(feature.properties?.bearing) || 0) - ARROW_ICON.bearing, iconTip: ARROW_ICON.bearing }
 }));

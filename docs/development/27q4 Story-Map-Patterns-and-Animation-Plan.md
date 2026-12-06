@@ -1,6 +1,6 @@
 # 27q4 Story map: place patterns, animation, test data
 
-**Status: proposal 2026-11-29; open points answered by Artem the same day (§8); phases A-E implemented 2026-11-29 (§9) and committed; review 2 (§10) committed; review 3 *Animation and styles* dialog implemented 2026-11-30 (§11), both repos, not committed, deployed (explorer, map, website), no browser check.** Phase F of `27q1 DONE Story-Map-Plan.md`
+**Status: proposal 2026-11-29; open points answered by Artem the same day (§8); phases A-E implemented 2026-11-29 (§9) and committed; review 2 (§10) committed; review 3 *Animation and styles* dialog implemented 2026-11-30 (§11), both repos, not committed, deployed (explorer, map, website), no browser check. Review 4 (§12, 2026-12-05): Thematic map button per role, story elements drawn with their 2-1090 in ordinary map layers, 2-1090 on the Map layer — implemented, deployed, not committed, no browser check.** Phase F of `27q1 DONE Story-Map-Plan.md`
 (§6.1 place patterns, §15.7 animation).
 
 ## 1. Context
@@ -296,3 +296,62 @@ symbol, an older story map with `elementSymbology`.
    rotate), and with `iconTip` its anchor is the tip (0.4 of the size from the centre) instead of the centre. Draw the
    path: the arrows appear when the line is drawn (`drawLine` on a layer of markers only).
    Tests: `arrowPoints` bearings, the arrow layer and its style; `npm test` 2,002 pass.
+
+## 12. Review 4 (Artem 2026-12-05): thematic maps per role, story elements in ordinary layers — implemented, not committed
+
+Asked for the barbarian migrations demo (plan 41 §13).
+
+### 12.1 Decisions (Artem, 2026-12-05)
+
+1. A **Thematic map** button beside the style editor button of Begin, Transition, End and Line symbology, in the
+   Story map editor and in the *Animation and Styles* dialog of a story element.
+2. The field 2-1090 of a story element is respected in an **ordinary map result set / layer** (not only in a story
+   map): its *Connect the places* and its *Styles* (symbology and thematic map) draw the element there.
+3. The **Map layer** record type gets field 2-1090 too: its value is the default for the story elements of the layer;
+   an element's own 2-1090 wins. Without any value: the places only, no line.
+
+### 12.2 Implementation
+
+- **Buttons** (`apps/explorer/src/tools/storymap/storyStylesEditors.js`): the special `symbology` has the actions
+  *Style* (`fa-palette`, the symbol editor) and *Thematic map* (`fa-chart-simple`, `editSymbology(value, {kind:
+  'thematic', query: [{t: <element type>}]})` — the renderers use fields of the story element type, e.g. Movement type).
+  The *Moving symbol* (one marker, no record values) has the new special `symbol` (style only; `storyMapStyles.js`).
+  `describeSymbol` adds "N thematic maps". Help texts of the four rows mention the thematic map.
+- **Map layer field**: `DemoNations.php --definitions` adds 2-1090 (*Story elements: connection and styles*) to Map
+  layer (3-1020) in Demo_Presentation — **to add to Heurist_Core_Definitions**. The record editor gives it the same
+  dialog (`storyStylesSpecial`): on a Map layer the element type is Story element (1414-100), the note and title say
+  that the values are the defaults of the layer's story elements and that animation / flight are used only by story
+  maps. `MapPresentationService::getLayer` gives `storyStyles` (the stored text or null); `MapLayer` keeps it.
+- **Server** `/map` flag `story=1` (as `when=1`, no new endpoint; `MapFeatureService::storyDefinitions /
+  storyProperties`): a top record of type Story element is **one feature** (both output modes) with
+  `properties.story = {begin, transition, end, settings}` — the geometries of the places by role (the default places
+  of the story map: 1414-1092 / 1414-1090 / 2-864 → Place 2-28, read with the expansion engine, so only visible
+  places) and the 2-1090 text; the geometry is the collection of all places. Other records unchanged. Cost: 713
+  story elements of Demo_Presentation 1.7 s (with 60 large polity polygons). Test `heurist/tests/MapStoryFeaturesTest.php`.
+- **Map** (`apps/map/src/data/storyElementFeatures.js`, used by `GeoJsonLayerLoader` for query and record sources;
+  `QueryGeoDataProvider` always sends `story: true`): each story feature becomes the features of the story map
+  (`elementFeatures`: places by role, the line of the pattern, arrows turned as in the story map) with
+  `effectiveMap(layer 2-1090, element 2-1090)`. A role with a symbology gets `properties._style` (normalised with the
+  layer symbol as default, one object per symbology); `resolveFeatureSymbol` uses a feature's `_style` instead of the
+  layer style. The thematic codes of these styles are loaded with those of the layer (`featureStyleThematicCodes`).
+  All features keep the properties of the element (rec_ID, title, `when`): selection, popup and time filter act on the
+  element.
+- **Story map itself**: the role layers are inline GeoJSON; the thematic values are now loaded for an inline layer
+  whose features have record ids (`GeoJsonLayerLoader`; the test *simple and inline layers…* changed accordingly), so a
+  role thematic map works in the story map too.
+- Tests: `apps/map/test/data/storyElementFeatures.test.js`, `apps/explorer/test/storyStylesEditors.test.js`;
+  `npm test` 2066 pass. Localization explorer eng / fre. Explorer, map, website deployed.
+
+### 12.3 Limits
+
+- Own places of 2-1090 (`places`) are not used in ordinary layers: the server reads the default place fields.
+- A layer loaded by the map extent (`dynamicRequests`) filters top records by their own geo, so story elements (no own
+  geo) are not in it.
+- The legend shows the layer style only, not the role styles.
+
+### 12.4 Browser check (open)
+
+Explorer: result `t:Story element` of the Magyars (Demo_Presentation) on the map → arcs with arrows for raids /
+invasions, path lines for migrations; an element dialog with a thematic map on *Line symbology* by Movement type; a Map
+layer with 2-1090 (defaults) and elements without own values; the story map *Barbarian migrations* with a role
+thematic map.

@@ -249,7 +249,7 @@ test('thematic enrichment propagates AbortError so superseded viewport loads rem
   );
 });
 
-test('simple and inline GeoJSON layers do not request thematic attributes', async () => {
+test('a simple layer does not request thematic attributes; an inline layer of records does (27q4 §12)', async () => {
   let calls = 0;
   const loader = new GeoJsonLayerLoader({
     queryGeoData: { async searchAll() { return geoJson(); } },
@@ -263,12 +263,14 @@ test('simple and inline GeoJSON layers do not request thematic attributes', asyn
 
   const inline = queryLayer(thematicStyle);
   inline.source = { type: 'inline-geojson', data: geoJson() };
+  assert.equal(calls, 0);
+  // the role layers of a story map are inline features of records: their thematic maps need the values
   await loader.load(inline, {
     reference: { id: 'inline', recordId: 21, order: 1 },
     application: { dispatch() {} }
   });
 
-  assert.equal(calls, 0);
+  assert.equal(calls, 1);
 });
 
 test('all thematic field codes are collected so runtime theme switching needs no data reload', async () => {

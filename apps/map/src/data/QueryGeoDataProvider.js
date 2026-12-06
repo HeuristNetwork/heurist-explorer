@@ -37,7 +37,8 @@ export class QueryGeoDataProvider {
    * @param {object|null} [options.extent] Viewport bounds to restrict results to; see `normalizeExtent`.
    * @param {AbortSignal} [options.signal] Abort signal for cancellation.
    * @returns {Promise<object>} Validated GeoJSON `FeatureCollection` with a `meta` object; `when: true` asks for the
-   *   time spans of the records (`properties.when`, filter by the timeline range, plan 41 §4).
+   *   time spans of the records (`properties.when`, filter by the timeline range, plan 41 §4); `story: true` the places
+   *   by role and the Animation and Styles of story elements (`properties.story`, plan 27q4 §12).
    * @throws {TypeError} When `recordId` is not a positive integer.
    * @throws {HeuristApiError} When the response is not a valid GeoJSON `FeatureCollection`.
    */
@@ -54,6 +55,7 @@ export class QueryGeoDataProvider {
       query: {
         simplify,
         when: true,
+        story: true,
         geoOutputMode: normalizeOutputMode(geoOutputMode),
         ...(Array.isArray(geoFields) && geoFields.length ? { geofields: geoFields.join(',') } : {}),
         ...(normalizedExtent ? { extent: normalizedExtent } : {})
@@ -112,6 +114,7 @@ export class QueryGeoDataProvider {
             offset: normalizedOffset,
             simplify: Boolean(simplify),
             when: true,
+            story: true,
             geoOutputMode: normalizedOutputMode,
             ...(normalizedExtent ? { extent: normalizedExtent } : {}),
             ...(hasGeoFields ? { geofields: geoFields } : {})
@@ -125,6 +128,7 @@ export class QueryGeoDataProvider {
             offset: normalizedOffset,
             simplify: Boolean(simplify),
             when: true,
+            story: true,
             geoOutputMode: normalizedOutputMode,
             ...(normalizedExtent ? { extent: normalizedExtent } : {}),
             ...(hasGeoFields ? { geofields: geoFields } : {})

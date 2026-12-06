@@ -67,6 +67,8 @@ export function normalizeMapLayer(value = {}, { defaults = {} } = {}) {
     source: normalizedSource,
     style: normalizeStyle(source.style, defaults),
     timeline: normalizeTimeline(source.timeline),
+    // field Animation and Styles (2-1090) of the layer record: connection and styles of its story elements (27q4 §12)
+    ...(source.storyStyles ? { storyStyles: source.storyStyles } : {}),
     options
   };
 

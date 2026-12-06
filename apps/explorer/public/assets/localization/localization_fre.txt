@@ -1813,6 +1813,13 @@
 #(as the story map)#(comme la carte narrative)
 #Animation and styles of the story element#Animation et styles de l'élément du récit
 #Empty fields use the values of the story map.#Les champs vides prennent les valeurs de la carte narrative.
+#Symbol of the begin places (or the only place) of the current element. Empty: the default style of the map. Thematic map: the symbol by the values of fields of the story element.#Symbole des lieux de début (ou du seul lieu) de l'élément courant. Vide : le style par défaut de la carte. Carte thématique : le symbole selon les valeurs des champs de l'élément du récit.
+#Symbol of the transition places. Thematic map: the symbol by the values of fields of the story element.#Symbole des lieux de transition. Carte thématique : le symbole selon les valeurs des champs de l'élément du récit.
+#Symbol of the end places. Thematic map: the symbol by the values of fields of the story element.#Symbole des lieux de fin. Carte thématique : le symbole selon les valeurs des champs de l'élément du récit.
+#Line between the places of the current element. Thematic map: the line by the values of fields of the story element.#Ligne entre les lieux de l'élément courant. Carte thématique : la ligne selon les valeurs des champs de l'élément du récit.
+#Thematic map#Carte thématique
+#Story elements of this layer: connection and styles#Éléments du récit de cette couche : liaison et styles
+#Story elements of this layer are drawn with these values; an element with its own values in Animation and Styles uses them. Animation and flight are used only by story maps.#Les éléments du récit de cette couche sont dessinés avec ces valeurs ; un élément qui a ses propres valeurs dans Animation and Styles utilise les siennes. L'animation et le vol ne servent qu'aux cartes narratives.
 #Animation and styles of this element on the story map: they replace those of the story map#Animation et styles de cet élément sur la carte narrative : ils remplacent ceux de la carte narrative
 #own places#lieux propres
 #flight#vol

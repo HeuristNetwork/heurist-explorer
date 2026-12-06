@@ -32,6 +32,9 @@ const GEO_FIELD_CODE = 'rec_GeoField';
  * @returns {object} Resolved engine-neutral map symbol.
  */
 export function resolveFeatureSymbol(feature, style = {}) {
+  // a feature with its own normalised style (a role of a story element, plan 27q4 §12) uses it instead of the layer's
+  const own = feature?.properties?._style;
+  if (isObject(own) && own !== style) return resolveFeatureSymbol(feature, own);
   const ordinarySymbol = isObject(style.symbol) ? style.symbol : {};
   const theme = getActiveThematicMap(style);
   if (!theme) return ordinarySymbol;

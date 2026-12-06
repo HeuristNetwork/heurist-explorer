@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { expandStoryFeatures, featureStyleThematicCodes, hasStoryFeatures } from '../../src/data/storyElementFeatures.js';
+import { getAllThematicFieldCodes } from '../../src/thematic/thematicAttributes.js';
+import { resolveFeatureSymbol } from '../../src/thematic/thematicSymbolResolver.js';
+import { normalizeLayerStyle } from '../../src/utils/normalizeLayerStyle.js';
+
+const point = (x, y) => ({ type: 'Point', coordinates: [x, y] });
+const element = (id, settings = null) => ({
+  type: 'Feature', id: String(id), geometry: { type: 'GeometryCollection', geometries: [point(0, 0), point(10, 5)] },
+  properties: { rec_ID: String(id), rec_RecTypeID: '100', rec_Title: `Element ${id}`, when: [['0850', '0850']],
+    story: { begin: [point(0, 0)], transition: [], end: [point(10, 5)], settings } }
+});
+const collection = (...features) => ({ type: 'FeatureCollection', features, meta: { totalRecords: features.length } });
+const roles = (geoJson) => geoJson.features.map((feature) => feature.properties.role);
+
+test('a collection without story elements is returned as it is', () => {
+  const plain = collection({ type: 'Feature', id: '1', geometry: point(1, 1), properties: { rec_ID: '1' } });
+  assert.equal(hasStoryFeatures(plain), false);
+  assert.equal(expandStoryFeatures(plain), plain);
+});
+
+test('without settings: the places only, with the properties of the element', () => {
+  const result = expandStoryFeatures(collection(element(5)));
+  assert.deepEqual(roles(result), ['begin', 'end']);
+  for (const feature of result.features) {
+    assert.equal(feature.properties.rec_ID, '5');
+    assert.deepEqual(feature.properties.when, [['0850', '0850']]);
+    assert.equal(feature.properties.story, undefined);
+    assert.equal(feature.properties._style, undefined);
+  }
+  assert.equal(new Set(result.features.map((feature) => feature.id)).size, 2);
+  assert.deepEqual(result.meta, { totalRecords: 1 });
+});
+
+test('the own text of 2-1090 gives the line and its arrows', () => {
+  const result = expandStoryFeatures(collection(element(6, 'connect: arc; animation: draw_path')));
+  assert.deepEqual(roles(result).filter((role) => role !== 'arrow'), ['begin', 'end', 'line']);
+  assert.ok(roles(result).includes('arrow'));
+  const line = result.features.find((feature) => feature.properties.role === 'line');
+  assert.equal(line.geometry.type, 'LineString');
+  // an arc: more points than the straight segment
+  assert.ok(line.geometry.coordinates.length > 2);
+  const arrow = result.features.find((feature) => feature.properties.role === 'arrow');
+  assert.equal(typeof arrow.properties.iconRotate, 'number');
+  assert.ok(arrow.properties._style, 'arrows get the arrow icon style');
+});
+
+test('the layer settings are the default, the element settings win', () => {
+  const layer = JSON.stringify({ connect: 'path', symbology: { line: { color: '#0000ff' }, end: { color: '#00ff00' } } });
+  const result = expandStoryFeatures(collection(element(7), element(8, JSON.stringify({ connect: 'none', symbology: { end: { color: '#ff0000' } } }))),
+    { storyStyles: layer, symbol: normalizeLayerStyle({ color: '#333333' }).symbol });
+  const of = (id, role) => result.features.find((feature) => feature.properties.rec_ID === id && feature.properties.role === role);
+  assert.ok(of('7', 'line'), 'the layer connects the places');
+  assert.equal(of('8', 'line'), undefined, 'the element has no line');
+  assert.equal(resolveFeatureSymbol(of('7', 'line'), {}).color, '#0000ff');
+  assert.equal(resolveFeatureSymbol(of('7', 'end'), {}).color, '#00ff00');
+  assert.equal(resolveFeatureSymbol(of('8', 'end'), {}).color, '#ff0000');
+  // no symbology of the role: the layer style
+  assert.equal(of('7', 'begin').properties._style, undefined);
+  // one style object for the same symbology
+  const twice = expandStoryFeatures(collection(element(10), element(11)), { storyStyles: layer });
+  const ends = twice.features.filter((feature) => feature.properties.role === 'end');
+  assert.equal(ends[0].properties._style, ends[1].properties._style);
+});
+
+test('a role symbology with a thematic map: its codes are loaded and its ranges apply', () => {
+  const symbology = {
+    symbol: { color: '#999999' },
+    thematic: [{ title: 'Movement', active: true, fields: [{ code: '100:1196', ranges: [{ value: '10812', symbol: { color: '#aa0000' } }] }] }]
+  };
+  const result = expandStoryFeatures(collection(element(9, JSON.stringify({ symbology: { begin: symbology } }))));
+  assert.deepEqual(featureStyleThematicCodes(result, getAllThematicFieldCodes), ['100:1196']);
+  const begin = result.features.find((feature) => feature.properties.role === 'begin');
+  assert.equal(resolveFeatureSymbol(begin, {}).color, '#999999');
+  begin.properties.thematic = { '100:1196': ['10812'] };
+  assert.equal(resolveFeatureSymbol(begin, {}).color, '#aa0000');
+});

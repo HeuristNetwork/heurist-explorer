@@ -1793,6 +1793,13 @@
 #(as the story map)#(as the story map)
 #Animation and styles of the story element#Animation and styles of the story element
 #Empty fields use the values of the story map.#Empty fields use the values of the story map.
+#Symbol of the begin places (or the only place) of the current element. Empty: the default style of the map. Thematic map: the symbol by the values of fields of the story element.#Symbol of the begin places (or the only place) of the current element. Empty: the default style of the map. Thematic map: the symbol by the values of fields of the story element.
+#Symbol of the transition places. Thematic map: the symbol by the values of fields of the story element.#Symbol of the transition places. Thematic map: the symbol by the values of fields of the story element.
+#Symbol of the end places. Thematic map: the symbol by the values of fields of the story element.#Symbol of the end places. Thematic map: the symbol by the values of fields of the story element.
+#Line between the places of the current element. Thematic map: the line by the values of fields of the story element.#Line between the places of the current element. Thematic map: the line by the values of fields of the story element.
+#Thematic map#Thematic map
+#Story elements of this layer: connection and styles#Story elements of this layer: connection and styles
+#Story elements of this layer are drawn with these values; an element with its own values in Animation and Styles uses them. Animation and flight are used only by story maps.#Story elements of this layer are drawn with these values; an element with its own values in Animation and Styles uses them. Animation and flight are used only by story maps.
 #Animation and styles of this element on the story map: they replace those of the story map#Animation and styles of this element on the story map: they replace those of the story map
 #own places#own places
 #flight#flight

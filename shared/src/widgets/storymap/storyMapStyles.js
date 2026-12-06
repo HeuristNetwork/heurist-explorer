@@ -47,11 +47,11 @@ export const STYLES_HELP = Object.freeze({
   connect: 'How the places of one element are connected. Automatic: a path, a star or pairs by the numbers of places; Path: begin → transitions → end; Arc: the same with light curves; Star: from the single begin (or to the single end) to every other place; Pairs: each begin to its end; Change: a begin polygon becomes the end polygon.',
   animation: 'What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. A story element can have its own values in its field Animation and Styles.',
   duration: 'Duration of the smooth move of the map to the current element, in milliseconds. 0 = jump.',
-  beginSymbology: 'Symbol of the begin places (or the only place) of the current element. Empty: the default style of the map.',
-  transitionSymbology: 'Symbol of the transition places.',
-  endSymbology: 'Symbol of the end places.',
+  beginSymbology: 'Symbol of the begin places (or the only place) of the current element. Empty: the default style of the map. Thematic map: the symbol by the values of fields of the story element.',
+  transitionSymbology: 'Symbol of the transition places. Thematic map: the symbol by the values of fields of the story element.',
+  endSymbology: 'Symbol of the end places. Thematic map: the symbol by the values of fields of the story element.',
   moverSymbology: 'Symbol that moves along the line with the animation Follow the path.',
-  lineSymbology: 'Line between the places of the current element.'
+  lineSymbology: 'Line between the places of the current element. Thematic map: the line by the values of fields of the story element.'
 });
 
 /** The note of the popup of one element (the help texts stay the same: they are translated as they are). */
@@ -108,7 +108,9 @@ export function storyStylesFields({ inherit = false } = {}) {
     { name: 'duration', type: 'integer', label: 'Flight (ms)', help: help('duration'), minValue: 0, maxValue: 20000, step: 100,
       clearable: inherit },
     ...SYMBOLOGY_ROLES.map((role) => ({
-      name: symbologyName(role), type: 'special', special: 'symbology', label: SYMBOLOGY_LABELS[role], help: help(symbologyName(role)),
+      // the moving symbol is one marker: the symbol editor only; the others also a thematic map (2026-12-05)
+      name: symbologyName(role), type: 'special', special: role === 'mover' ? 'symbol' : 'symbology', label: SYMBOLOGY_LABELS[role],
+      help: help(symbologyName(role)),
       ...(role === 'mover' ? { showWhen: { animation: inherit ? ['follow_path', ''] : 'follow_path' } } : {})
     }))
   ];

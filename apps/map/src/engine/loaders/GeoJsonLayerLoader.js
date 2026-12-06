@@ -21,6 +21,7 @@ import {
   collectThematicRecordIds,
   getAllThematicFieldCodes
 } from '../../thematic/thematicAttributes.js';
+import { expandStoryFeatures, featureStyleThematicCodes } from '../../data/storyElementFeatures.js';
 
 /** Loads Heurist query, record, and inline GeoJSON MapLayers. */
 export class GeoJsonLayerLoader {
@@ -77,13 +78,19 @@ export class GeoJsonLayerLoader {
         throw new Error(`Unsupported GeoJSON source type "${source.type}"`);
     }
 
+    // story elements (`properties.story`, /map story=1): their places, line and styles (plan 27q4 §12)
+    if (source.type !== 'inline-geojson') {
+      geoJson = expandStoryFeatures(geoJson, { storyStyles: mapLayer.storyStyles ?? null, symbol: mapLayer.style?.symbol ?? null });
+    }
+
     const id = context.reference.id ?? `map-layer-${context.reference.recordId}`;
     const normalizedGeoJson = normalizeGeoJson(geoJson, {
       layerId: id,
       sourceType: mapLayer.source.type
     });
 
-    if (source.type === 'heurist-query' || source.type === 'record') {
+    // inline features of records too: the thematic maps of a story map's role symbology (plan 27q4 §12)
+    if (source.type === 'heurist-query' || source.type === 'record' || source.type === 'inline-geojson') {
       await this.enrichThematicAttributes(mapLayer, normalizedGeoJson, context);
     }
 
@@ -100,7 +107,8 @@ export class GeoJsonLayerLoader {
    * @throws {Error} When the thematic attribute request is aborted.
    */
   async enrichThematicAttributes(mapLayer, geoJson, context) {
-    const fieldCodes = getAllThematicFieldCodes(mapLayer.style);
+    // the codes of the layer's thematic maps and of the own styles of story element features
+    const fieldCodes = [...new Set([...getAllThematicFieldCodes(mapLayer.style), ...featureStyleThematicCodes(geoJson, getAllThematicFieldCodes)])];
     const recordIds = collectThematicRecordIds(geoJson);
     if (!fieldCodes.length || !recordIds.length || !this.thematicAttributes) return geoJson;
 
