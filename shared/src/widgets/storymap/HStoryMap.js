@@ -25,7 +25,7 @@
 import { HBaseWidget } from '../HBaseWidget.js';
 import { $HR } from '../../ui/i18n/HResource.js';
 import { HRecordList } from '../record-list/HRecordList.js';
-import { elementFeatures, normalizeStoryMapSettings, storySourceId, storyText } from './storyMapModel.js';
+import { elementFeatures, normalizeStoryMapSettings, storySourceId, storyText, storyTimeSpan } from './storyMapModel.js';
 import { effectiveMap } from './storyMapPatterns.js';
 import './HStoryMap.css';
 
@@ -443,9 +443,11 @@ export class HStoryMap extends HBaseWidget {
     }
     // an element: its own map settings over those of the story map (27q4 §11); start / end: the story map's
     const map = item?.kind === 'element' ? effectiveMap(this.settings.map, item.element?.map) : null;
-    // the background map shows the features of the time of the element (plan 41 §4); start / end: all
+    // the background map shows the features of the time of the element (plan 41 §4); start / end: of the whole story
+    // (plan 41 §13.3, 2026-12-07: before, all — e.g. every border of 400-1000 at once)
     if (this.settings.map?.background?.timeFilter === true) {
-      void this.options.binding?.setTimeFilter?.(item?.kind === 'element' ? item.element?.time || null : null);
+      const time = item?.kind === 'element' ? item.element?.time || null : storyTimeSpan(this.story?.elements);
+      void this.options.binding?.setTimeFilter?.(time);
     }
     void this.options.binding?.showElement?.(this.featuresOf(item), map ? { map } : {})
       .catch((error) => console.warn('Story map: element', error));

@@ -274,3 +274,21 @@ test('HStoryMap: after a save of an element the story is read again and its curr
   assert.deepEqual(binding.calls.at(-1), ['element', [2]]);
   await widget.destroy();
 });
+
+test('HStoryMap: background time filter — an element by its time, the start card by the time of the whole story', async () => {
+  const service = fakeService({ elements: [
+    { id: 1, title: 'Birth', rectype: 48, date: 850, time: { start: '0850-01-01', end: '0850-12-31' }, fields: {}, places: { begin: [PLACES.get(96)], transition: [], end: [] }, geo: [] },
+    { id: 2, title: 'Battle', rectype: 48, date: 955, time: { start: '0955-01-01', end: '0955-12-31' }, fields: {}, places: { begin: [PLACES.get(74)], transition: [], end: [] }, geo: [] }
+  ] });
+  const binding = fakeBinding();
+  const filters = [];
+  binding.setTimeFilter = async (range) => { filters.push(range); };
+  const { widget, lists } = await mount({ service, binding, settings: { start: { mode: 'inline', text: { def: 'Start' } },
+    map: { background: { mapDocument: 25, timeFilter: true } } } });
+  await widget.setSelection([153]);
+  assert.deepEqual(widget.items.map((item) => item.kind), ['start', 'element', 'element']);
+  assert.deepEqual(filters.at(-1), { start: '0850-01-01', end: '0955-12-31' }, 'start card: the whole story');
+  lists[0].context.onCurrentRecordChange(2, 2);
+  assert.deepEqual(filters.at(-1), { start: '0955-01-01', end: '0955-12-31' }, 'an element: its own time');
+  await widget.destroy();
+});

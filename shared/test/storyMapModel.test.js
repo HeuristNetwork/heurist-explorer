@@ -183,3 +183,17 @@ test('elementFeatures: the title of the story record for the popup of the map (8
   assert.equal(feature.properties.rec_RecTypeID, 12);
   assert.equal(feature.properties.rec_ID, 3710);
 });
+
+test('story time span: first start … last end of the elements; none without times', async () => {
+  const { storyTimeSpan } = await import('../src/widgets/storymap/storyMapModel.js');
+  assert.equal(storyTimeSpan([]), null);
+  assert.equal(storyTimeSpan([{ time: null }, {}]), null);
+  assert.deepEqual(storyTimeSpan([
+    { time: { start: '0894-01-01', end: '0895-12-31' } },
+    { time: null },
+    { time: { start: '0850-01-01', end: '0850-12-31' } },
+    { time: { start: '0955-01-01' } }
+  ]), { start: '0850-01-01', end: '0955-01-01' });
+  assert.deepEqual(storyTimeSpan([{ time: { start: '-0050-01-01', end: '-0044-03-15' } }, { time: { start: '0014-01-01', end: '0014-12-31' } }]),
+    { start: '-0050-01-01', end: '0014-12-31' });
+});

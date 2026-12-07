@@ -686,3 +686,40 @@ file ids (P…, N…, E…) are global keys; the Magyar ids are those of the tes
 - Helper `tests/demo/delids.php DB ID,…` (delete records by id).
 - Open: browser check of the story map in demo_4 (Arabs along the coast, Visigoths through the passes); review of the
   waypoints.
+
+### 13.4 Background borders 375–1050 (Artem, 2026-12-07)
+
+A tribe's area as *Begin place* did not work (the animation starts at its centre, it fades in for every element), so
+the political borders are a **background map document** filtered by the time of the current element (§4.3).
+
+Decisions: (1) demo_4 only; (2) each element filters the background by its own time (as before); the **Start / End
+cards** now by the time of the whole story (first … last element) instead of no filter (all borders at once);
+(3) Sasanian Empire added (2 slices); (4) Claude proposed the polities Artem had not listed (Great Moravia, Asturias /
+León, Papal States, Aghlabids / Emirate of Sicily, Wessex / England, Mercia, Northumbria, Danelaw, Denmark, Norway,
+Normandy, Bohemia, Poland, Croatia, Serbia); left out as too small: the duchies of Benevento, Spoleto, Naples, Gascony,
+Thuringia, Bavarians, Gwynedd, Alba, Brittany.
+
+- **Data** `tests/demo/prep/geoprep.py borders raw data` → `tests/demo/data/D13_borders.json`: table `BORDERS` =
+  group → polity → its Cliopatria names (a chain of one continuing state, e.g. *Kingdom of the Franks* →
+  *Carolingian Empire*; *East Franks* → *Kingdom of Germany* → *Holy Roman Empire*; *Magyars* → *Principality* →
+  *Kingdom of Hungary*) → sample years (the slice containing the year). Only plain names (the names in brackets are
+  composites). **No gaps**: a slice is valid until the next chosen slice of the polity starts, the first from the
+  start of the polity, the last until its end; all clipped to 375–1050; Franks until 842, West / East Francia from
+  843 (Verdun). Douglas–Peucker 0.02° as D5. **69 slices** in 7 groups, 18,097 → 16,547 points, 280 KB.
+  Approximation: the first sampled shape is also used back to the start of the polity (e.g. Wessex 820 from 534).
+- **Records** `php tests/DemoNations.php --db=demo_4 --borders` (made again on every run, mark `demo-borders`, keys
+  `border:…` in `keys_demo_4.json`): 69 Places of the new Place type **Political border** (sibling of *Territory*, so
+  the layer of the map document *Empires* does not show them), name `<polity> <from>–<to>`, Start / End date = the
+  valid range, short description with the Cliopatria slice and *CC BY 4.0*; one Map layer per group (`ids` query,
+  own colour, fill 0.12): Rome and Byzantium, Persia and the caliphates, Migration-period kingdoms, Franks, Steppe
+  peoples and Bulgars, Slavs, North and West; map document **Europe 400–1000: borders 13691** (3 zoom bookmarks,
+  relief basemap); story map 13603 `map.background = {mapDocument: 13691, timeFilter: true}`. `--presentation`
+  keeps the background when it makes the story map again.
+- **Client** `storyTimeSpan` (`shared/src/widgets/storymap/storyMapModel.js`), used by `HStoryMap._setCurrent` for
+  Start / End. Tests `shared/test/storyMapModel.test.js`, `shared/test/hStoryMap.test.js`; `npm test` 2073 pass;
+  explorer and website deployed.
+- Checked: `/map when=1` gives all 69 features their `when`; the map document in headless Edge with the time filter
+  955 (Holy Roman Empire, West Francia, Hungary, Bulgaria, Byzantium, Rus', Fatimids, Córdoba, England, Denmark,
+  Norway) and 560 (Justinian's Byzantium, Sasanians, Franks, Visigoths, Lombards, Ostrogoths).
+- Note: Cliopatria's Abbasid Caliphate after 946 is Egypt / Syria only (Iraq under the Buyids, not in the list).
+- Open: browser check of the story map with the background (Magyars, Arabs).

@@ -480,6 +480,29 @@ export function temporalSortValue(value) {
 }
 
 /**
+ * The time of a whole story: the first start … the last end of the times of its elements (the Start / End cards filter
+ * the background map by it, plan 41 §13.3, 2026-12-07). Elements without a time are left out.
+ *
+ * @param {Array<{time?: {start: string, end: string}|null}>} elements Story elements.
+ * @returns {{start: string, end: string}|null} Null when no element has a time.
+ */
+export function storyTimeSpan(elements) {
+  let span = null;
+  for (const element of elements || []) {
+    const time = element?.time;
+    if (!time?.start) continue;
+    const end = time.end || time.start;
+    span = span
+      ? {
+          start: temporalSortValue(time.start) < temporalSortValue(span.start) ? time.start : span.start,
+          end: temporalSortValue(end) > temporalSortValue(span.end) ? end : span.end
+        }
+      : { start: time.start, end };
+  }
+  return span;
+}
+
+/**
  * The time span of a date value as ISO-like dates (plan 41 §4: the time filter of the background map). A temporal
  * object gives `estMinDate` … `estMaxDate`; a plain date its day, month (whole month) or year (whole year).
  *

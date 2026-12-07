@@ -9,6 +9,12 @@ places + 55 route waypoints (22 overland routes through passes / along the coast
 `prep/routes.py`), story map *Barbarian migrations* 13603. `DemoNations.php --dir`, crosswalk `keys_<db>.json`. No
 browser check; waypoints to review.
 
+**2026-12-07: `41` §13.4** (Artem): background borders 375–1050 for the barbarian story maps from Cliopatria — 69
+slices in 7 groups (Place type *Political border*), map document *Europe 400–1000: borders* 13691 in demo_4, background
+of story map 13603 with the time filter; Start / End cards filter by the time of the whole story (`storyTimeSpan`).
+`geoprep.py borders`, `DemoNations.php --borders`. Explorer / website deployed, not committed, story map not checked in
+a browser.
+
 **2026-12-07: `27q4` §13** (Artem): after a save of a story element the story is read again but its current element
 stays current (was: the first again); all thematic maps of a role symbology (story map and element) are drawn together,
 joined into one active map (none was active, and a role has no legend to switch one on); timeline *Earliest / Latest
