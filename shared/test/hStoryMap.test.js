@@ -255,3 +255,22 @@ test('model helpers: temporal sort values and bounds', () => {
   assert.deepEqual(featureBounds([{ geometry: { type: 'Polygon', coordinates: [[[1, 2], [3, 4], [1, 4]]] } }]), { west: 1, south: 2, east: 3, north: 4 });
   assert.equal(featureBounds([]), null);
 });
+
+test('HStoryMap: after a save of an element the story is read again and its current element stays current', async () => {
+  const service = fakeService();
+  const binding = fakeBinding();
+  const edited = [];
+  const { widget, lists } = await mount({ service, binding, settings: {}, editRecord: async (id) => { edited.push(id); return { saved: true }; } });
+  await widget.setSelection([153]);
+  lists[0].context.onCurrentRecordChange(2, 1);
+  assert.equal(widget.current, 1);
+  lists[0].context.onEditRecord(2);
+  await flush(10);
+  assert.deepEqual(edited, [2]);
+  assert.deepEqual(service.calls.stories, [153, 153], 'read again');
+  assert.equal(service.calls.cleared, true);
+  assert.equal(widget.current, 1, 'not the first element again');
+  assert.deepEqual(lists.at(-1).current.at(-1), 2, 'the list shows the edited element');
+  assert.deepEqual(binding.calls.at(-1), ['element', [2]]);
+  await widget.destroy();
+});

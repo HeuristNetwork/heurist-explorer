@@ -20,7 +20,7 @@
 
 import { $HR } from '../../ui/i18n/HResource.js';
 import { boundsNearlyEqual, featureBounds } from './storyMapModel.js';
-import { animationSteps, hiddenScopes, normalizeSymbology } from './storyMapPatterns.js';
+import { combinedThematicSymbology, animationSteps, hiddenScopes, normalizeSymbology } from './storyMapPatterns.js';
 
 /** The layers of the current element: one per role (`place` = the element's own geometry, part of the begin scope). */
 const ELEMENT_LAYERS = Object.freeze(['line', 'arrow', 'begin', 'transition', 'end', 'place']);
@@ -33,15 +33,36 @@ const SCOPE_LAYERS = Object.freeze({
 /** The arrow at a line end (review 2026-11-30): this Font Awesome icon points to the north-east (45°). */
 const ARROW_ICON = Object.freeze({ font: 'fa-location-arrow', bearing: 45 });
 
+/** @returns {boolean} A plain object. */
+const isPlainObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+/** Only the colour of a symbol (a thematic range of the line may also set its weight or dashes). */
+const colourOnly = (symbol) => (isPlainObject(symbol) && symbol.color ? { color: symbol.color } : {});
+
 /**
- * The style of the arrows: the icon in the colour of the line, the default icon size of the map.
+ * The style of the arrows: the icon in the colour of the line, the default icon size of the map. The colour as the
+ * line is drawn (2026-12-07, as the moving symbol of Follow the path): its own colour, else — with a line symbology —
+ * the colour the map gives the line (none set here), else the default line colour; the colours of its thematic maps
+ * apply to the arrows too (only the colours).
  *
- * @param {object|null} line The line symbology (a symbol, or `{symbol}`).
- * @returns {object}
+ * @param {object|null} line The line symbology (a symbol, or `{symbol, thematic}`), best after combinedThematicSymbology.
+ * @returns {object} A symbol, or `{symbol, thematic}` when the line has thematic maps.
  */
 export function arrowStyle(line) {
-  const symbol = line?.symbol && typeof line.symbol === 'object' ? line.symbol : (line || {});
-  return { iconType: 'iconfont', iconFont: ARROW_ICON.font, color: symbol.color || DEFAULT_LINE_STYLE.color };
+  const own = isPlainObject(line?.symbol) ? line.symbol : (isPlainObject(line) && !('symbol' in line) && !line.thematic ? line : {});
+  const color = own.color || (isPlainObject(line) ? null : DEFAULT_LINE_STYLE.color);
+  const symbol = { iconType: 'iconfont', iconFont: ARROW_ICON.font, ...(color ? { color } : {}) };
+  const thematic = (Array.isArray(line?.thematic) ? line.thematic : (isPlainObject(line?.thematic) ? [line.thematic] : []))
+    .filter(isPlainObject)
+    .map((theme) => ({
+      ...theme,
+      symbol: colourOnly(theme.symbol),
+      fields: (Array.isArray(theme.fields) ? theme.fields : []).map((field) => ({
+        ...field,
+        ranges: (Array.isArray(field?.ranges) ? field.ranges : []).map((range) => ({ ...range, symbol: colourOnly(range?.symbol) }))
+      }))
+    }));
+  return thematic.length ? { symbol, thematic } : symbol;
 }
 
 /** The arrow features with the turn of the icon (`iconRotate`, degrees) and its tip on the end of the line. */
@@ -193,8 +214,9 @@ export class StoryMapBinding {
       const found = byRole(role);
       if (!found.length) continue;
       // the symbology of the role (the element's own geometry: the begin one), else the default style
-      const style = role === 'line' ? symbology.line || DEFAULT_LINE_STYLE
-        : (role === 'arrow' ? arrowStyle(symbology.line) : symbology[role === 'place' ? 'begin' : role] || DEFAULT_ELEMENT_STYLE);
+      // all thematic maps of the role in force (no legend to choose one)
+      const style = role === 'line' ? combinedThematicSymbology(symbology.line) || DEFAULT_LINE_STYLE
+        : (role === 'arrow' ? arrowStyle(combinedThematicSymbology(symbology.line)) : combinedThematicSymbology(symbology[role === 'place' ? 'begin' : role]) || DEFAULT_ELEMENT_STYLE);
       const title = role === 'line' || role === 'arrow' ? `${this._title()} (${$HR('path')})` : this._title();
       const layer = await this._add(api, title, inline(role === 'arrow' ? turnedArrows(found) : found), style);
       // a newer element started while this layer was added (the first story: two calls at once, 8a 2026-12-03):

@@ -37,3 +37,23 @@ test("values are kept when valid, invalid ones fall back", () => {
   const odd = normalizeTimelineConfigurationSettings({ options: { timeline: { maxAllowedFeatures: 300 } } });
   assert.equal(odd.options.timeline.maxAllowedFeatures, 1000);
 });
+
+test("the years widen to records outside them; the extent limits without years; no limits without records", async () => {
+  const { VisTimelineEngine } = await import("../src/engine/vis/VisTimelineEngine.js");
+  const engine = (settings, items) => Object.assign(Object.create(VisTimelineEngine.prototype), {
+    settings, items: { length: items.length, forEach: (fn) => items.forEach(fn) },
+  });
+  const year = (date) => date?.getUTCFullYear() ?? null;
+  const magyars = [{ start: "0850-01-01" }, { start: "0894-01-01", end: "0955-06-01" }];
+  // years 1200-2050, records 850-955: the records can be reached
+  const wide = engine({ minYear: 1200, maxYear: 2050 }, magyars)._limitOptions();
+  assert.deepEqual([year(wide.min), year(wide.max)], [844, 2051]);
+  // records inside the years: the years stay
+  const inside = engine({ minYear: 800, maxYear: 1000 }, magyars)._limitOptions();
+  assert.deepEqual([year(inside.min), year(inside.max)], [800, 1001]);
+  // only the extent
+  const extent = engine({ limitToExtent: true }, magyars)._limitOptions();
+  assert.deepEqual([year(extent.min), year(extent.max)], [844, 960]);
+  // no years, no extent, no records
+  assert.deepEqual([engine({}, magyars)._limitOptions().min, engine({ minYear: 1200 }, [])._limitOptions().max], [null, null]);
+});

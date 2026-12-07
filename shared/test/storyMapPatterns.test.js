@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  animationSteps, arrowPoints, connectGeometry, curvePoints, elementMapSettings, hiddenScopes, normalizeAnimation, normalizeConnect,
+  combinedThematicSymbology, animationSteps, arrowPoints, connectGeometry, curvePoints, elementMapSettings, hiddenScopes, normalizeAnimation, normalizeConnect,
   pointAlong
 } from '../src/widgets/storymap/storyMapPatterns.js';
 import { elementFeatures } from '../src/widgets/storymap/storyMapModel.js';
@@ -146,4 +146,26 @@ test('binding: the animation of the element replaces the one of the story map', 
   const point = { type: 'Feature', geometry: { type: 'Point', coordinates: [1, 1] }, properties: { role: 'begin' } };
   await binding.showElement([point], { animation: { preset: 'fly_fade' } });
   assert.deepEqual(actions, ['hide', 'fly', 'fade_in']);
+});
+
+test('role symbology: all thematic maps in force as one active map (dash by movement, colour by nation)', async () => {
+  const symbol = { color: '#ff0000' };
+  assert.equal(combinedThematicSymbology(null), null);
+  assert.deepEqual(combinedThematicSymbology({ symbol }), { symbol });
+  const dash = { title: 'Movement', fields: [{ code: '1414-2', ranges: [{ value: 'raid', symbol: { dashArray: '4,4' } }] }] };
+  const colour = { title: 'Nation', symbol: { weight: 4 }, fields: [{ code: '1414-3', ranges: [{ value: '7', symbol: { color: '#0000ff' } }] }] };
+  const combined = combinedThematicSymbology({ symbol, thematic: [dash, colour] });
+  assert.equal(combined.thematic.length, 1);
+  assert.deepEqual(combined.thematic[0].fields.map((field) => field.code), ['1414-2', '1414-3']);
+  assert.equal(combined.thematic[0].active, true);
+  assert.equal(combined.thematic[0].title, 'Movement + Nation');
+  assert.deepEqual(combined.thematic[0].symbol, { weight: 4 });
+  assert.equal(combinedThematicSymbology({ thematic: { title: 'C', fields: [] } }).thematic[0].active, true);
+
+  // the binding gives the layer of the role the active thematic map
+  const styles = [];
+  const api = { addLayer: async (definition) => { styles.push(definition.style); return { id: `l${styles.length}` }; }, removeLayer: async () => {} };
+  const binding = new StoryMapBinding({ getMap: () => api, settings: { map: { duration: 0, symbology: { begin: { symbol, thematic: [{ title: 'A', fields: [] }] } } } } });
+  await binding.showElement([{ type: 'Feature', geometry: { type: 'Point', coordinates: A }, properties: { role: 'begin', rec_ID: 5 } }]);
+  assert.equal(styles[0].thematic[0].active, true);
 });

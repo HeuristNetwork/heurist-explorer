@@ -1,6 +1,6 @@
 # 27q4 Story map: place patterns, animation, test data
 
-**Status: proposal 2026-11-29; open points answered by Artem the same day (§8); phases A-E implemented 2026-11-29 (§9) and committed; review 2 (§10) committed; review 3 *Animation and styles* dialog implemented 2026-11-30 (§11), both repos, not committed, deployed (explorer, map, website), no browser check. Review 4 (§12, 2026-12-05): Thematic map button per role, story elements drawn with their 2-1090 in ordinary map layers, 2-1090 on the Map layer — implemented, deployed, not committed, no browser check.** Phase F of `27q1 DONE Story-Map-Plan.md`
+**Status: proposal 2026-11-29; open points answered by Artem the same day (§8); phases A-E implemented 2026-11-29 (§9) and committed; review 2 (§10) committed; review 3 *Animation and styles* dialog implemented 2026-11-30 (§11), both repos, not committed, deployed (explorer, map, website), no browser check. Review 4 (§12, 2026-12-05): Thematic map button per role, story elements drawn with their 2-1090 in ordinary map layers, 2-1090 on the Map layer — implemented, deployed, not committed, no browser check. Review 5 (§13, 2026-12-07): current element kept after an edit, role thematic maps all in force, timeline years widen to the records — deployed, not committed.** Phase F of `27q1 DONE Story-Map-Plan.md`
 (§6.1 place patterns, §15.7 animation).
 
 ## 1. Context
@@ -355,3 +355,35 @@ Explorer: result `t:Story element` of the Magyars (Demo_Presentation) on the map
 invasions, path lines for migrations; an element dialog with a thematic map on *Line symbology* by Movement type; a Map
 layer with 2-1090 (defaults) and elements without own values; the story map *Barbarian migrations* with a role
 thematic map.
+
+## 13. Review 5 (Artem 2026-12-07): edit keeps the current element, role thematic maps active — implemented, not committed
+
+1. **Edit of a story element** (pen in the list): after the save the whole story was read again and the first element
+   became current — bad for stories with dozens of elements. The story is still read again (dates and places may
+   change the order), but `HStoryMap.refresh` → `showStory(id, {keepCurrent: true})` makes the same element (or
+   start / end) current again and scrolls the list to it; when it is gone, the first. Also after a change of a template.
+2. **Thematic maps of the role symbologies were not drawn**: the Map module draws only a thematic map with
+   `active: true` (the legend of a Map layer switches one on); the thematic editor makes renderers inactive unless
+   *Active by default* is ticked, and a role has no legend. Artem: **all** thematic maps of a role are in force (e.g.
+   Line symbology: one map gives the dash array by Movement type, the other the colour by Nation).
+   `combinedThematicSymbology` (`storyMapPatterns.js`) joins them into one active map: base symbols merged in order,
+   fields one after another (the resolver applies one range per field); *Active by default* is ignored. Used by
+   `StoryMapBinding.showElement` (story map and element symbology) and `storyElementFeatures.js` (story elements in
+   ordinary layers).
+3. **Timeline band jammed, no drag** (story map band and *Current result* of `t:100` Magyars, demo_4). Two causes:
+   - The Habsburgs page *Royal family* (12853) has its own timeline with *Earliest year* 1200 / *Latest year* 2050,
+     and its story map takes topics of any type; a Magyars story (850-955) there was outside the scroll limits — the
+     band stayed at 1200 and did not move. These limits belong to that page only (no user preference in demo_4 has
+     them). Now the years widen to the extent of the loaded records (`VisTimelineEngine._limitOptions`, limits set
+     again on every `setData`); with the records inside, the years stay the start window and the limits.
+   - A timeline made or filled in a hidden pane (Explorer) measured its labels and bands as 0: shown later, the band
+     did not grow and the labels lay over the axis. `VisTimelineEngine` watches its container (`ResizeObserver`):
+     hidden → visible measures the items again (`remeasure`, selection kept) and does a fit asked for while hidden.
+   Test `apps/timeline/test/timelineLimits.test.js`; both checked in headless Edge.
+4. **Arrow colour** (path, arc): the arrows had the own colour of the line symbology, else the default line colour —
+   not a thematic colour, and not the map's colour of a line without its own colour. Now as the moving symbol of
+   *Follow the path*: `arrowStyle(combinedThematicSymbology(line))` takes the line colour, without one (but with a
+   line symbology) the colour the map gives the line, and the thematic maps of the line with their colours only (no
+   dashes or weight on the icon). Story map and story elements in ordinary layers.
+5. Tests: `shared/test/hStoryMap.test.js`, `shared/test/storyMapPatterns.test.js`, `apps/map/test/data/storyElementFeatures.test.js`; `npm test` 2071 pass. Explorer,
+   map, website, timeline deployed.

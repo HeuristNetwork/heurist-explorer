@@ -9,6 +9,13 @@ places + 55 route waypoints (22 overland routes through passes / along the coast
 `prep/routes.py`), story map *Barbarian migrations* 13603. `DemoNations.php --dir`, crosswalk `keys_<db>.json`. No
 browser check; waypoints to review.
 
+**2026-12-07: `27q4` §13** (Artem): after a save of a story element the story is read again but its current element
+stays current (was: the first again); all thematic maps of a role symbology (story map and element) are drawn together,
+joined into one active map (none was active, and a role has no legend to switch one on); timeline *Earliest / Latest
+year* widen to the loaded records (Habsburgs page 12853 has 1200-2050, a Magyars story there is 850-955: empty band,
+no drag); a timeline filled in a hidden pane measures its items again when shown (band height, labels over the axis); arrows of path / arc in the colour of the line incl. its thematic colours.
+Deployed (explorer, map, website, timeline), not committed, no browser check.
+
 **2026-12-05: `27q4` §12** (Artem): *Thematic map* button for Begin / Transition / End / Line symbology (Story map
 editor and the element's *Animation and Styles* dialog); story elements in ordinary map layers drawn with their 2-1090
 (connection, styles, thematic maps) — `/map` flag `story=1`, Map `storyElementFeatures.js`; 2-1090 on Map layer =

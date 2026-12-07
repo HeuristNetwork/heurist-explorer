@@ -164,26 +164,29 @@ export class HStoryMap extends HBaseWidget {
   }
 
   /**
-   * The story again with fresh cards (after a change of a template).
+   * The story again with fresh cards (after a change of a template or a save of an element); the current element
+   * stays current (2026-12-07: not the first one again).
    *
    * @returns {Promise<void>}
    */
   async refresh() {
     this.options.service?.clearCache?.();
     const id = this.story?.source?.id;
-    if (id) await this.showStory(id, { force: true });
+    if (id) await this.showStory(id, { force: true, keepCurrent: true });
   }
 
   /**
    * Show the story of a source record.
    *
    * @param {number} sourceId
-   * @param {{force?: boolean}} [options] `force`: also when it is shown already.
+   * @param {{force?: boolean, keepCurrent?: boolean}} [options] `force`: also when it is shown already;
+   *        `keepCurrent`: the current element (or start / end) stays current when the story still has it, else the first.
    * @returns {Promise<void>}
    */
-  async showStory(sourceId, { force = false } = {}) {
+  async showStory(sourceId, { force = false, keepCurrent = false } = {}) {
     const id = Number(sourceId) || 0;
     if (!force && id && this.story?.source?.id === id) return;
+    const keptId = keepCurrent && this.items[this.current] ? this._recordOf(this.items[this.current]).rec_ID : null;
     const token = ++this._token;
     if (!id) {
       await this._clearStory();
@@ -215,7 +218,8 @@ export class HStoryMap extends HBaseWidget {
     await this._build();
     if (token !== this._token) return;
     await this.options.binding?.showStory?.(this._allFeatures()).catch((error) => console.warn('Story map: places', error));
-    this._setCurrent(0, { force: true });
+    const kept = keptId == null ? -1 : this.items.findIndex((item) => this._recordOf(item).rec_ID === keptId);
+    this._setCurrent(Math.max(kept, 0), { force: true, scroll: kept > 0 });
   }
 
   /**

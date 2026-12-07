@@ -22,7 +22,7 @@
  */
 
 import { elementFeatures } from '#shared/widgets/storymap/storyMapModel.js';
-import { effectiveMap, elementMapSettings } from '#shared/widgets/storymap/storyMapPatterns.js';
+import { combinedThematicSymbology, effectiveMap, elementMapSettings } from '#shared/widgets/storymap/storyMapPatterns.js';
 import { arrowStyle, turnedArrows } from '#shared/widgets/storymap/storyMapBinding.js';
 import { normalizeLayerStyle } from '../utils/normalizeLayerStyle.js';
 
@@ -63,7 +63,8 @@ export function expandStoryFeatures(geoJson, { storyStyles = null, symbol = null
     if (!isObject(symbology) && role !== 'arrow') return null;
     const key = `${role === 'arrow' ? 'arrow' : 'role'}:${JSON.stringify(symbology ?? null)}`;
     if (!styles.has(key)) {
-      const source = role === 'arrow' ? arrowStyle(symbology ?? symbol) : symbology;
+      // all thematic maps of the role in force (no legend to choose one)
+      const source = role === 'arrow' ? arrowStyle(combinedThematicSymbology(symbology) ?? symbol) : combinedThematicSymbology(symbology);
       styles.set(key, normalizeLayerStyle(source, defaults));
     }
     return styles.get(key);

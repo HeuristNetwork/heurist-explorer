@@ -89,6 +89,41 @@ export class VisTimelineEngine {
         byUser: params.byUser === true,
       }),
     );
+    this._watchVisibility();
+  }
+
+  /**
+   * A timeline made or filled in a hidden pane (Explorer tab, collapsed panel) measures its labels and bands as 0:
+   * shown later, the band does not grow and the labels lie over the axis (2026-12-07). When the container becomes
+   * visible the items are measured again, and a fit asked for while hidden is done.
+   *
+   * @private
+   */
+  _watchVisibility() {
+    this._shown = isShown(this.container);
+    if (typeof ResizeObserver === "undefined") return;
+    this._resizeObserver = new ResizeObserver(() => {
+      const shown = isShown(this.container);
+      if (shown && !this._shown) this.remeasure();
+      this._shown = shown;
+    });
+    this._resizeObserver.observe(this.container);
+  }
+
+  /**
+   * Measure every item again (the template runs again; vis keeps the measured widths on a bare redraw); the
+   * selection stays. A fit asked for while hidden is done now.
+   */
+  remeasure() {
+    if (!this.timeline) return;
+    const selection = this.timeline.getSelection();
+    this.timeline.setItems(this.items);
+    if (selection.length) this.timeline.setSelection(selection, { focus: false });
+    this.timeline.redraw();
+    if (this._fitWhenShown) {
+      this._fitWhenShown = false;
+      this.zoomToAll();
+    }
   }
 
   /**
@@ -112,9 +147,11 @@ export class VisTimelineEngine {
     this.items.add(items);
     this.timeline.setGroups(this.groups);
     this.timeline.setItems(this.items);
-    // the extent of the items changed: new scroll limits before the fit
-    if (this.settings.limitToExtent) this.timeline.setOptions(this._limitOptions());
+    // the extent of the items changed: new scroll limits before the fit (the years widen to the items, 2026-12-07)
+    this.timeline.setOptions(this._limitOptions());
     if (fit && items.length) this.zoomToAll();
+    // hidden: no width to fit to, so again when shown
+    this._fitWhenShown = fit && items.length > 0 && !isShown(this.container);
   }
 
   /**
@@ -219,7 +256,9 @@ export class VisTimelineEngine {
 
   /**
    * The scroll and zoom limits of the settings (vis-timeline options min, max, zoomMin, zoomMax).
-   * Earliest/latest year win over the extent of the items; a zoom out limit is ten units.
+   * Earliest/latest year win over the extent of the items (limitToExtent); a zoom out limit is ten units. Records
+   * outside the years widen them (2026-12-07): e.g. years 1200-2050 and records of 850-955 — the records could not be
+   * reached, the band stayed empty at 1200 and did not move.
    *
    * @returns {{min: Date|null, max: Date|null, zoomMin: number, zoomMax: number}}
    */
@@ -227,10 +266,10 @@ export class VisTimelineEngine {
     const settings = this.settings || {};
     let min = settings.minYear != null ? yearStart(settings.minYear) : null;
     let max = settings.maxYear != null ? yearStart(settings.maxYear + 1) : null;
-    const extent = settings.limitToExtent && this.items?.length ? this._itemExtent() : null;
+    const extent = (settings.limitToExtent || min || max) && this.items?.length ? this._itemExtent() : null;
     if (extent) {
-      min = min ?? extent.min;
-      max = max ?? extent.max;
+      min = settings.limitToExtent && !min ? extent.min : (min && extent.min < min ? extent.min : min);
+      max = settings.limitToExtent && !max ? extent.max : (max && extent.max > max ? extent.max : max);
     }
     if (min && max && min >= max) max = null;
 
@@ -294,6 +333,8 @@ export class VisTimelineEngine {
    * @returns {Promise<void>}
    */
   async destroy() {
+    this._resizeObserver?.disconnect();
+    this._resizeObserver = null;
     this.timeline?.destroy();
     this.timeline = null;
   }
@@ -401,6 +442,16 @@ function yearStart(year) {
   const date = new Date(Date.UTC(2000, 0, 1));
   date.setUTCFullYear(year);
   return date;
+}
+
+/**
+ * Whether an element is shown (has a size; a hidden pane or `display: none` has none).
+ *
+ * @param {Element|null} element
+ * @returns {boolean}
+ */
+function isShown(element) {
+  return Boolean(element && element.offsetWidth > 0 && element.offsetHeight > 0);
 }
 
 /**

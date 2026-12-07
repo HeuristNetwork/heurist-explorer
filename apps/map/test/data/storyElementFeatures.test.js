@@ -76,3 +76,45 @@ test('a role symbology with a thematic map: its codes are loaded and its ranges 
   begin.properties.thematic = { '100:1196': ['10812'] };
   assert.equal(resolveFeatureSymbol(begin, {}).color, '#aa0000');
 });
+
+test('a role symbology with two thematic maps, none active: both apply (dash by movement, colour by nation)', () => {
+  const symbology = {
+    symbol: { color: '#999999' },
+    thematic: [
+      { title: 'Movement', fields: [{ code: '100:1196', ranges: [{ value: 'raid', symbol: { dashArray: '4,4' } }] }] },
+      { title: 'Nation', fields: [{ code: '100:1197', ranges: [{ value: '7', symbol: { color: '#0000ff' } }] }] }
+    ]
+  };
+  const result = expandStoryFeatures(collection(element(9, JSON.stringify({ symbology: { begin: symbology } }))));
+  assert.deepEqual(featureStyleThematicCodes(result, getAllThematicFieldCodes), ['100:1196', '100:1197']);
+  const begin = result.features.find((feature) => feature.properties.role === 'begin');
+  begin.properties.thematic = { '100:1196': ['raid'], '100:1197': ['7'] };
+  const resolved = resolveFeatureSymbol(begin, {});
+  assert.equal(resolved.dashArray, '4,4');
+  assert.equal(resolved.color, '#0000ff');
+  begin.properties.thematic = { '100:1196': ['migration'] };
+  assert.equal(resolveFeatureSymbol(begin, {}).color, '#999999', 'no range: the role symbol');
+});
+
+test('the arrows have the colour of the line: its own, its thematic colours (not its dashes), else the layer colour', () => {
+  const thematic = [
+    { title: 'Movement', fields: [{ code: '100:1196', ranges: [{ value: 'raid', symbol: { dashArray: '4,4', weight: 5 } }] }] },
+    { title: 'Nation', fields: [{ code: '100:1197', ranges: [{ value: '7', symbol: { color: '#0000ff' } }] }] }
+  ];
+  const settings = (line) => JSON.stringify({ connect: 'path', symbology: { line } });
+  const arrowOf = (result) => result.features.find((feature) => feature.properties.role === 'arrow');
+  // thematic colour by nation, no dashes on the icon
+  const themed = arrowOf(expandStoryFeatures(collection(element(9, settings({ symbol: { color: '#00aa00' }, thematic })))));
+  themed.properties.thematic = { '100:1196': ['raid'], '100:1197': ['7'] };
+  const resolved = resolveFeatureSymbol(themed, {});
+  assert.equal(resolved.iconType, 'iconfont');
+  assert.equal(resolved.color, '#0000ff');
+  assert.ok(!resolved.dashArray, 'no dashes on the icon');
+  themed.properties.thematic = { '100:1197': ['3'] };
+  assert.equal(resolveFeatureSymbol(themed, {}).color, '#00aa00', 'no range: the line colour');
+  // only thematic maps, no own colour: the colour the map gives the line (the layer symbol), as the line
+  const plain = expandStoryFeatures(collection(element(9, settings({ thematic }))), { symbol: { color: '#123456' } });
+  const line = plain.features.find((feature) => feature.properties.role === 'line');
+  assert.equal(resolveFeatureSymbol(arrowOf(plain), {}).color, resolveFeatureSymbol(line, {}).color);
+  assert.equal(resolveFeatureSymbol(arrowOf(plain), {}).color, '#123456');
+});

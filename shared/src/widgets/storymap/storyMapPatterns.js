@@ -119,6 +119,25 @@ export function normalizeSymbology(map) {
 }
 
 /**
+ * The symbology of a role with all its thematic maps in force (27q4 §13, 2026-12-07): a role has no legend to choose
+ * one, so the thematic maps are joined into one active map — their base symbols merged in order, their fields one
+ * after another (the Map applies one range per field: e.g. the dash array by Movement type from the first map, the
+ * colour by Nation from the second). *Active by default* is not needed. Without thematic maps: the symbology as it is.
+ *
+ * @param {object|null} symbology A role symbology (`{symbol, thematic}` or a plain symbol).
+ * @returns {object|null}
+ */
+export function combinedThematicSymbology(symbology) {
+  if (!isObject(symbology) || !symbology.thematic) return symbology;
+  const maps = (Array.isArray(symbology.thematic) ? symbology.thematic : [symbology.thematic]).filter(isObject);
+  if (!maps.length) return symbology;
+  const symbol = Object.assign({}, ...maps.map((theme) => (isObject(theme.symbol) ? theme.symbol : {})));
+  const fields = maps.flatMap((theme) => (Array.isArray(theme.fields) ? theme.fields : []));
+  const title = maps.map((theme) => theme.title).filter(Boolean).join(' + ');
+  return { ...symbology, thematic: [{ ...(title ? { title } : {}), active: true, symbol, fields }] };
+}
+
+/**
  * The pattern of stored settings: `map.connect`, else the older `map.places.connect` (true = auto, false = none).
  *
  * @param {object} map `map` of the stored settings.
