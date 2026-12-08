@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { expandStoryFeatures, featureStyleThematicCodes, hasStoryFeatures } from '../../src/data/storyElementFeatures.js';
+import { applyFeatureSymbologies, expandStoryFeatures, featureStyleThematicCodes, hasStoryFeatures } from '../../src/data/storyElementFeatures.js';
 import { getAllThematicFieldCodes } from '../../src/thematic/thematicAttributes.js';
 import { resolveFeatureSymbol } from '../../src/thematic/thematicSymbolResolver.js';
 import { normalizeLayerStyle } from '../../src/utils/normalizeLayerStyle.js';
@@ -117,4 +117,21 @@ test('the arrows have the colour of the line: its own, its thematic colours (not
   const line = plain.features.find((feature) => feature.properties.role === 'line');
   assert.equal(resolveFeatureSymbol(arrowOf(plain), {}).color, resolveFeatureSymbol(line, {}).color);
   assert.equal(resolveFeatureSymbol(arrowOf(plain), {}).color, '#123456');
+});
+
+test('inline features with _symbology get their normalised _style (story map: kept places, 27q4 §15)', () => {
+  const RED = { color: '#ff0000' };
+  const collection = { type: 'FeatureCollection', features: [
+    { type: 'Feature', geometry: point(0, 0), properties: { rec_ID: 1, role: 'begin', _symbology: RED } },
+    { type: 'Feature', geometry: point(1, 1), properties: { rec_ID: 2, role: 'begin', _symbology: { ...RED } } },
+    { type: 'Feature', geometry: point(2, 2), properties: { rec_ID: 3 } }
+  ] };
+  const result = applyFeatureSymbologies(collection, { color: '#123456' });
+  const [first, second, third] = result.features;
+  assert.equal(first.properties._symbology, undefined);
+  assert.equal(resolveFeatureSymbol(first, {}).color, '#ff0000');
+  assert.equal(first.properties._style, second.properties._style, 'one style object per symbology');
+  assert.equal(third, collection.features[2], 'a feature without one stays');
+  const plain = { type: 'FeatureCollection', features: [collection.features[2]] };
+  assert.equal(applyFeatureSymbologies(plain), plain);
 });

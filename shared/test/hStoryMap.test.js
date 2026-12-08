@@ -44,6 +44,7 @@ function fakeBinding() {
     async showBackground(background) { calls.push(['background', background?.mapDocument ?? null]); },
     async showStory(features) { calls.push(['story', features.length]); },
     async showElement(features) { calls.push(['element', features.map((feature) => feature.properties.rec_ID)]); },
+    async keepUpTo(ids) { calls.push(['keep', ids]); },
     async clearStory() { calls.push(['clearStory']); },
     async clear() { calls.push(['clear']); }
   };
@@ -140,8 +141,10 @@ test('HStoryMap: tabs with the start info as a tab; the start shows the whole st
   assert.equal(widget.footer.textContent, 'The end');
   assert.ok(!host.classList.contains('h-storymap-veil'), 'veil only in Vertical');
   assert.deepEqual(binding.calls.find((call) => call[0] === 'element'), ['element', [1, 2]], 'start: all places');
+  assert.deepEqual(binding.calls.find((call) => call[0] === 'keep'), ['keep', []], 'start: no earlier element kept');
   list.context.onCurrentRecordChange(2, 2);
   assert.deepEqual(binding.calls.at(-1), ['element', [2]]);
+  assert.deepEqual(binding.calls.at(-2), ['keep', [1]], 'the second element: the first one kept (27q4 §15)');
 
   await widget.setSettings({ ...settings, presentation: { layout: 'carousel' } });
   assert.equal(service.calls.stories.length, 1, 'a layout is applied to the shown story');

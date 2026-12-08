@@ -31,6 +31,12 @@ import {
 /** Layouts of the story elements: Vertical, Horizontal, Carousel, Tabs (review 1, 2026-11-20). */
 export const STORY_LAYOUTS = Object.freeze(['list', 'horizontal', 'carousel', 'tabs']);
 
+/**
+ * Places of other elements kept on the map (27q4 §15, 2026-12-08): none, the elements before the current one in their
+ * own styles (a campaign, the route so far), or every element (grey).
+ */
+export const STORY_KEEPS = Object.freeze(['none', 'past', 'all']);
+
 /** How the current element is distinguished (Vertical). */
 export const STORY_DISTINCT = Object.freeze(['highlight', 'veil', 'none']);
 
@@ -163,7 +169,8 @@ export function normalizeStoryMapSettings(raw) {
       // by role: begin, transition, end, moving symbol, line (27q4 §11; the older element / line symbology read once)
       symbology: normalizeSymbology(map),
       duration: Number.isFinite(duration) && duration >= 0 ? duration : 1500,
-      keep: map.keep === true
+      // places kept on the map: none, the elements before the current one (older `true`), all (27q4 §15)
+      keep: map.keep === true ? 'past' : oneOf(map.keep, STORY_KEEPS, 'none')
     },
     actions: Array.isArray(settings.actions) ? structuredClone(settings.actions) : null
   };

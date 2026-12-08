@@ -876,6 +876,7 @@
 #The map that shows the current element#La carte qui montre l’élément courant
 #The timeline that shows the elements of the story#La frise qui montre les éléments de l’histoire
 #all places#tous les lieux
+#earlier places#lieux précédents
 #path#chemin
 #Add a Map element#Ajouter un élément Carte
 #Add a Timeline element#Ajouter un élément Frise chronologique

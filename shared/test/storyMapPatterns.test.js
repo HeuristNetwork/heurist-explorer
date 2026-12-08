@@ -226,3 +226,48 @@ test('binding: the roles that appear later are added hidden (no flash before the
   await new StoryMapBinding({ getMap: () => api(false), settings: { map: { duration: 0, animation: { preset: 'draw_path' } } } }).showElement(features);
   assert.deepEqual(added, [['line', false], ['begin', false], ['end', false]]);
 });
+
+test('binding: keep up to the current element — one story layer in own styles, filtered by element (27q4 §15)', async () => {
+  const calls = [];
+  let serial = 0;
+  const api = {
+    getActiveMapDocument: () => ({ id: 'dyn' }),
+    addLayer: async (definition) => {
+      const id = `l${++serial}`;
+      calls.push(['add', id, definition]);
+      return { id };
+    },
+    removeLayer: async (id) => { calls.push(['remove', id]); },
+    animateLayer: async (id, step) => { calls.push([step.action, id, step.ids]); return true; }
+  };
+  const RED = { color: '#ff0000' };
+  const feature = (id, role, geometry) => ({ type: 'Feature', geometry, properties: { story_ID: id, rec_ID: id, role } });
+  const features = [
+    feature(1, 'begin', { type: 'Point', coordinates: A }),
+    feature(1, 'line', { type: 'LineString', coordinates: [A, B] }),
+    { ...feature(1, 'arrow', { type: 'Point', coordinates: B }), properties: { story_ID: 1, rec_ID: 1, role: 'arrow', bearing: 90 } },
+    feature(2, 'end', { type: 'Point', coordinates: C })
+  ];
+  const binding = new StoryMapBinding({ getMap: () => api, settings: { map: { keep: 'past', symbology: { line: RED } } } });
+  await binding.showStory(features, { symbologyOf: (id) => (id === 2 ? { end: { color: '#00ff00' } } : null) });
+  const [, id, definition] = calls.find((call) => call[0] === 'add');
+  assert.equal(definition.options?.startHidden, true, 'added hidden');
+  const styles = definition.source.data.features.map((item) => item.properties._symbology);
+  assert.deepEqual(styles[1], RED, 'the line in the line symbology of the story map');
+  assert.equal(styles[2].iconFont, 'fa-location-arrow', 'the arrow in its own style');
+  assert.equal(definition.source.data.features[2].properties.iconRotate, 45, 'turned as when current');
+  assert.deepEqual(styles[3], { color: '#00ff00' }, 'the own symbology of element 2');
+  assert.deepEqual(calls.at(-1), ['filter', id, []], 'nothing kept before a current element');
+  await binding.keepUpTo([1]);
+  assert.deepEqual(calls.at(-1), ['filter', id, [1]]);
+  assert.equal(calls.filter((call) => call[0] === 'add').length, 1, 'the layer is not added again');
+
+  calls.length = 0;
+  binding.map = { keep: 'all' };
+  await binding.showStory(features);
+  const all = calls.find((call) => call[0] === 'add')[2];
+  assert.equal(all.style.color, '#777777', 'the whole story: grey as before');
+  assert.equal(all.source.data.features[0].properties._symbology, undefined);
+  await binding.keepUpTo([1]);
+  assert.equal(calls.some((call) => call[0] === 'filter'), false, 'no filter for the whole story');
+});

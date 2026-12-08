@@ -20,7 +20,7 @@ test('settings: defaults for empty, invalid and draft configurations', () => {
     assert.equal(settings.map.connect, 'none');
     assert.deepEqual(settings.map.animation, { preset: 'fly' });
     assert.equal(settings.map.duration, 1500);
-    assert.equal(settings.map.keep, false);
+    assert.equal(settings.map.keep, 'none');
     assert.equal(settings.actions, null);
   }
 });
@@ -52,7 +52,7 @@ test('settings: given values are kept, wrong ones fall back', () => {
   assert.deepEqual(settings.map.places, { begin: ['48:28', '48:lt134:12:28'], transition: [], end: ['48:lt864:12:28'] },
     'a concept code is no geo path');
   assert.equal(settings.map.duration, 0);
-  assert.equal(settings.map.keep, true);
+  assert.equal(settings.map.keep, 'past', 'the older keep: true = up to the current element');
   assert.deepEqual(settings.actions, [{ scope: 'all' }]);
 });
 

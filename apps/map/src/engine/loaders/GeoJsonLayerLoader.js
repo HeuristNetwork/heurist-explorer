@@ -21,7 +21,7 @@ import {
   collectThematicRecordIds,
   getAllThematicFieldCodes
 } from '../../thematic/thematicAttributes.js';
-import { expandStoryFeatures, featureStyleThematicCodes } from '../../data/storyElementFeatures.js';
+import { applyFeatureSymbologies, expandStoryFeatures, featureStyleThematicCodes } from '../../data/storyElementFeatures.js';
 
 /** Loads Heurist query, record, and inline GeoJSON MapLayers. */
 export class GeoJsonLayerLoader {
@@ -81,6 +81,9 @@ export class GeoJsonLayerLoader {
     // story elements (`properties.story`, /map story=1): their places, line and styles (plan 27q4 §12)
     if (source.type !== 'inline-geojson') {
       geoJson = expandStoryFeatures(geoJson, { storyStyles: mapLayer.storyStyles ?? null, symbol: mapLayer.style?.symbol ?? null });
+    } else {
+      // own styles of inline features: the places a story map keeps (27q4 §15)
+      geoJson = applyFeatureSymbologies(geoJson, mapLayer.style?.symbol ?? null);
     }
 
     const id = context.reference.id ?? `map-layer-${context.reference.recordId}`;

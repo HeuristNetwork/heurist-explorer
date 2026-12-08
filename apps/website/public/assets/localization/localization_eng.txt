@@ -860,6 +860,7 @@
 #The map that shows the current element#The map that shows the current element
 #The timeline that shows the elements of the story#The timeline that shows the elements of the story
 #all places#all places
+#earlier places#earlier places
 #path#path
 #Add a Map element#Add a Map element
 #Add a Timeline element#Add a Timeline element

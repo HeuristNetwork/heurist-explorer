@@ -103,6 +103,32 @@ export function expandStoryFeatures(geoJson, { storyStyles = null, symbol = null
 }
 
 /**
+ * Own styles of inline features (the places a story map keeps, 27q4 §15): a raw symbology in
+ * `properties._symbology` (a symbol or `{symbol, thematic}`) becomes the normalised `properties._style` (the layer
+ * symbol as default; one object per symbology, as in expandStoryFeatures).
+ *
+ * @param {object} geoJson FeatureCollection.
+ * @param {object} [symbol] Normalised layer symbol.
+ * @returns {object} The same collection when no feature has `_symbology`, else a new one.
+ */
+export function applyFeatureSymbologies(geoJson, symbol = null) {
+  const features = Array.isArray(geoJson?.features) ? geoJson.features : [];
+  if (!features.some((feature) => feature?.properties?._symbology)) return geoJson;
+  const defaults = isObject(symbol) ? { symbol } : {};
+  const styles = new Map();
+  return {
+    ...geoJson,
+    features: features.map((feature) => {
+      const { _symbology: symbology, ...properties } = feature?.properties || {};
+      if (!isObject(symbology)) return feature;
+      const key = JSON.stringify(symbology);
+      if (!styles.has(key)) styles.set(key, normalizeLayerStyle(symbology, defaults));
+      return { ...feature, properties: { ...properties, _style: styles.get(key) } };
+    })
+  };
+}
+
+/**
  * The thematic field codes of the own styles of the features (`_style`), for the thematic attributes request.
  *
  * @param {object} geoJson

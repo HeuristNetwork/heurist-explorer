@@ -93,6 +93,21 @@ export const DEFAULT_ELEMENT_STYLE = Object.freeze({ color: '#d7301f', fillColor
 /** Places of the whole story (map.keep): quieter than the current element. */
 export const STORY_STYLE = Object.freeze({ color: '#777777', fillColor: '#bbbbbb', weight: 1, opacity: 0.7, fillOpacity: 0.4 });
 
+/**
+ * The style of the features of one role: the symbology of the role (the element's own geometry: the begin one; arrows:
+ * the line colour), all its thematic maps in force (no legend to choose one), else the default style. The same for the
+ * current element and for the kept ones (27q4 §15).
+ *
+ * @param {string} role `line`, `arrow`, `begin`, `transition`, `end`, `place`.
+ * @param {object} symbology By role (normalizeSymbology).
+ * @returns {object}
+ */
+export function roleStyle(role, symbology) {
+  if (role === 'line') return combinedThematicSymbology(symbology?.line) || DEFAULT_LINE_STYLE;
+  if (role === 'arrow') return arrowStyle(combinedThematicSymbology(symbology?.line));
+  return combinedThematicSymbology(symbology?.[role === 'place' ? 'begin' : role]) || DEFAULT_ELEMENT_STYLE;
+}
+
 /** An inline GeoJSON source of features. */
 const inline = (features) => ({ type: 'inline-geojson', data: { type: 'FeatureCollection', features } });
 
@@ -118,6 +133,15 @@ export class StoryMapBinding {
     this._clears = 0;
     // counts showStory: an older call does not keep its layer
     this._storyTurn = 0;
+    // keep `past` (27q4 §15): the elements shown in the story layer (null = all)
+    this._keptIds = [];
+  }
+
+  /** @returns {string} The places kept on the map: `none`, `past` (the elements before the current one), `all`. */
+  get keepMode() {
+    const keep = this.map.keep;
+    if (keep === true) return 'past';
+    return keep === 'past' || keep === 'all' ? keep : 'none';
   }
 
   /**
@@ -163,24 +187,64 @@ export class StoryMapBinding {
   }
 
   /**
-   * The places of the whole story (map.keep: they stay while the elements change).
+   * The places of the story that stay while the elements change (map.keep): `all` — every element in grey; `past`
+   * (27q4 §15) — every element in its own styles (the symbology of its roles, as when it is current), shown only up
+   * to the current element by keepUpTo.
    *
-   * @param {Array<object>} features Features of all elements.
+   * @param {Array<object>} features Features of all elements (`story_ID`, `role`).
+   * @param {object} [options]
+   * @param {(storyId: number) => object|null} [options.symbologyOf] The symbology by role of an element (effectiveMap),
+   *        default the story map's.
    * @returns {Promise<void>}
    */
-  async showStory(features) {
+  async showStory(features, { symbologyOf = null } = {}) {
     const turn = ++this._storyTurn;
+    // a new story: nothing kept until its current element is set
+    this._keptIds = [];
     const api = await this._api();
     if (!api || turn !== this._storyTurn) return;
     await this._remove(api, 'story');
-    if (!this.map.keep || !features?.length) return;
-    const layer = await this._add(api, `${this._title()} (${$HR('all places')})`, inline(features), STORY_STYLE);
+    const mode = this.keepMode;
+    if (mode === 'none' || !features?.length) return;
+    const past = mode === 'past';
+    const source = past ? inline(this._styledFeatures(features, symbologyOf)) : inline(features);
+    const layer = await this._add(api, `${this._title()} (${$HR(past ? 'earlier places' : 'all places')})`, source,
+      past ? DEFAULT_ELEMENT_STYLE : STORY_STYLE, { startHidden: past });
     // a newer story while it was added: this one goes (as showElement)
     if (turn !== this._storyTurn) {
       await this._drop(api, layer);
       return;
     }
     this.layers.story = layer;
+    if (past) await this._animate(api, layer, { action: 'filter', ids: this._keptIds });
+  }
+
+  /**
+   * Keep `past` (27q4 §15): only the elements before the current one in the story layer (one layer per story; a change
+   * of the current element only filters it — also while the list is scrolled).
+   *
+   * @param {Array<number>} storyIds The elements to show.
+   * @returns {Promise<void>}
+   */
+  async keepUpTo(storyIds) {
+    if (this.keepMode !== 'past') return;
+    this._keptIds = [...(storyIds || [])];
+    const api = await this._api();
+    if (api && this.layers.story) await this._animate(api, this.layers.story, { action: 'filter', ids: this._keptIds });
+  }
+
+  /**
+   * @private The features of the elements with the style of their role in `properties._symbology` (the Map module
+   * normalises it), as showElement draws them: arrows turned, all thematic maps of a role in force.
+   */
+  _styledFeatures(features, symbologyOf) {
+    const base = this.map.symbology || normalizeSymbology(this.map);
+    return features.map((feature) => {
+      const role = feature.properties?.role || 'place';
+      const symbology = symbologyOf?.(feature.properties?.story_ID) || base;
+      const item = role === 'arrow' ? turnedArrows([feature])[0] : feature;
+      return { ...item, properties: { ...item.properties, _symbology: roleStyle(role, symbology) } };
+    });
   }
 
   /**
@@ -215,10 +279,7 @@ export class StoryMapBinding {
     for (const role of ELEMENT_LAYERS) {
       const found = byRole(role);
       if (!found.length) continue;
-      // the symbology of the role (the element's own geometry: the begin one), else the default style
-      // all thematic maps of the role in force (no legend to choose one)
-      const style = role === 'line' ? combinedThematicSymbology(symbology.line) || DEFAULT_LINE_STYLE
-        : (role === 'arrow' ? arrowStyle(combinedThematicSymbology(symbology.line)) : combinedThematicSymbology(symbology[role === 'place' ? 'begin' : role]) || DEFAULT_ELEMENT_STYLE);
+      const style = roleStyle(role, symbology);
       const title = role === 'line' || role === 'arrow' ? `${this._title()} (${$HR('path')})` : this._title();
       const layer = await this._add(api, title, inline(role === 'arrow' ? turnedArrows(found) : found), style,
         { startHidden: later.has(role) });

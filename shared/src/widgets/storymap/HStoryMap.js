@@ -125,7 +125,7 @@ export class HStoryMap extends HBaseWidget {
     const before = this.items[this.current];
     await this._build();
     const same = this.items.findIndex((item) => item.kind === before?.kind && item.element?.id === before?.element?.id);
-    await this.options.binding?.showStory?.(this._allFeatures()).catch((error) => console.warn('Story map: places', error));
+    await this._showKeptPlaces();
     this._setCurrent(Math.max(0, same), { force: true, scroll: true });
   }
 
@@ -217,7 +217,7 @@ export class HStoryMap extends HBaseWidget {
     this._showMessage(null);
     await this._build();
     if (token !== this._token) return;
-    await this.options.binding?.showStory?.(this._allFeatures()).catch((error) => console.warn('Story map: places', error));
+    await this._showKeptPlaces();
     const kept = keptId == null ? -1 : this.items.findIndex((item) => this._recordOf(item).rec_ID === keptId);
     this._setCurrent(Math.max(kept, 0), { force: true, scroll: kept > 0 });
   }
@@ -264,6 +264,20 @@ export class HStoryMap extends HBaseWidget {
   /** @private The story of the last selected record, or of the only source record. */
   async _showSource({ force = false } = {}) {
     await this.showStory(storySourceId(this.selection, this.sourceIds), { force });
+  }
+
+  /**
+   * @private The places kept on the map (map.keep): every element, each with the symbology of its own map settings
+   * (27q4 §15: the elements before the current one look as they did when current).
+   */
+  async _showKeptPlaces() {
+    const byId = new Map((this.story?.elements || []).map((item) => [Number(item.id), item]));
+    const symbologyOf = (storyId) => {
+      const item = byId.get(Number(storyId));
+      return item ? effectiveMap(this.settings.map, item.map).symbology : null;
+    };
+    await this.options.binding?.showStory?.(this._allFeatures(), { symbologyOf })
+      .catch((error) => console.warn('Story map: places', error));
   }
 
   /** @private Places of every element. */
@@ -449,6 +463,9 @@ export class HStoryMap extends HBaseWidget {
       const time = item?.kind === 'element' ? item.element?.time || null : storyTimeSpan(this.story?.elements);
       void this.options.binding?.setTimeFilter?.(time);
     }
+    // keep `past` (27q4 §15): the elements before this item stay (start: none; end: all)
+    const earlier = this.items.slice(0, index).filter((entry) => entry.kind === 'element').map((entry) => Number(entry.element?.id));
+    void this.options.binding?.keepUpTo?.(earlier)?.catch?.((error) => console.warn('Story map: kept places', error));
     void this.options.binding?.showElement?.(this.featuresOf(item), map ? { map } : {})
       .catch((error) => console.warn('Story map: element', error));
     this.options.onCurrent?.(index, item);

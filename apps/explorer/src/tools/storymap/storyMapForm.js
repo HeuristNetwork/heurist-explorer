@@ -18,7 +18,7 @@
  * @since       8.0
  */
 
-import { STORY_LIMIT, normalizeStoryMapSettings } from '#shared/widgets/storymap/storyMapModel.js';
+import { STORY_KEEPS, STORY_LIMIT, normalizeStoryMapSettings } from '#shared/widgets/storymap/storyMapModel.js';
 import { storyStylesFields, stylesFormValues, stylesFromValues } from '#shared/widgets/storymap/storyMapStyles.js';
 
 /** Help texts of the form (Artem's texts, corrected, review 1 2026-11-20). */
@@ -39,7 +39,7 @@ export const HELP = Object.freeze({
   empty: 'Shown when a story topic has no story elements (they may exist but not be public).',
   background: 'Map document shown under the story, e.g. all places of all topics or a historical base map.',
   timeFilter: 'Show only the features of the background map whose time overlaps the time of the current element.',
-  keep: 'Keep the places of all elements on the map; otherwise only the current element is shown.'
+  keep: 'Places of the other elements on the map. Up to the current element: the elements before the current one stay in their own styles (a campaign, the route so far); The whole story: the places of all elements in grey.'
 });
 
 /** Names of the fields whose change needs Apply (a query is run, or a map document loaded). */
@@ -142,7 +142,9 @@ export function storyMapForm({ ids, templates = [], dateFields = [] }) {
           { name: MANUAL_APPLY.background, type: 'resource', label: 'Background map', help: HELP.background, targetTypes: ids.mapDocument ? [ids.mapDocument] : [],
             pointerMode: 'browseonly' },
           { name: 'timeFilter', type: 'boolean', mode: 'checkbox', label: 'Apply time filter on the background map', help: HELP.timeFilter },
-          { name: 'keep', type: 'boolean', mode: 'checkbox', label: 'Keep the places of the whole story on the map', help: HELP.keep },
+          // none / the elements before the current one / all (27q4 §15, 2026-12-08)
+          { name: 'keep', type: 'enum', mode: 'select', label: 'Keep on the map', help: HELP.keep, clearable: false,
+            terms: [{ id: 'none', label: 'Only the current element' }, { id: 'past', label: 'Up to the current element' }, { id: 'all', label: 'The whole story' }] },
           // Animation and styles (plan 27q4 §11): the same fields as the popup of field 2-1090 of a story element
           ...storyStylesFields()
         ]
@@ -253,7 +255,7 @@ export function valuesSettings(values, ids, previous = null) {
       background: mapDocument ? { mapDocument, timeFilter: one(values.timeFilter) === true } : null,
       // places, pattern, animation (own steps, not offered by the form, stay), flight, symbology by role
       ...stylesFromValues(values, { previous: previous?.map }),
-      keep: one(values.keep) === true
+      keep: STORY_KEEPS.includes(one(values.keep)) ? one(values.keep) : 'none'
     },
     actions: previous?.actions ?? null
   });

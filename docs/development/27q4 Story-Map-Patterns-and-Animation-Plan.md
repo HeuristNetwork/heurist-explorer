@@ -1,6 +1,6 @@
 # 27q4 Story map: place patterns, animation, test data
 
-**Status: proposal 2026-11-29; open points answered by Artem the same day (§8); phases A-E implemented 2026-11-29 (§9) and committed; review 2 (§10) committed; review 3 *Animation and styles* dialog implemented 2026-11-30 (§11), both repos, not committed, deployed (explorer, map, website), no browser check. Review 4 (§12, 2026-12-05): Thematic map button per role, story elements drawn with their 2-1090 in ordinary map layers, 2-1090 on the Map layer — implemented, deployed, not committed, no browser check. Review 5 (§13, 2026-12-07): current element kept after an edit, role thematic maps all in force, timeline years widen to the records, no flash before the animation — deployed, not committed. Review 6 (§14, 2026-12-08): connection by the numbers of places, five options, forks animated in stages — deployed, not committed, no browser check.** Phase F of `27q1 DONE Story-Map-Plan.md`
+**Status: proposal 2026-11-29; open points answered by Artem the same day (§8); phases A-E implemented 2026-11-29 (§9) and committed; review 2 (§10) committed; review 3 *Animation and styles* dialog implemented 2026-11-30 (§11), both repos, not committed, deployed (explorer, map, website), no browser check. Review 4 (§12, 2026-12-05): Thematic map button per role, story elements drawn with their 2-1090 in ordinary map layers, 2-1090 on the Map layer — implemented, deployed, not committed, no browser check. Review 5 (§13, 2026-12-07): current element kept after an edit, role thematic maps all in force, timeline years widen to the records, no flash before the animation — deployed, not committed. Review 6 (§14, 2026-12-08): connection by the numbers of places, five options, forks animated in stages — deployed, not committed, no browser check. Review 7 (§15, 2026-12-08): keep the places up to the current element in their own styles — deployed, not committed, no browser check.** Phase F of `27q1 DONE Story-Map-Plan.md`
 (§6.1 place patterns, §15.7 animation).
 
 ## 1. Context
@@ -444,3 +444,41 @@ without arrows. The animation draws / follows every fork and pair.
 The *star* and *pairs* test story maps (forks / pairs drawn together, one marker per fork), a path with several begins
 and ends (begin forks → path → end forks), arrows only at the final ends, an element popup with *Arc without arrows*,
 the Magyars story map in Demo_Presentation.
+
+## 15. Review 7 (Artem 2026-12-08): keep the places up to the current element — implemented, not committed
+
+Request: *Keep the places of the whole story on the map* should keep the elements from the begin **up to the current
+one** — to see a whole military campaign or the route so far. Scroll mode is no harder: the current element is known
+there too, it only changes often, so the kept layer is made once per story and only filtered on each change.
+
+### 15.1 Decisions (Artem, 2026-12-08)
+
+1. `map.keep` is a select: *Only the current element* (`none`), *Up to the current element* (`past`), *The whole story*
+   (`all`). The stored `true` is read as `past`.
+2. Kept elements keep their own style — the role symbology, thematic maps and arrows they had when current. One layer
+   with all elements; a change of the current element hides the current and the later ones.
+
+### 15.2 Implementation
+
+- Model `STORY_KEEPS`, `map.keep` normalised (`true` → `past`, else `none`). Explorer form: *Keep on the map* select.
+  Server `StoryMapSettings::KEEPS` (boolean still accepted; `PresentationEntityTest` 65 checks).
+- Binding: `roleStyle(role, symbology)` — the style of a role, shared by `showElement` and the kept layer.
+  `showStory(features, {symbologyOf})`: mode `past` — one inline layer of all elements, each feature with
+  `properties._symbology` = `roleStyle` of its element (HStoryMap gives `effectiveMap(...).symbology` per element), arrows
+  turned, added hidden; mode `all` — as before (grey `STORY_STYLE`). `keepUpTo(ids)` → `animateLayer(story layer,
+  {action: 'filter', ids})`.
+- `HStoryMap._setCurrent`: `keepUpTo(ids of the elements before the current item)` — start card none, end card all.
+- Map module: `storyElementFeatures.applyFeatureSymbologies` turns `_symbology` of inline features into the normalised
+  `_style` (used by `GeoJsonLayerLoader` for inline GeoJSON; their thematic values load once with the layer).
+  `LeafletLayerAnimation` step `filter`: features whose `story_ID` is not in `ids` are taken out of the layer group (not
+  drawn, not clickable) and put back later; the hidden-added layer is shown. No new public method.
+- Localization explorer (form) and website / explorer (layer title *earlier places*) eng / fre; Explorer manual eng /
+  fre.
+- Tests: model keep, `hStoryMap.test.js` (keepUpTo ids: start none, second element [first]), `storyMapPatterns.test.js`
+  (one layer, own styles, filter steps, `all` unchanged), `storyElementFeatures.test.js` (`_symbology` → `_style`).
+  `npm test` 2079 pass. Explorer, map, website deployed; no browser check.
+
+### 15.3 Browser check (open)
+
+*Barbarian migrations* / Magyars with *Up to the current element*: Carousel next / previous, Vertical list scrolled down
+and up — earlier raids stay in their colours with arrows, later ones absent, the current element animates on top.

@@ -1432,8 +1432,12 @@
 #How the current element is marked in a vertical story.#How the current element is marked in a vertical story.
 #Individual Linked Map Features#Individual Linked Map Features
 #Introduction#Introduction
-#Keep the places of all elements on the map; otherwise only the current element is shown.#Keep the places of all elements on the map; otherwise only the current element is shown.
-#Keep the places of the whole story on the map#Keep the places of the whole story on the map
+#Keep on the map#Keep on the map
+#Only the current element#Only the current element
+#Up to the current element#Up to the current element
+#The whole story#The whole story
+#Places of the other elements on the map. Up to the current element: the elements before the current one stay in their own styles (a campaign, the route so far); The whole story: the places of all elements in grey.#Places of the other elements on the map. Up to the current element: the elements before the current one stay in their own styles (a campaign, the route so far); The whole story: the places of all elements in grey.
+#earlier places#earlier places
 #Limit#Limit
 #Line between the places of the current element.#Line between the places of the current element.
 #Line symbology#Line symbology

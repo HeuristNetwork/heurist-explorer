@@ -25,6 +25,32 @@ const DEFAULT_DURATION = 600;
 /** The opacity a child had before the animation (its style): fades go up to it again. */
 const baseOpacity = new WeakMap();
 
+/** The features a `filter` step took out of a layer group (they are put back by a later filter). */
+const filteredOut = new WeakMap();
+
+/**
+ * @private Only the features of the given story elements stay in the layer (27q4 §15: the places a story map keeps up
+ * to the current element): the others are taken out of the group — not drawn, not clickable — and put back when
+ * their element is in a later list. A layer added hidden (`startHidden`) is shown.
+ */
+function filterLayer(entry, ids) {
+  const group = entry?.layer;
+  if (typeof group?.eachLayer !== 'function' || typeof group.removeLayer !== 'function') return;
+  const shown = new Set((Array.isArray(ids) ? ids : []).map(Number));
+  const children = [...(filteredOut.get(group) || [])];
+  group.eachLayer((child) => children.push(child));
+  const hidden = [];
+  for (const child of children) {
+    const visible = shown.has(Number(child.feature?.properties?.story_ID));
+    const member = group.hasLayer(child);
+    if (visible && !member) group.addLayer(child);
+    else if (!visible && member) group.removeLayer(child);
+    if (!visible) hidden.push(child);
+  }
+  filteredOut.set(group, hidden);
+  setVisibility(leafLayers(group), 1);
+}
+
 /** @returns {number} Ease in and out. */
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2);
 
@@ -263,8 +289,9 @@ async function morph(entry, children, target, duration, signal) {
  * One animation step on a registered layer entry of LeafletMapAdapter.
  *
  * @param {object} entry The layer entry (`layer`, `paneName`).
- * @param {{action: string, duration?: number, style?: object, target?: object}} step `hide`, `show`, `fade_in`,
- *        `fade_out`, `style`, `draw_line`, `follow_path`, `morph`.
+ * @param {{action: string, duration?: number, style?: object, target?: object, ids?: number[]}} step `hide`, `show`,
+ *        `fade_in`, `fade_out`, `style`, `draw_line`, `follow_path`, `morph`, `filter` (`ids`: the story elements whose
+ *        features stay).
  * @param {{signal?: AbortSignal|null}} [options]
  * @returns {Promise<boolean>} False for an unknown action.
  */
@@ -295,6 +322,9 @@ export async function animateLeafletLayer(entry, step, { signal = null } = {}) {
       return true;
     case 'morph':
       await morph(entry, children, step.target, duration, signal);
+      return true;
+    case 'filter':
+      filterLayer(entry, step.ids);
       return true;
     default:
       return false;

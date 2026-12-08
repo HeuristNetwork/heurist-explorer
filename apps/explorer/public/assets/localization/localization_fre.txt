@@ -1432,8 +1432,12 @@
 #How the current element is marked in a vertical story.#Comment l'élément courant est marqué dans un récit vertical.
 #Individual Linked Map Features#Entités cartographiques liées individuelles
 #Introduction#Introduction
-#Keep the places of all elements on the map; otherwise only the current element is shown.#Garder sur la carte les lieux de tous les éléments ; sinon seul l'élément courant est affiché.
-#Keep the places of the whole story on the map#Garder sur la carte les lieux de tout le récit
+#Keep on the map#Garder sur la carte
+#Only the current element#Seulement l'élément courant
+#Up to the current element#Jusqu'à l'élément courant
+#The whole story#Tout le récit
+#Places of the other elements on the map. Up to the current element: the elements before the current one stay in their own styles (a campaign, the route so far); The whole story: the places of all elements in grey.#Lieux des autres éléments sur la carte. Jusqu'à l'élément courant : les éléments avant l'élément courant restent dans leurs propres styles (une campagne, le chemin parcouru) ; Tout le récit : les lieux de tous les éléments en gris.
+#earlier places#lieux précédents
 #Limit#Limite
 #Line between the places of the current element.#Ligne entre les lieux de l'élément courant.
 #Line symbology#Symbologie de la ligne
