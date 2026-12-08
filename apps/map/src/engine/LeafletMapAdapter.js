@@ -28,6 +28,7 @@ import { createLeafletBaseMapLayer, getLeafletBaseMapCatalog } from './leaflet/L
 import { ensureLeafletPixelFilter } from './leaflet/LeafletPixelFilter.js';
 import { animateLeafletLayer } from './leaflet/LeafletLayerAnimation.js';
 import { timeSpansVisible } from '#shared/utils/timeSpan.js';
+import { singleParts } from '../draw/DrawGeometryService.js';
 
 // Leaflet's default URL guessing cannot work reliably after Vite has split and
 // renamed assets. Importing the images makes them part of the application build
@@ -40,6 +41,12 @@ L.Icon.Default.mergeOptions({
 // Do not prepend Leaflet's CSS-derived imagePath to the URLs above. In the
 // Heurist bundle that guessed path becomes ".../heurist-mapmarker-icon...".
 L.Icon.Default.imagePath = '';
+
+/** Pane of the shapes of a drawing session: above every layer of the map document. */
+const DRAWING_PANE = 'heurist-map-drawing';
+
+/** Pane of the image aligned to a drawn rectangle (image mode): above the document, below the shapes. */
+const DRAWING_IMAGE_PANE = 'heurist-map-drawing-image';
 
 /**
  * Leaflet implementation hidden behind the engine-neutral adapter contract.
@@ -88,6 +95,10 @@ export class LeafletMapAdapter extends MapEngineAdapter {
     // stacking level which is independent of the time the layer becomes visible.
     this.operationalLayersPane = this.map.createPane('heurist-map-operational-layers');
     this.operationalLayersPane.style.zIndex = '400';
+    // the geometry being drawn / edited above every layer of the map document (2026-12-08): its aligned image (image
+    // mode), then the shapes; below the marker pane (600), so the edit handles stay on top and clickable
+    this.map.createPane(DRAWING_IMAGE_PANE).style.zIndex = '440';
+    this.map.createPane(DRAWING_PANE).style.zIndex = '450';
 
     this.map.setView(
       [options.center.latitude, options.center.longitude],
@@ -242,7 +253,8 @@ export class LeafletMapAdapter extends MapEngineAdapter {
     }
 
     const group = L.featureGroup().addTo(this.map);
-    const style = { color: '#3388ff', weight: 4, ...options.style };
+    // in the drawing pane: above the layers and images of the map document (2026-12-08)
+    const style = { color: '#3388ff', weight: 4, ...options.style, pane: DRAWING_PANE };
     const mode = options.mode || 'full';
     const control = new L.Control.Draw({
       position: 'topleft',
@@ -292,6 +304,8 @@ export class LeafletMapAdapter extends MapEngineAdapter {
     this.map.on(L.Draw.Event.EDITVERTEX, handlers.editvertex);
     this.drawSession = {
       group, control, handlers, onChange,
+      // kept to start the same session again after the map is rebuilt (saveDrawing / restoreDrawing)
+      options: { ...options },
       imageUrl: options.imageUrl || null,
       mode,
       style,
@@ -331,7 +345,7 @@ export class LeafletMapAdapter extends MapEngineAdapter {
    * @returns {Promise<?Object>} Resolves with the resulting drawing GeoJSON.
    * @throws {Error} When no drawing session is active.
    */
-  async setDrawingGeoJson(geojson, { clear = true } = {}) {
+  async setDrawingGeoJson(geojson, { clear = true, silent = false } = {}) {
     const session = this.requireDrawSession();
     if (clear) session.group.clearLayers();
     const rectangleBounds = ['rectangle', 'image', 'filter'].includes(session.mode)
@@ -339,14 +353,53 @@ export class LeafletMapAdapter extends MapEngineAdapter {
     if (rectangleBounds) {
       session.group.addLayer(L.rectangle(rectangleBounds, session.style));
     } else {
-      L.geoJSON(geojson, {
+      // `pane`: the shapes and markers in the drawing pane (the options of the GeoJSON layer go to its children);
+      // each part of a multi geometry is its own shape: Leaflet.draw can not edit nested ones (record 13701)
+      L.geoJSON({ type: 'FeatureCollection', features: singleParts(geojson) }, {
+        pane: DRAWING_PANE,
         style: session.style,
         onEachFeature: (_feature, layer) => session.group.addLayer(layer)
       });
     }
     this.refreshDrawingImageOverlay();
-    session.onChange?.({ reason: 'loaded', drawing: this.getDrawingGeoJson() });
+    // `silent`: the same geometry again after the map was rebuilt — not a change of the drawing
+    if (!silent) session.onChange?.({ reason: 'loaded', drawing: this.getDrawingGeoJson() });
     return this.getDrawingGeoJson();
+  }
+
+  /**
+   * The state of the drawing session before the map is rebuilt (a map document opened or refreshed, 2026-12-08: the
+   * object being edited was lost): its options, its change listener, its geometry and whether it was in edit mode.
+   *
+   * @returns {?Object} Snapshot for restoreDrawing, or `null` without a session.
+   */
+  saveDrawing() {
+    const session = this.drawSession;
+    if (!session) return null;
+    const editHandler = session.control?._toolbars?.edit?._modes?.edit?.handler;
+    return {
+      options: { ...session.options },
+      onChange: session.onChange,
+      geojson: this.getDrawingGeoJson(),
+      editing: Boolean(editHandler?.enabled?.())
+    };
+  }
+
+  /**
+   * Start the saved drawing session again on the rebuilt map, with its geometry, without a change event and without
+   * a zoom (the view of the new map document stays).
+   *
+   * @param {?Object} snapshot saveDrawing.
+   * @returns {Promise<boolean>} Whether a session was restored.
+   */
+  async restoreDrawing(snapshot) {
+    if (!snapshot || !this.map) return false;
+    await this.beginDrawing(snapshot.options, snapshot.onChange);
+    if (snapshot.geojson) {
+      await this.setDrawingGeoJson(snapshot.geojson, { clear: true, silent: true });
+      if (snapshot.editing) await this.startDrawingEdit();
+    }
+    return true;
   }
 
   /**
@@ -443,9 +496,10 @@ export class LeafletMapAdapter extends MapEngineAdapter {
       return;
     }
     if (!session.imageOverlay) {
+      // above the layers and images of the map document, below the drawn rectangle (2026-12-08; was the tile pane)
       session.imageOverlay = L.imageOverlay(session.imageUrl, bounds, {
         opacity: 0.5,
-        pane: 'tilePane'
+        pane: DRAWING_IMAGE_PANE
       }).addTo(this.map);
     } else {
       session.imageOverlay.setBounds(bounds);

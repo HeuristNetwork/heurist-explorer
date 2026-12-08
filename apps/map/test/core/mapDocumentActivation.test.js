@@ -195,3 +195,34 @@ test('loadMapDocument applies the document environment before preparing layer da
   await application.loadMapDocument(1);
   assert.deepEqual(order, ['environment', 'layers', 'render']);
 });
+
+test('a new MapDocument environment keeps the drawing session (2026-12-08: the edited object was lost)', async () => {
+  const calls = [];
+  const snapshot = { options: { mode: 'full' }, geojson: { type: 'Point', coordinates: [1, 2] }, editing: true };
+  const mapEngine = {
+    saveDrawing() { calls.push('save'); return snapshot; },
+    async restoreDrawing(value) { calls.push(['restore', value]); return true; },
+    async destroy() { calls.push('destroy'); },
+    getCapabilities() { return {}; }
+  };
+  const application = new MapApplication({
+    container: { dispatchEvent() {} },
+    config: { mapDocument: {}, baseMaps: [], readonly: true },
+    mapEngine,
+    host: { supportsEditing() { return false; } }
+  });
+  application.initializeMapEngine = async () => { calls.push('init'); };
+  application.applyInitialView = async () => {};
+  application.applyDocumentZoomLimits = async () => {};
+  await application.beginMapEnvironment({ id: 3, title: 'Three', layers: [] }, { initialView: {} });
+  assert.deepEqual(calls, ['save', 'destroy', 'init', ['restore', snapshot]], 'saved before the old map goes, restored on the new one');
+
+  // a failed restore does not fail the new map document
+  calls.length = 0;
+  mapEngine.restoreDrawing = async () => { throw new Error('no'); };
+  const warn = console.warn;
+  console.warn = () => {};
+  await application.beginMapEnvironment({ id: 4, title: 'Four', layers: [] }, { initialView: {} });
+  console.warn = warn;
+  assert.equal(application.getActiveMapDocument?.()?.id ?? application.config.mapDocument.id, 4);
+});

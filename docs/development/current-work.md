@@ -4,6 +4,20 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-08: Map edit (drawing a geometry)** (Artem, roadmap item 7): opening or refreshing a map document rebuilds
+the Leaflet map (`MapApplication.beginMapEnvironment`) and lost the object being drawn / edited — now the engine
+saves the drawing session before (`saveDrawing`: options, geometry, edit mode) and starts it again on the new map
+(`restoreDrawing`, no change event, no zoom). 7a: the drawn shapes were in Leaflet's overlay pane, under the document
+layers (their pane, also z 400, comes later in the DOM); the aligned image of image mode was in the tile pane. Now
+panes `heurist-map-drawing` (450, shapes) and `heurist-map-drawing-image` (440), below the marker pane (600) so the
+edit handles stay on top. Test `mapDocumentActivation.test.js`; the Leaflet part not unit tested. 7b: record 13701
+(MULTIPOLYGON of 3 polygons) failed in the editor ("Cannot read properties of null (reading 'lat')") — Leaflet makes
+one layer with nested coordinates of a multi geometry, which Leaflet.draw can not edit. Now `singleParts`
+(DrawGeometryService) loads each polygon / line / point of a Multi* or GeometryCollection as its own shape; on save
+the shapes are grouped by type as the legacy `stringifyMultiWKT` does (one type → MULTIPOLYGON etc., several types →
+GEOMETRYCOLLECTION of the groups; before, several shapes were always a GEOMETRYCOLLECTION). Tests in
+`drawController.test.js`. Map / explorer / website deployed, not committed, no browser check.
+
 **2026-12-08: `27q4` §15** (Artem): *Keep on the map* = Only the current element / Up to the current element / The
 whole story; *up to* keeps the earlier elements in their own styles (one layer per story, filtered by `animateLayer`
 step `filter` on each change, also while scrolling). Explorer / map / website deployed, not committed, no browser check.

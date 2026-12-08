@@ -3294,6 +3294,13 @@ export class MapApplication {
   async beginMapEnvironment(mapDocument, environment) {
     await this.clearSelection();
     this.cancelPendingLayerLoads('MapDocument environment replaced');
+    // the geometry being drawn / edited survives the new map (2026-12-08: opening or refreshing a document lost it)
+    let drawing = null;
+    try {
+      drawing = this.mapEngine.saveDrawing?.() ?? null;
+    } catch (error) {
+      console.warn('The drawing could not be kept', error);
+    }
     await this.mapEngine.destroy();
     this.deferredLayers.clear();
     this.layers.clear();
@@ -3303,6 +3310,10 @@ export class MapApplication {
       await this.initializeMapEngine(environment);
       await this.applyInitialView(environment.initialView);
       await this.applyDocumentZoomLimits(environment);
+      if (drawing) {
+        // a failure here must not fail the new map document
+        await Promise.resolve(this.mapEngine.restoreDrawing?.(drawing)).catch((error) => console.warn('The drawing could not be restored', error));
+      }
     } catch (error) {
       await this.mapEngine.destroy();
       this.deferredLayers.clear();

@@ -80,14 +80,59 @@ function parseSimpleCoordinates(text, mode) {
   return { type: 'MultiPoint', coordinates };
 }
 
-/** Extract a bare geometry from a GeoJSON value, unwrapping Feature/FeatureCollection. */
+/** The multi type of each single geometry type (several drawn shapes of one type are stored as one multi geometry). */
+const MULTI_TYPES = Object.freeze({ Point: 'MultiPoint', LineString: 'MultiLineString', Polygon: 'MultiPolygon' });
+
+/**
+ * The single parts of a geometry as features (2026-12-08): a MultiPolygon becomes its polygons, a MultiLineString its
+ * lines, a MultiPoint its points, a GeometryCollection its members. Leaflet makes one layer of a multi geometry with
+ * nested coordinates, which Leaflet.draw can not edit (record 13701: "Cannot read properties of null (reading 'lat')");
+ * each part is one editable shape.
+ *
+ * @param {object} geojson GeoJSON geometry, Feature or FeatureCollection.
+ * @returns {Array<object>} Features with Point, LineString or Polygon geometries.
+ */
+export function singleParts(geojson) {
+  const parts = [];
+  const add = (geometry, properties = {}) => {
+    if (!geometry || typeof geometry !== 'object') return;
+    if (geometry.type === 'GeometryCollection') {
+      for (const member of geometry.geometries || []) add(member, properties);
+      return;
+    }
+    const single = Object.keys(MULTI_TYPES).find((type) => MULTI_TYPES[type] === geometry.type);
+    if (single) {
+      for (const coordinates of geometry.coordinates || []) parts.push({ type: 'Feature', properties, geometry: { type: single, coordinates } });
+      return;
+    }
+    if (MULTI_TYPES[geometry.type]) parts.push({ type: 'Feature', properties, geometry });
+  };
+  if (geojson?.type === 'FeatureCollection') for (const feature of geojson.features || []) add(feature?.geometry, feature?.properties || {});
+  else if (geojson?.type === 'Feature') add(geojson.geometry, geojson.properties || {});
+  else add(geojson);
+  return parts;
+}
+
+/**
+ * Extract a bare geometry from a GeoJSON value, unwrapping Feature/FeatureCollection. As the legacy editor
+ * (wellknown.js stringifyMultiWKT, 2026-12-08): shapes are grouped by type, several shapes of one type are one multi
+ * geometry (MULTIPOLYGON as stored; was a GEOMETRYCOLLECTION), several types a collection of these groups.
+ */
 function toGeometry(value) {
   if (!value || typeof value !== 'object') return null;
   if (value.type === 'Feature') return value.geometry || null;
   if (value.type === 'FeatureCollection') {
     const geometries = value.features.map((feature) => feature?.geometry).filter(Boolean);
     if (!geometries.length) return null;
-    return geometries.length === 1 ? geometries[0] : { type: 'GeometryCollection', geometries };
+    if (geometries.length === 1) return geometries[0];
+    const groups = [];
+    for (const type of Object.keys(MULTI_TYPES)) {
+      const ofType = geometries.filter((geometry) => geometry.type === type);
+      if (ofType.length === 1) groups.push(ofType[0]);
+      else if (ofType.length > 1) groups.push({ type: MULTI_TYPES[type], coordinates: ofType.map((geometry) => geometry.coordinates) });
+    }
+    groups.push(...geometries.filter((geometry) => !MULTI_TYPES[geometry.type]));
+    return groups.length === 1 ? groups[0] : { type: 'GeometryCollection', geometries: groups };
   }
   return value.coordinates || value.geometries ? value : null;
 }

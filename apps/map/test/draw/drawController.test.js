@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DrawGeometryService } from '../../src/draw/DrawGeometryService.js';
+import { DrawGeometryService, singleParts } from '../../src/draw/DrawGeometryService.js';
 import { DrawController } from '../../src/draw/DrawController.js';
 
 test('draw geometry service accepts legacy-prefixed WKT and preserves the caller contract', () => {
@@ -11,17 +11,38 @@ test('draw geometry service accepts legacy-prefixed WKT and preserves the caller
   assert.match(result.wkt, /^POLYGON/);
 });
 
-test('multiple features serialize as legacy multi type through a geometry collection', () => {
+const feature = (geometry) => ({ type: 'Feature', properties: {}, geometry });
+const square = (x) => [[[x, 0], [x + 1, 0], [x + 1, 1], [x, 0]]];
+
+test('several shapes of one type serialize as legacy multi geometry, mixed types as a collection', () => {
   const service = new DrawGeometryService();
-  const result = service.serialize({
-    type: 'FeatureCollection',
-    features: [
-      { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [1, 2] } },
-      { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [3, 4] } }
-    ]
-  });
-  assert.equal(result.type, 'm');
-  assert.match(result.wkt, /^GEOMETRYCOLLECTION/);
+  const points = service.serialize({ type: 'FeatureCollection', features: [
+    feature({ type: 'Point', coordinates: [1, 2] }), feature({ type: 'Point', coordinates: [3, 4] })
+  ] });
+  assert.equal(points.type, 'm');
+  assert.match(points.wkt, /^MULTIPOINT/);
+  const polygons = service.serialize({ type: 'FeatureCollection', features: [
+    feature({ type: 'Polygon', coordinates: square(0) }), feature({ type: 'Polygon', coordinates: square(5) })
+  ] });
+  assert.match(polygons.wkt, /^MULTIPOLYGON/);
+  const mixed = service.serialize({ type: 'FeatureCollection', features: [
+    feature({ type: 'Point', coordinates: [1, 2] }), feature({ type: 'Polygon', coordinates: square(0) }),
+    feature({ type: 'Polygon', coordinates: square(5) })
+  ] });
+  assert.match(mixed.wkt, /^GEOMETRYCOLLECTION\s*\(\s*POINT.*MULTIPOLYGON/);
+});
+
+test('multi geometries load as single editable parts and save back as they were (record 13701)', () => {
+  const service = new DrawGeometryService();
+  const stored = 'MULTIPOLYGON (((0 0, 1 0, 1 1, 0 0)), ((5 0, 6 0, 6 1, 5 0)), ((9 0, 10 0, 10 1, 9 0)))';
+  const parts = singleParts(service.parse(stored));
+  assert.equal(parts.length, 3);
+  assert.ok(parts.every((part) => part.geometry.type === 'Polygon'));
+  const saved = service.serialize({ type: 'FeatureCollection', features: parts });
+  assert.match(saved.wkt, /^MULTIPOLYGON/);
+  assert.deepEqual(singleParts(service.parse(saved.wkt)).map((part) => part.geometry.coordinates), parts.map((part) => part.geometry.coordinates));
+  const collection = { type: 'GeometryCollection', geometries: [{ type: 'Point', coordinates: [1, 2] }, { type: 'MultiLineString', coordinates: [[[0, 0], [1, 1]], [[2, 2], [3, 3]]] }] };
+  assert.deepEqual(singleParts(collection).map((part) => part.geometry.type), ['Point', 'LineString', 'LineString']);
 });
 
 test('rectangle mode converts two simple coordinate pairs into a polygon', () => {

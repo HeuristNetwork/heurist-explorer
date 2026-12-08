@@ -120,6 +120,16 @@ export class MapEngineAdapter {
   /** Show / update / remove the clock button of the time filter; `null` removes it. */
   setTimeFilterControl() {}
 
+  /** The drawing session before the map is rebuilt (a map document opened); null when the engine has none. */
+  saveDrawing() {
+    return null;
+  }
+
+  /** Start a saved drawing session again on the rebuilt map; false when the engine has none. */
+  async restoreDrawing() {
+    return false;
+  }
+
   /** Return engine-neutral bounds for a rendered layer when available. */
   async getLayerBounds() {
     return null;
