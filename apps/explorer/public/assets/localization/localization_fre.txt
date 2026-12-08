@@ -1457,7 +1457,7 @@
 #Overview#Aperçu
 #Place or Location definition is not available in this database#La définition Lieu ou Localisation n'existe pas dans cette base
 #Places on the way, in their order.#Lieux du parcours, dans leur ordre.
-#Places where the element ends. Several end places give a star.#Lieux où l'élément se termine. Plusieurs lieux de fin donnent une étoile.
+#Places where the element ends. Several end places fork from the last transition place (or from the single begin place).#Lieux où l'élément se termine. Plusieurs lieux de fin partent du dernier lieu de transition (ou du lieu de début unique).
 #Records that tell the story of a topic in time and on the map, e.g. the life events of a person or the campsites of an expedition. They are found by an expansion rule from the topic. All story elements must be of one record type.#Enregistrements qui racontent l'histoire d'un sujet dans le temps et sur la carte, p. ex. les événements de la vie d'une personne ou les campements d'une expédition. Ils sont trouvés par une règle d'expansion depuis le sujet. Tous les éléments du récit doivent être d'un seul type d'enregistrement.
 #Records whose stories are told, e.g. persons or expeditions. If the query finds one record, its story is shown at once.#Enregistrements dont les histoires sont racontées, p. ex. des personnes ou des expéditions. Si la requête trouve un seul enregistrement, son récit est affiché aussitôt.
 #Run the query of the story topics and show the story of the first one#Exécuter la requête des sujets et afficher le récit du premier
@@ -1789,9 +1789,8 @@
 #No line#Pas de ligne
 #Path#Chemin
 #Arc#Arc
-#Star#Étoile
-#Pairs#Paires
-#Change (polygons)#Changement (polygones)
+#Path without arrows#Chemin sans flèches
+#Arc without arrows#Arc sans flèches
 #Animation#Animation
 #None (jump)#Aucune (saut)
 #Fly#Voler
@@ -1799,7 +1798,7 @@
 #Draw the path#Tracer le chemin
 #Follow the path#Suivre le chemin
 #Change (morph)#Changement (morphose)
-#How the places of one element are connected. Automatic: a path, a star or pairs by the numbers of places; Path: begin → transitions → end; Arc: the same with light curves; Star: from the single begin (or to the single end) to every other place; Pairs: each begin to its end; Change: a begin polygon becomes the end polygon.#Comment les lieux d’un élément sont reliés. Automatique : un chemin, une étoile ou des paires selon le nombre de lieux ; Chemin : début → transitions → fin ; Arc : la même chose avec des courbes légères ; Étoile : du début unique (ou vers la fin unique) vers chaque autre lieu ; Paires : chaque début vers sa fin ; Changement : un polygone de début devient le polygone de fin.
+#How the places of one element are connected: straight lines (Path) or light curves (Arc), with or without arrows at the ends. One begin → transitions → one end is one path. Several begin places are connected with the first transition place (or with the single end place); several end places with the last transition place (or with the single begin place). Several begin and end places without transitions are connected in pairs; the rest go to the last place of the other side. A polygon is connected at its centre.#Comment les lieux d’un élément sont reliés : des lignes droites (Chemin) ou des courbes légères (Arc), avec ou sans flèches aux extrémités. Un début → transitions → une fin forment un seul chemin. Plusieurs lieux de début sont reliés au premier lieu de transition (ou au lieu de fin unique) ; plusieurs lieux de fin au dernier lieu de transition (ou au lieu de début unique). Plusieurs lieux de début et de fin sans transition sont reliés par paires ; les autres vont au dernier lieu de l’autre côté. Un polygone est relié par son centre.
 #What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. An element can have its own pattern and animation in its field Animation and Styles, e.g. connect: arc; animation: draw_path.#Ce qui se passe sur la carte quand un élément devient courant : le vol, puis les lieux apparaissent, la ligne est tracée, un marqueur suit le chemin, ou le polygone de début se change en polygone de fin. Un élément peut avoir sa propre forme et sa propre animation dans son champ Animation and Styles, p. ex. connect: arc; animation: draw_path.
 #What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. A story element can have its own values in its field Animation and Styles.#Ce qui se passe sur la carte quand un élément devient courant : le vol, puis les lieux apparaissent, la ligne est tracée, un marqueur suit le chemin, ou le polygone de début se change en polygone de fin. Un élément du récit peut avoir ses propres valeurs dans son champ Animation and Styles.
 #Symbol of the begin places (or the only place) of the current element. Empty: the default style of the map.#Symbole des lieux de début (ou du seul lieu) de l'élément courant. Vide : le style par défaut de la carte.

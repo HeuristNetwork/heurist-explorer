@@ -171,14 +171,17 @@
     the story kept on the map; the duration of the move to the next element (<em>Flight</em>); the symbology of the
     begin, transition and end places, of the moving symbol (<em>Follow the path</em>) and of the line. An empty
     symbology uses the default style of the map.</li>
-    <li><strong>Connect the places</strong> (each element on its own): <em>Automatic</em> (a path, a star or pairs by
-    the numbers of places), <em>Path</em> (begin → transitions → end, with an arrow), <em>Arc</em> (the same with light
-    curves), <em>Star</em> (from the single begin, or to the single end, to every other place), <em>Pairs</em> (each
-    begin to its end, with arrows), <em>Change</em> (a begin polygon becomes the end polygon, e.g. a territory before and
-    after).</li>
+    <li><strong>Connect the places</strong> (each element on its own): <em>No line</em>, <em>Path</em> (straight lines),
+    <em>Arc</em> (light curves), <em>Path without arrows</em>, <em>Arc without arrows</em>. The lines follow from the
+    numbers of places: one begin → transitions → one end is one path; several begin places are connected with the first
+    transition place (or with the single end place), several end places with the last transition place (or with the
+    single begin place); several begin and end places without transitions are connected in pairs, the rest to the last
+    place of the other side. A polygon is connected at its centre. Arrows are drawn only where a line ends and no other
+    line goes on. A polygon that changes into another one: <em>No line</em> with the animation <em>Change (morph)</em>.</li>
     <li><strong>Animation</strong> when an element becomes current: <em>None</em> (the map jumps), <em>Fly</em>,
     <em>Fly and fade in</em> (the places and the line appear one after the other), <em>Draw the path</em> (the line is
-    drawn from begin to end), <em>Follow the path</em> (a marker moves along the line), <em>Change (morph)</em> (the
+    drawn from begin to end), <em>Follow the path</em> (a marker moves along the line; with several begin or end places
+    the begin lines are drawn or followed together, then the path, then the end lines together), <em>Change (morph)</em> (the
     begin polygon changes its shape into the end polygon). The timeline moves to the current element.</li>
     <li>One element can have its own values: in the record editor, its field <em>Animation and Styles</em> opens the
     same fields (places, connection, animation, flight, symbology) in a pop-up. Empty fields use the values of the story

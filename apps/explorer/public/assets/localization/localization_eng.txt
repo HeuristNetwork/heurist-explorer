@@ -1457,7 +1457,7 @@
 #Overview#Overview
 #Place or Location definition is not available in this database#Place or Location definition is not available in this database
 #Places on the way, in their order.#Places on the way, in their order.
-#Places where the element ends. Several end places give a star.#Places where the element ends. Several end places give a star.
+#Places where the element ends. Several end places fork from the last transition place (or from the single begin place).#Places where the element ends. Several end places fork from the last transition place (or from the single begin place).
 #Records that tell the story of a topic in time and on the map, e.g. the life events of a person or the campsites of an expedition. They are found by an expansion rule from the topic. All story elements must be of one record type.#Records that tell the story of a topic in time and on the map, e.g. the life events of a person or the campsites of an expedition. They are found by an expansion rule from the topic. All story elements must be of one record type.
 #Records whose stories are told, e.g. persons or expeditions. If the query finds one record, its story is shown at once.#Records whose stories are told, e.g. persons or expeditions. If the query finds one record, its story is shown at once.
 #Run the query of the story topics and show the story of the first one#Run the query of the story topics and show the story of the first one
@@ -1769,9 +1769,8 @@
 #No line#No line
 #Path#Path
 #Arc#Arc
-#Star#Star
-#Pairs#Pairs
-#Change (polygons)#Change (polygons)
+#Path without arrows#Path without arrows
+#Arc without arrows#Arc without arrows
 #Animation#Animation
 #None (jump)#None (jump)
 #Fly#Fly
@@ -1779,7 +1778,7 @@
 #Draw the path#Draw the path
 #Follow the path#Follow the path
 #Change (morph)#Change (morph)
-#How the places of one element are connected. Automatic: a path, a star or pairs by the numbers of places; Path: begin → transitions → end; Arc: the same with light curves; Star: from the single begin (or to the single end) to every other place; Pairs: each begin to its end; Change: a begin polygon becomes the end polygon.#How the places of one element are connected. Automatic: a path, a star or pairs by the numbers of places; Path: begin → transitions → end; Arc: the same with light curves; Star: from the single begin (or to the single end) to every other place; Pairs: each begin to its end; Change: a begin polygon becomes the end polygon.
+#How the places of one element are connected: straight lines (Path) or light curves (Arc), with or without arrows at the ends. One begin → transitions → one end is one path. Several begin places are connected with the first transition place (or with the single end place); several end places with the last transition place (or with the single begin place). Several begin and end places without transitions are connected in pairs; the rest go to the last place of the other side. A polygon is connected at its centre.#How the places of one element are connected: straight lines (Path) or light curves (Arc), with or without arrows at the ends. One begin → transitions → one end is one path. Several begin places are connected with the first transition place (or with the single end place); several end places with the last transition place (or with the single begin place). Several begin and end places without transitions are connected in pairs; the rest go to the last place of the other side. A polygon is connected at its centre.
 #What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. An element can have its own pattern and animation in its field Animation and Styles, e.g. connect: arc; animation: draw_path.#What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. An element can have its own pattern and animation in its field Animation and Styles, e.g. connect: arc; animation: draw_path.
 #What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. A story element can have its own values in its field Animation and Styles.#What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. A story element can have its own values in its field Animation and Styles.
 #Symbol of the begin places (or the only place) of the current element. Empty: the default style of the map.#Symbol of the begin places (or the only place) of the current element. Empty: the default style of the map.

@@ -5,8 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  combinedThematicSymbology, animationSteps, arrowPoints, connectGeometry, curvePoints, elementMapSettings, hiddenScopes, normalizeAnimation, normalizeConnect,
-  pointAlong
+  combinedThematicSymbology, animationSteps, arrowPoints, connectGeometry, connectLines, connectValue, curvePoints, elementMapSettings, finalLines,
+  hiddenScopes, normalizeAnimation, normalizeConnect, pointAlong
 } from '../src/widgets/storymap/storyMapPatterns.js';
 import { elementFeatures } from '../src/widgets/storymap/storyMapModel.js';
 import { StoryMapBinding } from '../src/widgets/storymap/storyMapBinding.js';
@@ -16,23 +16,43 @@ const B = [10, 0];
 const C = [10, 10];
 const D = [0, 10];
 
-test('connect: older booleans, unknown values', () => {
+test('connect: older booleans and patterns, unknown values', () => {
   assert.equal(normalizeConnect({ connect: 'arc' }), 'arc');
-  assert.equal(normalizeConnect({ connect: true }), 'auto');
-  assert.equal(normalizeConnect({}, true), 'auto', 'map.places.connect: true');
+  assert.equal(normalizeConnect({ connect: 'arc_noarrow' }), 'arc_noarrow');
+  assert.equal(normalizeConnect({ connect: true }), 'path');
+  assert.equal(normalizeConnect({}, true), 'path', 'map.places.connect: true');
   assert.equal(normalizeConnect({ connect: 'zigzag' }), 'none');
+  for (const older of ['auto', 'star', 'pairs']) assert.equal(connectValue(older), 'path', older);
+  assert.equal(connectValue('change'), 'none');
+  assert.equal(connectValue(false), 'none');
 });
 
-test('lines by pattern: path, star, pairs, auto, change', () => {
+test('lines by the numbers of places (review 6 §14): path, forks, pairs, stages', () => {
+  const E = [20, 20];
+  const F = [30, 30];
+  const lines = (begin, transition, end) => connectLines('path', begin, transition, end).map((line) => [line.stage, line.coordinates]);
   assert.deepEqual(connectGeometry('path', [A], [B], [C]), { type: 'LineString', coordinates: [A, B, C] });
   assert.equal(connectGeometry('none', [A], [], [B]), null);
-  assert.deepEqual(connectGeometry('star', [A], [], [B, C, D]).coordinates, [[A, B], [A, C], [A, D]], 'from the single begin');
-  assert.deepEqual(connectGeometry('star', [B, C], [], [A]).coordinates, [[B, A], [C, A]], 'to the single end');
-  assert.deepEqual(connectGeometry('pairs', [A, B], [], [D, C]).coordinates, [[A, D], [B, C]]);
-  assert.deepEqual(connectGeometry('auto', [A], [], [B, C]).coordinates, [[A, B], [A, C]], 'auto: one begin, two ends = star');
-  assert.equal(connectGeometry('change', [A], [], [B], { beginPolygons: true, endPolygons: true }), null, 'polygons morph: no line');
-  assert.deepEqual(connectGeometry('change', [A], [], [B]).coordinates, [A, B], 'without polygons: a path');
-  assert.equal(connectGeometry('path', [A], [], []), null, 'one place: no line');
+  assert.deepEqual(lines([A], [], [B, C, D]), [[2, [A, B]], [2, [A, C]], [2, [A, D]]], 'one begin, several ends: forks from the begin');
+  assert.deepEqual(lines([B, C], [], [A]), [[0, [B, A]], [0, [C, A]]], 'several begins into the single end');
+  assert.deepEqual(lines([A, B], [C, D], [E, F]), [[0, [A, C]], [0, [B, C]], [1, [C, D]], [2, [D, E]], [2, [D, F]]],
+    'begins fork into the first transition, ends from the last one');
+  assert.deepEqual(lines([A, B], [C], [E]), [[0, [A, C]], [0, [B, C]], [1, [C, E]]], 'begin forks, then the path to the single end');
+  assert.deepEqual(lines([A], [B, C], [E]), [[1, [A, B, C, E]]], 'begin and end on the path');
+  assert.deepEqual(lines([A, B], [], [D, C]), [[1, [A, D]], [1, [B, C]]], 'pairs');
+  assert.deepEqual(lines([A, B, E], [], [D, C]), [[1, [A, D]], [1, [B, C]], [1, [E, C]]], 'the rest to the last end');
+  assert.deepEqual(lines([A, B], [], [D, C, E]), [[1, [A, D]], [1, [B, C]], [1, [B, E]]], 'the rest from the last begin');
+  assert.deepEqual(lines([], [A, B], []), [[1, [A, B]]], 'transitions only');
+  assert.deepEqual(lines([A], [], []), [], 'one place: no line');
+  assert.deepEqual(lines([A, B], [], []), [], 'begins only: no line');
+  assert.deepEqual(connectLines('arc_noarrow', [A, B], [C], []).map((line) => line.stage), [0, 0], 'arc keeps the stages');
+});
+
+test('arrows only where no other line goes on', () => {
+  const lines = connectLines('path', [A, B], [C, D], [[20, 20], [30, 30]]);
+  assert.deepEqual(finalLines(lines).map((line) => line.stage), [2, 2], 'the end forks only');
+  assert.equal(finalLines(connectLines('path', [A, B], [C], [])).length, 2, 'begin forks into a single transition: both final');
+  assert.equal(finalLines(connectLines('path', [A], [B], [A])).length, 1, 'a round trip keeps its arrow');
 });
 
 test('arc: a light curve through every place, to the left of the way', () => {
@@ -72,16 +92,24 @@ test('animation: presets, own steps, scopes that start hidden', () => {
   assert.equal(hiddenScopes(animationSteps({ preset: 'fly' })).size, 0);
 });
 
-test('element features: the line of the pattern with arrow heads; change without a line', () => {
+test('element features: one line per fork with its stage, arrows at the final ends only', () => {
   const point = (coordinates) => ({ type: 'Point', coordinates });
   const element = { id: 5, places: { begin: [point(A)], transition: [point(B)], end: [point(C)] } };
   const roles = (features) => features.map((feature) => feature.properties.role);
   assert.deepEqual(roles(elementFeatures(element, { connect: 'path' })), ['begin', 'transition', 'end', 'line', 'arrow']);
-  assert.deepEqual(roles(elementFeatures(element, { connect: 'star' })), ['begin', 'transition', 'end', 'line'], 'no arrows on a star');
-  assert.deepEqual(roles(elementFeatures(element, { connect: true })), ['begin', 'transition', 'end', 'line'], 'older true = auto');
+  assert.deepEqual(roles(elementFeatures(element, { connect: 'path_noarrow' })), ['begin', 'transition', 'end', 'line'], 'no arrows');
+  assert.deepEqual(roles(elementFeatures(element, { connect: 'star' })), ['begin', 'transition', 'end', 'line', 'arrow'], 'older star = path');
+  assert.deepEqual(roles(elementFeatures(element, { connect: true })), ['begin', 'transition', 'end', 'line', 'arrow'], 'older true = path');
+  const forks = { id: 7, places: { begin: [point(A), point(D)], transition: [point(B)], end: [point(C), point([20, 0])] } };
+  const features = elementFeatures(forks, { connect: 'arc' });
+  assert.deepEqual(features.filter((feature) => feature.properties.role === 'line').map((feature) => [feature.geometry.type, feature.properties.stage]),
+    [['LineString', 0], ['LineString', 0], ['LineString', 2], ['LineString', 2]], 'a single transition: no main path');
+  assert.equal(roles(features).filter((role) => role === 'arrow').length, 2, 'arrows at the two ends only');
   const square = (x) => ({ type: 'Polygon', coordinates: [[[x, 0], [x + 1, 0], [x + 1, 1], [x, 1], [x, 0]]] });
   const change = { id: 6, places: { begin: [square(0)], transition: [], end: [square(5)] } };
-  assert.deepEqual(roles(elementFeatures(change, { connect: 'change' })), ['begin', 'end']);
+  assert.deepEqual(roles(elementFeatures(change, { connect: 'change' })), ['begin', 'end'], 'older change = no line');
+  assert.deepEqual(elementFeatures(change, { connect: 'path' }).find((feature) => feature.properties.role === 'line').geometry.coordinates,
+    [[0.5, 0.5], [5.5, 0.5]], 'polygons: from centre to centre');
 });
 
 test('binding: one layer per role, hidden scopes, the steps in order by animateLayer, morph to the end polygon', async () => {
@@ -124,8 +152,9 @@ test('binding: one layer per role, hidden scopes, the steps in order by animateL
 
 test('element override (field Animation and Styles, 27q4 §10): text or JSON; unknown and legacy values give nothing', () => {
   assert.deepEqual(elementMapSettings('connect: arc\nanimation: draw_path'),{ connect: 'arc', animation: { preset: 'draw_path' } });
-  assert.deepEqual(elementMapSettings('connect=pairs; animation=none'), { connect: 'pairs', animation: { preset: 'none' } });
-  assert.deepEqual(elementMapSettings(['{"connect":"change","animation":"morph"}']), { connect: 'change', animation: { preset: 'morph' } });
+  assert.deepEqual(elementMapSettings('connect=pairs; animation=none'), { connect: 'path', animation: { preset: 'none' } }, 'older pairs');
+  assert.deepEqual(elementMapSettings(['{"connect":"change","animation":"morph"}']), { connect: 'none', animation: { preset: 'morph' } }, 'older change');
+  assert.deepEqual(elementMapSettings('connect: arc_noarrow'), { connect: 'arc_noarrow' });
   assert.deepEqual(elementMapSettings('{"animation":{"preset":"custom","steps":[{"action":"fade_in"}]}}'),
     { animation: { preset: 'custom', steps: [{ action: 'fade_in' }] } });
   assert.deepEqual(elementMapSettings('animation: spin, connect: zigzag'), {});

@@ -1237,7 +1237,7 @@ export class StoryMapTool extends HBaseWidget {
     await this.form.setValue('manual', '');
     const places = this._defaultPlaces(rectypeId);
     for (const role of ['begin', 'transition', 'end']) await this.form.setValue(role, places[role]);
-    await this.form.setValue('connect', places.begin.length > 0 && (places.transition.length + places.end.length) > 0 ? 'auto' : 'none');
+    await this.form.setValue('connect', places.begin.length > 0 && (places.transition.length + places.end.length) > 0 ? 'path' : 'none');
     this._readForm();
   }
 

@@ -48,7 +48,7 @@ test('settings: given values are kept, wrong ones fall back', () => {
   assert.equal(settings.end.mode, 'none', 'header is not a mode of the end info');
   assert.deepEqual(settings.presentation, { layout: 'tabs', distinct: 'veil', messages: { intro: { def: 'Pick' }, empty: {} } });
   assert.deepEqual(settings.map.background, { mapDocument: 7, timeFilter: true });
-  assert.equal(settings.map.connect, 'auto', 'the older connect: true');
+  assert.equal(settings.map.connect, 'path', 'the older connect: true');
   assert.deepEqual(settings.map.places, { begin: ['48:28', '48:lt134:12:28'], transition: [], end: ['48:lt864:12:28'] },
     'a concept code is no geo path');
   assert.equal(settings.map.duration, 0);
@@ -66,7 +66,7 @@ test('settings: the form of 2026-11-18 is converted', () => {
   assert.deepEqual(settings.presentation.messages.intro, { def: 'Select' });
   assert.equal(settings.map.background, null, 'an overview query is not a map document');
   assert.deepEqual(settings.map.places, { begin: ['48:lt134:12:28'], transition: [], end: [] });
-  assert.equal(settings.map.connect, 'auto', 'a path pattern');
+  assert.equal(settings.map.connect, 'path', 'a path pattern');
 });
 
 test('geo paths as in Query sources', () => {
@@ -136,19 +136,20 @@ test('path lines: as legacy _createPointLinks', () => {
   assert.deepEqual(pathGeometry([a], [b, c], [d]), { type: 'LineString', coordinates: [a, b, c, d] });
   assert.deepEqual(pathGeometry([a], [], [d]), { type: 'LineString', coordinates: [a, d] });
   assert.equal(pathGeometry([a], [], []), null, 'one point is no line');
-  assert.deepEqual(pathGeometry([a, b], [c, d], [e]), { type: 'MultiLineString', coordinates: [[a, c], [b, c], [c, d], [d, e]] }, 'star to the first transition');
+  assert.deepEqual(pathGeometry([a, b], [c, d], [e]), { type: 'MultiLineString', coordinates: [[a, c], [b, c], [c, d, e]] }, 'forks into the first transition, the single end on the path');
   assert.deepEqual(pathGeometry([a], [c], [d, e]), { type: 'MultiLineString', coordinates: [[a, c], [c, d], [c, e]] }, 'star from the last transition');
   assert.deepEqual(pathGeometry([a, b], [], [d, e]), { type: 'MultiLineString', coordinates: [[a, d], [b, e]] }, 'pairs');
   assert.deepEqual(pathGeometry([a], [], [d, e]), { type: 'MultiLineString', coordinates: [[a, d], [a, e]] }, 'several ends: a star');
   assert.deepEqual(pathGeometry([a, b], [], [d]), { type: 'MultiLineString', coordinates: [[a, d], [b, d]] }, 'several begins: a star');
-  assert.equal(pathGeometry([a, b, c], [], [d, e]), null, 'unequal begins and ends without transition');
+  assert.deepEqual(pathGeometry([a, b, c], [], [d, e]), { type: 'MultiLineString', coordinates: [[a, d], [b, e], [c, e]] },
+    'unequal pairs: the rest to the last end');
 });
 
 test('features: places with roles, the line when connected, the own geometry without places', () => {
   const polygon = { type: 'Polygon', coordinates: [[[0, 0], [2, 0], [2, 2], [0, 0]]] };
   const element = { id: 204874, places: { begin: [{ type: 'Point', coordinates: [10, 50] }], transition: [], end: [polygon] },
     geo: [{ type: 'Point', coordinates: [1, 2] }] };
-  const features = elementFeatures(element, { connect: true });
+  const features = elementFeatures(element, { connect: 'path_noarrow' });
   assert.deepEqual(features.map((feature) => feature.properties.role), ['begin', 'end', 'line']);
   assert.deepEqual(features[2].geometry, { type: 'LineString', coordinates: [[10, 50], [1, 1]] }, 'a polygon gives its centre');
   assert.ok(features.every((feature) => feature.properties.story_ID === 204874 && feature.properties.rec_ID === 204874));

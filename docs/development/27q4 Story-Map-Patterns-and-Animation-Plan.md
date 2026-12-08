@@ -1,6 +1,6 @@
 # 27q4 Story map: place patterns, animation, test data
 
-**Status: proposal 2026-11-29; open points answered by Artem the same day (§8); phases A-E implemented 2026-11-29 (§9) and committed; review 2 (§10) committed; review 3 *Animation and styles* dialog implemented 2026-11-30 (§11), both repos, not committed, deployed (explorer, map, website), no browser check. Review 4 (§12, 2026-12-05): Thematic map button per role, story elements drawn with their 2-1090 in ordinary map layers, 2-1090 on the Map layer — implemented, deployed, not committed, no browser check. Review 5 (§13, 2026-12-07): current element kept after an edit, role thematic maps all in force, timeline years widen to the records, no flash before the animation — deployed, not committed.** Phase F of `27q1 DONE Story-Map-Plan.md`
+**Status: proposal 2026-11-29; open points answered by Artem the same day (§8); phases A-E implemented 2026-11-29 (§9) and committed; review 2 (§10) committed; review 3 *Animation and styles* dialog implemented 2026-11-30 (§11), both repos, not committed, deployed (explorer, map, website), no browser check. Review 4 (§12, 2026-12-05): Thematic map button per role, story elements drawn with their 2-1090 in ordinary map layers, 2-1090 on the Map layer — implemented, deployed, not committed, no browser check. Review 5 (§13, 2026-12-07): current element kept after an edit, role thematic maps all in force, timeline years widen to the records, no flash before the animation — deployed, not committed. Review 6 (§14, 2026-12-08): connection by the numbers of places, five options, forks animated in stages — deployed, not committed, no browser check.** Phase F of `27q1 DONE Story-Map-Plan.md`
 (§6.1 place patterns, §15.7 animation).
 
 ## 1. Context
@@ -395,3 +395,52 @@ thematic map.
    deployed.
 6. Tests: `shared/test/hStoryMap.test.js`, `shared/test/storyMapPatterns.test.js`, `apps/map/test/data/storyElementFeatures.test.js`; `npm test` 2074 pass. Explorer,
    map, website, timeline deployed.
+
+## 14. Review 6 (Artem 2026-12-08): connection by the numbers of places, forks animated — implemented, not committed
+
+Request (roadmap item 6): the options Automatic / Star / Pairs / Change are not needed — the kind of line follows from
+the number and presence of begin, transition and end places. The user chooses only straight lines or arcs, with or
+without arrows. The animation draws / follows every fork and pair.
+
+### 14.1 Decisions (Artem, 2026-12-08)
+
+1. **Options**: *No line*, *Path*, *Arc*, *Path without arrows*, *Arc without arrows* (`map.connect`: `none`, `path`,
+   `arc`, `path_noarrow`, `arc_noarrow`). Polygons are connected at their centres, as before.
+2. **The rule**: begin and end places are on the main path (begin → transitions → end) only when there is a single
+   one. Several begins: each to the first transition, else to the single end. Several ends: each from the last
+   transition, else from the single begin. Several begins and ends without transitions: pairs; when the numbers
+   differ, the rest go to the **last** place of the other side.
+3. **Animation in stages**: begin forks together → main path (or pairs) → end forks together; the duration is shared by
+   the length of the longest line of each stage. *Follow the path*: one marker per line of a stage.
+4. **Arrows only at final ends**: where a line ends and no other line starts (not at the first transition where the
+   begin forks meet; not at the end of the main path when end forks go on).
+5. **Older values**: `auto`, `star`, `pairs` → `path`; `change` → `none` (the morph animation stays); `true` / `false`
+   → `path` / `none`.
+
+### 14.2 Implementation
+
+- `storyMapPatterns.js`: `STORY_CONNECTS` (five values), `ARROW_CONNECTS` (`path`, `arc`), `connectValue` (older values),
+  `LINE_STAGES`, `connectLines(type, begin, transition, end)` → `[{coordinates, stage}]` (arc curves each segment),
+  `connectGeometry` (one geometry from it), `finalLines` (a round trip keeps its arrow). `autoLines`, `starLines` and the
+  `change` option removed. `normalizeConnect`, `elementMapSettings` (field 2-1090) and `stylesFromValues` convert
+  older values.
+- `storyMapModel.elementFeatures`: **one `role: line` feature per line** (LineString) with `properties.stage`, so
+  each line is its own SVG path; arrows from `finalLines`. `pathGeometry` = `connectGeometry('path', …)`.
+- Map module `LeafletLayerAnimation.js`: `lineStages` groups the polylines by `feature.properties.stage`;
+  `drawLine` draws stage after stage (all lines of a stage at once), `followPath` moves one marker per line of a stage
+  (markers of the previous stage removed). An abort jumps every stage to its end.
+- Form (`storyMapStyles.js`): the five options, help texts of *Connect the places* and *End*; a new element type
+  sets `path` / `none` (`StoryMapTool`). Localization explorer eng / fre, Explorer manual eng / fre.
+- Server `StoryMapSettings::CONNECTS`: the new values, the older ones still accepted (stored story maps);
+  `PresentationEntityTest` +2 (63 checks; the stale `story.limit` 900 changed to 1001, the limit is 1000 since 27q1).
+- Test data `StoryMapTestData.php`: star → path + follow_path, pairs → arc, change → none; mixed: change → none,
+  pairs → path_noarrow. **Not run again**: the stored story maps in `osmak_mapping` keep their older values, which are
+  read as the new ones.
+- Tests: `storyMapPatterns.test.js` (rule cases, stages, unequal pairs, arrows at final ends, older values),
+  `storyMapModel.test.js`, `storyMapStyles.test.js`. `npm test` 2075 pass. The Leaflet stages are not unit tested.
+
+### 14.3 Browser check (open)
+
+The *star* and *pairs* test story maps (forks / pairs drawn together, one marker per fork), a path with several begins
+and ends (begin forks → path → end forks), arrows only at the final ends, an element popup with *Arc without arrows*,
+the Magyars story map in Demo_Presentation.

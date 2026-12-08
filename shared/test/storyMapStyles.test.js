@@ -57,15 +57,15 @@ test('story map: form values ↔ settings', () => {
 });
 
 test('element: only what is set; JSON of field 2-1090 and back; the older text is read', () => {
-  const own = stylesFromValues({ begin: [], connect: 'pairs', animation: null, duration: '', endSymbology: JSON.stringify(RED) }, { inherit: true });
-  assert.deepEqual(own, { connect: 'pairs', symbology: { end: RED } });
+  const own = stylesFromValues({ begin: [], connect: 'arc_noarrow', animation: null, duration: '', endSymbology: JSON.stringify(RED) }, { inherit: true });
+  assert.deepEqual(own, { connect: 'arc_noarrow', symbology: { end: RED } });
   const value = elementStylesValue(own);
   assert.deepEqual(elementMapSettings(value), own);
   assert.equal(elementStylesValue(stylesFromValues({}, { inherit: true })), '', 'nothing set: no value');
   assert.deepEqual(elementMapSettings(JSON.stringify({ places: { begin: ['48:lt134:12:28', 'bad'] }, duration: 0 })),
     { places: { begin: ['48:lt134:12:28'], transition: [], end: [] }, duration: 0 });
   assert.deepEqual(stylesFormValues(elementMapSettings('connect: arc; animation: draw_path')).animation, 'draw_path');
-  assert.equal(describeElementStyles(elementMapSettings(value)), 'Pairs, 1 style');
+  assert.equal(describeElementStyles(elementMapSettings(value)), 'Arc without arrows, 1 style');
 });
 
 test('the element values over those of the story map: places as a whole, symbology per role', () => {

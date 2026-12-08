@@ -16,7 +16,7 @@
  */
 
 import L from 'leaflet';
-import { pointAlong } from '#shared/widgets/storymap/storyMapPatterns.js';
+import { lineLength, pointAlong } from '#shared/widgets/storymap/storyMapPatterns.js';
 import { largestOuterRing, largestPartIndex, polygonParts } from './polygonParts.js';
 
 /** Duration of a step without one (ms). */
@@ -102,16 +102,41 @@ function setVisibility(children, factor) {
   }
 }
 
-/** @private The [lng, lat] points of the first line of the layer. */
-function firstLine(children) {
-  const line = children.find((child) => child instanceof L.Polyline && !(child instanceof L.Polygon));
-  if (!line) return null;
-  let latlngs = line.getLatLngs();
-  while (Array.isArray(latlngs[0])) latlngs = latlngs[0];
-  return latlngs.map((point) => [point.lng, point.lat]);
+/** @private The [lng, lat] lines of a polyline (a multi-line gives each part). */
+function linesOf(polyline) {
+  const latlngs = polyline.getLatLngs();
+  const parts = Array.isArray(latlngs[0]) ? latlngs : [latlngs];
+  return parts.map((part) => (Array.isArray(part[0]) ? part[0] : part).map((point) => [point.lng, point.lat]));
 }
 
-/** @private Draw the lines: the SVG dash offset goes from the length to 0 (Canvas renderer: a fade). */
+/**
+ * @private The polylines of the layer (not polygons) by the `stage` of their feature (story map, plan 27q4 §14: begin
+ * forks, main path, end forks), each stage with its part of the duration by the length of its longest line.
+ *
+ * @returns {Array<{lines: Array<object>, duration: number}>} In stage order.
+ */
+function lineStages(children, duration) {
+  const byStage = new Map();
+  for (const child of children) {
+    if (!(child instanceof L.Polyline) || child instanceof L.Polygon) continue;
+    const stage = Number(child.feature?.properties?.stage) || 0;
+    if (!byStage.has(stage)) byStage.set(stage, []);
+    byStage.get(stage).push(child);
+  }
+  const stages = [...byStage.keys()].sort((a, b) => a - b).map((stage) => {
+    const lines = byStage.get(stage);
+    return { lines, length: Math.max(0, ...lines.flatMap((line) => linesOf(line).map(lineLength))) };
+  });
+  const total = stages.reduce((sum, stage) => sum + stage.length, 0);
+  return stages.map((stage) => ({
+    lines: stage.lines, duration: total ? (duration * stage.length) / total : duration / stages.length
+  }));
+}
+
+/**
+ * @private Draw the lines: the SVG dash offset goes from the length to 0 (Canvas renderer: a fade). The stages of a
+ * story map one after the other, the lines of one stage at the same time.
+ */
 async function drawLine(children, duration, signal) {
   const lines = children.filter((child) => child instanceof L.Polyline);
   const paths = lines.map((child) => child._path).filter((path) => typeof path?.getTotalLength === 'function');
@@ -128,21 +153,23 @@ async function drawLine(children, duration, signal) {
     await tween(duration, (t) => setVisibility(children, t), signal);
     return;
   }
-  const lengths = paths.map((path) => path.getTotalLength());
-  paths.forEach((path, index) => {
-    path.style.strokeDasharray = `${lengths[index]}`;
-    path.style.strokeDashoffset = `${lengths[index]}`;
-  });
+  const dash = (path, offset) => {
+    path.style.strokeDasharray = offset == null ? '' : `${path.getTotalLength()}`;
+    path.style.strokeDashoffset = offset == null ? '' : `${offset}`;
+  };
+  // every line not drawn yet: hidden by its dash
+  paths.forEach((path) => dash(path, path.getTotalLength()));
   // the arrow heads (filled polygons) appear at the end
   const heads = lines.filter((child) => child instanceof L.Polygon);
   setVisibility(heads, 0);
-  await tween(duration, (t) => paths.forEach((path, index) => {
-    path.style.strokeDashoffset = `${lengths[index] * (1 - t)}`;
-  }), signal);
-  paths.forEach((path) => {
-    path.style.strokeDasharray = '';
-    path.style.strokeDashoffset = '';
-  });
+  for (const stage of lineStages(children, duration)) {
+    const drawn = stage.lines.map((child) => child._path).filter((path) => typeof path?.getTotalLength === 'function');
+    const lengths = drawn.map((path) => path.getTotalLength());
+    await tween(stage.duration, (t) => drawn.forEach((path, index) => {
+      path.style.strokeDashoffset = `${lengths[index] * (1 - t)}`;
+    }), signal);
+  }
+  paths.forEach((path) => dash(path, null));
   setVisibility(heads, 1);
 }
 
@@ -164,19 +191,32 @@ function moverOptions(own, lineStyle) {
   };
 }
 
-/** @private A marker moves along the first line of the layer and stays at its end (removed with the layer). */
+/**
+ * @private Markers move along the lines of the layer: one per line, the stages of a story map one after the other
+ * (plan 27q4 §14: the begin forks meet at the first transition, one marker goes along the main path, then one per end
+ * fork). The markers of a stage are removed when the next one starts; the last ones stay at their ends (removed with
+ * the layer).
+ */
 async function followPath(entry, children, duration, signal, style = null) {
-  const line = firstLine(children);
-  if (!line || line.length < 2) return;
-  const marker = L.circleMarker([line[0][1], line[0][0]], {
-    ...moverOptions(style, children[0]?.options || {}), pane: entry.paneName || undefined, interactive: false
-  });
   const group = typeof entry.layer.addLayer === 'function' ? entry.layer : null;
-  if (group) group.addLayer(marker);
-  await tween(duration, (t) => {
-    const point = pointAlong(line, t);
-    if (point) marker.setLatLng([point[1], point[0]]);
-  }, signal);
+  let markers = [];
+  // an abort: each remaining stage jumps to its end (tween)
+  for (const stage of lineStages(children, duration)) {
+    const lines = stage.lines.flatMap(linesOf).filter((line) => line.length > 1);
+    if (!lines.length) continue;
+    for (const marker of markers) group?.removeLayer(marker);
+    markers = lines.map((line) => {
+      const marker = L.circleMarker([line[0][1], line[0][0]], {
+        ...moverOptions(style, stage.lines[0]?.options || {}), pane: entry.paneName || undefined, interactive: false
+      });
+      group?.addLayer(marker);
+      return marker;
+    });
+    await tween(stage.duration, (t) => lines.forEach((line, index) => {
+      const point = pointAlong(line, t);
+      if (point) markers[index].setLatLng([point[1], point[0]]);
+    }), signal);
+  }
 }
 
 /**

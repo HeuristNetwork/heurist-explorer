@@ -21,7 +21,7 @@
  */
 
 import {
-  ANIMATION_PRESET_NAMES, STORY_CONNECTS, SYMBOLOGY_ROLES, geoPaths, normalizeAnimation
+  ANIMATION_PRESET_NAMES, SYMBOLOGY_ROLES, connectValue, geoPaths, normalizeAnimation
 } from './storyMapPatterns.js';
 
 /** Roles of the places, in the order of the form. */
@@ -29,8 +29,8 @@ const PLACE_ROLES = Object.freeze(['begin', 'transition', 'end']);
 
 /** Choices of *Connect the places*. */
 export const CONNECT_TERMS = Object.freeze([
-  { id: 'none', label: 'No line' }, { id: 'auto', label: 'Automatic' }, { id: 'path', label: 'Path' }, { id: 'arc', label: 'Arc' },
-  { id: 'star', label: 'Star' }, { id: 'pairs', label: 'Pairs' }, { id: 'change', label: 'Change (polygons)' }
+  { id: 'none', label: 'No line' }, { id: 'path', label: 'Path' }, { id: 'arc', label: 'Arc' },
+  { id: 'path_noarrow', label: 'Path without arrows' }, { id: 'arc_noarrow', label: 'Arc without arrows' }
 ]);
 
 /** Choices of *Animation* (the presets, plan 27q4 §8.2). */
@@ -43,8 +43,8 @@ export const ANIMATION_TERMS = Object.freeze([
 export const STYLES_HELP = Object.freeze({
   begin: 'Geographic fields of the story element or of the records it points to: the place where the element begins, or its only place.',
   transition: 'Places on the way, in their order.',
-  end: 'Places where the element ends. Several end places give a star.',
-  connect: 'How the places of one element are connected. Automatic: a path, a star or pairs by the numbers of places; Path: begin → transitions → end; Arc: the same with light curves; Star: from the single begin (or to the single end) to every other place; Pairs: each begin to its end; Change: a begin polygon becomes the end polygon.',
+  end: 'Places where the element ends. Several end places fork from the last transition place (or from the single begin place).',
+  connect: 'How the places of one element are connected: straight lines (Path) or light curves (Arc), with or without arrows at the ends. One begin → transitions → one end is one path. Several begin places are connected with the first transition place (or with the single end place); several end places with the last transition place (or with the single begin place). Several begin and end places without transitions are connected in pairs; the rest go to the last place of the other side. A polygon is connected at its centre.',
   animation: 'What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. A story element can have its own values in its field Animation and Styles.',
   duration: 'Duration of the smooth move of the map to the current element, in milliseconds. 0 = jump.',
   beginSymbology: 'Symbol of the begin places (or the only place) of the current element. Empty: the default style of the map. Thematic map: the symbol by the values of fields of the story element.',
@@ -152,8 +152,8 @@ export function stylesFromValues(values, { inherit = false, previous = null } = 
   const places = Object.fromEntries(PLACE_ROLES.map((role) => [role, geoPaths([values?.[role] ?? []].flat().map(String))]));
   const anyPlace = PLACE_ROLES.some((role) => places[role].length);
   if (!inherit || anyPlace) result.places = places;
-  const connect = one(values?.connect);
-  if (STORY_CONNECTS.includes(connect)) result.connect = connect;
+  const connect = connectValue(one(values?.connect));
+  if (connect) result.connect = connect;
   const preset = one(values?.animation);
   if (preset === 'custom' && previous?.animation?.preset === 'custom') result.animation = structuredClone(previous.animation);
   else if (ANIMATION_PRESET_NAMES.includes(preset)) result.animation = normalizeAnimation({ preset });

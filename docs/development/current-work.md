@@ -4,6 +4,12 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-08: `27q4` §14** (Artem, roadmap item 6): *Connect the places* = No line / Path / Arc / Path without arrows /
+Arc without arrows; forks and pairs follow from the numbers of begin, transition and end places (`connectLines`, one
+line feature per line with its `stage`); arrows only at final ends; Draw / Follow the path animate all forks in stages
+(begin forks → path → end forks). Older values read as path / none. Explorer / map / website deployed, not committed,
+no browser check.
+
 **2026-12-05: `41` §13.3** (Artem): barbarian migrations 301–1000 in **demo_4** — 27 nations, 254 story elements, 203
 places + 55 route waypoints (22 overland routes through passes / along the coast, `routes.json`, checked by
 `prep/routes.py`), story map *Barbarian migrations* 13603. `DemoNations.php --dir`, crosswalk `keys_<db>.json`. No

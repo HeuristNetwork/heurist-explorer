@@ -1,11 +1,12 @@
 /**
  * @file storyMapPatterns.js
- * @brief Place patterns and animation of a story map (plan 27q4 §4, §5): the line of one story element by its pattern
- *        (`map.connect`: path, arc, star, pairs, change or auto), arrow heads, a point along a line, and the animation
- *        steps of a preset (`map.animation`). Pure functions, no DOM: the model, the binding and the Map module use them.
+ * @brief Place patterns and animation of a story map (plan 27q4 §4, §5, §14): the lines of one story element
+ *        (`map.connect`: path or arc, with or without arrows; forks and pairs by the numbers of places), arrows, a
+ *        point along a line, and the animation steps of a preset (`map.animation`). Pure functions, no DOM: the model,
+ *        the binding and the Map module use them.
  *
- *   const line = connectGeometry('arc', begin, transition, end);   // GeoJSON geometry or null
- *   const arrows = arrowHeads(line);                                // polygons at the line ends
+ *   const lines = connectLines('arc', begin, transition, end);     // [{coordinates, stage}]
+ *   const arrows = arrowPoints(line);                              // end points and bearings
  *   const steps = animationSteps({ preset: 'draw_path' });
  *
  * @project     Heurist academic knowledge management system
@@ -18,11 +19,30 @@
  * @since       8.0
  */
 
-/** How the places of one story element are connected (plan 27q4 §4). */
-export const STORY_CONNECTS = Object.freeze(['none', 'auto', 'path', 'arc', 'star', 'pairs', 'change']);
+/**
+ * How the places of one story element are connected (plan 27q4 §4, review 6 §14): straight lines or arcs, with or
+ * without arrows. Forks, stars and pairs follow from the numbers of begin, transition and end places (connectLines).
+ */
+export const STORY_CONNECTS = Object.freeze(['none', 'path', 'arc', 'path_noarrow', 'arc_noarrow']);
 
-/** Patterns whose lines get an arrow head at their end. */
-export const ARROW_CONNECTS = Object.freeze(['path', 'arc', 'pairs']);
+/** Patterns whose lines get an arrow at their final ends. */
+export const ARROW_CONNECTS = Object.freeze(['path', 'arc']);
+
+/** Older values of `connect` (before review 6, 2026-12-08) and what they are read as. */
+const OLDER_CONNECTS = Object.freeze({ auto: 'path', star: 'path', pairs: 'path', change: 'none' });
+
+/**
+ * One value of `connect`, older ones converted (`true` = path, `false` = none), unknown = null.
+ *
+ * @param {*} value
+ * @returns {string|null} One of STORY_CONNECTS.
+ */
+export function connectValue(value) {
+  if (value === true) return 'path';
+  if (value === false) return 'none';
+  if (STORY_CONNECTS.includes(value)) return value;
+  return OLDER_CONNECTS[value] ?? null;
+}
 
 /** Actions of an animation step (plan 27q4 §5.1). */
 export const ANIMATION_ACTIONS = Object.freeze(['fly', 'fade_in', 'fade_out', 'style', 'draw_line', 'follow_path', 'morph']);
@@ -138,17 +158,15 @@ export function combinedThematicSymbology(symbology) {
 }
 
 /**
- * The pattern of stored settings: `map.connect`, else the older `map.places.connect` (true = auto, false = none).
+ * The pattern of stored settings: `map.connect` (older values converted, connectValue), else the older
+ * `map.places.connect` (true = path, false = none).
  *
  * @param {object} map `map` of the stored settings.
  * @param {boolean} [olderConnect] The older boolean (read by the model).
  * @returns {string} One of STORY_CONNECTS.
  */
 export function normalizeConnect(map, olderConnect = false) {
-  const stored = map?.connect;
-  if (STORY_CONNECTS.includes(stored)) return stored;
-  if (stored === true) return 'auto';
-  return olderConnect ? 'auto' : 'none';
+  return connectValue(map?.connect) ?? (olderConnect ? 'path' : 'none');
 }
 
 /**
@@ -242,83 +260,92 @@ export function curvePoints(a, b, count = ARC_POINTS) {
   return points;
 }
 
-/**
- * The automatic pattern of 27q1: path, star or pairs by the numbers of places.
- *
- * @param {Array<number[]>} begin
- * @param {Array<number[]>} transition
- * @param {Array<number[]>} end
- * @returns {Array<Array<number[]>>} Lines.
- */
-function autoLines(begin, transition, end) {
-  if (begin.length > 1 || end.length > 1) {
-    const lines = [];
-    if (transition.length) {
-      for (const point of begin) lines.push([point, transition[0]]);
-      if (transition.length > 1) lines.push([...transition]);
-      for (const point of end) lines.push([transition[transition.length - 1], point]);
-    } else if (begin.length === 1) {
-      for (const point of end) lines.push([begin[0], point]);
-    } else if (end.length === 1) {
-      for (const point of begin) lines.push([point, end[0]]);
-    } else if (begin.length === end.length) {
-      begin.forEach((point, index) => lines.push([point, end[index]]));
-    }
-    return lines;
-  }
-  const line = [...begin.slice(0, 1), ...transition, ...end.slice(0, 1)];
-  return line.length > 1 ? [line] : [];
-}
+/** Stages of the lines of an element: the begin forks, the main path (or the pairs), the end forks. */
+export const LINE_STAGES = Object.freeze({ begin: 0, main: 1, end: 2 });
 
 /**
- * A star: the single begin (or the single end, or the first place) is the centre, a spoke to every other place.
+ * The lines of the places of one element by their numbers (review 6 §14, 2026-12-08). A single begin and a single end
+ * are the ends of the main path (begin → transitions → end); several begins fork into the first transition (or into
+ * the single end), several ends fork from the last transition (or from the single begin); several begins and ends
+ * without transitions are pairs, the rest go to the last place of the other side.
  *
- * @returns {Array<Array<number[]>>} Lines.
- */
-function starLines(begin, transition, end) {
-  const all = [...begin, ...transition, ...end];
-  if (all.length < 2) return [];
-  if (end.length === 1 && begin.length > 1) return [...begin, ...transition].map((point) => [point, end[0]]);
-  const centre = begin[0] || transition[0] || end[0];
-  return all.filter((point) => point !== centre).map((point) => [centre, point]);
-}
-
-/**
- * The lines of one story element by its pattern (plan 27q4 §4). A pattern draws within the element only (§8.1).
- *
- * @param {string} type One of STORY_CONNECTS.
  * @param {Array<number[]>} begin Begin points ([lng, lat]; a polygon gives its centre).
  * @param {Array<number[]>} transition Transition points, in order.
  * @param {Array<number[]>} end End points.
- * @param {{beginPolygons?: boolean, endPolygons?: boolean}} [options] `change` needs polygons at both ends; without
- *        them it falls back to `path`.
+ * @returns {Array<{coordinates: Array<number[]>, stage: number}>} Straight lines, in their stage order.
+ */
+function placeLines(begin, transition, end) {
+  const lines = [];
+  const add = (coordinates, stage) => {
+    if (coordinates.length > 1) lines.push({ coordinates, stage });
+  };
+  if (!transition.length && begin.length > 1 && end.length > 1) {
+    const count = Math.max(begin.length, end.length);
+    for (let index = 0; index < count; index += 1) {
+      add([begin[Math.min(index, begin.length - 1)], end[Math.min(index, end.length - 1)]], LINE_STAGES.main);
+    }
+    return lines;
+  }
+  // the begin forks: into the first transition, else into the single end
+  const forkTo = transition[0] ?? (end.length === 1 ? end[0] : null);
+  if (begin.length > 1 && forkTo) for (const point of begin) add([point, forkTo], LINE_STAGES.begin);
+  // the main path (several begins into the single end without transitions: only the end, no line)
+  add([...(begin.length === 1 ? begin : []), ...transition, ...(end.length === 1 ? end : [])], LINE_STAGES.main);
+  // the end forks: from the last transition, else from the single begin
+  const forkFrom = transition[transition.length - 1] ?? (begin.length === 1 ? begin[0] : null);
+  if (end.length > 1 && forkFrom) for (const point of end) add([forkFrom, point], LINE_STAGES.end);
+  return lines;
+}
+
+/**
+ * The lines of one story element by its pattern (plan 27q4 §4, review 6 §14). A pattern draws within the element only
+ * (§8.1); `arc` and `arc_noarrow` curve each segment.
+ *
+ * @param {string} type One of STORY_CONNECTS (older values are converted).
+ * @param {Array<number[]>} begin Begin points ([lng, lat]; a polygon gives its centre).
+ * @param {Array<number[]>} transition Transition points, in order.
+ * @param {Array<number[]>} end End points.
+ * @returns {Array<{coordinates: Array<number[]>, stage: number}>} Lines (none for `none`).
+ */
+export function connectLines(type, begin = [], transition = [], end = []) {
+  const pattern = connectValue(type) ?? 'none';
+  if (pattern === 'none') return [];
+  const lines = placeLines(begin, transition, end);
+  if (!pattern.startsWith('arc')) return lines;
+  return lines.map(({ coordinates, stage }) => ({
+    stage,
+    coordinates: coordinates.slice(1).reduce((points, point, index) => {
+      const curve = curvePoints(coordinates[index], point);
+      return [...points, ...(index ? curve.slice(1) : curve)];
+    }, [])
+  }));
+}
+
+/**
+ * The lines of one story element as one geometry (connectLines).
+ *
  * @returns {object|null} GeoJSON LineString / MultiLineString, or null without a line.
  */
-export function connectGeometry(type, begin = [], transition = [], end = [], { beginPolygons = false, endPolygons = false } = {}) {
-  let pattern = STORY_CONNECTS.includes(type) ? type : 'none';
-  if (pattern === 'change') {
-    if (beginPolygons && endPolygons) return null;
-    pattern = 'path';
-  }
-  let lines = [];
-  if (pattern === 'auto') lines = autoLines(begin, transition, end);
-  else if (pattern === 'path' || pattern === 'arc') {
-    const line = [...begin, ...transition, ...end];
-    if (line.length > 1) lines = [line];
-  } else if (pattern === 'star') lines = starLines(begin, transition, end);
-  else if (pattern === 'pairs') {
-    const count = Math.min(begin.length, end.length);
-    for (let index = 0; index < count; index += 1) lines.push([begin[index], end[index]]);
-  }
-  if (pattern === 'arc') {
-    lines = lines.map((line) => line.slice(1).reduce((points, point, index) => {
-      const curve = curvePoints(line[index], point);
-      return [...points, ...(index ? curve.slice(1) : curve)];
-    }, []));
-  }
-  lines = lines.filter((line) => line.length > 1);
+export function connectGeometry(type, begin = [], transition = [], end = []) {
+  const lines = connectLines(type, begin, transition, end).map((line) => line.coordinates);
   if (!lines.length) return null;
   return lines.length === 1 ? { type: 'LineString', coordinates: lines[0] } : { type: 'MultiLineString', coordinates: lines };
+}
+
+/**
+ * The lines that end where no other line goes on (they get the arrows, review 6 §14): not the begin forks that meet at
+ * the first transition, not the main path when end forks go on from its end.
+ *
+ * @param {Array<{coordinates: Array<number[]>}>} lines connectLines.
+ * @returns {Array<object>} Some of the lines.
+ */
+export function finalLines(lines) {
+  const key = (point) => `${point[0]},${point[1]}`;
+  // a round trip (end = begin) still has its arrow: only the starts of the other lines count
+  return lines.filter((line) => {
+    const last = key(line.coordinates[line.coordinates.length - 1]);
+    return !lines.some((other) => other !== line && key(other.coordinates[0]) === last);
+  });
 }
 
 /**
@@ -419,7 +446,8 @@ export function elementMapSettings(value) {
     const places = Object.fromEntries(PLACE_ROLES.map((role) => [role, geoPaths(stored.places[role])]));
     if (PLACE_ROLES.some((role) => places[role].length)) result.places = places;
   }
-  if (STORY_CONNECTS.includes(stored.connect)) result.connect = stored.connect;
+  const connect = connectValue(stored.connect);
+  if (connect) result.connect = connect;
   const animation = isObject(stored.animation) ? stored.animation : { preset: stored.animation };
   if (ANIMATION_PRESET_NAMES.includes(animation.preset) || animation.preset === 'custom') {
     const normalized = normalizeAnimation(animation);

@@ -24,7 +24,8 @@
 
 import { expansionLevelQuery, ruleDepth, ruleTargetTypes } from '../../data/expansionRules.js';
 import {
-  ARROW_CONNECTS, arrowPoints, connectGeometry, geoPaths, isGeoPath, normalizeAnimation, normalizeConnect, normalizeSymbology
+  ARROW_CONNECTS, arrowPoints, connectGeometry, connectLines, connectValue, finalLines, geoPaths, isGeoPath, normalizeAnimation,
+  normalizeConnect, normalizeSymbology
 } from './storyMapPatterns.js';
 
 /** Layouts of the story elements: Vertical, Horizontal, Carousel, Tabs (review 1, 2026-11-20). */
@@ -347,10 +348,8 @@ export function defaultPlaces(rectypeId, { fieldOf, placeType, geoField }) {
 }
 
 /**
- * Connection lines of a path (legacy `_createPointLinks`): one begin → transitions → one end as a LineString.
- * Several begins or ends: lines from each begin to the first transition, the transitions, lines from the last
- * transition to each end; without transitions: a star from one begin to every end (or to one end from every begin),
- * else one line per pair.
+ * Connection lines of a path (legacy `_createPointLinks`) as one geometry: `connectGeometry('path', …)` — one begin →
+ * transitions → one end, forks of several begins or ends, pairs (storyMapPatterns.connectLines).
  *
  * @param {Array<number[]>} begin Coordinates of the begin points.
  * @param {Array<number[]>} transition Coordinates of the transition points, in order.
@@ -358,23 +357,7 @@ export function defaultPlaces(rectypeId, { fieldOf, placeType, geoField }) {
  * @returns {object|null} GeoJSON geometry, or `null` when there is no line.
  */
 export function pathGeometry(begin = [], transition = [], end = []) {
-  if (begin.length > 1 || end.length > 1) {
-    const lines = [];
-    if (transition.length) {
-      for (const point of begin) lines.push([point, transition[0]]);
-      if (transition.length > 1) lines.push([...transition]);
-      for (const point of end) lines.push([transition[transition.length - 1], point]);
-    } else if (begin.length === 1) {
-      for (const point of end) lines.push([begin[0], point]);
-    } else if (end.length === 1) {
-      for (const point of begin) lines.push([point, end[0]]);
-    } else if (begin.length === end.length) {
-      begin.forEach((point, index) => lines.push([point, end[index]]));
-    }
-    return lines.length ? { type: 'MultiLineString', coordinates: lines } : null;
-  }
-  const line = [...begin.slice(0, 1), ...transition, ...end.slice(0, 1)];
-  return line.length > 1 ? { type: 'LineString', coordinates: line } : null;
+  return connectGeometry('path', begin, transition, end);
 }
 
 /** The point a line starts or ends at: a point, or the centre of the bounds of a line or polygon. */
@@ -387,12 +370,13 @@ function anchorOf(geometry) {
 
 /**
  * GeoJSON features of one story element: its places by role (`begin`, `transition`, `end`; `place` for the element's
- * own geometry when no place was found) and the line of its pattern (`role: 'line'`, plan 27q4 §4) with arrows
- * (`role: 'arrow'`, points with the `bearing` of the last segment) for path, arc and pairs. A line starts at the centre of a polygon; `change` draws no line when
- * both ends are polygons (they morph). Every feature has `rec_ID` = `story_ID` = the element.
+ * own geometry when no place was found), its lines (`role: 'line'`, one LineString each with its `stage`: begin forks
+ * 0, main path or pairs 1, end forks 2; plan 27q4 §4, §14) and arrows (`role: 'arrow'`, points with the `bearing` of
+ * the last segment) at the final ends for path and arc. A line starts at the centre of a polygon. Every feature has
+ * `rec_ID` = `story_ID` = the element.
  *
  * @param {object} element `{id, places: {begin: [geometry], transition, end}, geo: [geometry]}`.
- * @param {{connect?: string|boolean}} [options] One of STORY_CONNECTS (`true` of older callers = auto).
+ * @param {{connect?: string|boolean}} [options] One of STORY_CONNECTS (older values converted; `true` = path).
  * @returns {Array<object>} Features.
  */
 export function elementFeatures(element, { connect = 'none' } = {}) {
@@ -404,14 +388,11 @@ export function elementFeatures(element, { connect = 'none' } = {}) {
     rec_ID: storyId, ...(title ? { rec_Title: title } : {}), ...(rectype ? { rec_RecTypeID: rectype } : {}), story_ID: storyId, role } });
   const features = [];
   const anchors = {};
-  const polygons = {};
   for (const role of PATH_ROLES) {
     anchors[role] = [];
-    polygons[role] = false;
     for (const geometry of element?.places?.[role] || []) {
       if (!geometry) continue;
       features.push(feature(geometry, role));
-      if (/Polygon$/.test(geometry.type || '')) polygons[role] = true;
       const point = anchorOf(geometry);
       if (point) anchors[role].push(point);
     }
@@ -419,14 +400,18 @@ export function elementFeatures(element, { connect = 'none' } = {}) {
   if (!features.length) {
     for (const geometry of element?.geo || []) if (geometry) features.push(feature(geometry, 'place'));
   }
-  const type = connect === true ? 'auto' : (connect === false ? 'none' : connect);
-  const line = connectGeometry(type, anchors.begin, anchors.transition, anchors.end,
-    { beginPolygons: polygons.begin, endPolygons: polygons.end });
-  if (line) {
-    features.push(feature(line, 'line'));
-    // an arrow icon at each line end, turned by the last segment (review 2026-11-30)
-    if (ARROW_CONNECTS.includes(type)) {
-      for (const arrow of arrowPoints(line)) {
+  const type = connectValue(connect) ?? 'none';
+  // one feature per line, so each is drawn on its own; `stage` orders the animation (review 6 §14)
+  const lines = connectLines(type, anchors.begin, anchors.transition, anchors.end);
+  for (const line of lines) {
+    const item = feature({ type: 'LineString', coordinates: line.coordinates }, 'line');
+    item.properties.stage = line.stage;
+    features.push(item);
+  }
+  // an arrow icon where a line ends and no other goes on, turned by the last segment (review 2026-11-30, §14)
+  if (ARROW_CONNECTS.includes(type)) {
+    for (const line of finalLines(lines)) {
+      for (const arrow of arrowPoints({ type: 'LineString', coordinates: line.coordinates })) {
         const item = feature({ type: 'Point', coordinates: arrow.coordinates }, 'arrow');
         item.properties.bearing = arrow.bearing;
         features.push(item);
