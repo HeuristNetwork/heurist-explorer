@@ -4,6 +4,10 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-08: `17` change** (Artem, roadmap item 6): thematic maps on freetext fields (one exact text per range,
+`text: true`), *Generate ranges* disabled over 100 distinct values (enum and freetext), *Individual colours* (25 muted
+colours, fill and stroke, in a loop). Explorer / map / website deployed, not committed, no browser check.
+
 **2026-12-08: `27q4` §14** (Artem, roadmap item 6): *Connect the places* = No line / Path / Arc / Path without arrows /
 Arc without arrows; forks and pairs follow from the numbers of begin, transition and end places (`connectLines`, one
 line feature per line with its `stage`); arrows only at final ends; Draw / Follow the path animate all forks in stages

@@ -3,7 +3,8 @@
  * @brief "Generate ranges" of a thematic field (legacy mapThemesEditor
  *        _defineAutoRanges / _definePreviewRanges): intervals of a numeric or date
  *        field from its bounds, or the categories of an enum field (the values in
- *        the database, or every term of the vocabulary), with a preview (plan 17 §5).
+ *        the database, or every term of the vocabulary) or of a freetext field (its values,
+ *        each one exact text: `text: true`, 2026-12-08), with a preview (plan 17 §5).
  *
  * The ranges themselves come from the shared range definitions
  * (data/ranges/rangeDefinitions.js), which crosstabs will use too. The settings
@@ -24,7 +25,7 @@ import { HMsg } from '../../ui/HMsg.js';
 import { $HR } from '../../ui/i18n/HResource.js';
 import { HEditForm } from '../edit-form/HEditForm.js';
 import {
-  DATE_ROUNDINGS, NUMBER_ROUNDINGS, categoryRanges, formatRange, generateRanges, isIntervalType
+  DATE_ROUNDINGS, NUMBER_ROUNDINGS, categoryRanges, formatRange, generateRanges, isIntervalType, isTextType
 } from '../../data/ranges/rangeDefinitions.js';
 import { fieldBounds, fieldCodeDty, fieldCodeType, fieldValues } from '../../symbology/thematicFields.js';
 import './HRangeGenerator.css';
@@ -37,13 +38,15 @@ import './HRangeGenerator.css';
  * @param {object} options.api HeuristApiClient.
  * @param {object} options.dbdefs HDbDefs.
  * @param {Array|object|string} options.query Layer query.
- * @returns {Promise<Array<{value: string}>|null>} The ranges, or null on Close.
+ * @returns {Promise<Array<{value: string, text?: boolean}>|null>} The ranges (`text` for a freetext field), or null
+ *          on Close.
  */
 export function openRangeGenerator({ code, api, dbdefs, query }) {
   const type = fieldCodeType(code, dbdefs);
   const interval = isIntervalType(type);
   const date = type === 'date' || type === 'year';
   const terms = type === 'enum' || type === 'relationtype';
+  const text = isTextType(type);
   const host = document.createElement('div');
   host.className = 'h-range-generator';
   const formHost = document.createElement('div');
@@ -116,7 +119,7 @@ export function openRangeGenerator({ code, api, dbdefs, query }) {
         // aggregate op=values gives the term ids only: the labels come from the definitions
         const values = await fieldValues(api, code, query);
         const byValue = new Map(values.map((item) => [item.value, item]));
-        show(categoryRanges(values).map((range) => {
+        show(categoryRanges(values, { text }).map((range) => {
           const item = byValue.get(String(range.value));
           const label = terms ? dbdefs?.termLabel?.(range.value) || '' : item?.label || '';
           return { ...range, label, count: item?.count ?? null };
@@ -148,7 +151,7 @@ export function openRangeGenerator({ code, api, dbdefs, query }) {
       resolve(apply && ranges.length
         ? ranges.map((range, index) => ({ value: range.min != null
           ? formatRange(date ? yearText(range.min) : range.min, date ? dateRangeEnd(range.max, index === ranges.length - 1) : range.max)
-          : String(range.value) }))
+          : String(range.value), ...(range.text ? { text: true } : {}) }))
         : null);
     };
     const dialog = HMsg.showMsgDlg(host, {

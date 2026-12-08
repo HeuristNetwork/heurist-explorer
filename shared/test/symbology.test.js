@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildSymbology, colourGradient, effectiveSymbol, numberGradient, sparseSymbol, splitSymbology, vectorSymbol
+  INDIVIDUAL_COLOURS, buildSymbology, colourGradient, effectiveSymbol, individualColours, numberGradient, sparseSymbol, splitSymbology,
+  vectorSymbol
 } from '../src/symbology/symbology.js';
 import {
-  categoryRanges, findRange, formatRange, generateRanges, parseRange, rangeMatches
+  categoryRanges, findRange, formatRange, generateRanges, isTextType, parseRange, rangeMatches
 } from '../src/data/ranges/rangeDefinitions.js';
 import { fieldValuesQuery, parseFieldCode } from '../src/symbology/thematicFields.js';
 import { SymbologyService } from '../src/symbology/SymbologyService.js';
@@ -60,6 +61,22 @@ test('range values: one value, an interval, a list', () => {
   assert.equal(rangeMatches('1955-03-01', { value: '1950<>1959-12-31' }), true, 'dates as text');
   assert.equal(findRange(3, [{ value: '1<>2' }, { value: '3<>4' }]).value, '3<>4');
   assert.deepEqual(categoryRanges([5, '5', { value: 7 }, '']), [{ value: '5' }, { value: '7' }]);
+});
+
+test('text ranges (freetext, 2026-12-08): one exact value, no list or interval; 25 individual colours in a loop', () => {
+  assert.deepEqual(parseRange({ value: 'Paris, France', text: true }), { kind: 'value', value: 'Paris, France' });
+  assert.equal(rangeMatches('Paris, France', { value: 'Paris, France', text: true }), true);
+  assert.equal(rangeMatches('Paris', { value: 'Paris, France', text: true }), false, 'not a list');
+  assert.equal(rangeMatches('b', { value: 'a<>c', text: true }), false, 'not an interval');
+  assert.equal(rangeMatches('Paris', { value: 'Paris, France' }), true, 'without the flag: a list, as before');
+  assert.deepEqual(categoryRanges([{ value: 'Lyon' }, 'Lyon', 'Nice'], { text: true }), [{ value: 'Lyon', text: true }, { value: 'Nice', text: true }]);
+  assert.equal(isTextType('freetext'), true);
+  assert.equal(isTextType('enum'), false);
+  assert.equal(new Set(INDIVIDUAL_COLOURS).size, 25);
+  const colours = individualColours(27);
+  assert.equal(colours.length, 27);
+  assert.deepEqual(colours.slice(25), INDIVIDUAL_COLOURS.slice(0, 2), 'a loop');
+  assert.deepEqual(individualColours(0), []);
 });
 
 test('generateRanges: legacy intervals, rounding, whole years for dates', () => {

@@ -178,6 +178,27 @@ export function colourGradient(from, to, count) {
 }
 
 /**
+ * Understated colours of categories (thematic map *Individual colours*, 2026-12-08): muted, of different hues, the
+ * neighbours far apart.
+ */
+export const INDIVIDUAL_COLOURS = Object.freeze([
+  '#5b7fa6', '#c27c4e', '#6f9a6a', '#b85f6a', '#8a72a8', '#c9a54e', '#4f9a96', '#a8876b', '#7d8f4c', '#c4849f',
+  '#5f6f8c', '#d08f6a', '#89a8c4', '#9a5d4f', '#6aa58a', '#b0a06a', '#7a5f8a', '#5c8a6a', '#c76f5c', '#8c9cb0',
+  '#a96e8f', '#8fa45c', '#5a8fb8', '#b8846a', '#6c7a5c'
+]);
+
+/**
+ * One colour per category: INDIVIDUAL_COLOURS in a loop.
+ *
+ * @param {number} count Number of colours.
+ * @returns {string[]} Colours `#rrggbb`.
+ */
+export function individualColours(count) {
+  const total = Math.max(0, Math.floor(Number(count) || 0));
+  return Array.from({ length: total }, (_, index) => INDIVIDUAL_COLOURS[index % INDIVIDUAL_COLOURS.length]);
+}
+
+/**
  * Values from one number to another in `count` steps (gradient of opacity, icon size).
  *
  * @param {number} from Start value.

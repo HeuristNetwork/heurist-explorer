@@ -77,6 +77,43 @@ test('HThematicMapEditor keeps the layer symbol, drops empty ranges and fields, 
   await editor.destroy();
 });
 
+test('HThematicMapEditor: freetext ranges are exact texts; Individual colours; Generate off over 100 values (2026-12-08)', async () => {
+  const dbdefs = {
+    fieldGlobal: (dty) => ({ 30: { type: 'freetext', name: 'City' }, 31: { type: 'freetext', name: 'Name' } })[dty] || null,
+    vocabRoot: () => 0,
+    termLabel: () => '',
+    rectypes: () => []
+  };
+  // aggregate op=values: 3 cities; 101 names (more than 100)
+  const api = {
+    get: async (path, { query }) => {
+      if (query.field === '30') return { values: [{ value: 'Paris, France', count: 2 }, { value: 'Lyon', count: 1 }, { value: 'Nice', count: 1 }] };
+      if (query.field === '31') return { values: Array.from({ length: Number(query.limit) }, (_, index) => ({ value: `n${index}`, count: 1 })) };
+      return { values: [] };
+    }
+  };
+  const ranges = Array.from({ length: 26 }, (_, index) => ({ value: index ? `City ${index}` : 'Paris, France', text: true, symbol: '' }));
+  const value = { thematic: [{ title: 'Cities', active: true, symbol: '', fields: [{ code: '10:30', title: 'City', ranges }, { code: '10:31', title: 'Name', ranges: [] }] }] };
+  const editor = new HThematicMapEditor().attach(document.createElement('div'), { value, dbdefs, api, query: [{ t: '10' }] });
+  editor.render();
+  await flush();
+  const generate = () => editor.rangesPane.querySelectorAll('button').find((node) => node.textContent === 'Generate ranges...');
+  assert.equal(generate().disabled, false, '3 values: ranges can be generated');
+  editor.rangesPane.querySelectorAll('button').find((node) => node.textContent === 'Individual colours').click();
+  const field = editor.renderers[0].fields[0];
+  assert.equal(field.ranges[0].symbol.fillColor, field.ranges[0].symbol.color, 'fill and stroke');
+  assert.notEqual(field.ranges[1].symbol.fillColor, field.ranges[0].symbol.fillColor);
+  assert.equal(field.ranges[25].symbol.fillColor, field.ranges[0].symbol.fillColor, 'the 26th = the 1st');
+  const result = editor.getValue();
+  assert.deepEqual(result.thematic[0].fields[0].ranges[0], { value: 'Paris, France', text: true, symbol: { fillColor: field.ranges[0].symbol.fillColor, color: field.ranges[0].symbol.color } });
+
+  editor._selectField(1);
+  await flush();
+  assert.equal(generate().disabled, true, '101 values: disabled');
+  assert.match(generate().title, /more than 100/);
+  await editor.destroy();
+});
+
 test('HSymbolEditor on HEditForm: icon source shows its field; stored 1/0 are booleans; gradient columns', async () => {
   const editor = new HSymbolEditor().attach(document.createElement('div'), { mode: 'symbol', value: { iconType: 'url', iconUrl: 'a.png', stroke: '0', fill: 1 } });
   editor.render();

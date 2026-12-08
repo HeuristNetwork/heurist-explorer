@@ -1,6 +1,6 @@
 # Symbology and thematic map editors — development plan
 
-Status: **DONE 2026-10-18.** All phases committed (explorer `9cc140c`, `a1f7037`; heurist `d569e5674`). Leftovers: §Leftovers (@todo) at the end.
+Status: **DONE 2026-10-18.** All phases committed (explorer `9cc140c`, `a1f7037`; heurist `d569e5674`). Leftovers: §Leftovers (@todo) at the end. Change 2026-12-08 (freetext fields, value limit, Individual colours): implemented, deployed, not committed, no browser check.
 
 Earlier status: **agreed and implemented 2026-10-13 (all phases), not committed, not yet checked in a browser.**
 Tests: `shared/test/symbology.test.js`, `shared/test/symbologyEditors.test.js`, `apps/map/test/host/editIntegration.test.js`.
@@ -254,6 +254,29 @@ dialogs of the modules stay in their iframes for now (decided with Artem).
 | Enum field ranges: a clear button beside the term list | Removed (`clearButton: false`); the row has its remove action. |
 
 Checked in headless Edge with a stubbed API (number and enum fields).
+
+## Change 2026-12-08: freetext fields, value limit, Individual colours (Artem, roadmap item 6)
+
+Agreed: a freetext field may be a thematic field; its range is **one exact text** (no From <> To, no list), like an
+enum category; not blocktext, not the record title. *Individual colours* sets fill and stroke.
+
+- The field tree of a renderer is `valuesOnly` (HFieldTree): no *Any field* (and no "<type> records" leaves) now that
+  freetext is selectable.
+- `thematicFields.THEMATIC_FIELD_TYPES` + `freetext`; `fieldValues(…, {limit})`; `MAX_CATEGORY_VALUES = 100`.
+- `rangeDefinitions.js`: a range `{value, text: true}` is one exact value (`parseRange` does not split it at `,` or
+  `<>`, so "Paris, France" matches); the map matches it the same way (shared `rangeMatches`). `isTextType`,
+  `categoryRanges(values, {text})`. Ranges without the flag unchanged.
+- `HRangeGenerator`: a freetext field gives its actual values with counts (Value, Records), ranges with `text: true`.
+- `HRangeList` option `textField`: one text box per range. `HThematicMapEditor` passes it, keeps the flag in
+  `_finalRanges` and after *Generate ranges*.
+- **Value limit**: on selecting an enum / relation type / freetext field the editor reads up to 101 values once per
+  field (`_checkValueCount`); with more than 100, *Generate ranges...* is disabled with the title *Too many values (more
+  than 100) to generate ranges*. Before this there was no check (enum read up to 1000 values).
+- **Individual colours** button after *Symbol gradient...*: `symbology.INDIVIDUAL_COLOURS` (25 muted colours) /
+  `individualColours(count)` in a loop; each range gets `fillColor` and `color`, its other symbol keys kept.
+- Localization explorer and map eng / fre. Tests: `symbology.test.js` (text ranges, colours),
+  `symbologyEditors.test.js` (freetext field, colours, button disabled over 100); `npm test` 2077 pass. Explorer, map,
+  website deployed, not committed, no browser check. The user manuals do not describe the thematic editor.
 
 ## Leftovers (@todo)
 

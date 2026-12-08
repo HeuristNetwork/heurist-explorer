@@ -273,6 +273,8 @@
 #Stroke width in pixels#Épaisseur du trait en pixels
 #Style#Style
 #Symbol gradient...#Dégradé de symboles...
+#Individual colours#Couleurs individuelles
+#Too many values (more than 100) to generate ranges#Trop de valeurs (plus de 100) pour générer des plages
 #Symbology defined#Symbologie définie
 #Symbology for thematic map range/category#Symbologie d'une plage/catégorie de carte thématique
 #Symbols#Symboles

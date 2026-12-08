@@ -8,7 +8,8 @@
  * - `"40"`         one value (a number, a term id, a text);
  * - `"40<>50"`     an inclusive interval (numbers, or dates/texts compared as text);
  * - `"69,71,75"`   a list of values.
- * A stored range may also carry `value` as an array, or `min` and `max`.
+ * A stored range may also carry `value` as an array, or `min` and `max`. A range of a text field has `text: true`:
+ * its value is one exact text, never a list or an interval ("Paris, France"; review 2026-12-08).
  *
  * Generation is the legacy "Define ranges" of mapThemesEditor (_definePreviewRanges):
  * `count` intervals between `min` and `max`, rounded.
@@ -44,6 +45,19 @@ export const DATE_ROUNDINGS = Object.freeze([
 /** Field types whose ranges are intervals (the others are categories). */
 const INTERVAL_TYPES = new Set(['integer', 'float', 'year', 'date']);
 
+/** Field types whose categories are exact texts (ranges with `text: true`). */
+const TEXT_TYPES = new Set(['freetext']);
+
+/**
+ * Whether the categories of a field type are exact texts (freetext).
+ *
+ * @param {string} fieldType Heurist field type.
+ * @returns {boolean}
+ */
+export function isTextType(fieldType) {
+  return TEXT_TYPES.has(String(fieldType || '').toLowerCase());
+}
+
 /**
  * Whether ranges of a field type are intervals (numbers, dates) rather than categories.
  *
@@ -58,12 +72,16 @@ export function isIntervalType(fieldType) {
  * Read a range value.
  *
  * @param {string|number|Array|object} value Range value (`"40"`, `"40<>50"`, `"1,2,3"`), an array,
- *        or a range `{value}` / `{min, max}`.
+ *        or a range `{value}` / `{min, max}` / `{value, text: true}` (one exact text).
  * @returns {{kind: 'value'|'interval'|'list'|'empty', value?: string, min?: string, max?: string, values?: string[]}}
  */
 export function parseRange(value) {
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     if (value.min != null && value.max != null) return { kind: 'interval', min: String(value.min), max: String(value.max) };
+    if (value.text === true) {
+      const text = String(value.value ?? '').trim();
+      return text ? { kind: 'value', value: text } : { kind: 'empty' };
+    }
     return parseRange(value.value);
   }
   if (Array.isArray(value)) {
@@ -187,16 +205,17 @@ export function generateRanges({ fieldType = 'float', min, max, count = 10, roun
  * Category ranges, one per value (enum terms, texts), in order, without duplicates.
  *
  * @param {Array<*>} values Values (term ids, texts) or items `{value}`.
- * @returns {Array<{value: string}>} Ranges.
+ * @param {{text?: boolean}} [options] `text`: the ranges of a text field (`text: true`, one exact value each).
+ * @returns {Array<{value: string, text?: boolean}>} Ranges.
  */
-export function categoryRanges(values) {
+export function categoryRanges(values, { text = false } = {}) {
   const seen = new Set();
   const ranges = [];
   for (const item of Array.isArray(values) ? values : []) {
     const value = String(item && typeof item === 'object' ? item.value ?? '' : item ?? '').trim();
     if (!value || seen.has(value)) continue;
     seen.add(value);
-    ranges.push({ value });
+    ranges.push(text ? { value, text: true } : { value });
   }
   return ranges;
 }

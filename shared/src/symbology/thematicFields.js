@@ -27,8 +27,11 @@ import { aggregate } from '../data/aggregate.js';
 /** Link token of a path code → predicate that reaches the far records from the near ones. */
 const REVERSE_LINK = { lt: 'lf', lf: 'lt', rt: 'rf', rf: 'rt', r: 'related' };
 
-/** Field types a thematic field may have (legacy mapThemesEditor tree). */
-export const THEMATIC_FIELD_TYPES = Object.freeze(['enum', 'relationtype', 'year', 'date', 'integer', 'float']);
+/** Field types a thematic field may have (legacy mapThemesEditor tree; freetext since 2026-12-08). */
+export const THEMATIC_FIELD_TYPES = Object.freeze(['enum', 'relationtype', 'freetext', 'year', 'date', 'integer', 'float']);
+
+/** Most distinct values of a category field (enum, freetext) for which ranges are generated (one per value). */
+export const MAX_CATEGORY_VALUES = 100;
 
 /**
  * Read a field path code.
@@ -128,14 +131,14 @@ export async function layerRecordTypes(api, layerQuery, { signal } = {}) {
  * @param {object} api HeuristApiClient.
  * @param {string} code Path code.
  * @param {Array|object|string} layerQuery Layer query.
- * @param {{signal?: AbortSignal}} [options]
+ * @param {{signal?: AbortSignal, limit?: number}} [options] `limit`: most values read (default 1000).
  * @returns {Promise<Array<{value: string, label: string, count: number}>>} Values.
  */
-export async function fieldValues(api, code, layerQuery, { signal } = {}) {
+export async function fieldValues(api, code, layerQuery, { signal, limit = 1000 } = {}) {
   const { query, error } = fieldValuesQuery(code, layerQuery);
   if (error) throw new Error(error);
   const payload = await aggregate(api, 'values',
-    { q: query ?? [], field: String(fieldCodeDty(code)), limit: 1000, sort: 'value' }, { signal });
+    { q: query ?? [], field: String(fieldCodeDty(code)), limit, sort: 'value' }, { signal });
   return (Array.isArray(payload?.values) ? payload.values : []).map((row) => ({
     value: String(row.value ?? ''),
     label: row.label != null && row.label !== '' ? String(row.label) : String(row.value ?? ''),

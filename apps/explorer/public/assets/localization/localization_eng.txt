@@ -528,6 +528,8 @@
 #Stroke width in pixels#Stroke width in pixels
 #Style#Style
 #Symbol gradient...#Symbol gradient...
+#Individual colours#Individual colours
+#Too many values (more than 100) to generate ranges#Too many values (more than 100) to generate ranges
 #Symbology for thematic map range/category#Symbology for thematic map range/category
 #Symbols#Symbols
 #Thematic maps#Thematic maps

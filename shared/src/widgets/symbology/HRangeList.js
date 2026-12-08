@@ -2,7 +2,7 @@
  * @file HRangeList.js
  * @brief The ranges / categories of one field (plan 17 §5, shared with the crosstabs, plan 27q2 §13.1): one row per range
  *        with a remove action and its value — an enum field: the term picker (several terms = one merged category);
- *        other fields: from `<>` to — plus the columns of the user (the thematic editor: symbol preview, reset, legend;
+ *        a text field: one exact text; other fields: from `<>` to — plus the columns of the user (the thematic editor: symbol preview, reset, legend;
  *        the crosstabs: the label of the range). Taken out of HThematicMapEditor; no new inputs (createHInput enum and
  *        text boxes as before).
  *
@@ -33,6 +33,7 @@ export class HRangeList extends HBaseWidget {
    * @param {object} options
    * @param {Array<{value: string}>} options.ranges The ranges, changed in place.
    * @param {boolean} [options.enumField] Categories of terms (a term picker), else intervals / values (from <> to).
+   * @param {boolean} [options.textField] Categories of a text field: one exact text per range (`text: true`).
    * @param {object} [options.dbdefs] HDbDefs (the terms).
    * @param {number} [options.vocabulary] Vocabulary of the enum field.
    * @param {(row: HTMLElement, range: object, index: number) => Node[]} [options.extras] More columns of a row.
@@ -66,7 +67,7 @@ export class HRangeList extends HBaseWidget {
    * Show other ranges (or the same after a change of the field).
    *
    * @param {Array<object>} ranges
-   * @param {{enumField?: boolean, vocabulary?: number}} [field]
+   * @param {{enumField?: boolean, textField?: boolean, vocabulary?: number}} [field]
    * @returns {HRangeList}
    */
   setRanges(ranges, field = {}) {
@@ -111,6 +112,15 @@ export class HRangeList extends HBaseWidget {
         this.options.onChange?.();
       });
       this.inputs.push(input);
+    } else if (this.options.textField) {
+      // a text field: one exact value, as a category (no list, no interval; 2026-12-08)
+      const text = textBox(range.text === true ? String(range.value ?? '') : (parsed.kind === 'value' ? parsed.value : String(range.value ?? '')));
+      text.addEventListener('input', () => {
+        range.value = text.value.trim();
+        range.text = true;
+        this.options.onChange?.();
+      });
+      values.append(text);
     } else {
       const from = textBox(parsed.kind === 'interval' ? parsed.min : (parsed.kind === 'list' ? parsed.values.join(',') : parsed.value || ''));
       const to = textBox(parsed.kind === 'interval' ? parsed.max : '');

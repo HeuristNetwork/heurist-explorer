@@ -30,13 +30,15 @@ import { RectypeSource } from '../../data/valueSources/localSources.js';
 import { HMsg } from '../../ui/HMsg.js';
 import { $HR } from '../../ui/i18n/HResource.js';
 import { fieldPathCode, fieldCodeLabel } from '../../data/fieldPathCodes.js';
-import { formatRange, isIntervalType, parseRange } from '../../data/ranges/rangeDefinitions.js';
+import { formatRange, isIntervalType, isTextType, parseRange } from '../../data/ranges/rangeDefinitions.js';
 import { DEFAULT_MAP_SYMBOL } from '../../symbology/normalizeMapSymbol.js';
 import {
-  buildSymbology, colourGradient, effectiveSymbol, numberGradient, splitSymbology
+  buildSymbology, colourGradient, effectiveSymbol, individualColours, numberGradient, splitSymbology
 } from '../../symbology/symbology.js';
 import { renderSymbolPreview } from '../../symbology/symbolPreview.js';
-import { THEMATIC_FIELD_TYPES, fieldCodeDty, fieldCodeType, layerRecordTypes } from '../../symbology/thematicFields.js';
+import {
+  MAX_CATEGORY_VALUES, THEMATIC_FIELD_TYPES, fieldCodeDty, fieldCodeType, fieldValues, layerRecordTypes
+} from '../../symbology/thematicFields.js';
 import { HSymbolEditor } from './HSymbolEditor.js';
 import { openRangeGenerator } from './HRangeGenerator.js';
 import { HRangeList } from './HRangeList.js';
@@ -392,6 +394,8 @@ export class HThematicMapEditor extends HBaseWidget {
       rtyId: this.scopeRectype,
       selectableTypes: THEMATIC_FIELD_TYPES,
       hideUnselectable: true,
+      // fields with values only: no "Any field" (a freetext leaf of queries, 2026-12-08)
+      valuesOnly: true,
       includeHeaders: false,
       showSort: false,
       maxDepth: 2
@@ -467,12 +471,15 @@ export class HThematicMapEditor extends HBaseWidget {
       if (text) text.textContent = label.value || fieldCodeLabel(field.code, this.options.dbdefs);
     });
     const toolbar = element('div', 'h-thematic-toolbar');
+    const generate = button('Generate ranges...', () => void this._generateRanges());
     toolbar.append(
       button('Add range', () => this._addRange()),
-      button('Generate ranges...', () => void this._generateRanges()),
+      generate,
       button('Remove all ranges', () => this._removeAllRanges()),
-      button('Symbol gradient...', () => void this._applyGradient(), 'h-thematic-gradient')
+      button('Symbol gradient...', () => void this._applyGradient(), 'h-thematic-gradient'),
+      button('Individual colours', () => this._applyIndividualColours())
     );
+    void this._checkValueCount(field, generate);
     this.rangeList = element('div', 'h-thematic-range-list');
     const mode = element('div', 'h-thematic-mode h-muted');
     mode.textContent = `${$HR('Mode')}: ${$HR('Ranges / categories')}`;
@@ -484,7 +491,9 @@ export class HThematicMapEditor extends HBaseWidget {
   _renderRangeRows() {
     const field = this._field();
     if (!field || !this.rangeList) return;
-    const enumField = !isIntervalType(fieldCodeType(field.code, this.options.dbdefs));
+    const type = fieldCodeType(field.code, this.options.dbdefs);
+    const textField = isTextType(type);
+    const enumField = !textField && !isIntervalType(type);
     const vocabulary = enumField ? this.options.dbdefs?.vocabRoot?.(fieldCodeDty(field.code)) : 0;
     const extras = (row, range) => {
       const preview = symbolButton($HR('Click to edit symbol'), () => void this._editRangeSymbol(range, preview));
@@ -499,7 +508,7 @@ export class HThematicMapEditor extends HBaseWidget {
       row._range = range;
       return [preview, reset, caption];
     };
-    const options = { ranges: field.ranges, enumField, vocabulary, dbdefs: this.options.dbdefs, extras };
+    const options = { ranges: field.ranges, enumField, textField, vocabulary, dbdefs: this.options.dbdefs, extras };
     if (this.rangeRows?.container === this.rangeList) this.rangeRows.setRanges(field.ranges, options);
     else this.rangeRows = new HRangeList().attach(this.rangeList, options).render();
   }
@@ -525,8 +534,34 @@ export class HThematicMapEditor extends HBaseWidget {
     });
     if (!ranges) return;
     const symbols = new Map(field.ranges.map((range) => [String(range.value), range.symbol]));
-    field.ranges = ranges.map((range) => ({ value: range.value, symbol: symbols.get(String(range.value)) || '' }));
+    field.ranges = ranges.map((range) => ({
+      value: range.value, ...(range.text ? { text: true } : {}), symbol: symbols.get(String(range.value)) || ''
+    }));
     this._renderRangeRows();
+  }
+
+  /**
+   * The number of values of a category field (enum, freetext; 2026-12-08): with more than MAX_CATEGORY_VALUES,
+   * Generate ranges is disabled (one range per value). Read once per field code; intervals are not checked.
+   *
+   * @param {object} field The selected field.
+   * @param {HTMLButtonElement} generate The Generate ranges button.
+   * @returns {Promise<void>}
+   */
+  async _checkValueCount(field, generate) {
+    if (!this.options.api || isIntervalType(fieldCodeType(field.code, this.options.dbdefs))) return;
+    this.valueCounts ??= new Map();
+    if (!this.valueCounts.has(field.code)) {
+      this.valueCounts.set(field.code, fieldValues(this.options.api, field.code, this.options.query, { limit: MAX_CATEGORY_VALUES + 1 })
+        .then((values) => values.length, () => 0));
+    }
+    generate.disabled = true;
+    const count = await this.valueCounts.get(field.code);
+    // another field was selected meanwhile: its own toolbar has its own check
+    if (generate.isConnected === false) return;
+    const tooMany = count > MAX_CATEGORY_VALUES;
+    generate.disabled = tooMany;
+    generate.title = tooMany ? $HR('Too many values (more than 100) to generate ranges') : '';
   }
 
   /** Remove every range of the field after confirmation. */
@@ -569,6 +604,17 @@ export class HThematicMapEditor extends HBaseWidget {
     this._renderRangeRows();
   }
 
+  /** Give each range its own colour, fill and stroke (INDIVIDUAL_COLOURS in a loop; 2026-12-08). */
+  _applyIndividualColours() {
+    const field = this._field();
+    const colours = individualColours(field?.ranges?.length || 0);
+    if (!colours.length) return;
+    field.ranges.forEach((range, index) => {
+      range.symbol = { ...(isFilled(range.symbol) ? range.symbol : {}), fillColor: colours[index], color: colours[index] };
+    });
+    this._renderRangeRows();
+  }
+
   /** Edit the symbol of one range (inherits the renderer's base symbol). */
   async _editRangeSymbol(range, preview) {
     const renderer = this.renderers[this.current];
@@ -587,7 +633,9 @@ export class HThematicMapEditor extends HBaseWidget {
 
   /** Ranges to store: with a value; enum categories get a legend caption (term labels). */
   _finalRanges(field) {
-    const enumField = !isIntervalType(fieldCodeType(field.code, this.options.dbdefs));
+    const type = fieldCodeType(field.code, this.options.dbdefs);
+    const textField = isTextType(type);
+    const enumField = !textField && !isIntervalType(type);
     return (field.ranges || [])
       .filter((range) => String(range?.value ?? '').trim() !== '')
       .map((range) => {
@@ -598,7 +646,10 @@ export class HThematicMapEditor extends HBaseWidget {
           const labels = ids.map((id) => this.options.dbdefs.termLabel(id)).filter(Boolean);
           if (labels.length) symbol.legendLabel = labels.join(', ');
         }
-        return { value: String(range.value).trim(), symbol: Object.keys(symbol).length ? symbol : '' };
+        // a text field: one exact text (not a list or an interval), its own legend label
+        return {
+          value: String(range.value).trim(), ...(textField ? { text: true } : {}), symbol: Object.keys(symbol).length ? symbol : ''
+        };
       });
   }
 
