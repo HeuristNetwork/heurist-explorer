@@ -60,6 +60,34 @@
   min-width: 0;
 }
 
+/* reorder of the values (legacy "Drag to re-arrange values", 2026-12-08): the drag icon on mouse over or
+   focus, as the value tools; a line where the dragged value goes */
+.h-edit-field-move {
+  align-self: center;
+  cursor: grab;
+}
+
+.h-edit-field-value:hover > .h-edit-field-move,
+.h-edit-field-value:focus-within > .h-edit-field-move {
+  opacity: 1;
+}
+
+.h-edit-field-value.is-dragging {
+  opacity: .5;
+}
+
+.h-edit-field-value.is-drop-before {
+  box-shadow: 0 -2px 0 var(--h-color-primary, #3388ff);
+}
+
+.h-edit-field-value.is-drop-after {
+  box-shadow: 0 2px 0 var(--h-color-primary, #3388ff);
+}
+
+.h-edit-field-reorder-cancel[hidden] {
+  display: none;
+}
+
 
 .h-edit-field-note,
 .h-edit-field-help {

@@ -269,3 +269,5 @@
 #Report templates only. Rows: the card is as wide as the template; Cards and Extended: as high as the template.#Report templates only. Rows: the card is as wide as the template; Cards and Extended: as high as the template.
 #Suppress record info#Suppress record info
 #Report templates only. No record type icon and owner info above the template, so it takes the full card.#Report templates only. No record type icon and owner info above the template, so it takes the full card.
+#Drag to re-arrange values (or Up / Down keys)#Drag to re-arrange values (or Up / Down keys)
+#Cancel reorder#Cancel reorder

@@ -1829,3 +1829,5 @@
 #Delete it and remove these references?#Delete it and remove these references?
 #not public#not public
 #Not public: visitors can not read it. Make it public in the Query Source manager.#Not public: visitors can not read it. Make it public in the Query Source manager.
+#Drag to re-arrange values (or Up / Down keys)#Drag to re-arrange values (or Up / Down keys)
+#Cancel reorder#Cancel reorder

@@ -1005,3 +1005,6 @@
 #Log in to add a record#Connectez-vous pour ajouter un enregistrement
 #Links to pages of the website or to other websites, and actions such as Add record (for a logged-in user).#Liens vers des pages du site web ou vers d’autres sites, et actions comme Ajouter un enregistrement (pour un utilisateur connecté).
 #Links to pages of the website or to other websites.#Liens vers des pages du site web ou vers d’autres sites.
+#Drag to re-arrange values (or Up / Down keys)#Glisser pour réordonner les valeurs (ou touches Haut / Bas)
+#Cancel reorder#Annuler le nouvel ordre
+#Cancel#Annuler

@@ -269,3 +269,5 @@
 #Report templates only. Rows: the card is as wide as the template; Cards and Extended: as high as the template.#Modèles de rapport uniquement. Lignes : la carte a la largeur du modèle ; Cartes et Étendu : la hauteur du modèle.
 #Suppress record info#Masquer les informations de l’enregistrement
 #Report templates only. No record type icon and owner info above the template, so it takes the full card.#Modèles de rapport uniquement. Pas d’icône de type d’enregistrement ni d’informations sur le propriétaire au-dessus du modèle, qui occupe toute la carte.
+#Drag to re-arrange values (or Up / Down keys)#Glisser pour réordonner les valeurs (ou touches Haut / Bas)
+#Cancel reorder#Annuler le nouvel ordre

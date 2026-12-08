@@ -989,3 +989,6 @@
 #Log in to add a record#Log in to add a record
 #Links to pages of the website or to other websites, and actions such as Add record (for a logged-in user).#Links to pages of the website or to other websites, and actions such as Add record (for a logged-in user).
 #Links to pages of the website or to other websites.#Links to pages of the website or to other websites.
+#Drag to re-arrange values (or Up / Down keys)#Drag to re-arrange values (or Up / Down keys)
+#Cancel reorder#Cancel reorder
+#Cancel#Cancel

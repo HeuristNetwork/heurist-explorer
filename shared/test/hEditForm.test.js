@@ -327,3 +327,58 @@ test('an inner group without an outer group before it is an outer group', () => 
   assert.equal(form.form.groups[0].inner, false);
   assert.equal(form.warnings.length, 1);
 });
+
+test('reorder (2026-12-08): drag icon with 2+ values; Down key and drop move a value; Cancel restores', async () => {
+  const { form } = makeForm({
+    form: { groups: [{ children: [
+      { name: 'list', type: 'freetext', max: 0 },
+      { name: 'one', type: 'freetext', max: 0 },
+      { name: 'single', type: 'freetext', max: 1 }
+    ] }] },
+    values: { list: ['a', 'b', 'c'], one: ['x'], single: 's' }
+  });
+  const field = form.getFieldWidget('list');
+  const handles = () => field._rows.map((row) => row.moveHandle);
+  assert.ok(handles().every((handle) => handle && !handle.hidden), 'a drag icon on every value');
+  assert.equal(form.getFieldWidget('one')._rows[0].moveHandle.hidden, true, 'one value: no drag icon');
+  assert.equal(form.getFieldWidget('single')._rows[0].moveHandle, undefined, 'not repeatable: none');
+  assert.equal(field.reorderCancel.hidden, true);
+
+  const key = Object.assign(new Event('keydown'), { key: 'ArrowDown' });
+  handles()[0].dispatchEvent(key);
+  assert.deepEqual(form.getValues().list, ['b', 'a', 'c']);
+  assert.equal(form.isDirty(), true);
+  assert.equal(field.reorderCancel.hidden, false);
+
+  // drag the last value onto the lower half of the first one: it goes second
+  const [first, , last] = field._rows;
+  last.moveHandle.dispatchEvent(new Event('pointerdown'));
+  last.element.dispatchEvent(new Event('dragstart'));
+  first.element.dispatchEvent(Object.assign(new Event('drop'), { clientY: 15 }));
+  last.element.dispatchEvent(new Event('dragend'));
+  assert.deepEqual(form.getValues().list, ['b', 'c', 'a']);
+
+  field.reorderCancel.click();
+  assert.deepEqual(form.getValues().list, ['a', 'b', 'c']);
+  assert.equal(field.reorderCancel.hidden, true);
+  assert.equal(form.isDirty(), false);
+  await form.destroy();
+});
+
+test('reorder: no drag icons when read only or while values wait for "Show all values"', async () => {
+  const { form } = makeForm({
+    form: { groups: [{ children: [{ name: 'list', type: 'freetext', max: 0 }] }] },
+    values: { list: ['a', 'b'] }, readOnly: true
+  });
+  assert.equal(form.getFieldWidget('list')._rows[0].moveHandle, undefined);
+  await form.destroy();
+  const { form: limited } = makeForm({
+    form: { groups: [{ children: [{ name: 'list', type: 'freetext', max: 0 }] }] },
+    values: { list: ['a', 'b', 'c'] }, valueLimit: 2
+  });
+  const field = limited.getFieldWidget('list');
+  assert.ok(field._rows.every((row) => row.moveHandle.hidden), 'hidden while one value has no input');
+  field._showPending();
+  assert.ok(field._rows.every((row) => !row.moveHandle.hidden), 'shown after Show all values');
+  await limited.destroy();
+});

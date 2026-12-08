@@ -4,6 +4,11 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-08: Reorder of values in the edit form** (Artem, roadmap item 9; plan 14a addition): drag icon on each
+value of a repeatable field (2+ values, all with inputs), drag or Up / Down keys, *Cancel* under the label as legacy.
+`HEditField`; localization explorer / website / data; tests in `hEditForm.test.js`. Explorer / website / data
+deployed, not committed, no browser check.
+
 **2026-12-08: Map edit (drawing a geometry)** (Artem, roadmap item 7): opening or refreshing a map document rebuilds
 the Leaflet map (`MapApplication.beginMapEnvironment`) and lost the object being drawn / edited — now the engine
 saves the drawing session before (`saveDrawing`: options, geometry, edit mode) and starts it again on the new map

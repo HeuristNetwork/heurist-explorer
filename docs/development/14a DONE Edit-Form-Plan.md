@@ -2,6 +2,13 @@
 
 **DONE 2026-11-18** (Artem): committed; the open item §19.3 (consumers left) is in `leftovers 24, 27-34.md`.
 
+**2026-12-08 addition (roadmap item 9): reorder of values** — as legacy `editing_input.js` (jQuery sortable): a
+repeatable field (not multilingual, list, multiple choice, relmarker, read only) has a drag icon on each value
+(on mouse over, 2+ values, only when all values have inputs — after *Show all values*, plan 23); drag the value or
+press Up / Down on the icon; the field is changed and a small *Cancel* under the label restores the order of the
+form's opening. `HEditField._renderMoveHandle / _moveRow / _restoreOrder`; the server keeps the order (PUT rewrites
+the rows of a field in the given order, values read by dtl_ID). Tests in `hEditForm.test.js`.
+
 **Status 2026-11-07: everything committed. Format agreed and written down in `Edit-Form-Format.md`; generic `openEditForm` dropped. Not DONE: the consumers of §19 item 3.**
 
 **Earlier state 2026-10-21:** Phases 1-2 and review rounds 1-3 committed (`a83342a`, `6aa1b6a`, `ad8f57e`, `7bf5506`); rounds 4-5 (§15-16) not committed. Separator groups as in the legacy editor (§18, 2026-10-21) not committed. Open: agree the format (§17), Phase 3 (bridge `openEditForm`), Phase 4 (consumers), remove the test tool.

@@ -1849,3 +1849,5 @@
 #Delete it and remove these references?#La supprimer et retirer ces références ?
 #not public#non publique
 #Not public: visitors can not read it. Make it public in the Query Source manager.#Non publique : les visiteurs ne peuvent pas la lire. Rendez-la publique dans le gestionnaire des sources de requête.
+#Drag to re-arrange values (or Up / Down keys)#Glisser pour réordonner les valeurs (ou touches Haut / Bas)
+#Cancel reorder#Annuler le nouvel ordre

@@ -153,6 +153,11 @@ export class HEditField extends HBaseWidget {
     return Boolean(this.options.readOnly || this.field.readOnly);
   }
 
+  /** @returns {boolean} Whether the order of the values can be changed (as legacy: not relmarker, 2026-12-08). */
+  get isSortable() {
+    return this.isRepeatable && !this.isReadOnly && this.field.type !== 'relmarker';
+  }
+
   /** @returns {HEditField} This field. */
   render() {
     if (!this.container) throw new Error('HEditField must be attached before render');
@@ -180,6 +185,19 @@ export class HEditField extends HBaseWidget {
     label.textContent = field.label;
     header.append(label);
     this.labelElement = label;
+    // Cancel of a reorder (as legacy): under the label, after the values were dragged (2026-12-08)
+    this._savedOrder = null;
+    this.reorderCancel = null;
+    if (this.isSortable) {
+      this.reorderCancel = document.createElement('button');
+      this.reorderCancel.type = 'button';
+      this.reorderCancel.className = 'h-btn h-btn-small h-compact h-edit-field-reorder-cancel h-i18n';
+      this.reorderCancel.textContent = $HR('Cancel');
+      this.reorderCancel.title = $HR('Cancel reorder');
+      this.reorderCancel.hidden = true;
+      this.listen(this.reorderCancel, 'click', () => this._restoreOrder());
+      header.append(this.reorderCancel);
+    }
     // Add a value / Translate: after the input of the last value (HInput#setActions, plan 18)
     this.actionButtons = [];
     this.addButton = null;
@@ -466,6 +484,7 @@ export class HEditField extends HBaseWidget {
       this._changed();
     });
     if (row.hiddenButton) this._syncHidden(row);
+    if (this.isSortable) this._renderMoveHandle(row);
     if (this.isReadOnly) {
       row.input.setReadOnly(true);
       // shown for a hidden value only (HInput#_syncClearButton, _syncSpecial)
@@ -477,6 +496,107 @@ export class HEditField extends HBaseWidget {
     else this._rows.push(row);
     this._syncRows();
     return row;
+  }
+
+  /**
+   * The drag icon of a value (legacy "Drag to re-arrange values", 2026-12-08): shown on hover when the field has
+   * several values with inputs. The row is draggable only from this icon (text selection in the inputs keeps
+   * working); Up / Down keys on the icon move the value one place.
+   */
+  _renderMoveHandle(row) {
+    const handle = toolButton('fa-up-down', 'h-edit-field-move');
+    handle.classList.add('h-i18n');
+    handle.title = $HR('Drag to re-arrange values (or Up / Down keys)');
+    handle.setAttribute('aria-label', handle.title);
+    row.moveHandle = handle;
+    row.element.append(handle);
+    this.listen(handle, 'pointerdown', () => { row.element.draggable = true; });
+    this.listen(handle, 'pointerup', () => { row.element.draggable = false; });
+    this.listen(handle, 'keydown', (event) => {
+      const step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+      if (!step) return;
+      event.preventDefault();
+      this._moveRow(row, this._rows.indexOf(row) + step);
+      handle.focus();
+    });
+    this.listen(row.element, 'dragstart', (event) => {
+      // the drag of a value of this field only (not of a text inside an input)
+      if (!row.element.draggable) return;
+      this._dragRow = row;
+      event.dataTransfer?.setData?.('text/plain', '');
+      if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+      row.element.classList.add('is-dragging');
+    });
+    this.listen(row.element, 'dragend', () => {
+      row.element.draggable = false;
+      row.element.classList.remove('is-dragging');
+      this._dragRow = null;
+      this._clearDropMarks();
+    });
+    this.listen(row.element, 'dragover', (event) => {
+      if (!this._dragRow || this._dragRow === row) return;
+      event.preventDefault();
+      const after = dropAfter(row.element, event);
+      this._clearDropMarks();
+      row.element.classList.add(after ? 'is-drop-after' : 'is-drop-before');
+    });
+    this.listen(row.element, 'drop', (event) => {
+      const dragged = this._dragRow;
+      if (!dragged || dragged === row) return;
+      event.preventDefault();
+      const after = dropAfter(row.element, event);
+      this._clearDropMarks();
+      const from = this._rows.indexOf(dragged);
+      let to = this._rows.indexOf(row) + (after ? 1 : 0);
+      if (from < to) to -= 1;
+      this._moveRow(dragged, to);
+    });
+  }
+
+  /** Remove the drop marks of the rows. */
+  _clearDropMarks() {
+    for (const item of this._rows) item.element.classList.remove('is-drop-before', 'is-drop-after');
+  }
+
+  /**
+   * Move a value to another place (drag icon): the inputs and the DOM in the new order; the field is changed and
+   * Cancel shows. All values have inputs here (no drag icons while some wait for "Show all values").
+   *
+   * @param {object} row The row moved.
+   * @param {number} index Its new place.
+   * @returns {void}
+   */
+  _moveRow(row, index) {
+    const from = this._rows.indexOf(row);
+    const to = Math.max(0, Math.min(this._rows.length - 1, index));
+    if (from < 0 || from === to || this._pending.length) return;
+    if (!this._savedOrder) this._savedOrder = [...this._rows];
+    this._rows.splice(from, 1);
+    this._rows.splice(to, 0, row);
+    this._placeRows();
+    if (this.reorderCancel) this.reorderCancel.hidden = false;
+    this._changed();
+  }
+
+  /** Cancel of a reorder: the order of the values before the first move (later added values at the end). */
+  _restoreOrder() {
+    const saved = (this._savedOrder || []).filter((row) => this._rows.includes(row));
+    const added = this._rows.filter((row) => !saved.includes(row));
+    this._rows = [...saved, ...added];
+    this._savedOrder = null;
+    this._placeRows();
+    if (this.reorderCancel) this.reorderCancel.hidden = true;
+    this._changed();
+  }
+
+  /** Put the value rows in the DOM in the order of `_rows` (before "Show all values"); one order for getState. */
+  _placeRows() {
+    for (const item of this._rows) {
+      item.added = false;
+      if (this._moreLine) this._moreLine.before(item.element);
+      else this.valuesHost.append(item.element);
+    }
+    this._syncRows();
   }
 
   /** @returns {number} Inputs made at once (0: all): `valueLimit` for a repeatable field. */
@@ -980,6 +1100,8 @@ export class HEditField extends HBaseWidget {
     for (const [index, row] of this._rows.entries()) {
       row.input.setRemovable?.(many);
       row.input.setActions?.(index === 0 ? this.actionButtons : null);
+      // the drag icon: several values, all with inputs (after "Show all values")
+      if (row.moveHandle) row.moveHandle.hidden = this._rows.length < 2 || this._pending.length > 0;
     }
     if (this.addButton) this.addButton.hidden = this.field.max > 0 && this._valueCount() >= this.field.max;
   }
@@ -1344,6 +1466,13 @@ function toolButton(icon, className) {
   button.className = `heurist-icon-button h-form-input-tool ${className}`;
   button.append(iconElement(icon));
   return button;
+}
+
+/** @returns {boolean} Whether a drop on a value row goes after it (the pointer in its lower half). */
+function dropAfter(element, event) {
+  const box = element.getBoundingClientRect?.();
+  if (!box || !box.height || !Number.isFinite(event.clientY)) return false;
+  return event.clientY > box.top + box.height / 2;
 }
 
 /** A Font Awesome icon element. */
