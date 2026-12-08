@@ -82,8 +82,9 @@ export class RecordEditorShell {
       ensureDbDefs: dbDefsProvider,
       getBridge: () => this.config.hostBridge || null,
       isLoggedIn: () => this.isLoggedIn(),
-      selectExtent: services.canDraw() ? (current) => services.selectFilterExtent(current) : null,
-      selectGeometry: services.canDraw() ? (current) => services.selectGeometry(current) : null,
+      // options of the map (imageUrl of a map image layer, 2026-12-08)
+      selectExtent: services.canDraw() ? (current, options) => services.selectFilterExtent(current, options) : null,
+      selectGeometry: services.canDraw() ? (current, options) => services.selectGeometry(current, options) : null,
       editQuery: (query, filterForm) => services.editQuery(query, filterForm),
       describeQuery: (q) => services.describeQuery(q),
       onSaved: ({ record, created }) => this._notify('saved', { record, created }),

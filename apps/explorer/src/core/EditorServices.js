@@ -134,10 +134,13 @@ export class EditorServices {
    * not reload the Map module or discard its draw-mode state.
    *
    * @param {object|null} current Existing bounds, used to seed the drawn rectangle.
+   * @param {{imageUrl?: string}} [options] `imageUrl`: the image of a map image layer, shown half transparent in
+   *        the rectangle (the map's image mode, as the legacy editor, 2026-12-08).
    * @returns {Promise<object|null>} West/south/east/north bounds, or null on cancel.
    */
-  async selectFilterExtent(current = null) {
-    const result = await this.drawOnMap({ mode: 'filter', geojson: extentToGeoJson(current) }, $HR('Define map extent'));
+  async selectFilterExtent(current = null, { imageUrl = null } = {}) {
+    const mode = imageUrl ? { mode: 'image', imageUrl } : { mode: 'filter' };
+    const result = await this.drawOnMap({ ...mode, geojson: extentToGeoJson(current) }, $HR('Define map extent'));
     return result ? extentFromGeoJson(result.geojson) : null;
   }
 
@@ -150,9 +153,10 @@ export class EditorServices {
    * @param {{allowMultiple?: boolean}} [options] Several objects in one value.
    * @returns {Promise<{type: string, wkt: string, geojson: object}|null>} The drawing, or null on cancel.
    */
-  async selectGeometry(current = null, { allowMultiple = false } = {}) {
+  async selectGeometry(current = null, { allowMultiple = false, imageUrl = null } = {}) {
     const seed = typeof current === 'string' ? { wkt: current || null } : { geojson: current || null };
-    return this.drawOnMap({ mode: 'full', allowMultiple, ...seed }, $HR('Define geometry'));
+    const mode = imageUrl ? { mode: 'image', imageUrl } : { mode: 'full', allowMultiple };
+    return this.drawOnMap({ ...mode, ...seed }, $HR('Define geometry'));
   }
 
   /**

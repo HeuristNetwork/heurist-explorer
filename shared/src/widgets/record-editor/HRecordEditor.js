@@ -1365,6 +1365,23 @@ export class HRecordEditor extends HBaseWidget {
   }
 
   /**
+   * More options of the map of a geo field (2026-12-08, as the legacy editor): the extent of a map image layer
+   * (RT_IMAGE_SOURCE) is drawn over its image (field DT_FILE_RESOURCE), half transparent.
+   *
+   * @param {object} field Form field.
+   * @returns {object|null} `{imageUrl}`, or null.
+   */
+  _geoDrawOptions(field) {
+    const id = (code) => Number(this.dbdefs?.dbconst?.(code)) || 0;
+    const imageType = id('RT_IMAGE_SOURCE');
+    const fileField = id('DT_FILE_RESOURCE');
+    if (!(imageType > 0) || this.rectypeId !== imageType || Number(field?.dty) !== id('DT_GEO_OBJECT') || !(fileField > 0)) return null;
+    const file = this.editForm?.getStates?.().get(String(fileField))?.values?.[0]?.file;
+    const imageUrl = file && typeof this.options.fileUrl === 'function' ? this.options.fileUrl(file) : '';
+    return imageUrl ? { imageUrl } : null;
+  }
+
+  /**
    * The fields of the structure in an HEditForm: groups as tabs, accordion or
    * fieldsets (the separators), labels inline / above and fields stacked / side by
    * side (plan 18).
@@ -1410,6 +1427,7 @@ export class HRecordEditor extends HBaseWidget {
       richText: this.options.richText ? { ...this.options.richText, autoWysiwyg: this._settings().wysiwygInline } : null,
       selectExtent: this.options.selectExtent,
       selectGeometry: this.options.selectGeometry,
+      geoDrawOptions: (field) => this._geoDrawOptions(field),
       editRecord: this.options.editRecord,
       viewRecord: this.options.viewRecord,
       browseRecords: (request, field) => field?.name === '_parent' ? this._browseParent()

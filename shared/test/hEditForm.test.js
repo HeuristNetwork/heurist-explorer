@@ -198,6 +198,19 @@ test('geo feature: the map button draws a geometry; extent keeps the extent pick
   await form.destroy();
 });
 
+test('geo: the options of the map from the form go to the picker (image of a map image layer)', async () => {
+  const calls = [];
+  const { form } = makeForm({
+    form: { groups: [{ children: [{ name: 'box', type: 'geo', geoKind: 'extent' }] }] },
+    geoDrawOptions: (field) => ({ imageUrl: `img-of-${field.name}` }),
+    selectExtent: async (current, options) => { calls.push(options); return null; }
+  });
+  form.getFieldWidget('box')._rows[0].input.mapButton.click();
+  await flush();
+  assert.deepEqual(calls, [{ imageUrl: 'img-of-box' }]);
+  await form.destroy();
+});
+
 test('width on any input type: radios 400px, text 20 characters', async () => {
   const { form } = makeForm({ form: { groups: [{ children: [
     { name: 'mode', type: 'enum', mode: 'radio', width: '400px', terms: ['a', 'b'] },

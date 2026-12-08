@@ -193,8 +193,9 @@ export class ExplorerApplication {
       ensureDbDefs: () => this._ensureDbDefs(),
       getBridge: () => this.config.hostBridge || null,
       isLoggedIn: () => Number(this.userGroups?.data?.currentUserId) > 0,
-      selectExtent: this.config.moduleUrls?.map ? (current) => this.selectFilterExtent(current) : null,
-      selectGeometry: this.config.moduleUrls?.map ? (current) => this.selectGeometry(current) : null,
+      // options of the map (imageUrl of a map image layer, 2026-12-08)
+      selectExtent: this.config.moduleUrls?.map ? (current, options) => this.selectFilterExtent(current, options) : null,
+      selectGeometry: this.config.moduleUrls?.map ? (current, options) => this.selectGeometry(current, options) : null,
       editQuery: (query, filterForm, options) => this._editQueryWithBuilder(query, filterForm, undefined, options),
       describeQuery: (q) => this._describeQuery(q),
       onSaved: ({ record }) => this._recordSaved(record),
@@ -3217,8 +3218,8 @@ export class ExplorerApplication {
    * @param {object|null} current Existing bounds, used to seed the drawn rectangle.
    * @returns {Promise<object|null>} West/south/east/north bounds, or null on cancel.
    */
-  async selectFilterExtent(current = null) {
-    return this.editorServices.selectFilterExtent(current);
+  async selectFilterExtent(current = null, options = {}) {
+    return this.editorServices.selectFilterExtent(current, options);
   }
 
   /**

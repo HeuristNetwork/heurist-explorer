@@ -79,6 +79,7 @@ export class HEditForm extends HBaseWidget {
    * @param {Function} [options.selectExtent] Map extent picker of geo fields (geoKind extent).
    * @param {Function} [options.selectGeometry] Map drawing of geo fields (geoKind feature):
    *        `(wkt) → Promise<{type, wkt}|null>`; without it the extent picker is used.
+   * @param {Function} [options.geoDrawOptions] `(field) → object|null` more options of the map of a geo field.
    * @param {Function} [options.fileUrl] Link to view a file of a file field.
    * @param {Function} [options.editFile] Edit button of file fields (host file editor): `(id) → Promise<{saved, record}>`.
    * @param {{baseUrl: string, database: string}} [options.fileViewer] File fields: show the file below the input.
@@ -681,6 +682,7 @@ export class HEditForm extends HBaseWidget {
         richText: this.options.richText || null,
         selectExtent: this.options.selectExtent,
         selectGeometry: this.options.selectGeometry,
+        geoDrawOptions: this.options.geoDrawOptions,
         editRecord: this.options.editRecord,
         viewRecord: this.options.viewRecord,
         browseRecords: this.options.browseRecords,

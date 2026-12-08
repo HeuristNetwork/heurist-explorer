@@ -62,10 +62,13 @@ export class HInputGeo extends HInput {
     this.mapButton.disabled = !this.hasPicker;
     this.listen(this.mapButton, 'click', async () => {
       try {
+        // more options of the map from the form, e.g. `imageUrl`: the image of a map image layer shown
+        // half transparent in the drawn extent (2026-12-08, as the legacy editor)
+        const drawOptions = this.options.drawOptions?.() || {};
         if (this.drawsGeometry) {
           // the Map draw mode with points, lines, polygons and Add / Get Geometry (plan 14a)
           const current = isExtent(this.value) ? extentToWkt(this.value) : (this.value || null);
-          const drawing = await this.options.selectGeometry(current);
+          const drawing = await this.options.selectGeometry(current, drawOptions);
           if (drawing?.wkt) {
             this.geoType = drawing.type || null;
             this.setValue(drawing.wkt);
@@ -75,7 +78,7 @@ export class HInputGeo extends HInput {
         }
         // a stored value is WKT: the picker starts at its bounds
         const current = isExtent(this.value) ? this.value : (this.value ? extentFromWkt(String(this.value)) : null);
-        const extent = await this.options.selectExtent(current);
+        const extent = await this.options.selectExtent(current, drawOptions);
         if (extent) {
           this.setValue(extent);
           this.notifyChange();

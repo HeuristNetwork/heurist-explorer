@@ -75,6 +75,8 @@ export class HEditField extends HBaseWidget {
    * @param {string[]} [options.languages] Language codes offered for translations.
    * @param {Function} [options.selectExtent] Map extent picker of geo fields (host).
    * @param {Function} [options.selectGeometry] Map drawing of geo feature fields (host).
+   * @param {Function} [options.geoDrawOptions] `(field) → object|null` more options of the map of a geo field
+   *        (`imageUrl`: the image shown in the extent of a map image layer).
    * @param {Function} [options.editRecord] Edit the record of a pointer field (host): `(id) → {saved, record}`.
    * @param {Function} [options.viewRecord] View the record of a pointer field (host): `(id)`.
    * @param {Function} [options.browseRecords] Record manager of pointer fields (host, plan 21): `(options) → Promise<number[]|null>`.
@@ -241,6 +243,8 @@ export class HEditField extends HBaseWidget {
       value: row.input.getValue(),
       hidden: row.entry.hidden,
       ...(row.input.geoType ? { geoType: row.input.geoType } : {}),
+      // a file value: the file chosen now (its URL: the image of a map image layer, 2026-12-08)
+      ...(row.input.file !== undefined ? { file: row.input.file } : {}),
       // a relmarker value: the relationship shown (created or changed in the input)
       ...(row.input.getRelation ? { relation: row.input.getRelation() } : {})
     });
@@ -788,7 +792,9 @@ export class HEditField extends HBaseWidget {
           ...options,
           geoKind: field.geoKind === 'extent' ? 'extent' : 'feature',
           selectExtent: this.options.selectExtent,
-          selectGeometry: this.options.selectGeometry
+          selectGeometry: this.options.selectGeometry,
+          // more options of the map, read when it opens: the image of a map image layer (2026-12-08)
+          drawOptions: typeof this.options.geoDrawOptions === 'function' ? () => this.options.geoDrawOptions(field) : null
         };
       default:
         // a password field (a user account, plan 20 Phase 4d): the text is not shown

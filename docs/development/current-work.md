@@ -16,7 +16,12 @@ one layer with nested coordinates of a multi geometry, which Leaflet.draw can no
 (DrawGeometryService) loads each polygon / line / point of a Multi* or GeometryCollection as its own shape; on save
 the shapes are grouped by type as the legacy `stringifyMultiWKT` does (one type → MULTIPOLYGON etc., several types →
 GEOMETRYCOLLECTION of the groups; before, several shapes were always a GEOMETRYCOLLECTION). Tests in
-`drawController.test.js`. Map / explorer / website deployed, not committed, no browser check.
+`drawController.test.js`. 8 (image extent): the extent of a map image layer (RT_IMAGE_SOURCE 3-1018) was drawn
+without its image — the new edit form never gave the map the image (legacy `editing_input.js`: `tool_option: image`
++ `imageurl` of DT_FILE_RESOURCE). Now `HRecordEditor._geoDrawOptions` gives `{imageUrl}` (the file chosen in the form,
+`fileUrl`) → HEditForm / HEditField `geoDrawOptions` → `HInputGeo` → `selectExtent(current, options)` /
+`selectGeometry` → `EditorServices`: map mode `image` (the image half transparent in the rectangle). Test in
+`hEditForm.test.js`. Map / explorer / website deployed, not committed, no browser check.
 
 **2026-12-08: `27q4` §15** (Artem): *Keep on the map* = Only the current element / Up to the current element / The
 whole story; *up to* keeps the earlier elements in their own styles (one layer per story, filtered by `animateLayer`
