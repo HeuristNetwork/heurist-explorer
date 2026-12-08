@@ -705,21 +705,23 @@ Thuringia, Bavarians, Gwynedd, Alba, Brittany.
   *Kingdom of Hungary*) → sample years (the slice containing the year). Only plain names (the names in brackets are
   composites). **No gaps**: a slice is valid until the next chosen slice of the polity starts, the first from the
   start of the polity, the last until its end; all clipped to 375–1050; Franks until 842, West / East Francia from
-  843 (Verdun). Douglas–Peucker 0.02° as D5. **69 slices** in 7 groups, 18,097 → 16,547 points, 280 KB.
+  843 (Verdun). Douglas–Peucker 0.02° as D5. **72 slices** in 7 groups, 18,568 → 17,008 points, 287 KB.
   Approximation: the first sampled shape is also used back to the start of the polity (e.g. Wessex 820 from 534).
 - **Records** `php tests/DemoNations.php --db=demo_4 --borders` (made again on every run, mark `demo-borders`, keys
   `border:…` in `keys_demo_4.json`): 69 Places of the new Place type **Political border** (sibling of *Territory*, so
   the layer of the map document *Empires* does not show them), name `<polity> <from>–<to>`, Start / End date = the
   valid range, short description with the Cliopatria slice and *CC BY 4.0*; one Map layer per group (`ids` query,
   own colour, fill 0.12): Rome and Byzantium, Persia and the caliphates, Migration-period kingdoms, Franks, Steppe
-  peoples and Bulgars, Slavs, North and West; map document **Europe 400–1000: borders 13691** (3 zoom bookmarks,
-  relief basemap); story map 13603 `map.background = {mapDocument: 13691, timeFilter: true}`. `--presentation`
+  peoples and Bulgars, Slavs, North and West; map document **Europe 400–1000: borders 13778** (13691 before the Buyids) (3 zoom bookmarks,
+  relief basemap); story map 13603 `map.background = {mapDocument: 13778, timeFilter: true}`. `--presentation`
   keeps the background when it makes the story map again.
 - **Client** `storyTimeSpan` (`shared/src/widgets/storymap/storyMapModel.js`), used by `HStoryMap._setCurrent` for
   Start / End. Tests `shared/test/storyMapModel.test.js`, `shared/test/hStoryMap.test.js`; `npm test` 2073 pass;
   explorer and website deployed.
-- Checked: `/map when=1` gives all 69 features their `when`; the map document in headless Edge with the time filter
+- Checked: `/map when=1` gives all features their `when`; the map document in headless Edge with the time filter
   955 (Holy Roman Empire, West Francia, Hungary, Bulgaria, Byzantium, Rus', Fatimids, Córdoba, England, Denmark,
   Norway) and 560 (Justinian's Byzantium, Sasanians, Franks, Visigoths, Lombards, Ostrogoths).
-- Note: Cliopatria's Abbasid Caliphate after 946 is Egypt / Syria only (Iraq under the Buyids, not in the list).
+- **Buyids** (Artem, 2026-12-07): Cliopatria's Abbasid Caliphate after 946 is Egypt / Syria only (Iraq under the
+  Buyids), so *Buyid Dynasty* → *Abbasid Caliphate/Buyid Dynasty* added (936–946, 947–979, 980–1050), and the
+  Abbasid range ends at 969 (no Abbasid shape until 1202; Egypt Fatimid from 969). Checked at 955 in headless Edge.
 - Open: browser check of the story map with the background (Magyars, Arabs).

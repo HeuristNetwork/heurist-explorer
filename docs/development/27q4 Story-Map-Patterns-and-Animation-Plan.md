@@ -1,6 +1,6 @@
 # 27q4 Story map: place patterns, animation, test data
 
-**Status: proposal 2026-11-29; open points answered by Artem the same day (§8); phases A-E implemented 2026-11-29 (§9) and committed; review 2 (§10) committed; review 3 *Animation and styles* dialog implemented 2026-11-30 (§11), both repos, not committed, deployed (explorer, map, website), no browser check. Review 4 (§12, 2026-12-05): Thematic map button per role, story elements drawn with their 2-1090 in ordinary map layers, 2-1090 on the Map layer — implemented, deployed, not committed, no browser check. Review 5 (§13, 2026-12-07): current element kept after an edit, role thematic maps all in force, timeline years widen to the records — deployed, not committed.** Phase F of `27q1 DONE Story-Map-Plan.md`
+**Status: proposal 2026-11-29; open points answered by Artem the same day (§8); phases A-E implemented 2026-11-29 (§9) and committed; review 2 (§10) committed; review 3 *Animation and styles* dialog implemented 2026-11-30 (§11), both repos, not committed, deployed (explorer, map, website), no browser check. Review 4 (§12, 2026-12-05): Thematic map button per role, story elements drawn with their 2-1090 in ordinary map layers, 2-1090 on the Map layer — implemented, deployed, not committed, no browser check. Review 5 (§13, 2026-12-07): current element kept after an edit, role thematic maps all in force, timeline years widen to the records, no flash before the animation — deployed, not committed.** Phase F of `27q1 DONE Story-Map-Plan.md`
 (§6.1 place patterns, §15.7 animation).
 
 ## 1. Context
@@ -385,5 +385,13 @@ thematic map.
    *Follow the path*: `arrowStyle(combinedThematicSymbology(line))` takes the line colour, without one (but with a
    line symbology) the colour the map gives the line, and the thematic maps of the line with their colours only (no
    dashes or weight on the icon). Story map and story elements in ordinary layers.
-5. Tests: `shared/test/hStoryMap.test.js`, `shared/test/storyMapPatterns.test.js`, `apps/map/test/data/storyElementFeatures.test.js`; `npm test` 2071 pass. Explorer,
+5. **Flash before the animation** (Artem): the role layers were added visible and hidden only after all of them were
+   added, so the whole path and the begin places showed for a moment. Now `StoryMapBinding.showElement` knows the
+   roles that appear later (`hiddenScopes`) before adding and adds them with `options.startHidden`; the Map engine
+   (`LeafletMapAdapter.addGeoJsonLayer`) hides such a layer before it is on the map (`animateLeafletLayer` *hide*, the
+   base opacity kept for *show* / *fade_in*). The hide after the adds stays for a Map module without the option.
+   Test *binding: the roles that appear later are added hidden* (`shared/test/storyMapPatterns.test.js`); checked in
+   headless Edge (a `startHidden` line never drawn with an opacity above 0 before *fade_in*). Map, explorer, website
+   deployed.
+6. Tests: `shared/test/hStoryMap.test.js`, `shared/test/storyMapPatterns.test.js`, `apps/map/test/data/storyElementFeatures.test.js`; `npm test` 2074 pass. Explorer,
    map, website, timeline deployed.

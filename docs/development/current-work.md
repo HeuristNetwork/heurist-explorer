@@ -9,8 +9,11 @@ places + 55 route waypoints (22 overland routes through passes / along the coast
 `prep/routes.py`), story map *Barbarian migrations* 13603. `DemoNations.php --dir`, crosswalk `keys_<db>.json`. No
 browser check; waypoints to review.
 
-**2026-12-07: `41` §13.4** (Artem): background borders 375–1050 for the barbarian story maps from Cliopatria — 69
-slices in 7 groups (Place type *Political border*), map document *Europe 400–1000: borders* 13691 in demo_4, background
+**2026-12-07: `27q4` §13.5** (Artem): no flash of the path and places before the animation — the roles that appear
+later are added hidden (`options.startHidden`, Map engine). Map / explorer / website deployed, not committed.
+
+**2026-12-07: `41` §13.4** (Artem): background borders 375–1050 for the barbarian story maps from Cliopatria — 72
+slices in 7 groups incl. the Buyids (Place type *Political border*), map document *Europe 400–1000: borders* 13778 in demo_4, background
 of story map 13603 with the time filter; Start / End cards filter by the time of the whole story (`storyTimeSpan`).
 `geoprep.py borders`, `DemoNations.php --borders`. Explorer / website deployed, not committed, story map not checked in
 a browser.

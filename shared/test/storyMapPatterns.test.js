@@ -169,3 +169,31 @@ test('role symbology: all thematic maps in force as one active map (dash by move
   await binding.showElement([{ type: 'Feature', geometry: { type: 'Point', coordinates: A }, properties: { role: 'begin', rec_ID: 5 } }]);
   assert.equal(styles[0].thematic[0].active, true);
 });
+
+test('binding: the roles that appear later are added hidden (no flash before the animation); without animateLayer all shown', async () => {
+  const added = [];
+  const api = (animated) => ({
+    getActiveMapDocument: () => ({ id: 'dyn' }),
+    addLayer: async (definition) => {
+      added.push([definition.source.data.features[0].properties.role, definition.options?.startHidden === true]);
+      return { id: `l${added.length}` };
+    },
+    removeLayer: async () => {},
+    flyTo: async () => {},
+    ...(animated ? { animateLayer: async () => true } : {})
+  });
+  const feature = (role, geometry) => ({ type: 'Feature', geometry, properties: { role } });
+  const features = [feature('begin', { type: 'Point', coordinates: A }), feature('end', { type: 'Point', coordinates: C }),
+    feature('line', { type: 'LineString', coordinates: [A, C] })];
+  // draw the path: begin, line and end appear one after another
+  await new StoryMapBinding({ getMap: () => api(true), settings: { map: { duration: 0, animation: { preset: 'draw_path' } } } }).showElement(features);
+  assert.deepEqual(added, [['line', true], ['begin', true], ['end', true]]);
+  // only the flight: everything at once
+  added.length = 0;
+  await new StoryMapBinding({ getMap: () => api(true), settings: { map: { duration: 0, animation: { preset: 'fly' } } } }).showElement(features);
+  assert.deepEqual(added, [['line', false], ['begin', false], ['end', false]]);
+  // a map that can not animate: nothing hidden
+  added.length = 0;
+  await new StoryMapBinding({ getMap: () => api(false), settings: { map: { duration: 0, animation: { preset: 'draw_path' } } } }).showElement(features);
+  assert.deepEqual(added, [['line', false], ['begin', false], ['end', false]]);
+});

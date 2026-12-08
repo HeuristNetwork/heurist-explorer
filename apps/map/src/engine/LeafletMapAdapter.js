@@ -1159,6 +1159,9 @@ export class LeafletMapAdapter extends MapEngineAdapter {
     const layer = markerClustering
       ? createMarkerClusterLayer(geoJsonLayer, markerClusterGridPixels, markerClusterMaxLevel, paneName)
       : geoJsonLayer;
+    // a layer that an animation shows later (story map, 2026-12-07): hidden before it is on the map, so it does not
+    // flash; its opacity is kept for `show` / `fade_in`
+    if (definition.options?.startHidden === true) void animateLeafletLayer({ layer }, { action: 'hide' });
 
     const result = this.registerLayer(definition, layer);
     const entry = this.layers.get(definition.id);

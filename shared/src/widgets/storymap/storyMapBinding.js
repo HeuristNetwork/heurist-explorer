@@ -209,6 +209,8 @@ export class StoryMapBinding {
     const symbology = map.symbology || normalizeSymbology(map);
     const steps = animationSteps(own || map.animation);
     const byRole = (role) => (features || []).filter((feature) => (feature.properties?.role || 'place') === role);
+    // the roles that appear later are added hidden (2026-12-07: they were shown, then hidden — a flash before the animation)
+    const later = new Set(animated ? [...hiddenScopes(steps)].flatMap((scope) => SCOPE_LAYERS[scope] || SCOPE_LAYERS.all) : []);
     // the line below the places
     for (const role of ELEMENT_LAYERS) {
       const found = byRole(role);
@@ -218,7 +220,8 @@ export class StoryMapBinding {
       const style = role === 'line' ? combinedThematicSymbology(symbology.line) || DEFAULT_LINE_STYLE
         : (role === 'arrow' ? arrowStyle(combinedThematicSymbology(symbology.line)) : combinedThematicSymbology(symbology[role === 'place' ? 'begin' : role]) || DEFAULT_ELEMENT_STYLE);
       const title = role === 'line' || role === 'arrow' ? `${this._title()} (${$HR('path')})` : this._title();
-      const layer = await this._add(api, title, inline(role === 'arrow' ? turnedArrows(found) : found), style);
+      const layer = await this._add(api, title, inline(role === 'arrow' ? turnedArrows(found) : found), style,
+        { startHidden: later.has(role) });
       // a newer element started while this layer was added (the first story: two calls at once, 8a 2026-12-03):
       // the layer is removed, else the newer call overwrites it here and it stays on the map
       if (animation.signal.aborted) {
@@ -227,7 +230,7 @@ export class StoryMapBinding {
       }
       this.layers[role] = layer;
     }
-    // the scopes that appear later start hidden
+    // the scopes that appear later start hidden (again: a Map module without `startHidden` shows them when added)
     if (animated) {
       const hidden = [...hiddenScopes(steps)].flatMap((scope) => this._scopeLayers(scope));
       await Promise.all(hidden.map((layer) => this._animate(api, layer, { action: 'hide' })));
@@ -331,15 +334,16 @@ export class StoryMapBinding {
   }
 
   /**
-   * @private A layer in the active document of the map.
+   * @private A layer in the active document of the map; `startHidden`: added hidden (an animation shows it later).
    * @returns {Promise<{id: string, documentId: *}|null>}
    */
-  async _add(api, title, source, style) {
+  async _add(api, title, source, style, { startHidden = false } = {}) {
     if (typeof api.addLayer !== 'function') return null;
     // the background map document of the story (review 3, 2026-11-20), else the active one
     const documentId = Number(this.map.background?.mapDocument) || (api.getActiveMapDocument?.()?.id ?? null);
     const clears = this._clears;
-    const layer = await api.addLayer({ title, visible: true, selectable: true, source, style: { ...style } },
+    const layer = await api.addLayer({ title, visible: true, selectable: true, source, style: { ...style },
+      ...(startHidden ? { options: { startHidden: true } } : {}) },
       documentId != null ? { documentId } : {});
     if (layer?.id == null) return null;
     const added = { id: layer.id, documentId };
