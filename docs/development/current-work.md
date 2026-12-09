@@ -4,6 +4,13 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-09: Date input keeps years, months and BCE years** (Artem, item 12): flatpickr read typed text again
+with `Y-m-d` on blur, Enter and a click outside (`documentClick`, not covered before): `480` was cleared, `-10000`
+became `1000-01-01`, `1480-07` became `1480-07-01`. Now `HInputDate.keepTypedDates` replaces the picker's
+`setDate` (all three paths): a full date goes to the calendar, other text stays, normalised by `normalizeDateText`
+(`480` → `0480`, `-375` → `-0375`, `1480-7` → `1480-07`). Edit form and Temporal object dialog (all date fields
+with `allowLegacyText`). Tests in `hInputEnum.test.js`; not deployed, not committed, no browser check.
+
 **2026-12-09: SVG thumbnails** (Artem, item 11): GD (and legacy) can not draw an SVG, so no thumbnail was made
 (legacy stored the label "***SVG file"). Now `FileContent` (srv) sends the SVG itself as `/files/{key}/thumbnail`
 (local up to 2 MB, the old label PNG removed; remote: its URL); SVG is sent with a CSP `sandbox` and `nosniff`. No

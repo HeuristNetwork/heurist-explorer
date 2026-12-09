@@ -18,7 +18,10 @@ import 'flatpickr/dist/flatpickr.min.css';
 import { HInput } from './HInput.js';
 import './HInputDate.css';
 
-/** Edits ISO simple dates; complex temporals use a separate future editor. */
+/**
+ * Edits ISO simple dates; complex temporals use HInputTemporal and the temporal editor. With `allowLegacyText`
+ * (edit forms, the temporal dialog) a year, a month or a BCE year is kept as typed (keepTypedDates).
+ */
 export class HInputDate extends HInput {
   /** Create an unattached date input. */
   constructor() {
@@ -164,18 +167,8 @@ export class HInputDate extends HInput {
       onChange: () => { this._syncSliders(); this.notifyChange(); }
     }));
     input.addEventListener('change', () => { this._syncSliders(); this.notifyChange(); });
-    // edit forms: flatpickr parses typed text again on blur and Enter, so a year (1624),
-    // a month (1624-05) or a BCE date (-375) became another date or was cleared; such
-    // text is kept as typed (the event stops at the host, before flatpickr)
-    if (this.options.allowLegacyText) {
-      const keepPartial = (event) => {
-        if (event.target !== input || (event.type === 'keydown' && event.key !== 'Enter')) return;
-        const text = input.value.trim();
-        if (text && dateDay(text) === null) event.stopPropagation();
-      };
-      this.listen(host, 'blur', keepPartial, true);
-      this.listen(host, 'keydown', keepPartial, true);
-    }
+    // edit forms and the temporal dialog: a year (0480), a month (1480-07) or a BCE year (-20000) is kept as typed
+    if (this.options.allowLegacyText) keepTypedDates(this.pickers[this.pickers.length - 1], input);
     return input;
   }
 
@@ -267,6 +260,48 @@ function positionCalendar(input, picker) {
   calendar.style.position = 'fixed';
   calendar.style.top = `${Math.max(topLimit, openBelow ? rect.bottom + 2 : rect.top - height - 2)}px`;
   calendar.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - calendar.offsetWidth - 8))}px`;
+}
+
+/**
+ * Date text as Heurist stores it: the year of 4 digits at least with its sign, month and day of 2 (`480` → `0480`,
+ * `-375` → `-0375`, `1480-7` → `1480-07`, `-20000` as it is). Other text is returned trimmed.
+ *
+ * @param {*} value Typed text.
+ * @returns {string}
+ */
+export function normalizeDateText(value) {
+  const text = String(value ?? '').trim();
+  const match = /^(-?)(\d+)(?:-(\d{1,2}))?(?:-(\d{1,2}))?$/.exec(text);
+  if (!match) return text;
+  const [, sign, year, month, day] = match;
+  const parts = [`${sign}${year.replace(/^0+(?=\d{4})/, '').padStart(4, '0')}`];
+  if (month) parts.push(month.padStart(2, '0'));
+  if (day) parts.push(day.padStart(2, '0'));
+  return parts.join('-');
+}
+
+/**
+ * Keep typed dates the calendar can not hold (2026-12-09). flatpickr reads the typed text again with `Y-m-d` on
+ * blur, Enter and a mouse down outside (`documentClick`): `480` was cleared, `-10000` became `1000-01-01`,
+ * `1480-07` became `1480-07-01`. All three call the `setDate` of the picker, so it is replaced: a full calendar
+ * date goes to the calendar (normalised, `480-7-15` → `0480-07-15`), any other text stays in the input
+ * (normalised) and the calendar holds no date.
+ *
+ * @param {object} picker flatpickr instance.
+ * @param {HTMLInputElement} input Its input.
+ * @returns {object} The picker.
+ */
+export function keepTypedDates(picker, input) {
+  const setDate = picker.setDate.bind(picker);
+  picker.setDate = (date, ...rest) => {
+    if (typeof date !== 'string' || !date.trim()) return setDate(date, ...rest);
+    const text = normalizeDateText(date);
+    if (dateDay(text) !== null) return setDate(text, ...rest);
+    picker.clear(false);
+    input.value = text;
+    return undefined;
+  };
+  return picker;
 }
 
 /** @returns {number|null} UTC day number for an ISO simple date. */

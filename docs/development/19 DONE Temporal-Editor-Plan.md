@@ -73,6 +73,13 @@ Date field: Edit (`fa-calendar-days`) first, then Show raw as a small muted link
 clear and visibility; the display width is the width of the date input only. Popup caption
 "Temporal Object / Compound date". Details in plan 14a §15.
 
+## 5b. Typed partial dates (Artem, 2026-12-09)
+
+`480`, `1480-07` and `-20000` were lost in the date inputs of the dialog and the edit form: flatpickr read them
+again with `Y-m-d` on blur, Enter and a click outside. `HInputDate.keepTypedDates` replaces the picker's `setDate`:
+full dates go to the calendar, other text stays as typed, normalised (`normalizeDateText`: year of 4 digits with
+its sign, month and day of 2). Browser check open.
+
 ## 6. Later
 
 - Native calendars: npm `world-calendars` (the jQuery-free core of jquery.calendars) and a port of

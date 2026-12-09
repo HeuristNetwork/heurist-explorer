@@ -179,3 +179,40 @@ test('slider scale reads signed years: -0500-01-01 … 12000-06-01; deep time an
     assert.equal(sliderDay(value), null, `${value} is not on the slider scale`);
   }
 });
+
+test('typed dates: years of 4 digits with the sign, month and day of 2 (2026-12-09)', async () => {
+  const { normalizeDateText } = await import('../src/widgets/form/inputs/HInputDate.js');
+  const cases = {
+    480: '0480', '0480': '0480', '-375': '-0375', '-20000': '-20000', '1480-7': '1480-07', '1480-07': '1480-07',
+    '480-7-15': '0480-07-15', '1624-05-03': '1624-05-03', '00480': '0480', ' circa 1500 ': 'circa 1500', '': ''
+  };
+  for (const [typed, stored] of Object.entries(cases)) assert.equal(normalizeDateText(typed), stored, typed);
+});
+
+test('typed years, months and BCE years stay in the input; full dates go to the calendar (2026-12-09)', async () => {
+  const { keepTypedDates } = await import('../src/widgets/form/inputs/HInputDate.js');
+  const calls = [];
+  const input = { value: '' };
+  const picker = {
+    setDate: (date) => { calls.push(['setDate', date]); input.value = String(date ?? ''); },
+    clear: () => { calls.push(['clear']); input.value = ''; }
+  };
+  keepTypedDates(picker, input);
+  const typed = (text) => {
+    calls.length = 0;
+    input.value = text;
+    // as flatpickr on blur, Enter and a click outside
+    picker.setDate(input.value, true, 'Y-m-d');
+    return input.value;
+  };
+  assert.equal(typed('480'), '0480');
+  assert.deepEqual(calls, [['clear']], 'the calendar holds no date');
+  assert.equal(typed('-10000'), '-10000');
+  assert.equal(typed('1480-07'), '1480-07');
+  assert.equal(typed('-375'), '-0375');
+  assert.equal(typed('480-7-15'), '0480-07-15');
+  assert.deepEqual(calls, [['setDate', '0480-07-15']], 'a full date goes to the calendar');
+  assert.equal(typed('1624-05-03'), '1624-05-03');
+  typed('');
+  assert.deepEqual(calls, [['setDate', '']], 'empty: as flatpickr');
+});
