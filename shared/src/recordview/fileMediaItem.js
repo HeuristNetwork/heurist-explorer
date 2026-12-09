@@ -155,7 +155,7 @@ export function buildFileMediaItem(file, { urls, download = true, onClose = null
   links.className = 'heurist-recordview-media-links';
   if (isImage) links.append(mediaLink(urls.osd(fileId), 'Show in OSD'));
   if (iiif || isImage || isAudio || isVideo) links.append(mediaLink(urls.mirador(fileId, { manifest: iiif === 'manifest' }), 'Show in Mirador'));
-  if (download && fileId) links.append(mediaLink(urls.download(fileId), 'Download', { download: true }));
+  if (download && fileId) links.append(mediaLink(urls.download(fileId), 'Download'));
   if (externalUrl) links.append(mediaLink(externalUrl, 'Show in new tab'));
   if (typeof onClose === 'function') {
     const close = document.createElement('a');
@@ -248,15 +248,17 @@ function buildEmbedPlayer(item, file, service, urls, play) {
   return toggle;
 }
 
-/** One `target="_blank"` viewer link of a media item. */
-function mediaLink(href, label, { download = false } = {}) {
+/**
+ * One `target="_blank"` link of a media item. Download too: a remote file is redirected to its URL, which the
+ * browser shows instead of saving, so in the same tab it replaced the page (2026-12-09); a local file is saved
+ * and the new tab closes.
+ */
+function mediaLink(href, label) {
   const link = document.createElement('a');
   link.className = 'heurist-recordview-media-link';
   link.href = href;
-  if (!download) {
-    link.target = '_blank';
-    link.rel = 'noopener';
-  }
+  link.target = '_blank';
+  link.rel = 'noopener';
   link.textContent = $HR(label);
   return link;
 }

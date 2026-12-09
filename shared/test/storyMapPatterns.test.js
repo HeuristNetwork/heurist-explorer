@@ -48,6 +48,25 @@ test('lines by the numbers of places (review 6 §14): path, forks, pairs, stages
   assert.deepEqual(connectLines('arc_noarrow', [A, B], [C], []).map((line) => line.stage), [0, 0], 'arc keeps the stages');
 });
 
+test('a polyline transition is the path (review 8 §16): from its first point, along it, from its last point', () => {
+  const E = [20, 20];
+  const route = [[2, 0], [4, 3], [6, 0]];
+  const lines = (begin, transition, end) => connectLines('path', begin, transition, end).map((line) => [line.stage, line.coordinates]);
+  assert.deepEqual(lines([A], [route], [C]), [[1, [A, ...route, C]]], 'begin → the polyline → end');
+  assert.deepEqual(lines([A, D], [route], [C, E]),
+    [[0, [A, route[0]]], [0, [D, route[0]]], [1, route], [2, [route[2], C]], [2, [route[2], E]]],
+    'begin forks into its first point, end forks from its last point');
+  assert.deepEqual(lines([A], [B, route], [C]), [[1, [A, B, ...route, C]]], 'a point, then the polyline: in order');
+  assert.deepEqual(lines([route[0]], [route], [route[2]]), [[1, route]], 'places on its ends: no repeated points');
+  assert.deepEqual(lines([], [route], []), [[1, route]], 'the polyline alone');
+  const arc = connectLines('arc', [A], [route], [C])[0].coordinates;
+  const start = arc.findIndex((point) => point[0] === route[0][0] && point[1] === route[0][1]);
+  assert.equal(start, 24, 'the connector to its first point is a curve');
+  assert.deepEqual(arc.slice(start, start + 3), route, 'the polyline as it is');
+  assert.equal(arc.length, 24 + 3 + 24, 'two curved connectors around the polyline');
+  assert.deepEqual(arrowPoints({ type: 'LineString', coordinates: arc })[0].coordinates, C, 'the arrow at the end');
+});
+
 test('arrows only where no other line goes on', () => {
   const lines = connectLines('path', [A, B], [C, D], [[20, 20], [30, 30]]);
   assert.deepEqual(finalLines(lines).map((line) => line.stage), [2, 2], 'the end forks only');
@@ -110,6 +129,17 @@ test('element features: one line per fork with its stage, arrows at the final en
   assert.deepEqual(roles(elementFeatures(change, { connect: 'change' })), ['begin', 'end'], 'older change = no line');
   assert.deepEqual(elementFeatures(change, { connect: 'path' }).find((feature) => feature.properties.role === 'line').geometry.coordinates,
     [[0.5, 0.5], [5.5, 0.5]], 'polygons: from centre to centre');
+  const lineOf = (places) => elementFeatures({ id: 8, places }, { connect: 'path' })
+    .find((feature) => feature.properties.role === 'line').geometry.coordinates;
+  const route = { type: 'LineString', coordinates: [[2, 0], [4, 3], [6, 0]] };
+  assert.deepEqual(lineOf({ begin: [point(A)], transition: [route], end: [point(C)] }), [A, [2, 0], [4, 3], [6, 0], C],
+    'a polyline transition: along it');
+  const parts = { type: 'MultiLineString', coordinates: [[[2, 0], [4, 3]], [[5, 3], [6, 0]]] };
+  assert.deepEqual(lineOf({ begin: [point(A)], transition: [parts], end: [point(C)] }), [A, [2, 0], [4, 3], [5, 3], [6, 0], C],
+    'a multi-line: its parts one after another');
+  assert.deepEqual(lineOf({ begin: [point(A)], transition: [square(4)], end: [point(C)] }), [A, [4.5, 0.5], C],
+    'a polygon transition: its centre');
+  assert.deepEqual(lineOf({ begin: [route], transition: [], end: [point(C)] }), [[4, 1.5], C], 'a polyline begin: its centre, as before');
 });
 
 test('binding: one layer per role, hidden scopes, the steps in order by animateLayer, morph to the end polygon', async () => {

@@ -46,6 +46,15 @@ test('the own text of 2-1090 gives the line and its arrows', () => {
   assert.ok(arrow.properties._style, 'arrows get the arrow icon style');
 });
 
+test('a polyline transition place: the line follows it (27q4 §16)', () => {
+  const feature = element(12, 'connect: path');
+  feature.properties.story.transition = [{ type: 'LineString', coordinates: [[2, 0], [4, 3], [6, 0]] }];
+  const result = expandStoryFeatures(collection(feature));
+  assert.deepEqual(roles(result).filter((role) => role !== 'arrow'), ['begin', 'transition', 'end', 'line']);
+  const line = result.features.find((item) => item.properties.role === 'line');
+  assert.deepEqual(line.geometry.coordinates, [[0, 0], [2, 0], [4, 3], [6, 0], [10, 5]]);
+});
+
 test('the layer settings are the default, the element settings win', () => {
   const layer = JSON.stringify({ connect: 'path', symbology: { line: { color: '#0000ff' }, end: { color: '#00ff00' } } });
   const result = expandStoryFeatures(collection(element(7), element(8, JSON.stringify({ connect: 'none', symbology: { end: { color: '#ff0000' } } }))),

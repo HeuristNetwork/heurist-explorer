@@ -4,6 +4,15 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-09: SVG thumbnails** (Artem, item 11): GD (and legacy) can not draw an SVG, so no thumbnail was made
+(legacy stored the label "***SVG file"). Now `FileContent` (srv) sends the SVG itself as `/files/{key}/thumbnail`
+(local up to 2 MB, the old label PNG removed; remote: its URL); SVG is sent with a CSP `sandbox` and `nosniff`. No
+client change. Tests in `heurist/tests/WebImageCacheTest.php`; not committed, no browser check.
+
+**2026-12-09: `27q4` §16** (Artem, item 17): a polyline transition place is the path — begin place(s) connect to its
+first point, the line follows it, its last point connects to the end place(s); arcs curve only the connectors
+(`connectLines` with path nodes, `elementFeatures.pathOf`). Tests pass; not deployed, not committed, no browser check.
+
 **2026-12-08: Reorder of values in the edit form** (Artem, roadmap item 9; plan 14a addition): drag icon on each
 value of a repeatable field (2+ values, all with inputs), drag or Up / Down keys, *Cancel* under the label as legacy.
 `HEditField`; localization explorer / website / data; tests in `hEditForm.test.js`. Explorer / website / data

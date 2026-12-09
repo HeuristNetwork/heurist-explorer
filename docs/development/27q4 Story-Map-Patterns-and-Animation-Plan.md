@@ -1,6 +1,6 @@
 # 27q4 Story map: place patterns, animation, test data
 
-**Status: proposal 2026-11-29; open points answered by Artem the same day (§8); phases A-E implemented 2026-11-29 (§9) and committed; review 2 (§10) committed; review 3 *Animation and styles* dialog implemented 2026-11-30 (§11), both repos, not committed, deployed (explorer, map, website), no browser check. Review 4 (§12, 2026-12-05): Thematic map button per role, story elements drawn with their 2-1090 in ordinary map layers, 2-1090 on the Map layer — implemented, deployed, not committed, no browser check. Review 5 (§13, 2026-12-07): current element kept after an edit, role thematic maps all in force, timeline years widen to the records, no flash before the animation — deployed, not committed. Review 6 (§14, 2026-12-08): connection by the numbers of places, five options, forks animated in stages — deployed, not committed, no browser check. Review 7 (§15, 2026-12-08): keep the places up to the current element in their own styles — deployed, not committed, no browser check.** Phase F of `27q1 DONE Story-Map-Plan.md`
+**Status: proposal 2026-11-29; open points answered by Artem the same day (§8); phases A-E implemented 2026-11-29 (§9) and committed; review 2 (§10) committed; review 3 *Animation and styles* dialog implemented 2026-11-30 (§11), both repos, not committed, deployed (explorer, map, website), no browser check. Review 4 (§12, 2026-12-05): Thematic map button per role, story elements drawn with their 2-1090 in ordinary map layers, 2-1090 on the Map layer — implemented, deployed, not committed, no browser check. Review 5 (§13, 2026-12-07): current element kept after an edit, role thematic maps all in force, timeline years widen to the records, no flash before the animation — deployed, not committed. Review 6 (§14, 2026-12-08): connection by the numbers of places, five options, forks animated in stages — deployed, not committed, no browser check. Review 7 (§15, 2026-12-08): keep the places up to the current element in their own styles — deployed, not committed, no browser check. Review 8 (§16, 2026-12-09): a polyline transition place is the path — implemented, not committed, not deployed, no browser check.** Phase F of `27q1 DONE Story-Map-Plan.md`
 (§6.1 place patterns, §15.7 animation).
 
 ## 1. Context
@@ -482,3 +482,35 @@ there too, it only changes often, so the kept layer is made once per story and o
 
 *Barbarian migrations* / Magyars with *Up to the current element*: Carousel next / previous, Vertical list scrolled down
 and up — earlier raids stay in their colours with arrows, later ones absent, the current element animates on top.
+
+## 16. Review 8 (Artem 2026-12-09): a polyline transition is the path — implemented, not committed
+
+Request: when a transition place is a polyline, use it as the path: connect the begin place(s) with its first point
+and the end place(s) with its last point. Before, every place gave one point (a line or polygon: the centre of its
+bounds), so the line jumped over the route.
+
+### 16.1 Decisions
+
+1. Only transition places: a `LineString` gives its points as part of the path, a `MultiLineString` its parts one
+   after another. Begin and end places, and polygon transitions, give their centre as before.
+2. The polyline is used in its stored direction (its first point follows the begin); it is not turned round.
+3. Several begins fork into its first point, several ends fork from its last point; the polyline itself is drawn once,
+   in the main path. Arcs curve only the connectors between places; the polyline keeps its points.
+4. The transition place is still drawn in its role style; the line goes along it. `draw_line` / `follow_path` follow it.
+
+### 16.2 Implementation
+
+- `storyMapPatterns.connectLines`: a transition is a point `[lng, lat]` or a path `[[lng, lat], …]`. `placeLines`
+  builds lines of nodes (forks meet the first / last point of a path); `nodeCoordinates` expands them — the points of a
+  path as they are, a straight or curved connector between nodes, repeated points one after another dropped (so the
+  last segment, and the arrow, is never zero-long).
+- `storyMapModel.elementFeatures`: `pathOf(geometry)` for transition places, else `anchorOf`. Explorer, website and
+  the Map module (`/map story=1`, `storyElementFeatures.js`) all use it; nothing on the server.
+- Tests: `storyMapPatterns.test.js` (path, forks, order, ends on the polyline, arc, arrow; element features with
+  LineString, MultiLineString, polygon, polyline begin), `storyElementFeatures.test.js` (polyline transition).
+  `test:shared` 899, `test:map` 262 pass.
+
+### 16.3 Browser check (open)
+
+A story element with a polyline transition (a route): Path — begin → first point → along the route → last point →
+end, arrow at the end; Arc — curved connectors, route unchanged; *Draw path* and *Follow path* go along the route.

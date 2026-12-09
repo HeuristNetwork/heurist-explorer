@@ -263,22 +263,30 @@ export function curvePoints(a, b, count = ARC_POINTS) {
 /** Stages of the lines of an element: the begin forks, the main path (or the pairs), the end forks. */
 export const LINE_STAGES = Object.freeze({ begin: 0, main: 1, end: 2 });
 
+/** @returns {boolean} A node of a line is a path (a polyline transition: `[[lng, lat], …]`), not a point. */
+const isPathNode = (node) => Array.isArray(node?.[0]);
+
+/** @returns {number[]} The first point of a node. */
+const nodeHead = (node) => (isPathNode(node) ? node[0] : node);
+
+/** @returns {number[]} The last point of a node. */
+const nodeTail = (node) => (isPathNode(node) ? node[node.length - 1] : node);
+
 /**
- * The lines of the places of one element by their numbers (review 6 §14, 2026-12-08). A single begin and a single end
- * are the ends of the main path (begin → transitions → end); several begins fork into the first transition (or into
- * the single end), several ends fork from the last transition (or from the single begin); several begins and ends
- * without transitions are pairs, the rest go to the last place of the other side.
+ * The lines of the places of one element by their numbers (review 6 §14, 2026-12-08), as nodes (points or paths). A
+ * single begin and a single end are the ends of the main path (begin → transitions → end); several begins fork into
+ * the first transition (or into the single end), several ends fork from the last transition (or from the single
+ * begin); several begins and ends without transitions are pairs, the rest go to the last place of the other side.
+ * A polyline transition (review 8 §16, 2026-12-09) is part of the main path: the forks meet its first or last point.
  *
  * @param {Array<number[]>} begin Begin points ([lng, lat]; a polygon gives its centre).
- * @param {Array<number[]>} transition Transition points, in order.
+ * @param {Array<number[]|Array<number[]>>} transition Transition points or paths, in order.
  * @param {Array<number[]>} end End points.
- * @returns {Array<{coordinates: Array<number[]>, stage: number}>} Straight lines, in their stage order.
+ * @returns {Array<{nodes: Array<number[]|Array<number[]>>, stage: number}>} Lines, in their stage order.
  */
 function placeLines(begin, transition, end) {
   const lines = [];
-  const add = (coordinates, stage) => {
-    if (coordinates.length > 1) lines.push({ coordinates, stage });
-  };
+  const add = (nodes, stage) => lines.push({ nodes, stage });
   if (!transition.length && begin.length > 1 && end.length > 1) {
     const count = Math.max(begin.length, end.length);
     for (let index = 0; index < count; index += 1) {
@@ -286,39 +294,58 @@ function placeLines(begin, transition, end) {
     }
     return lines;
   }
-  // the begin forks: into the first transition, else into the single end
-  const forkTo = transition[0] ?? (end.length === 1 ? end[0] : null);
+  // the begin forks: into the first transition (its first point), else into the single end
+  const forkTo = transition.length ? nodeHead(transition[0]) : (end.length === 1 ? end[0] : null);
   if (begin.length > 1 && forkTo) for (const point of begin) add([point, forkTo], LINE_STAGES.begin);
   // the main path (several begins into the single end without transitions: only the end, no line)
   add([...(begin.length === 1 ? begin : []), ...transition, ...(end.length === 1 ? end : [])], LINE_STAGES.main);
-  // the end forks: from the last transition, else from the single begin
-  const forkFrom = transition[transition.length - 1] ?? (begin.length === 1 ? begin[0] : null);
+  // the end forks: from the last transition (its last point), else from the single begin
+  const forkFrom = transition.length ? nodeTail(transition[transition.length - 1]) : (begin.length === 1 ? begin[0] : null);
   if (end.length > 1 && forkFrom) for (const point of end) add([forkFrom, point], LINE_STAGES.end);
   return lines;
 }
 
 /**
+ * The points of a line of nodes: the points of each path as they are, a connector between one node and the next
+ * (straight, or a curve for arcs). Repeated points one after another are dropped.
+ *
+ * @param {Array<number[]|Array<number[]>>} nodes Points and paths.
+ * @param {boolean} arc Curve the connectors.
+ * @returns {Array<number[]>}
+ */
+function nodeCoordinates(nodes, arc) {
+  const points = [];
+  const push = (point) => {
+    const last = points[points.length - 1];
+    if (!last || last[0] !== point[0] || last[1] !== point[1]) points.push(point);
+  };
+  for (const node of nodes) {
+    const own = isPathNode(node) ? node : [node];
+    if (!own.length) continue;
+    if (points.length && arc) for (const point of curvePoints(points[points.length - 1], own[0]).slice(1)) push(point);
+    for (const point of own) push(point);
+  }
+  return points;
+}
+
+/**
  * The lines of one story element by its pattern (plan 27q4 §4, review 6 §14). A pattern draws within the element only
- * (§8.1); `arc` and `arc_noarrow` curve each segment.
+ * (§8.1); `arc` and `arc_noarrow` curve each connector between places. A polyline transition is followed as it is
+ * (review 8 §16): the line comes to its first point and goes on from its last point.
  *
  * @param {string} type One of STORY_CONNECTS (older values are converted).
  * @param {Array<number[]>} begin Begin points ([lng, lat]; a polygon gives its centre).
- * @param {Array<number[]>} transition Transition points, in order.
+ * @param {Array<number[]|Array<number[]>>} transition Transition points, or paths (`[[lng, lat], …]`), in order.
  * @param {Array<number[]>} end End points.
  * @returns {Array<{coordinates: Array<number[]>, stage: number}>} Lines (none for `none`).
  */
 export function connectLines(type, begin = [], transition = [], end = []) {
   const pattern = connectValue(type) ?? 'none';
   if (pattern === 'none') return [];
-  const lines = placeLines(begin, transition, end);
-  if (!pattern.startsWith('arc')) return lines;
-  return lines.map(({ coordinates, stage }) => ({
-    stage,
-    coordinates: coordinates.slice(1).reduce((points, point, index) => {
-      const curve = curvePoints(coordinates[index], point);
-      return [...points, ...(index ? curve.slice(1) : curve)];
-    }, [])
-  }));
+  const arc = pattern.startsWith('arc');
+  return placeLines(begin, transition, end)
+    .map(({ nodes, stage }) => ({ coordinates: nodeCoordinates(nodes, arc), stage }))
+    .filter((line) => line.coordinates.length > 1);
 }
 
 /**

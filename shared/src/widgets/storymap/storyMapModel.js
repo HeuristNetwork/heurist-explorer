@@ -376,10 +376,21 @@ function anchorOf(geometry) {
 }
 
 /**
+ * The path of a polyline transition place (review 8 of 27q4, §16): its points in their stored order, the parts of a
+ * multi-line one after another; null for other geometries.
+ */
+function pathOf(geometry) {
+  const points = geometry?.type === 'LineString' ? geometry.coordinates
+    : (geometry?.type === 'MultiLineString' ? (geometry.coordinates || []).flat() : null);
+  return Array.isArray(points) && points.length > 1 ? points : null;
+}
+
+/**
  * GeoJSON features of one story element: its places by role (`begin`, `transition`, `end`; `place` for the element's
  * own geometry when no place was found), its lines (`role: 'line'`, one LineString each with its `stage`: begin forks
  * 0, main path or pairs 1, end forks 2; plan 27q4 §4, §14) and arrows (`role: 'arrow'`, points with the `bearing` of
- * the last segment) at the final ends for path and arc. A line starts at the centre of a polygon. Every feature has
+ * the last segment) at the final ends for path and arc. A line starts at the centre of a polygon; a polyline
+ * transition is part of the path, from its first to its last point (review 8 §16). Every feature has
  * `rec_ID` = `story_ID` = the element.
  *
  * @param {object} element `{id, places: {begin: [geometry], transition, end}, geo: [geometry]}`.
@@ -400,7 +411,8 @@ export function elementFeatures(element, { connect = 'none' } = {}) {
     for (const geometry of element?.places?.[role] || []) {
       if (!geometry) continue;
       features.push(feature(geometry, role));
-      const point = anchorOf(geometry);
+      // a polyline transition is part of the path; other places give one point
+      const point = (role === 'transition' && pathOf(geometry)) || anchorOf(geometry);
       if (point) anchors[role].push(point);
     }
   }
