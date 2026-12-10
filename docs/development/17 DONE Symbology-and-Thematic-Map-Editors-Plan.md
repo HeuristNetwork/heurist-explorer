@@ -1,6 +1,6 @@
 # Symbology and thematic map editors — development plan
 
-Status: **DONE 2026-10-18.** All phases committed (explorer `9cc140c`, `a1f7037`; heurist `d569e5674`). Leftovers: §Leftovers (@todo) at the end. Change 2026-12-08 (freetext fields, value limit, Individual colours): implemented, deployed, not committed, no browser check.
+Status: **DONE 2026-10-18.** All phases committed (explorer `9cc140c`, `a1f7037`; heurist `d569e5674`). Leftovers: §Leftovers (@todo) at the end. Change 2026-12-08 (freetext fields, value limit, Individual colours): implemented, deployed, not committed, no browser check. Change 2026-12-10 (image icon from registered files): implemented, not committed, no browser check.
 
 Earlier status: **agreed and implemented 2026-10-13 (all phases), not committed, not yet checked in a browser.**
 Tests: `shared/test/symbology.test.js`, `shared/test/symbologyEditors.test.js`, `apps/map/test/host/editIntegration.test.js`.
@@ -277,6 +277,27 @@ enum category; not blocktext, not the record title. *Individual colours* sets fi
 - Localization explorer and map eng / fre. Tests: `symbology.test.js` (text ranges, colours),
   `symbologyEditors.test.js` (freetext field, colours, button disabled over 100); `npm test` 2077 pass. Explorer, map,
   website deployed, not committed, no browser check. The user manuals do not describe the thematic editor.
+
+## Change 2026-12-10: image icon from registered files (Artem)
+
+- Icon source *Image*: a picker of registered image files (HInputFile of the edit form: the record manager of files
+  in Explorer, the value picker in the Map module; Upload, drag and drop), then *or external URL* (the text field as
+  before). The picker is there only when the host gives `files` (SymbologyService option; Explorer
+  `RecordEditorHost`, Map `createSymbologyService`).
+- **Stored: the key of the file** (`iconFile`, `ulf_ObfuscatedFileID`), not a URL and not the id (Artem: a URL holds
+  the database name and server; the key still finds the file when the database is renamed, archived or moved).
+  The URL is built when drawn: `symbolImageUrl(symbol, {baseUrl, database})` (`shared/src/symbology/symbology.js`)
+  = `{base}api/{db}/files/{key}/web` of the current database; used by the map markers, the legend and the previews.
+- Kind `web`: the server sends the file itself under 200 KB (icons, SVG, with transparency), a copy of at most
+  400 px (JPEG) of a larger image (`WebImageCache`). A large transparent PNG loses its transparency; the help
+  text says *Use a small PNG or an SVG file*.
+- `iconFile` and `iconUrl` replace each other: in the editor (a chosen file clears the URL, a typed URL clears
+  the file) and in inheritance (`mergeSymbolImage`: a local image of one kind replaces the inherited image of the
+  other kind; in `effectiveSymbol`, `normalizeMapSymbol`, `mergeThematicSymbol`).
+- The picker's value is the file id: the key is read by `GET /files/{id}`, the stored key is shown by
+  `GET /files/{key}`. Without `files` the stored key is kept.
+- The legacy map of hclient does not know `iconFile` (its default marker is shown).
+- Tests: `symbologyEditors.test.js`. Not checked in a browser.
 
 ## Leftovers (@todo)
 

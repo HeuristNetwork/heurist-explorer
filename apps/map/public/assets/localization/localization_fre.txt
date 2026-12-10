@@ -142,6 +142,7 @@
 #Use default list#Utiliser la liste par défaut
 #JSON (optional)#JSON (facultatif)
 #Edit#Modifier
+#Edit record#Modifier l'enregistrement
 #Show raw#Afficher le JSON
 #Hide raw#Masquer le JSON
 #Show or hide raw#Afficher ou masquer le JSON
@@ -228,6 +229,9 @@
 #Gradient#Dégradé
 #Icon#Icône
 #Icon URL#URL de l'icône
+#Registered image#Image enregistrée
+#or external URL#ou URL externe
+#Use a small PNG or an SVG file#Utilisez un petit fichier PNG ou SVG
 #Icon font#Police d'icônes
 #Icon size#Taille de l'icône
 #Icon size from#Taille de l'icône de

@@ -56,6 +56,7 @@ export class HThematicMapEditor extends HBaseWidget {
    * @param {Array|object|string} options.query Query of the layer.
    * @param {object} [options.parentSymbol] Effective parent of the layer symbol.
    * @param {Function} [options.iconUrl] `(rectypeId) → url` for record type icon previews.
+   * @param {object} [options.files] Registered image files of the symbol editor (HSymbolEditor option `files`).
    * @returns {Promise<object|null>} The value to store, or null on Cancel.
    */
   static open(value, options = {}) {
@@ -296,7 +297,8 @@ export class HThematicMapEditor extends HBaseWidget {
       mode: 'symbol',
       parentSymbol: this.layerEffective,
       iconUrl: this.options.iconUrl,
-      rectypeId: this._previewRectype()
+      rectypeId: this._previewRectype(),
+      files: this.options.files || null
     });
     if (result == null) return;
     renderer.symbol = isFilled(result) ? result : '';
@@ -623,7 +625,8 @@ export class HThematicMapEditor extends HBaseWidget {
       mode: 'range',
       parentSymbol: this._rendererBase(renderer),
       iconUrl: this.options.iconUrl,
-      rectypeId: this._previewRectype()
+      rectypeId: this._previewRectype(),
+      files: this.options.files || null
     });
     if (result == null) return;
     range.symbol = isFilled(result) ? result : '';
@@ -677,7 +680,7 @@ export class HThematicMapEditor extends HBaseWidget {
 
   /** Options of the previews. */
   _previewOptions() {
-    return { iconUrl: this.options.iconUrl, rectypeId: this._previewRectype() };
+    return { iconUrl: this.options.iconUrl, rectypeId: this._previewRectype(), files: this.options.files || null };
   }
 
   /** Redraw the base and range previews (after a symbol of a parent changed). */

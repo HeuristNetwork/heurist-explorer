@@ -52,5 +52,7 @@ function createLocalService({ apiClient, language, heuristBaseUrl, database }) {
   const iconUrl = heuristBaseUrl && database
     ? (rectypeId) => `${heuristBaseUrl}?db=${encodeURIComponent(database)}&icon=${encodeURIComponent(rectypeId)}`
     : null;
-  return new SymbologyService({ api: apiClient, loadDbDefs, iconUrl });
+  // the Image icon: a registered image file of this database (2026-12-10)
+  const files = database ? { database, baseUrl: heuristBaseUrl || '' } : null;
+  return new SymbologyService({ api: apiClient, loadDbDefs, iconUrl, files });
 }

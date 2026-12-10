@@ -878,6 +878,8 @@ export class HEditField extends HBaseWidget {
           replace: field.replace === true,
           // the image of a user or group (plan 20 Phase 4d): changed at once
           entityImage: field.entityImage || null,
+          // files of a type only, e.g. `[{'f:29': 'image/*'}]` (a symbol image, 2026-12-10)
+          fileQuery: field.fileQuery || [],
           fileUrl: this.options.fileUrl,
           apiClient: this.options.apiClient,
           editFile: this.options.editFile,

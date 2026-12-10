@@ -31,6 +31,11 @@ const SYMBOL_GROUPS = [
           { id: 'circle', label: 'Circle' }, { id: 'rectype', label: 'Record type icon' }
         ]
       },
+      // a registered image file (its key is stored as iconFile, 2026-12-10); only with an API client
+      {
+        name: 'iconFile', type: 'file', label: 'Registered image', showWhen: { iconType: 'url' }, filesOnly: true,
+        fileQuery: [{ 'f:29': 'image/*' }], help: 'Use a small PNG or an SVG file'
+      },
       { name: 'iconUrl', type: 'url', label: 'Icon URL', showWhen: { iconType: 'url' } },
       {
         name: 'iconFont', type: 'freetext', label: 'Icon', showWhen: { iconType: 'iconfont' },
@@ -100,11 +105,21 @@ export const BOOLEAN_FIELDS = Object.freeze(['stroke', 'fill']);
  * The form of a symbol editor mode.
  *
  * @param {'symbol'|'range'|'gradient'|'draw'} mode Editor mode.
+ * @param {{files?: boolean}} [options] `files`: the registered image picker (`iconFile`); without it the icon
+ *        URL only, and its label is *Icon URL*.
  * @returns {object} HEditForm JSON (a fresh copy).
  */
-export function symbolEditorForm(mode) {
+export function symbolEditorForm(mode, { files = false } = {}) {
   const groups = mode === 'gradient' ? GRADIENT_GROUPS
     : mode === 'draw' ? DRAW_GROUPS
       : mode === 'range' ? [CAPTION_GROUP, ...SYMBOL_GROUPS] : SYMBOL_GROUPS;
-  return structuredClone({ format: 'heurist-edit-form/1', groups });
+  const copy = structuredClone(groups);
+  for (const group of copy) {
+    group.children = group.children.filter((field) => files || !field.filesOnly);
+    for (const field of group.children) {
+      if (files && field.name === 'iconUrl') field.label = 'or external URL';
+      delete field.filesOnly;
+    }
+  }
+  return { format: 'heurist-edit-form/1', groups: copy };
 }

@@ -51,6 +51,7 @@
 #Done#Terminé
 #Download the template with concept codes (.gpl), to import into another database#Télécharger le modèle avec les codes de concept (.gpl), pour l'importer dans une autre base
 #Edit#Modifier
+#Edit record#Modifier l'enregistrement
 #Edit schedule#Modifier la planification
 #Edit template#Modifier le modèle
 #Edit the template#Modifier le modèle

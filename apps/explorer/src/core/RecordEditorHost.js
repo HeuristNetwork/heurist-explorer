@@ -104,7 +104,14 @@ export class RecordEditorHost {
     this.symbology = new SymbologyService({
       api: options.apiClient,
       loadDbDefs: () => options.ensureDbDefs(),
-      iconUrl: options.rectypeIconUrl || null
+      iconUrl: options.rectypeIconUrl || null,
+      // the Image icon: a registered image file, chosen in the record manager of files (2026-12-10)
+      files: {
+        database: options.database || '',
+        baseUrl: options.baseUrl || '',
+        browseRecords: (request) => this.browseRecords(request),
+        createRecordBrowser: (request) => this.createRecordBrowser(request)
+      }
     });
   }
 

@@ -8,7 +8,9 @@ globalThis.queueMicrotask ??= (fn) => Promise.resolve().then(fn);
 const { HSymbolEditor } = await import('../src/widgets/symbology/HSymbolEditor.js');
 const { HImageFilterEditor } = await import('../src/widgets/symbology/HImageFilterEditor.js');
 const { HThematicMapEditor } = await import('../src/widgets/symbology/HThematicMapEditor.js');
-const { effectiveSymbol, sparseSymbol } = await import('../src/symbology/symbology.js');
+const symbology = await import('../src/symbology/symbology.js');
+const normalize = await import('../src/symbology/normalizeMapSymbol.js');
+const { effectiveSymbol, sparseSymbol } = symbology;
 
 test('HSymbolEditor shows the effective symbol; unchanged it saves nothing new', async () => {
   const parent = effectiveSymbol({ color: '#0000ff' });
@@ -141,4 +143,65 @@ test('HSymbolEditor Yes/No radios show the stored boolean', async () => {
   assert.deepEqual(checked('stroke'), ['true']);
   assert.deepEqual(checked('fill'), ['false']);
   await editor.destroy();
+});
+
+test('symbol image file (2026-12-10): the key is stored, the URL is built when drawn; file and URL replace each other', () => {
+  const { symbolImageUrl } = symbology;
+  const context = { baseUrl: 'https://h.org/heurist/', database: 'db1' };
+  assert.equal(symbolImageUrl({ iconFile: 'abc123', iconUrl: 'x.png' }, context), 'https://h.org/heurist/api/db1/files/abc123/web');
+  assert.equal(symbolImageUrl({ iconUrl: 'x.png' }, context), 'x.png');
+  assert.equal(symbolImageUrl({ iconFile: 'abc123' }, {}), null, 'no database: no file URL');
+  // a local image of the other kind replaces the inherited one
+  const parent = effectiveSymbol({ iconType: 'url', iconUrl: 'x.png' });
+  const withFile = effectiveSymbol({ iconFile: 'abc123' }, parent);
+  assert.equal(withFile.iconFile, 'abc123');
+  assert.equal('iconUrl' in withFile, false);
+  assert.deepEqual(sparseSymbol({ ...parent, iconUrl: undefined, iconFile: 'abc123' }, parent), { iconFile: 'abc123' });
+  const withUrl = effectiveSymbol({ iconUrl: 'y.png' }, effectiveSymbol({ iconType: 'url', iconFile: 'abc123' }));
+  assert.equal(withUrl.iconUrl, 'y.png');
+  assert.equal('iconFile' in withUrl, false);
+  assert.equal(normalize.normalizeMapSymbol({ iconUrl: 'y.png' }, { iconType: 'url', iconFile: 'abc123' }).iconFile, null);
+});
+
+test('HSymbolEditor with files: the picker shows the stored file; a chosen file stores its key, not the id or a URL', async () => {
+  const requests = [];
+  const files = {
+    database: 'db1',
+    baseUrl: 'https://h.org/heurist/',
+    apiClient: {
+      async get(path) {
+        requests.push(path);
+        if (path === '/files/oldkey') return { records: [{ rec_ID: 5, rec_Title: 'old.png', rec_Hash: 'oldkey' }] };
+        if (path === '/files/7') return { records: [{ rec_ID: 7, rec_Title: 'new.svg', rec_Hash: 'newkey' }] };
+        return { records: [], pagination: { total: 0 } };
+      }
+    }
+  };
+  const editor = new HSymbolEditor().attach(document.createElement('div'), {
+    mode: 'symbol', value: { iconType: 'url', iconFile: 'oldkey' }, files
+  });
+  editor.render();
+  await flush();
+  await flush();
+  assert.ok(requests.includes('/files/oldkey'), 'the stored file is read by its key');
+  assert.equal(editor.form.getValue('iconFile'), 5, 'the picker shows it');
+  assert.equal(editor.getValue().iconFile, 'oldkey');
+  await editor.form.setValue('iconFile', 7);
+  await editor.whenSettled();
+  const value = editor.getValue();
+  assert.equal(value.iconFile, 'newkey');
+  assert.equal('iconUrl' in value, false);
+  // an external URL replaces the file
+  await editor.form.setValue('iconUrl', 'https://x.org/a.png');
+  assert.equal(editor.getValue().iconFile, undefined);
+  assert.equal(editor.getValue().iconUrl, 'https://x.org/a.png');
+  await editor.destroy();
+
+  // without files: no picker, the stored key is kept
+  const plain = new HSymbolEditor().attach(document.createElement('div'), { mode: 'symbol', value: { iconType: 'url', iconFile: 'oldkey' } });
+  plain.render();
+  await flush();
+  assert.equal(plain.form.getFieldWidget('iconFile'), null);
+  assert.equal(plain.getValue().iconFile, 'oldkey');
+  await plain.destroy();
 });

@@ -33,11 +33,14 @@ export class SymbologyService {
    * @param {Function} [options.loadDbDefs] Resolves with HDbDefs (thematic maps, saving).
    * @param {Function} [options.iconUrl] `(rectypeId) → url` of record type icons (previews).
    * @param {Function} [options.loadEditors] Loads the editors module (tests); default the lazy chunk.
+   * @param {object} [options.files] Registered image files of the Image icon (2026-12-10): `database`, `baseUrl`;
+   *        optional `browseRecords`, `createRecordBrowser` (the record manager of files). The API client is `api`.
    */
-  constructor({ api, loadDbDefs = null, iconUrl = null, loadEditors = null } = {}) {
+  constructor({ api, loadDbDefs = null, iconUrl = null, loadEditors = null, files = null } = {}) {
     this.api = api;
     this.loadDbDefs = loadDbDefs;
     this.iconUrl = iconUrl;
+    this.files = files && api ? { apiClient: api, ...files } : null;
     this._loadEditors = loadEditors || (() => import('../widgets/symbology/symbologyEditors.js'));
   }
 
@@ -61,12 +64,14 @@ export class SymbologyService {
     if (kind === 'thematic') {
       const dbdefs = await this.loadDbDefs?.();
       return editors.editThematicMaps(current, {
-        api: this.api, dbdefs, query, parentSymbol, iconUrl: this.iconUrl
+        api: this.api, dbdefs, query, parentSymbol, iconUrl: this.iconUrl, files: await this._files(dbdefs)
       });
     }
     if (mode === 'draw') return editors.editSymbol(current || {}, { mode: 'draw' });
     const parent = parentSymbol || DEFAULT_MAP_SYMBOL;
-    const result = await editors.editSymbol(current, { mode: 'symbol', parentSymbol: parent, iconUrl: this.iconUrl, rectypeId });
+    const result = await editors.editSymbol(current, {
+      mode: 'symbol', parentSymbol: parent, iconUrl: this.iconUrl, rectypeId, files: await this._files()
+    });
     if (result == null) return null;
     if (!complete) return result;
     // a configuration value is complete: an icon type equal to the parent's is kept
@@ -74,6 +79,19 @@ export class SymbologyService {
     const symbol = parts.symbol || {};
     if (!Object.hasOwn(symbol, 'iconType')) symbol.iconType = effectiveSymbol({}, parent).iconType || 'rectype';
     return buildSymbology(symbol, parts.thematic);
+  }
+
+  /**
+   * Options of the image file picker: `files` with the definitions (the type of registered files, for the
+   * record manager), when the host gives them.
+   *
+   * @param {object} [dbdefs] Definitions loaded already.
+   * @returns {Promise<object|null>}
+   */
+  async _files(dbdefs = null) {
+    if (!this.files) return null;
+    const defs = dbdefs || (this.files.browseRecords ? await this.loadDbDefs?.().catch(() => null) : null);
+    return { ...this.files, dbdefs: defs || null };
   }
 
   /**

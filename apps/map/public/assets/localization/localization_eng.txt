@@ -142,6 +142,7 @@
 #Use default list#Use default list
 #JSON (optional)#JSON (optional)
 #Edit#Edit
+#Edit record#Edit record
 #Show raw#Show raw
 #Hide raw#Hide raw
 #Show or hide raw#Show or hide raw
@@ -228,6 +229,9 @@
 #Gradient#Gradient
 #Icon#Icon
 #Icon URL#Icon URL
+#Registered image#Registered image
+#or external URL#or external URL
+#Use a small PNG or an SVG file#Use a small PNG or an SVG file
 #Icon font#Icon font
 #Icon size#Icon size
 #Icon size from#Icon size from

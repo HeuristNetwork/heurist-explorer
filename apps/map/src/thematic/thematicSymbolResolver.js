@@ -16,6 +16,7 @@
 
 import { rangeMatches } from '#shared/data/ranges/rangeDefinitions.js';
 import { getActiveThematicMap } from './thematicAttributes.js';
+import { mergeSymbolImage } from '#shared/symbology/normalizeMapSymbol.js';
 
 const GEO_FIELD_CODE = 'rec_GeoField';
 
@@ -61,6 +62,8 @@ export function resolveFeatureSymbol(feature, style = {}) {
  */
 export function mergeThematicSymbol(base = {}, override = {}) {
   const merged = { ...(isObject(base) ? base : {}), ...(isObject(override) ? override : {}) };
+  // an image file of the range replaces the layer's image URL and the other way round (2026-12-10)
+  if (isObject(override)) mergeSymbolImage(merged, override);
   if (merged.iconType === 'circle'
       && Object.prototype.hasOwnProperty.call(override, 'iconSize')
       && !Object.prototype.hasOwnProperty.call(override, 'radius')) {

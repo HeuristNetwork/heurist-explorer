@@ -26,7 +26,8 @@ test('published map state captures and restores active themes', () => {
 test('url and rectype point icons share the image marker path', () => {
   const source = fs.readFileSync(new URL('../../src/engine/LeafletMapAdapter.js', import.meta.url), 'utf8');
   assert.match(source, /resolveImageMarkerUrl\(symbol, feature, iconContext\)/);
-  assert.match(source, /type === 'url'.*symbol\.iconUrl/s);
+  // the image of a url icon: a registered file (iconFile) or iconUrl, by the shared helper (2026-12-10)
+  assert.match(source, /type === 'url'.*symbolImageUrl\(symbol, iconContext/s);
   assert.match(source, /type !== 'rectype'/);
   assert.match(source, /searchParams\.set\('icon', String\(recordTypeId\)\)/);
   assert.match(source, /createImageMarkerIcon\(symbol, imageUrl\)/);

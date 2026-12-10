@@ -108,6 +108,7 @@
 #Selected#Sélectionnés
 #filtered from#filtré à partir de
 #Edit#Modifier
+#Edit record#Modifier l'enregistrement
 #Bookmarked#Ajouté aux favoris
 #Show#Afficher
 #Show header#Afficher l'en-tête

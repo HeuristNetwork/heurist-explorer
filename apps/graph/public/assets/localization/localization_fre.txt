@@ -173,6 +173,7 @@
 #Record#Enregistrement
 #Type#Type
 #Edit#Modifier
+#Edit record#Modifier l'enregistrement
 #Show linked and related records#Afficher les enregistrements liés et en relation
 #More...#Plus...
 #Zoom to extent#Zoomer sur l’étendue

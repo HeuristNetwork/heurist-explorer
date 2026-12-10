@@ -21,11 +21,12 @@
  * @since       8.0
  */
 
-import { DEFAULT_MAP_SYMBOL, canonicalizeMapSymbol } from './normalizeMapSymbol.js';
+import { DEFAULT_MAP_SYMBOL, canonicalizeMapSymbol, mergeSymbolImage } from './normalizeMapSymbol.js';
+import { fileUrl, resolveFileUrl } from '../data/fileUrls.js';
 
 /** Vector symbol properties edited by the symbol editor (the persisted contract). */
 export const SYMBOL_KEYS = Object.freeze([
-  'iconType', 'iconUrl', 'iconFont', 'iconSize',
+  'iconType', 'iconUrl', 'iconFile', 'iconFont', 'iconSize',
   'stroke', 'color', 'weight', 'dashArray', 'opacity',
   'fill', 'fillColor', 'fillOpacity'
 ]);
@@ -110,9 +111,29 @@ export function effectiveSymbol(local = {}, parent = DEFAULT_MAP_SYMBOL) {
       if (key === 'legendLabel' || value === null || value === undefined || value === '') continue;
       result[key] = value;
     }
+    // an image file replaces an inherited image URL and the other way round
+    mergeSymbolImage(result, source);
   }
+  if (result.iconFile == null) delete result.iconFile;
+  if (result.iconUrl == null) delete result.iconUrl;
   if (Array.isArray(result.iconSize)) result.iconSize = result.iconSize[0];
   return result;
+}
+
+/**
+ * URL of the image of a symbol (2026-12-10): a registered file (`iconFile`, the key; its `web` URL: the file
+ * itself when small, a reduced copy of a large image) of the current database, else `iconUrl`. The URL is
+ * built when drawn, so a stored symbol does not depend on the database name or server.
+ *
+ * @param {object} [symbol] Symbol.
+ * @param {{baseUrl?: string, database?: string}} [context] Heurist base URL and database.
+ * @returns {string|null} The URL, null without an image (or without a database for a file).
+ */
+export function symbolImageUrl(symbol, { baseUrl = '', database = '' } = {}) {
+  const key = String(symbol?.iconFile ?? '').replace(/[^a-z0-9]/gi, '');
+  if (key) return database ? resolveFileUrl(fileUrl(key, 'web', { database }), { baseUrl }) : null;
+  const url = String(symbol?.iconUrl ?? '').trim();
+  return url || null;
 }
 
 /**

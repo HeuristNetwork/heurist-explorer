@@ -17,6 +17,7 @@ import { $HR } from '#shared/ui';
 
 import { mergeThematicSymbol } from '../../thematic/thematicSymbolResolver.js';
 import { hexToCssFilter } from '../../utils/hexToCssFilter.js';
+import { symbolImageUrl } from '#shared/symbology/symbology.js';
 
 /**
  * Create a compact geometry-neutral preview for configuration forms.
@@ -378,7 +379,11 @@ function firstRecordTypeId(layer) {
  */
 function resolveLegendImageUrl(symbol, iconContext, recordTypeId) {
   const type = String(symbol?.iconType || '').toLowerCase();
-  if ((type === 'url' || type === 'image' || type === 'icon' || type === 'marker') && symbol?.iconUrl) return String(symbol.iconUrl);
+  if (type === 'url' || type === 'image' || type === 'icon' || type === 'marker') {
+    // a registered image file (its key) of this database, else the URL (2026-12-10)
+    const imageUrl = symbolImageUrl(symbol, iconContext || {});
+    if (imageUrl) return imageUrl;
+  }
   if (type !== 'rectype' || !recordTypeId || !iconContext?.baseUrl || !iconContext?.database) return null;
   const url = new URL(iconContext.baseUrl);
   url.searchParams.set('db', iconContext.database);

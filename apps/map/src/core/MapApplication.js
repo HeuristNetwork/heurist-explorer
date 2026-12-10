@@ -4094,7 +4094,7 @@ function resolveConfiguredBaseMaps(settings = {}, preventContinuousWorldBasemap 
 
 /** Style keys accepted by the main-Heurist vector symbology editor/storage contract. */
 const VECTOR_SYMBOL_KEYS = new Set([
-  'iconType', 'iconUrl', 'iconFont', 'iconSize', 'iconAnchor', 'popupAnchor',
+  'iconType', 'iconUrl', 'iconFile', 'iconFont', 'iconSize', 'iconAnchor', 'popupAnchor',
   'color', 'fillColor', 'weight', 'opacity', 'fillOpacity', 'fill', 'stroke',
   'dashArray', 'radius'
 ]);

@@ -51,6 +51,7 @@ export function canonicalizeMapSymbol(value = {}) {
     if (rawType !== '' && rawType !== 'default') result.iconType = normalizeIconType(rawType);
   }
   if (hasOwn(symbol, 'iconUrl') || hasOwn(symbol, 'iconURL')) result.iconUrl = nonEmptyStringOrNull(symbol.iconUrl ?? symbol.iconURL);
+  if (hasOwn(symbol, 'iconFile')) result.iconFile = fileKeyOrNull(symbol.iconFile);
   if (hasOwn(symbol, 'iconFont')) result.iconFont = nonEmptyStringOrNull(symbol.iconFont);
 
   if (hasOwn(symbol, 'iconSize')) {
@@ -99,11 +100,13 @@ export function normalizeMapSymbol(value = {}, parentSymbol = DEFAULT_MAP_SYMBOL
 
   const local = canonicalizeMapSymbol(value);
   const merged = { ...canonicalizeMapSymbol(DEFAULT_MAP_SYMBOL), ...definedValues(parent), ...definedValues(local) };
+  mergeSymbolImage(merged, local);
 
   const iconSize = normalizeSize(merged.iconSize, DEFAULT_MAP_SYMBOL.iconSize);
   const result = {
     iconType: normalizeIconType(merged.iconType ?? DEFAULT_MAP_SYMBOL.iconType),
     iconUrl: nonEmptyStringOrNull(merged.iconUrl),
+    iconFile: fileKeyOrNull(merged.iconFile),
     iconFont: nonEmptyStringOrNull(merged.iconFont),
     iconSize: [iconSize, iconSize],
     iconAnchor: normalizePair(merged.iconAnchor, null),
@@ -131,6 +134,24 @@ export function normalizeMapSymbol(value = {}, parentSymbol = DEFAULT_MAP_SYMBOL
   // radius is runtime/Leaflet compatibility, never an independent inherited property.
   result.radius = result.iconType === 'circle' ? iconSize / 2 : iconSize / 2;
   return result;
+}
+
+/**
+ * The image of a symbol (2026-12-10): a registered file (`iconFile`, its key) or an external URL (`iconUrl`).
+ * The image of a source merged over its parent replaces the parent's one of the other kind; a source with
+ * both keeps both (`iconFile` is used first).
+ *
+ * @param {object} merged Merged symbol (changed in place).
+ * @param {object} [source] The symbol merged last.
+ * @returns {object} `merged`.
+ */
+export function mergeSymbolImage(merged, source = {}) {
+  if (!merged || !source || typeof source !== 'object') return merged;
+  const file = fileKeyOrNull(source.iconFile);
+  const url = nonEmptyStringOrNull(source.iconUrl);
+  if (url && !file) merged.iconFile = null;
+  if (file && !url) merged.iconUrl = null;
+  return merged;
 }
 
 /**
@@ -225,6 +246,12 @@ function nonEmptyString(value, fallback) {
 function nonEmptyStringOrNull(value) {
   const text = value == null ? '' : String(value).trim();
   return text || null;
+}
+
+/** The key of a registered file (letters and digits only), or `null`. */
+function fileKeyOrNull(value) {
+  const key = value == null ? '' : String(value).replace(/[^a-z0-9]/gi, '');
+  return key || null;
 }
 
 /** Trim a value to text, returning `null` for `null`/`undefined`. */

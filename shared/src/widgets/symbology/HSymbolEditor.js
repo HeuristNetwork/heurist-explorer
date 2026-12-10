@@ -17,6 +17,10 @@
  * The fields are an HEditForm (plan 14a) of the JSON in symbolEditorForms.js; the
  * previews are drawn in the slots of its groups.
  *
+ * Image icons (2026-12-10): with option `files` a registered image file is chosen (HInputFile, Upload too); the
+ * symbol stores its key (`iconFile`), not a URL, so it still works when the database is renamed or moved. The
+ * picker's value is the file id: the key is read by `GET /files/{id}`, the file of a stored key by `GET /files/{key}`.
+ *
  * @project     Heurist academic knowledge management system
  * @package     heurist-client-core
  *
@@ -36,6 +40,7 @@ import { $HR } from '../../ui/i18n/HResource.js';
 import { DEFAULT_MAP_SYMBOL } from '../../symbology/normalizeMapSymbol.js';
 import { buildSymbology, effectiveSymbol, sparseSymbol, splitSymbology } from '../../symbology/symbology.js';
 import { renderSymbolPreview } from '../../symbology/symbolPreview.js';
+import { fileOfRecord } from '../form/inputs/HInputFile.js';
 import './HSymbolEditor.css';
 
 const TITLES = {
@@ -56,6 +61,9 @@ export class HSymbolEditor extends HBaseWidget {
    * @param {object} [options.parentSymbol] Effective parent (symbol/range modes); default the built-in symbol.
    * @param {Function} [options.iconUrl] `(rectypeId) → url` for the record type icon preview.
    * @param {number} [options.rectypeId] Record type of that preview.
+   * @param {object} [options.files] Registered image files of the Image icon (2026-12-10): `apiClient`, `database`,
+   *        `baseUrl`; optional `dbdefs`, `browseRecords`, `createRecordBrowser` (the record manager of files).
+   *        Without it the icon is a URL only.
    * @param {string} [options.title] Dialog title.
    * @returns {Promise<object|null>} The value to store (symbol/range: sparse, with the thematic
    *          renderers of `value`; gradient/draw: the edited values), or null on Cancel.
@@ -82,6 +90,8 @@ export class HSymbolEditor extends HBaseWidget {
         finished = true;
         let result = null;
         if (save) {
+          // the key of an image file chosen just now
+          await editor.whenSettled();
           const edited = editor.getValue();
           if (inherits) {
             const label = String(edited.legendLabel ?? '').trim();
@@ -122,6 +132,11 @@ export class HSymbolEditor extends HBaseWidget {
     this.mode = TITLES[options.mode] ? options.mode : 'symbol';
     this.form = null;
     this.previews = [];
+    this.files = options.files?.apiClient ? options.files : null;
+    // the image file (its key): the stored one (kept without a picker too), then the chosen one
+    this.iconFileKey = fileKey(options.value?.iconFile);
+    this._fileKeys = new Map();
+    this._pendingKey = null;
     return this;
   }
 
@@ -134,14 +149,26 @@ export class HSymbolEditor extends HBaseWidget {
     const host = document.createElement('div');
     this.container.append(host);
     this.previews = [];
+    const files = this.files;
     this.form = new HEditForm().attach(host, {
-      form: symbolEditorForm(this.mode),
-      values: formValuesOf(this.options.value || {}),
+      form: symbolEditorForm(this.mode, { files: Boolean(files) }),
+      values: { ...formValuesOf(this.options.value || {}), iconFile: null },
       // labels beside their inputs, one field per line (shared form layout, plan 18)
       labelPos: this.options.labelPos || 'inline',
       inputPos: this.options.inputPos || 'stack',
-      onReady: (form) => this._renderPreviews(form),
-      onChange: () => this._refresh()
+      // the image file picker (HInputFile of the edit form): registered files, Upload, the record manager
+      ...(files ? {
+        apiClient: files.apiClient,
+        dbdefs: files.dbdefs || null,
+        browseRecords: files.browseRecords || undefined,
+        createRecordBrowser: files.createRecordBrowser || undefined,
+        fileViewer: files.baseUrl ? { baseUrl: files.baseUrl, database: files.database || '' } : null
+      } : {}),
+      onReady: (form) => {
+        this._renderPreviews(form);
+        if (this.iconFileKey && this.files) void this._showIconFile(this.iconFileKey);
+      },
+      onChange: (form, change) => this._changed(change?.name)
     }).render();
     this.state = 'rendered';
     this._refresh();
@@ -160,12 +187,76 @@ export class HSymbolEditor extends HBaseWidget {
       if (value === null || value === undefined || (typeof value === 'string' && !value.trim())) continue;
       result[key] = typeof value === 'string' ? value.trim() : value;
     }
+    // the picker's file id is not stored: the key of the file is
+    delete result.iconFile;
+    if (this.iconFileKey && result.iconType === 'url') {
+      result.iconFile = this.iconFileKey;
+      delete result.iconUrl;
+    }
     return result;
+  }
+
+  /** @returns {Promise<void>} When the key of a file chosen just now is known. */
+  async whenSettled() {
+    await this._pendingKey?.catch(() => {});
   }
 
   /** @returns {object} The values, as getValue (the previews use the shown fields only). */
   getValueWithHidden() {
     return this.getValue();
+  }
+
+  /** A value changed: the image file or URL (one of them), then the previews. */
+  _changed(name) {
+    if (name === 'iconFile') {
+      const id = Number(this.form?.getValue('iconFile')) || 0;
+      if (!id) {
+        this.iconFileKey = '';
+      } else {
+        const pending = this._keyOf(id).then((key) => {
+          if (Number(this.form?.getValue('iconFile')) !== id) return;
+          this.iconFileKey = key;
+          // one image: the chosen file replaces the URL
+          if (key && this.form?.getValue('iconUrl')) void this.form.setValue('iconUrl', null);
+          this._refresh();
+        });
+        this._pendingKey = pending;
+      }
+    } else if (name === 'iconUrl' && String(this.form?.getValue('iconUrl') ?? '').trim() && this.iconFileKey) {
+      // an external URL replaces the file
+      this.iconFileKey = '';
+      if (this.form?.getValue('iconFile')) void this.form.setValue('iconFile', null);
+    }
+    this._refresh();
+  }
+
+  /** The key of a file id (`GET /files/{id}`), remembered. */
+  async _keyOf(id) {
+    if (!this._fileKeys.has(id)) {
+      const record = await this._fileRecord(id);
+      this._fileKeys.set(id, fileKey(record?.rec_Hash));
+    }
+    return this._fileKeys.get(id);
+  }
+
+  /** The stored image file in the picker (`GET /files/{key}`); the preview needs only the key. */
+  async _showIconFile(key) {
+    try {
+      const file = fileOfRecord(await this._fileRecord(key));
+      if (!file || this.iconFileKey !== key || this.form?.getValue('iconFile')) return;
+      this._fileKeys.set(file.ulf_ID, key);
+      await this.form?.setValue('iconFile', file.ulf_ID);
+    } catch {
+      // a file that is gone or not visible: the preview shows the default circle
+    }
+  }
+
+  /** One file record by its id or key. */
+  async _fileRecord(idOrKey) {
+    const response = await this.files.apiClient.get(`/files/${encodeURIComponent(String(idOrKey))}`, {
+      query: { fields: 'rec_ID,rec_Title,rec_URL,rec_Hash,rec_ThumbnailURL' }
+    });
+    return (response?.data ?? response)?.records?.[0] || null;
   }
 
   /** Remove the form. */
@@ -214,7 +305,7 @@ export class HSymbolEditor extends HBaseWidget {
     const values = this.getValue();
     const parent = this.options.parentSymbol || DEFAULT_MAP_SYMBOL;
     for (const preview of this.previews) {
-      const options = { iconUrl: this.options.iconUrl, rectypeId: this.options.rectypeId };
+      const options = { iconUrl: this.options.iconUrl, rectypeId: this.options.rectypeId, files: this.files };
       if (preview.kind === 'gradient') {
         const end = preview.end;
         renderSymbolPreview(preview.sample, effectiveSymbol({
@@ -240,4 +331,9 @@ function formValuesOf(symbol) {
     values[key] = value === true || value === 1 || ['1', 'true', 'yes', 'y'].includes(String(value).toLowerCase());
   }
   return values;
+}
+
+/** The key of a registered file: letters and digits only ('' when none). */
+function fileKey(value) {
+  return String(value ?? '').replace(/[^a-z0-9]/gi, '');
 }

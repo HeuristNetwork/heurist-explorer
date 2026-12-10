@@ -173,6 +173,7 @@
 #Record#Record
 #Type#Type
 #Edit#Edit
+#Edit record#Edit record
 #Show linked and related records#Show linked and related records
 #More...#More...
 #Zoom to extent#Zoom to extent

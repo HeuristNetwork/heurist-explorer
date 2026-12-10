@@ -18,7 +18,7 @@
  */
 
 import { hexToCssFilter } from './hexToCssFilter.js';
-import { parseHexColour } from './symbology.js';
+import { parseHexColour, symbolImageUrl } from './symbology.js';
 import './symbolPreview.css';
 
 /**
@@ -31,6 +31,8 @@ import './symbolPreview.css';
  * @param {boolean} [options.all] Point, line and polygon.
  * @param {Function} [options.iconUrl] `(rectypeId) → url` of a record type icon.
  * @param {number|string} [options.rectypeId] Record type of the record type icon.
+ * @param {{baseUrl?: string, database?: string}} [options.files] Heurist base URL and database: the URL of an
+ *        image file (`iconFile`, 2026-12-10).
  * @returns {HTMLElement} The container.
  */
 export function renderSymbolPreview(container, symbol = {}, options = {}) {
@@ -72,7 +74,7 @@ function pointSample(symbol, options) {
     wrapper.append(icon);
     return wrapper;
   }
-  const url = type === 'url' ? symbol.iconUrl
+  const url = type === 'url' ? symbolImageUrl(symbol, options.files || {})
     : (type === 'rectype' && typeof options.iconUrl === 'function' ? options.iconUrl(options.rectypeId || 12) : null);
   if (url) {
     const image = element('img', 'h-symbol-preview-image');

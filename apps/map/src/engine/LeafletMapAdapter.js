@@ -28,6 +28,7 @@ import { createLeafletBaseMapLayer, getLeafletBaseMapCatalog } from './leaflet/L
 import { ensureLeafletPixelFilter } from './leaflet/LeafletPixelFilter.js';
 import { animateLeafletLayer } from './leaflet/LeafletLayerAnimation.js';
 import { timeSpansVisible } from '#shared/utils/timeSpan.js';
+import { symbolImageUrl } from '#shared/symbology/symbology.js';
 import { singleParts } from '../draw/DrawGeometryService.js';
 
 // Leaflet's default URL guessing cannot work reliably after Vite has split and
@@ -1793,7 +1794,11 @@ function leafletPointOption(value) {
  */
 function resolveImageMarkerUrl(symbol, feature, iconContext) {
   const type = String(symbol?.iconType || '').toLowerCase();
-  if ((type === 'url' || type === 'image' || type === 'icon' || type === 'marker') && symbol?.iconUrl) return String(symbol.iconUrl);
+  if (type === 'url' || type === 'image' || type === 'icon' || type === 'marker') {
+    // a registered image file (its key) of this database, else the URL (2026-12-10)
+    const imageUrl = symbolImageUrl(symbol, iconContext || {});
+    if (imageUrl) return imageUrl;
+  }
   if (type !== 'rectype' || !iconContext?.baseUrl || !iconContext?.database) return null;
   const recordTypeId = Number(feature?.properties?.heurist?.recordTypeId ?? feature?.properties?.rec_RecTypeID);
   if (!Number.isInteger(recordTypeId) || recordTypeId < 1) return null;

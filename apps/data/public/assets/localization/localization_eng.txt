@@ -119,6 +119,7 @@
 #Selected#Selected
 #filtered from#filtered from
 #Edit#Edit
+#Edit record#Edit record
 #Bookmarked#Bookmarked
 #Show#Show
 #Show header#Show header

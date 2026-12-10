@@ -486,6 +486,9 @@
 #Gradient#Gradient
 #Icon#Icon
 #Icon URL#Icon URL
+#Registered image#Registered image
+#or external URL#or external URL
+#Use a small PNG or an SVG file#Use a small PNG or an SVG file
 #Icon font#Icon font
 #Icon size#Icon size
 #Icon size from#Icon size from
