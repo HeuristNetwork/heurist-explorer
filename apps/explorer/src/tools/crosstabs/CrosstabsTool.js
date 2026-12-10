@@ -424,7 +424,8 @@ export class CrosstabsTool extends HBaseWidget {
       node.textContent = $HR(text);
       list.append(node);
     };
-    const row = (item, enabled) => {
+    // ownQuery: a crosstab that does not fit the current result is shown with its own query (2026-12-10)
+    const row = (item, ownQuery) => {
       const button = element('button', 'h-crosstabs-tool-list-item');
       button.type = 'button';
       const type = item.rectype ? (this.dbdefs?.rectypeName?.(item.rectype) || `#${item.rectype}`) : '';
@@ -435,20 +436,39 @@ export class CrosstabsTool extends HBaseWidget {
         button.append(note);
       }
       button.classList.toggle('is-active', item.id === this.preset?.id);
-      button.disabled = !enabled;
+      button.classList.toggle('is-other', ownQuery);
+      if (ownQuery) button.title = $HR('Shown with its own query (Show for: Own query)');
       button.addEventListener('click', () => {
         closePopover();
-        if (item.id !== this.preset?.id) void this.openPreset(item.id);
+        if (ownQuery) void this._openWithOwnQuery(item.id);
+        else if (item.id !== this.preset?.id) void this.openPreset(item.id);
       });
       list.append(button);
     };
     if (grouped.other.length && grouped.fitting.length) heading('For the current result');
-    for (const item of grouped.fitting) row(item, true);
+    for (const item of grouped.fitting) row(item, false);
     if (grouped.other.length) {
       heading(grouped.fitting.length ? 'Other configurations' : 'No crosstab for the record types of the current result');
-      for (const item of grouped.other) row(item, false);
+      for (const item of grouped.other) row(item, true);
     }
     showPopover(anchor, list, { className: 'h-crosstabs-tool-popover' });
+  }
+
+  /**
+   * @private A crosstab of "Other configurations" (not for the current result): Show for becomes Own query, then the
+   * crosstab is opened (2026-12-10).
+   */
+  async _openWithOwnQuery(id) {
+    this.sourceMode = 'own';
+    this._keep({ source: this.sourceMode });
+    this.values = {};
+    await this._refreshRecordTypes();
+    if (id === this.preset?.id) {
+      this._renderToolbar();
+      await this._apply();
+      return;
+    }
+    await this.openPreset(id);
   }
 
   /** @private The designer (full screen); the pane shows the crosstab closed there (and the List is read again). */

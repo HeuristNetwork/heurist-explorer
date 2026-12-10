@@ -1661,6 +1661,7 @@
 #Records counted: the current result of Explorer, or the query of the crosstab#Enregistrements comptés : le résultat actuel d’Explorer, ou la requête du tableau croisé
 #For the current result#Pour le résultat actuel
 #Other configurations#Autres configurations
+#Shown with its own query (Show for: Own query)#Affiché avec sa propre requête (Afficher pour : Requête propre)
 #No crosstab for the record types of the current result#Aucun tableau croisé pour les types d’enregistrement du résultat actuel
 #Set the query of the crosstab (Source)#Définissez la requête du tableau croisé (Source)
 #Choose the test records#Choisissez les enregistrements de test

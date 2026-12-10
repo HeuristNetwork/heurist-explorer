@@ -1661,6 +1661,7 @@
 #Records counted: the current result of Explorer, or the query of the crosstab#Records counted: the current result of Explorer, or the query of the crosstab
 #For the current result#For the current result
 #Other configurations#Other configurations
+#Shown with its own query (Show for: Own query)#Shown with its own query (Show for: Own query)
 #No crosstab for the record types of the current result#No crosstab for the record types of the current result
 #Set the query of the crosstab (Source)#Set the query of the crosstab (Source)
 #Choose the test records#Choose the test records

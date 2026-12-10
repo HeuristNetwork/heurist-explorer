@@ -675,3 +675,10 @@ Answers: the header buttons are OK; a query with several parameters counts when 
 4. DataTables of the crosstab table: `language` option from `$HR` (`dataTablesLanguage` in `crosstabTable.js`, as the
    Data module): Search, No records, No matching records, Print. New key *No matching records* (Explorer and Website,
    eng / fre).
+
+## Change 2026-12-10: Other configurations open with the own query (Artem)
+
+- The pane (viewer), Show for *Current result*: the crosstabs under *Other configurations* (not for the record
+  types of the result) were disabled. Now a click switches Show for to *Own query* and opens the crosstab
+  (`CrosstabsTool._openWithOwnQuery`); the items are muted, with the tip *Shown with its own query (Show for: Own
+  query)*. Not checked in a browser; no test (the pane has no tests).

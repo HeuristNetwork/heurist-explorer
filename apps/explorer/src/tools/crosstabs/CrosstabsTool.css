@@ -98,6 +98,8 @@
 .h-crosstabs-tool-list-item:hover:not(:disabled) { background: var(--h-color-surface-hover); }
 .h-crosstabs-tool-list-item.is-active { font-weight: bold; color: var(--h-color-primary); }
 .h-crosstabs-tool-list-item:disabled { color: var(--h-color-text-muted); cursor: default; }
+/* not for the current result: opened with its own query (2026-12-10) */
+.h-crosstabs-tool-list-item.is-other { color: var(--h-color-text-muted); }
 
 .h-crosstabs-tool-list-note {
   margin-left: auto;

@@ -725,3 +725,11 @@ Thuringia, Bavarians, Gwynedd, Alba, Brittany.
   Buyids), so *Buyid Dynasty* → *Abbasid Caliphate/Buyid Dynasty* added (936–946, 947–979, 980–1050), and the
   Abbasid range ends at 969 (no Abbasid shape until 1202; Egypt Fatimid from 969). Checked at 955 in headless Edge.
 - Open: browser check of the story map with the background (Magyars, Arabs).
+
+### 2026-12-10: text queries of the port
+
+- Crosstabs *Plague outbreaks: country × century*, *Plague outbreaks per decade*, *Migration: year × destination*
+  (12825-12827) counted nothing with Own query in demo_4: their query is a legacy text (`t:122`, `t:123`), and
+  DemoPort rewrote definition ids only in JSON (text was only listed for a check). Fixed in demo_4 by
+  `tests/DemoFixTextQueries.php` (`t:1114`, `t:1115`); DemoPort now also rewrites the query field (2-12) as a
+  text query (`t:N`, `f:N`, `lt:N` ...).
