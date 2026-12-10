@@ -169,3 +169,12 @@ field, so HRecordField keeps their logic but HInput renders them in an actions s
 - Summary: Private (bookmark, reminders), Tags and Linked records are loaded only when the pane is open and
   the section is open (on expand of the pane or `toggle` of the section). Admin and Scratchpad are built at
   once: the owner issues and `rec_ScratchPad` of the save body need them.
+
+## Later change (2026-12-10)
+
+- Linked records (Related and Linked from): a small pen after each title, shown on mouse over, edits that
+  record (option `editRecord`, as the Edit button of pointer fields); after a save the section is loaded again.
+  Shared code: `buildLinksRow` / `buildLinkedFromSection` option `onEdit` (`RecordViewRenderer.js`); Record
+  View passes no `onEdit`, so it shows no pen. The same pen (`linkEditButton`) is in the list of records that
+  refer to a registered file (file editor). Tests: `recordLimits.test.js`, `fileEditor.test.js`. Not checked in a
+  browser.

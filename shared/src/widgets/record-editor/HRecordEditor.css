@@ -261,6 +261,12 @@
   font-size: var(--h-font-size-small);
 }
 
+/* the pen of a linked record (Linked records, shown on mouse over) is smaller still */
+.h-record-editor-summary-body .heurist-recordview-link-edit {
+  padding: 0 3px;
+  font-size: var(--h-font-size-tiny);
+}
+
 .h-record-editor-summary-head {
   cursor: pointer;
   display: flex;

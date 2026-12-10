@@ -133,6 +133,16 @@
 .heurist-recordview-tag-link { cursor: pointer; }
 .heurist-recordview-relation-type { color: var(--h-color-text-muted); }
 
+/* pen after a linked title (record editor's Record summary): shown on mouse over */
+.heurist-recordview-link-edit {
+  padding: 0 3px;
+  font-size: var(--h-font-size-tiny);
+  vertical-align: baseline;
+  visibility: hidden;
+}
+.has-edit:hover > .heurist-recordview-link-edit,
+.heurist-recordview-link-edit:focus-visible { visibility: visible; }
+
 /* "Show all (N)" after the values, links, files or fields shown at once (plan 23) */
 .heurist-recordview-show-all { font-size: var(--h-font-size); }
 .heurist-recordview-sections > .heurist-recordview-show-all { padding: 4px 0 8px; }

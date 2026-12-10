@@ -52,7 +52,7 @@ import { HTagSelector } from '../tags/HTagSelector.js';
 import { HRecordPrivate } from '../user-data/HRecordPrivate.js';
 import { TagClient } from '../../data/TagClient.js';
 import { RecordRelationsProvider } from '../../recordview/RecordRelationsProvider.js';
-import { buildLinkedFromSection, buildLinksRow } from '../../recordview/RecordViewRenderer.js';
+import { buildLinkedFromSection, buildLinksRow, linkEditButton } from '../../recordview/RecordViewRenderer.js';
 import { normalizeRecordLimits } from '../../recordview/recordLimits.js';
 import { normalizeRecordEditorSettings } from '../../data/recordEditorSettings.js';
 import { HMsg } from '../../ui/HMsg.js';
@@ -1204,8 +1204,9 @@ export class HRecordEditor extends HBaseWidget {
       this._renderLinkedList(body);
       return;
     }
-    // a row shows `links` records; more of a very large record by "Show more" (plan 23)
-    const linkOptions = { limit: normalizeRecordLimits(this.options.limits).links };
+    // a row shows `links` records; more of a very large record by "Show more" (plan 23); a pen on mouse over
+    // edits a linked record (2026-12-10)
+    const linkOptions = { limit: normalizeRecordLimits(this.options.limits).links, onEdit: this._linkedEditor(body) };
     const provider = new RecordRelationsProvider({
       apiClient: this.options.apiClient, dbDefsProvider: async () => this.dbdefs, limit: linkOptions.limit
     });
@@ -1243,6 +1244,22 @@ export class HRecordEditor extends HBaseWidget {
       if (error?.name === 'AbortError') return;
       body.replaceChildren(note(error?.message || String(error)));
     });
+  }
+
+  /**
+   * Pen of a linked record in the Linked records section (2026-12-10): edits that record (option
+   * `editRecord`); after a save the section is loaded again (titles may have changed).
+   *
+   * @param {HTMLElement} body The section body.
+   * @returns {((recordId: number) => Promise<void>)|null} Null without `editRecord`.
+   */
+  _linkedEditor(body) {
+    if (typeof this.options.editRecord !== 'function') return null;
+    const record = this.record;
+    return async (recordId) => {
+      const result = await this.options.editRecord(Number(recordId));
+      if (result?.saved && this.record === record && this.state === 'rendered') this._renderLinkedRecords(body);
+    };
   }
 
   /**
@@ -1593,6 +1610,8 @@ export class HRecordEditor extends HBaseWidget {
       }
       const list = document.createElement('ul');
       list.className = 'h-record-editor-linked-list';
+      // a pen on mouse over edits a linked record (2026-12-10)
+      const onEdit = this._linkedEditor(body);
       for (const item of records) {
         const row = document.createElement('li');
         const iconUrl = recordTypeIconUrl({ rec_RecTypeID: item.rec_RecTypeID }, this.options.fileViewer || {});
@@ -1613,6 +1632,10 @@ export class HRecordEditor extends HBaseWidget {
           this.options.onOpenRecord?.(Number(item.rec_ID));
         });
         row.append(link);
+        if (onEdit) {
+          row.classList.add('has-edit');
+          row.append(linkEditButton(Number(item.rec_ID), onEdit));
+        }
         list.append(row);
       }
       const parts = [list];

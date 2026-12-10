@@ -138,6 +138,19 @@ test("links: a row of linked records shows `limit` links, then 'Show all (N)'", 
   assert.equal(small.querySelectorAll(".heurist-recordview-resource-link").length, 10);
 });
 
+test("links: onEdit adds a pen after each title that edits that record (2026-12-10)", () => {
+  const items = [{ id: 5, title: "A" }, { id: 6, title: "B" }];
+  const [, plain] = buildLinksRow("Persons", items, () => {});
+  assert.equal(plain.querySelectorAll(".heurist-recordview-link-edit").length, 0, "no pen without onEdit");
+  const edits = [];
+  const relations = { related: {}, relationsFrom: [], linkedFrom: [{ rty: 10, label: "Persons", items, total: 2, query: null, more: null }] };
+  const section = buildLinkedFromSection(relations, () => {}, { onEdit: (id) => edits.push(id) });
+  const pens = section.querySelectorAll(".heurist-recordview-link-edit");
+  assert.equal(pens.length, 2);
+  pens[1].click();
+  assert.deepEqual(edits, [6]);
+});
+
 test("links: the Linked from section has one row per group, each cut at the limit", () => {
   const items = Array.from({ length: 25 }, (_, index) => ({ id: index + 1, title: `T${index + 1}`, rty: 10, relation: "" }));
   const relations = { related: {}, relationsFrom: [], linkedFrom: [{ rty: 10, label: "Persons", items, total: 25, query: null, more: null }] };

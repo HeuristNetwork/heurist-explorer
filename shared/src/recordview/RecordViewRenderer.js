@@ -639,7 +639,7 @@ export function hasLinks(record, relations) {
  *
  * @param {object|null} relations From `RecordRelationsProvider#load` (groups).
  * @param {(recordId: number) => void} onNavigate Opens a record.
- * @param {{limit?: number, onGrow?: Function|null, onSearch?: Function|null}} [options] See buildLinksRow.
+ * @param {{limit?: number, onGrow?: Function|null, onSearch?: Function|null, onEdit?: Function|null}} [options] See buildLinksRow.
  * @returns {HTMLFieldSetElement|null} The section, or `null` without links.
  */
 export function buildLinkedFromSection(relations, onNavigate, options = {}) {
@@ -677,13 +677,15 @@ export function buildLinkedFromSection(relations, onNavigate, options = {}) {
  *   `LinkGroup` of `RecordRelationsProvider` (`items`, `total`, `query`, `more`).
  * @param {(recordId: number) => void} onNavigate Opens a record.
  * @param {boolean} [withRelation=false] Show the relation type before each title.
- * @param {{limit?: number, onGrow?: Function|null, onSearch?: ((query: Array<object>, label: string) => void)|null}} [options]
+ * @param {{limit?: number, onGrow?: Function|null, onSearch?: ((query: Array<object>, label: string) => void)|null,
+ *   onEdit?: ((recordId: number) => void)|null}} [options]
  *   `limit`: links shown at once (default `DEFAULT_RECORD_LIMITS.links`); `onGrow`: called after links were
- *   added; `onSearch`: runs the group's search in the host.
+ *   added; `onSearch`: runs the group's search in the host; `onEdit`: a small pen after each title, shown on
+ *   mouse over, edits that record (the record editor's Record summary, 2026-12-10).
  * @returns {[HTMLElement, HTMLElement]} The `dt` and `dd` of the row.
  */
 export function buildLinksRow(label, source, onNavigate, withRelation = false, {
-  limit = DEFAULT_RECORD_LIMITS.links, onGrow = null, onSearch = null,
+  limit = DEFAULT_RECORD_LIMITS.links, onGrow = null, onSearch = null, onEdit = null,
 } = {}) {
   const group = Array.isArray(source) ? { items: source } : source || {};
   const items = group.items || [];
@@ -709,6 +711,10 @@ export function buildLinksRow(label, source, onNavigate, withRelation = false, {
       onNavigate(entry.id);
     });
     line.append(link);
+    if (typeof onEdit === "function") {
+      line.classList.add("has-edit");
+      line.append(" ", linkEditButton(entry.id, onEdit));
+    }
     return line;
   };
 
@@ -743,6 +749,32 @@ export function buildLinksRow(label, source, onNavigate, withRelation = false, {
     }
   }
   return [dt, dd];
+}
+
+/**
+ * The small pen after a linked title (record editor's Record summary, 2026-12-10): shown on mouse over of
+ * its line (the line needs the class `has-edit`), edits that record.
+ *
+ * @param {number} recordId Linked record id.
+ * @param {(recordId: number) => void} onEdit Edits the record.
+ * @returns {HTMLButtonElement}
+ */
+export function linkEditButton(recordId, onEdit) {
+  const pen = document.createElement("button");
+  pen.type = "button";
+  pen.className = "heurist-icon-button heurist-recordview-link-edit";
+  pen.title = $HR("Edit record");
+  pen.setAttribute("aria-label", pen.title);
+  const icon = document.createElement("i");
+  icon.className = "fa-solid fa-pen";
+  icon.setAttribute("aria-hidden", "true");
+  pen.append(icon);
+  pen.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    onEdit(recordId);
+  });
+  return pen;
 }
 
 /**

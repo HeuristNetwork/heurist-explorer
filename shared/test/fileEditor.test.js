@@ -133,7 +133,8 @@ async function openFileEditor(record, { linked = { records: [], total: 0 } } = {
       element.textContent = loaded.rec_Hash;
       return element;
     },
-    onOpenRecord: (id) => calls.push(['open', id])
+    onOpenRecord: (id) => calls.push(['open', id]),
+    editRecord: async (id) => { calls.push(['edit', id]); return { saved: false }; }
   });
   await editor.open();
   await flush();
@@ -154,6 +155,9 @@ test('file editor: the summary has Admin and Linked records only, no Structure p
   assert.equal(link.textContent, 'A map');
   link.click();
   assert.deepEqual(calls.at(-1), ['open', 81]);
+  // the pen on mouse over edits the referring record (2026-12-10)
+  list.querySelector('.heurist-recordview-link-edit').click();
+  assert.deepEqual(calls.at(-1), ['edit', 81]);
   assert.match(list.parentElement.textContent, /2 more/);
   await editor.destroy();
 });
