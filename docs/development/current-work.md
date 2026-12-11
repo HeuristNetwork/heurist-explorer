@@ -4,6 +4,12 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-10: Story map toolbar above the element list** (Artem, item 18; plan 27q1 "Change 2026-12-10"): Go to
+(HValueCombo of the elements, one jump without the animations between: `HRecordList.setCurrentRecord(id, {instant})`)
+and Add story element (HRecordEditor with a new record of the element type, linked by the rule: `lt:F` fills F of the
+element, `lf:F` appends the new element to F of the topic with PATCH `detailsAdd`; other links disabled with a hint).
+Explorer only (`toolbar` option of HStoryMap). Tests pass; not deployed, not committed, no browser check.
+
 **2026-12-09: Date input keeps years, months and BCE years** (Artem, item 12): flatpickr read typed text again
 with `Y-m-d` on blur, Enter and a click outside (`documentClick`, not covered before): `480` was cleared, `-10000`
 became `1000-01-01`, `1480-07` became `1480-07-01`. Now `HInputDate.keepTypedDates` replaces the picker's

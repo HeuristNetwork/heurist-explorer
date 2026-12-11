@@ -1493,6 +1493,13 @@
 #The story map has no query of story topics#La carte narrative n'a pas de requête des sujets
 #The story map is used by website pages and can not be deleted#La carte narrative est utilisée par des pages du site web et ne peut pas être supprimée
 #The story map was not found#La carte narrative est introuvable
+#Add story element#Ajouter un élément du récit
+#Go to story element#Aller à l'élément du récit
+#Choose a story topic first#Choisissez d'abord un sujet du récit
+#The story map has no rule of the story elements#La carte narrative n'a pas de règle des éléments du récit
+#The rule does not give the record type of the story elements#La règle ne donne pas le type d'enregistrement des éléments du récit
+#The story topic and its story elements are linked in a complex way (several levels or a relationship). Add the story element and its link in the record editor.#Le sujet du récit et ses éléments sont liés de façon complexe (plusieurs niveaux ou une relation). Ajoutez l'élément du récit et son lien dans l'éditeur d'enregistrement.
+#The new story element could not be added to the story topic#Le nouvel élément du récit n'a pas pu être ajouté au sujet du récit
 #This database has no record type Presentation set (2-1112)#Cette base n'a pas le type d'enregistrement Presentation set (2-1112)
 #Transition#Transition
 #Veil the others#Voiler les autres

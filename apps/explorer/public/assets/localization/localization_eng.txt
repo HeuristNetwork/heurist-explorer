@@ -1493,6 +1493,13 @@
 #The story map has no query of story topics#The story map has no query of story topics
 #The story map is used by website pages and can not be deleted#The story map is used by website pages and can not be deleted
 #The story map was not found#The story map was not found
+#Add story element#Add story element
+#Go to story element#Go to story element
+#Choose a story topic first#Choose a story topic first
+#The story map has no rule of the story elements#The story map has no rule of the story elements
+#The rule does not give the record type of the story elements#The rule does not give the record type of the story elements
+#The story topic and its story elements are linked in a complex way (several levels or a relationship). Add the story element and its link in the record editor.#The story topic and its story elements are linked in a complex way (several levels or a relationship). Add the story element and its link in the record editor.
+#The new story element could not be added to the story topic#The new story element could not be added to the story topic
 #This database has no record type Presentation set (2-1112)#This database has no record type Presentation set (2-1112)
 #Transition#Transition
 #Veil the others#Veil the others

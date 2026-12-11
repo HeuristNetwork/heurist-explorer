@@ -562,17 +562,18 @@ export class HRecordList extends HBaseWidget {
    * Make a record the current one: shown (Full record view) or marked and scrolled into view (`trackCurrent`).
    *
    * @param {number} id Record id.
-   * @param {{scroll?: boolean}} [options]
+   * @param {{scroll?: boolean, instant?: boolean}} [options] `instant`: scroll in one jump, not smoothly (the records
+   *        between are not passed, e.g. Go to of a story map, 2026-12-10).
    * @returns {void}
    */
-  setCurrentRecord(id, { scroll = true } = {}) {
+  setCurrentRecord(id, { scroll = true, instant = false } = {}) {
     if (this.options.viewMode === "full") {
       const index = (this.fullRecords || []).findIndex((record) => recordId(record) === Number(id));
       if (index >= 0) this.showRecordAt(index);
       return;
     }
     const item = this.$(`.h-recordlist-item[data-record-id="${Number(id)}"]`);
-    if (item) this._markCurrent(Number(item.dataset.recordIndex), { scroll });
+    if (item) this._markCurrent(Number(item.dataset.recordIndex), { scroll, instant });
   }
 
   /** @returns {number|null} Id of the current record. */
@@ -609,7 +610,7 @@ export class HRecordList extends HBaseWidget {
   }
 
   /** @private Mark the current record (class `h-recordlist-current`), scroll to it on request, tell the host. */
-  _markCurrent(index, { scroll = false } = {}) {
+  _markCurrent(index, { scroll = false, instant = false } = {}) {
     // $$ gives a NodeList
     const items = [...this.$$(".h-recordlist-item")];
     const item = items.find((element) => Number(element.dataset.recordIndex) === index);
@@ -619,7 +620,7 @@ export class HRecordList extends HBaseWidget {
     if (scroll) {
       // the scroll does not choose another record meanwhile
       this._scrollLock = Date.now() + 800;
-      item.scrollIntoView?.({ behavior: "smooth", block: "nearest", inline: "nearest" });
+      item.scrollIntoView?.({ behavior: instant ? "auto" : "smooth", block: instant ? "start" : "nearest", inline: "nearest" });
       this._setScrollTarget(item);
     }
     this._notifyCurrent(this.records.find((record) => recordId(record) === Number(item.dataset.recordId)), index);

@@ -111,3 +111,25 @@
 .h-storymap button[data-record-action="edit"][data-record-id^="-"] {
   display: none;
 }
+
+/* the toolbar above the list (Story map tool of Explorer, 2026-12-10): the style of .h-presentation-form-switches,
+   Go to on the left, Add story element after it */
+.h-storymap-toolbar {
+  justify-content: flex-start;
+  align-items: center;
+}
+
+.h-storymap-goto {
+  flex: 0 1 280px;
+  min-width: 120px;
+}
+
+.h-storymap-goto .h-value-combo {
+  width: 100%;
+}
+
+.h-storymap-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

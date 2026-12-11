@@ -59,7 +59,7 @@ function fakeList() {
     async initialize(context) { this.context = context; this.options = context.options; },
     async applyConfiguration(options) { this.options = { ...this.options, ...options }; },
     async setData({ records }) { this.records = records; },
-    setCurrentRecord(id) { this.current.push(id); },
+    setCurrentRecord(id, options = {}) { this.current.push(id); this.currentOptions = options; },
     async content(ids) { return this.context.onRecordContentRequest({ records: ids.map((id) => ({ rec_ID: id })) }); },
     async destroy() { this.destroyed = true; }
   };
@@ -294,4 +294,36 @@ test('HStoryMap: background time filter — an element by its time, the start ca
   lists[0].context.onCurrentRecordChange(2, 2);
   assert.deepEqual(filters.at(-1), { start: '0955-01-01', end: '0955-12-31' }, 'an element: its own time');
   await widget.destroy();
+});
+
+test('HStoryMap toolbar: Go to jumps at once, Add story element with its reason, the new element current (2026-12-10)', async () => {
+  const service = fakeService();
+  const binding = fakeBinding();
+  let reason = '';
+  const added = [];
+  const { host, widget, lists } = await mount({ service, binding, toolbar: true, settings: {},
+    addElement: { check: () => reason, run: async (topic) => { added.push(topic); return { saved: true, recordId: 2 }; } } });
+  const add = host.querySelector('.h-storymap-add');
+  assert.ok(host.querySelector('.h-storymap-toolbar'), 'the bar');
+  assert.equal(add.disabled, true, 'no topic yet');
+  await widget.setSelection([153]);
+  await flush(5);
+  assert.equal(add.disabled, false);
+  assert.equal(widget.goTo(2), true);
+  assert.deepEqual(lists.at(-1).currentOptions, { scroll: true, instant: true }, 'one jump');
+  assert.equal(widget.current, 1);
+  assert.equal(widget.goTo(99), false);
+  widget.goTo(1);
+  await widget._addElement();
+  assert.deepEqual(added, [153]);
+  assert.equal(widget.items[widget.current].element.id, 2, 'the new element is current');
+  reason = 'complex';
+  widget._syncToolbar();
+  assert.equal(add.disabled, true);
+  assert.equal(add.title, 'complex');
+});
+
+test('HStoryMap: no toolbar without the option (website)', async () => {
+  const { host } = await mount({ service: fakeService(), binding: fakeBinding(), settings: {} });
+  assert.equal(host.querySelector('.h-storymap-toolbar'), null);
 });

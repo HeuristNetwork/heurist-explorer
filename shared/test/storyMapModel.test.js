@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   normalizeStoryMapSettings, storyQuery, storySourceId, sortStoryElements, pathGeometry, elementFeatures, storyText,
-  storyElementTypes, defaultPlaces, isGeoPath, storyTopicType, STORY_LIMIT
+  storyElementTypes, storyElementLink, defaultPlaces, isGeoPath, storyTopicType, STORY_LIMIT
 } from '../src/widgets/storymap/storyMapModel.js';
 
 test('settings: defaults for empty, invalid and draft configurations', () => {
@@ -197,4 +197,16 @@ test('story time span: first start … last end of the elements; none without ti
   ]), { start: '0850-01-01', end: '0955-01-01' });
   assert.deepEqual(storyTimeSpan([{ time: { start: '-0050-01-01', end: '-0044-03-15' } }, { time: { start: '0014-01-01', end: '0014-12-31' } }]),
     { start: '-0050-01-01', end: '0014-12-31' });
+});
+
+test('story element link: one level with a pointer field only (Add story element, 2026-12-10)', () => {
+  // the topic points to its elements (Nation 1118, Story element list 1089)
+  assert.deepEqual(storyElementLink({ query: { t: 100, 'lf:1089': [{ t: 1118 }] }, levels: [] }), { types: [100], field: 1089, side: 'topic' });
+  // the element points to the topic
+  assert.deepEqual(storyElementLink({ query: [{ t: '48,49' }, { 'lt:1176': [{ t: 10 }] }] }), { types: [48, 49], field: 1176, side: 'element' });
+  assert.deepEqual(storyElementLink({ query: { t: 48, 'lt:1176': [] }, levels: [{ query: { t: 50, 'lf:2': [] } }] }), { reason: 'complex' });
+  assert.deepEqual(storyElementLink({ query: { t: 48, 'rt:5': [] } }), { reason: 'complex' });
+  assert.deepEqual(storyElementLink({ query: { t: 48, lt: [] } }), { reason: 'complex' });
+  assert.deepEqual(storyElementLink({ query: { 'lt:1176': [] } }), { reason: 'any-type' });
+  assert.deepEqual(storyElementLink(null), { reason: 'none' });
 });

@@ -53,8 +53,9 @@ import { StoryMapBinding } from '#shared/widgets/storymap/storyMapBinding.js';
 import { StoryMapService } from '#shared/widgets/storymap/storyMapService.js';
 import { storyTimelineLayer, storyTimelineSync } from '#shared/widgets/storymap/storyMapTimeline.js';
 import {
-  defaultPlaces, normalizeStoryMapSettings, RANGE_LIMIT, storyElementTypes, storyTopicType, withType
+  defaultPlaces, normalizeStoryMapSettings, RANGE_LIMIT, storyElementLink, storyElementTypes, storyTopicType, withType
 } from '#shared/widgets/storymap/storyMapModel.js';
+import { RecordEditClient } from '#shared/data/RecordEditClient.js';
 import { storyStylesSpecials } from './storyStylesEditors.js';
 import { MANUAL_APPLY, formValues, orderTerms, storyMapForm, valuesSettings } from './storyMapForm.js';
 import './StoryMapTool.css';
@@ -92,6 +93,8 @@ export class StoryMapTool extends HBaseWidget {
    * @param {function(object, string): Promise<*>} [options.showRecords] Show a query as the result of Explorer.
    * @param {function(number[]): Promise<*>} [options.selectRecords] Select records in Explorer.
    * @param {function(number): Promise<{saved: boolean}>} [options.editRecord] Explorer's record editor.
+   * @param {function(number, object): Promise<{saved: boolean, recordId: number}>} [options.addRecord] A new record in
+   *        Explorer's record editor (`{values}`: first values by field id): Add story element (2026-12-10).
    * @param {function(object): Object<number, object>} [options.specialEditors] Special editors of the record editor
    *        by field id (RecordEditorHost.specialEditors): the query and the rule.
    * @param {function(): Promise<object>} [options.formServices] Services of pointer fields (RecordEditorHost.formServices).
@@ -754,6 +757,59 @@ export class StoryMapTool extends HBaseWidget {
     void this._hostTimeline.sync(this.story?.story || null, item);
   }
 
+  /** @private Why a story element can not be added to the topic now ('' = it can): the link of the rule (2026-12-10). */
+  _addElementReason() {
+    const link = storyElementLink(this.applied?.story?.rule);
+    if (link.reason === 'none') return $HR('The story map has no rule of the story elements');
+    if (link.reason === 'any-type') return $HR('The rule does not give the record type of the story elements');
+    if (link.reason) return $HR('The story topic and its story elements are linked in a complex way (several levels or a relationship). Add the story element and its link in the record editor.');
+    return '';
+  }
+
+  /**
+   * @private Add story element (2026-12-10): a new record of the element type in the record editor, linked to the
+   * topic by the rule — `lt:F` the element points to the topic (F filled in the editor); `lf:F` the topic points to
+   * the element (the new id added to F of the topic after the save).
+   *
+   * @param {number} topicId
+   * @param {HTMLElement} [anchor] The button: the menu of the types when the rule has several.
+   * @returns {Promise<{saved: boolean, recordId?: number}>}
+   */
+  async _addElement(topicId, anchor = null) {
+    const link = storyElementLink(this.applied?.story?.rule);
+    if (link.reason || !this.tool.addRecord) return { saved: false };
+    const type = link.types.length > 1 ? await this._chooseElementType(link.types, anchor) : link.types[0];
+    if (!type) return { saved: false };
+    const values = link.side === 'element' ? { [link.field]: [String(topicId)] } : null;
+    const result = await this.tool.addRecord(type, values ? { values } : {});
+    const recordId = Number(result?.recordId) || 0;
+    if (!result?.saved || !recordId) return { saved: false };
+    if (link.side === 'topic') {
+      try {
+        await this._appendToTopic(topicId, link.field, recordId);
+      } catch (error) {
+        HMsg.showMsgErr?.(`${$HR('The new story element could not be added to the story topic')}: ${errorText(error)}`);
+      }
+    }
+    return { saved: true, recordId };
+  }
+
+  /** @private The new element appended to the pointer field of the topic (PATCH `detailsAdd`, plan 32). */
+  async _appendToTopic(topicId, fieldId, recordId) {
+    const client = new RecordEditClient({ apiClient: this.tool.apiClient });
+    await client.patch(topicId, { detailsAdd: { [fieldId]: [String(recordId)] } }, { fields: 'rec_ID,rec_Modified' });
+  }
+
+  /** @private The record type of a new element when the rule has several: a list under the button. */
+  _chooseElementType(types, anchor) {
+    if (!anchor) return Promise.resolve(types[0]);
+    return new Promise((resolve) => {
+      const items = types.map((id) => ({ id, title: this.dbdefs?.rectypeName?.(id) || `#${id}` }));
+      togglePresentationList(anchor, items, { onSelect: (item) => resolve(Number(item.id)) });
+      // closed without a choice: the promise stays open and is dropped
+    });
+  }
+
   /** @private The title of the layers of the story on a map and a timeline (27q3 review 6): the topic, else the story map. */
   _layerTitle() {
     const name = this.story?.story?.source?.title || this.preset?.title || '';
@@ -775,7 +831,10 @@ export class StoryMapTool extends HBaseWidget {
       language: this.language,
       onCurrent: (index, item) => this._syncTimeline(item),
       // the story elements can be edited (plan 27q4 §6), in the editor and in the View pane (§11)
-      ...(this.tool.editRecord ? { editRecord: (id) => this.tool.editRecord(id) } : {})
+      ...(this.tool.editRecord ? { editRecord: (id) => this.tool.editRecord(id) } : {}),
+      // Go to and Add story element above the list (2026-12-10)
+      toolbar: true,
+      ...(this.tool.addRecord ? { addElement: { check: () => this._addElementReason(), run: (topic, anchor) => this._addElement(topic, anchor) } } : {})
     }).render();
     this.source = this.tool.getDataSource?.() || null;
   }

@@ -25,6 +25,7 @@
 import { HBaseWidget } from '../HBaseWidget.js';
 import { $HR } from '../../ui/i18n/HResource.js';
 import { HRecordList } from '../record-list/HRecordList.js';
+import { HValueCombo } from '../picker/HValueCombo.js';
 import { elementFeatures, normalizeStoryMapSettings, storySourceId, storyText, storyTimeSpan } from './storyMapModel.js';
 import { effectiveMap } from './storyMapPatterns.js';
 import './HStoryMap.css';
@@ -58,6 +59,11 @@ export class HStoryMap extends HBaseWidget {
    * @param {(recordId: number) => Promise<{saved?: boolean}|*>} [options.editRecord] Edit a story element (the Story map
    *        editor of Explorer, plan 27q4 §6): the pen and a double click on its card; the story is read again after a save.
    * @param {() => object} [options.createList] The list widget (an HRecordList by default; tests give a stand-in).
+   * @param {boolean} [options.toolbar] The bar above the list (the Story map tool of Explorer, 2026-12-10): Go to an
+   *        element at once (no animations of the elements between) and, with `addElement`, Add story element.
+   * @param {{check: (topicId: number) => string, run: (topicId: number) => Promise<{saved?: boolean, recordId?: number}>}} [options.addElement]
+   *        Add a story element of the topic: `check` gives the reason why it can not be added now ('' = it can),
+   *        `run` opens the record editor; after a save the story is read again and the new element is the current one.
    * @returns {HStoryMap}
    */
   attach(container, options = {}) {
@@ -85,6 +91,7 @@ export class HStoryMap extends HBaseWidget {
     this.body = element('div', 'h-storymap-body');
     this.footer = element('div', 'h-storymap-footer');
     this.container.replaceChildren(this.message, this.header, this.body, this.footer);
+    if (this.options.toolbar) this.container.prepend(this._renderToolbar());
     this._showMessage('intro');
     this.state = 'rendered';
     void this._start();
@@ -235,9 +242,25 @@ export class HStoryMap extends HBaseWidget {
     return elementFeatures(item.element, { connect: effectiveMap(this.settings.map, item.element.map).connect });
   }
 
+  /**
+   * Make an item the current one at once (Go to of the toolbar): the list jumps to it, so the elements between do not
+   * become current and their animations do not run.
+   *
+   * @param {number} recordId Element id, or -1 / -2 for the start / end info.
+   * @returns {boolean} Whether the story has it.
+   */
+  goTo(recordId) {
+    const index = this.items.findIndex((item) => this._recordOf(item).rec_ID === Number(recordId));
+    if (index < 0) return false;
+    this._setCurrent(index, { force: true, scroll: true, instant: true });
+    return true;
+  }
+
   /** @returns {Promise<void>} */
   async destroy() {
     this._token++;
+    await this.navCombo?.destroy?.();
+    this.navCombo = null;
     await this.list?.destroy?.();
     this.list = null;
     await this.options.binding?.clear?.().catch(() => {});
@@ -317,6 +340,77 @@ export class HStoryMap extends HBaseWidget {
     this.current = -1;
     for (const part of [this.header, this.body, this.footer]) part?.replaceChildren();
     this.container?.classList.remove('h-storymap-highlight', 'h-storymap-veil');
+    this._syncToolbar();
+  }
+
+  /** @private The toolbar: Go to (HValueCombo of the items of the story) and Add story element. */
+  _renderToolbar() {
+    this.toolbar = element('div', 'h-presentation-form-switches h-storymap-toolbar');
+    const host = element('div', 'h-storymap-goto');
+    this.toolbar.append(host);
+    // the items of the story now (the list of the combo is read again after each build)
+    const source = {
+      load: async () => {
+        const items = this.items.map((item) => ({ value: this._recordOf(item).rec_ID, label: this._itemTitle(item) }));
+        return { items, total: items.length, complete: true };
+      },
+      labelFor: (value) => {
+        const item = this.items.find((entry) => this._recordOf(entry).rec_ID === Number(value));
+        return item ? this._itemTitle(item) : '';
+      }
+    };
+    this.navCombo = new HValueCombo().attach(host, {
+      source,
+      emptyLabel: $HR('Go to story element'),
+      placeholder: $HR('Go to story element'),
+      onChange: (value) => {
+        if (value != null) this.goTo(value);
+      }
+    }).render();
+    if (this.options.addElement) {
+      this.addButton = element('button', 'h-btn h-btn-small h-storymap-add');
+      this.addButton.type = 'button';
+      const icon = element('span', 'fa-solid fa-plus');
+      icon.setAttribute('aria-hidden', 'true');
+      const label = element('span', 'h-i18n');
+      label.textContent = $HR('Add story element');
+      this.addButton.append(icon, label);
+      this.addButton.addEventListener('click', () => void this._addElement());
+      this.toolbar.append(this.addButton);
+    }
+    this._syncToolbar();
+    return this.toolbar;
+  }
+
+  /** @private The toolbar after a change of the story or of the current item. */
+  _syncToolbar() {
+    if (!this.toolbar) return;
+    const item = this.items[this.current];
+    void this.navCombo?.markStale?.();
+    this.navCombo?.setReadOnly(!this.items.length);
+    this.navCombo?.setValue(item ? this._recordOf(item).rec_ID : null);
+    if (this.addButton) {
+      const reason = this._addReason();
+      this.addButton.disabled = Boolean(reason);
+      this.addButton.title = reason || $HR('Add story element');
+    }
+  }
+
+  /** @private Why a story element can not be added now ('' = it can). */
+  _addReason() {
+    const topic = Number(this.story?.source?.id) || 0;
+    if (!topic) return $HR('Choose a story topic first');
+    return this.options.addElement?.check?.(topic) || '';
+  }
+
+  /** @private Add story element: the record editor, then the story again with the new element current. */
+  async _addElement() {
+    const topic = Number(this.story?.source?.id) || 0;
+    if (!topic || this._addReason()) return;
+    const result = await this.options.addElement.run(topic, this.addButton);
+    if (!result?.saved) return;
+    await this.refresh();
+    if (Number(result.recordId) > 0) this.goTo(Number(result.recordId));
   }
 
   /**
@@ -360,6 +454,7 @@ export class HStoryMap extends HBaseWidget {
     if (this.list) {
       await this.list.applyConfiguration(options);
       await this.list?.setData({ querySource: null, records });
+      this._syncToolbar();
       return;
     }
     const host = element('div', 'h-storymap-list');
@@ -374,6 +469,7 @@ export class HStoryMap extends HBaseWidget {
       onEditRecord: (id) => void this._editRecord(id)
     });
     await this.list?.setData({ querySource: null, records });
+    this._syncToolbar();
   }
 
   /** @private Edit a story element; after a save the story is read again with fresh cards. */
@@ -447,14 +543,15 @@ export class HStoryMap extends HBaseWidget {
   }
 
   /** @private Make an item the current one: in the list (unless it told us), and on the map. */
-  _setCurrent(index, { fromList = false, force = false, scroll = false } = {}) {
+  _setCurrent(index, { fromList = false, force = false, scroll = false, instant = false } = {}) {
     if (index < 0 || index >= this.items.length || (index === this.current && !force)) return;
     this.current = index;
     const item = this.items[index];
     if (!fromList) {
       const record = this._recordOf(item);
-      this.list?.setCurrentRecord?.(record.rec_ID, { scroll });
+      this.list?.setCurrentRecord?.(record.rec_ID, { scroll, instant });
     }
+    this._syncToolbar();
     // an element: its own map settings over those of the story map (27q4 §11); start / end: the story map's
     const map = item?.kind === 'element' ? effectiveMap(this.settings.map, item.element?.map) : null;
     // the background map shows the features of the time of the element (plan 41 §4); start / end: of the whole story

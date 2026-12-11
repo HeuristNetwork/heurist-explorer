@@ -22,7 +22,7 @@
  * @since       8.0
  */
 
-import { expansionLevelQuery, ruleDepth, ruleTargetTypes } from '../../data/expansionRules.js';
+import { expansionLevelQuery, isTraversalKey, ruleDepth, ruleTargetTypes } from '../../data/expansionRules.js';
 import {
   ARROW_CONNECTS, arrowPoints, connectGeometry, connectLines, connectValue, finalLines, geoPaths, isGeoPath, normalizeAnimation,
   normalizeConnect, normalizeSymbology
@@ -234,6 +234,28 @@ export function storyElementTypes(rule) {
   let step = rule;
   while (step?.levels?.length) step = step.levels[step.levels.length - 1];
   return step ? ruleTargetTypes(step) : [];
+}
+
+/**
+ * How a new story element is linked to its topic (Add story element, 2026-12-10): only a rule of one level with one
+ * pointer field. `lt:F` — the element points to the topic (field F of the element); `lf:F` — the topic points to the
+ * element (field F of the topic, e.g. Story element list). Several levels, relationships and links without a field
+ * are too complex to fill in: the user adds the element and its link in the record editor.
+ *
+ * @param {object|null} rule Expansion rule of the story.
+ * @returns {{types: number[], field: number, side: 'element'|'topic'}|{reason: 'none'|'complex'|'any-type'}}
+ */
+export function storyElementLink(rule) {
+  if (!isObject(rule) || !rule.query) return { reason: 'none' };
+  if (ruleDepth(rule) > 1) return { reason: 'complex' };
+  const parts = (Array.isArray(rule.query) ? rule.query : [rule.query]).filter(isObject);
+  const keys = parts.flatMap((part) => Object.keys(part)).filter(isTraversalKey);
+  if (keys.length !== 1) return { reason: 'complex' };
+  const match = /^(lt|lf):(\d+)$/.exec(keys[0]);
+  if (!match) return { reason: 'complex' };
+  const types = ruleTargetTypes(rule);
+  if (!types.length) return { reason: 'any-type' };
+  return { types, field: Number(match[2]), side: match[1] === 'lt' ? 'element' : 'topic' };
 }
 
 /**

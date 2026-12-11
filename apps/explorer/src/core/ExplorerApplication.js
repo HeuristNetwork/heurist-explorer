@@ -2690,6 +2690,8 @@ export class ExplorerApplication {
       selectRecords: (ids) => this.sync?.setSelection(ids),
       // story elements are edited in the View pane too (plan 27q4 §11); not in a published Explorer
       editRecord: this.config.published ? null : (id) => this.editRecord(id),
+      // Add story element of the toolbar of the story (2026-12-10)
+      addRecord: this.config.published ? null : (type, options) => this.addRecord(type, options),
       // the special editors and pointer services of the record editor (plan 27q1 §15: no new inputs)
       specialEditors: (dbdefs) => this.recordEditing.specialEditors(dbdefs),
       formServices: () => this.recordEditing.formServices(),

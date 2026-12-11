@@ -278,3 +278,26 @@ test('form switches: optional properties and help tips above the form, kept in t
   assert.equal(switches[1].checked, true, 'help tips shown by default');
   await tool.destroy();
 });
+
+test('Add story element: lt fills the field of the element, lf appends the element to the topic (2026-12-10)', async () => {
+  const requests = [];
+  const added = [];
+  const tool = new StoryMapTool({
+    apiClient: { request: async (path, options) => { requests.push([options.method, path, options.body]); return { records: [{ rec_ID: '9' }] }; } },
+    addRecord: async (type, options) => { added.push([type, options]); return { saved: true, recordId: 500 }; },
+    runtime: {}
+  });
+  tool.applied = normalizeStoryMapSettings({ story: { rule: { query: { t: 100, 'lt:1176': [{ t: 10 }] } } } });
+  assert.equal(tool._addElementReason(), '');
+  assert.deepEqual(await tool._addElement(9), { saved: true, recordId: 500 });
+  assert.deepEqual(added[0], [100, { values: { 1176: ['9'] } }]);
+  assert.equal(requests.length, 0, 'the topic is not changed');
+  tool.applied = normalizeStoryMapSettings({ story: { rule: { query: { t: 100, 'lf:1089': [{ t: 1118 }] } } } });
+  await tool._addElement(9);
+  assert.deepEqual(added[1], [100, {}]);
+  assert.deepEqual(requests[0].slice(0, 1).concat(requests[0][2]), ['PATCH', { detailsAdd: { 1089: ['500'] } }]);
+  assert.match(requests[0][1], /\/9$/);
+  tool.applied = normalizeStoryMapSettings({ story: { rule: { query: { t: 100, 'rt:5': [] } } } });
+  assert.match(tool._addElementReason(), /complex/);
+  assert.deepEqual(await tool._addElement(9), { saved: false });
+});

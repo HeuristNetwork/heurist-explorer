@@ -399,3 +399,24 @@ form is opened for it; the name dialog of a new story map is dropped). The serve
 story map opened: the form shows its values (before, `_renderForm` read the old form back) and the story is cleared
 (`HStoryMap.clear()`; Run or a selection shows a story again). The empty message names the topic
 (`There are no elements to show for "{title}"…`). Highlight / veil also in Horizontal.
+
+## Change 2026-12-10: toolbar of the element list (Artem, item 18)
+
+A bar above the story in the Explorer tool (editor and View; not on websites: HStoryMap option `toolbar`), in the style
+of `.h-presentation-form-switches`:
+
+- **Go to story element**: HValueCombo of the items of the story (elements, Overview / End), filter for long stories.
+  The list jumps to the element (`HRecordList.setCurrentRecord(id, {instant: true})`: no smooth scroll), so the
+  elements between do not become current and their animations do not run.
+- **Add story element**: HRecordEditor with a new record of the element type (`storyElementTypes`; several types: a
+  list under the button). The link to the topic comes from the rule (`storyElementLink`), one level with a pointer
+  field only:
+  - `lt:F` (the element points to the topic): F of the new record is filled with the topic in the editor;
+  - `lf:F` (the topic points to the element, e.g. Nation 1118 → *Story element list* 1089 in demo_4): after the save
+    the new id is appended to F of the topic (PATCH `detailsAdd`, plan 32).
+
+  Several levels, relationships (`rt`, `rf`, `related`), `links` / `connected` and links without a field: the button
+  is disabled with the hint *The story topic and its story elements are linked in a complex way … Add the story
+  element and its link in the record editor.* Also disabled without a topic or a type. After a save the story is read
+  again and the new element is current.
+
