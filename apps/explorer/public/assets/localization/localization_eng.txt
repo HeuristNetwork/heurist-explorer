@@ -1842,3 +1842,8 @@
 #Not public: visitors can not read it. Make it public in the Query Source manager.#Not public: visitors can not read it. Make it public in the Query Source manager.
 #Drag to re-arrange values (or Up / Down keys)#Drag to re-arrange values (or Up / Down keys)
 #Cancel reorder#Cancel reorder
+#Play the story#Play the story
+#Clear previous stories on map#Clear previous stories on map
+#This element begins a new part of the story (e.g. a new campaign): the places of the elements before it are hidden on the map. They are shown again when an earlier element becomes current.#This element begins a new part of the story (e.g. a new campaign): the places of the elements before it are hidden on the map. They are shown again when an earlier element becomes current.
+#clears earlier places#clears earlier places
+#Show or hide the hints#Show or hide the hints

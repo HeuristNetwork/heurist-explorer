@@ -1,6 +1,6 @@
 # 27q4 Story map: place patterns, animation, test data
 
-**Status: proposal 2026-11-29; open points answered by Artem the same day (§8); phases A-E implemented 2026-11-29 (§9) and committed; review 2 (§10) committed; review 3 *Animation and styles* dialog implemented 2026-11-30 (§11), both repos, not committed, deployed (explorer, map, website), no browser check. Review 4 (§12, 2026-12-05): Thematic map button per role, story elements drawn with their 2-1090 in ordinary map layers, 2-1090 on the Map layer — implemented, deployed, not committed, no browser check. Review 5 (§13, 2026-12-07): current element kept after an edit, role thematic maps all in force, timeline years widen to the records, no flash before the animation — deployed, not committed. Review 6 (§14, 2026-12-08): connection by the numbers of places, five options, forks animated in stages — deployed, not committed, no browser check. Review 7 (§15, 2026-12-08): keep the places up to the current element in their own styles — deployed, not committed, no browser check. Review 8 (§16, 2026-12-09): a polyline transition place is the path — implemented, not committed, not deployed, no browser check.** Phase F of `27q1 DONE Story-Map-Plan.md`
+**Status: proposal 2026-11-29; open points answered by Artem the same day (§8); phases A-E implemented 2026-11-29 (§9) and committed; review 2 (§10) committed; review 3 *Animation and styles* dialog implemented 2026-11-30 (§11), both repos, not committed, deployed (explorer, map, website), no browser check. Review 4 (§12, 2026-12-05): Thematic map button per role, story elements drawn with their 2-1090 in ordinary map layers, 2-1090 on the Map layer — implemented, deployed, not committed, no browser check. Review 5 (§13, 2026-12-07): current element kept after an edit, role thematic maps all in force, timeline years widen to the records, no flash before the animation — deployed, not committed. Review 6 (§14, 2026-12-08): connection by the numbers of places, five options, forks animated in stages — deployed, not committed, no browser check. Review 7 (§15, 2026-12-08): keep the places up to the current element in their own styles — deployed, not committed, no browser check. Review 8 (§16, 2026-12-09): a polyline transition place is the path — implemented, not committed, not deployed, no browser check. §17 (2026-12-11): route rules of the Slavs dataset (triplets, branches, no line for unequal pairs) — implemented, not committed, no browser check. Review 9 (§18, 2026-12-12): start/end cards at most 30 %, Start shows nothing / End = last element, no Add in the View pane, Play / Stop, Clear previous stories on map, help toggle in the element dialog — implemented, deployed (explorer, map, website), not committed, no browser check.** Phase F of `27q1 DONE Story-Map-Plan.md`
 (§6.1 place patterns, §15.7 animation).
 
 ## 1. Context
@@ -514,3 +514,83 @@ bounds), so the line jumped over the route.
 
 A story element with a polyline transition (a route): Path — begin → first point → along the route → last point →
 end, arrow at the end; Arc — curved connectors, route unchanged; *Draw path* and *Follow path* go along the route.
+
+## 17. Route rules of the Slavs dataset (Artem 2026-12-11) — implemented, not committed
+
+Source: README of `heurist/tests/demo/raw/Slavs` ("Extended Story Element route construction rules"). B, T, E = the
+begin, transition and end places in their order; a transition place counts as one, a polyline too (§16).
+
+### 17.1 Rules (replace §14 where they differ)
+
+- No transitions: B = E → pairs B[i] → E[i]; else B = 1 → to every end; else E = 1 → from every begin; else **no line**
+  (§14 sent the rest to the last place).
+- With transitions, in this order: (1) B = T = E → independent triplets B[i] → T[i] → E[i]; (2) B = T and E > T →
+  triplets for the first T ends, the other ends branch from the last transition; (3) otherwise the shared path of §14
+  (begins fork into T[0], transitions in order, the last one forks to every end).
+- Changed by this: B = T = E ≥ 2 (was a shared path) are now separate triplets; B = T = 1 with several ends gives the
+  same lines as before, only the first end is on the main path.
+- Kept lenient for other story maps: without begins or ends the transitions alone are the path (README: reject).
+- Arrows (`finalLines`), arcs, stages and animation unchanged: triplets are stage 1, branches stage 2.
+
+### 17.2 Implementation and data
+
+- `storyMapPatterns.placeLines`; tests in `storyMapPatterns.test.js` (triplets, branches, shared, polyline as one
+  transition; §14 cases with 2-2-2 changed to a shared path). `test:shared` storyMapPatterns pass.
+- Data: `php tests/DemoNations.php --db=demo_4 --slavs` — old Slavs elements 13552–13557 deleted (their places kept,
+  shared with other nations); 16 tribal territories (place type 10693; A1 = 13802 got date and description only),
+  68 route places (P059 a LineString), 27 story elements of nation 13290 in file order, region links skipped; the new
+  territories in colour #4f9a96 in the thematic map of layer 13805. Keys `slavs:<Import ID>` in `keys_demo_4.json`.
+
+### 17.3 Browser check (open)
+
+Story map 13603, topic Slavs: M01 two triplets, M02 path + two branches with arrows, M03 four pairs, M16 one triplet
+along the Vardar polyline; layer 13805 shows the new territories with the time filter.
+
+## 18. Review 9 (Artem 2026-12-12) — implemented, not committed
+
+### 18.1 Points and decisions
+
+1. Start / End info *Above* / *Below the story*: at most 30 % of the height of the story map, its content scrolls.
+2. Start / End info *As the first / last element* (they have no time): before, both showed and animated the whole story
+   and left the background map unfiltered.
+   - Start: nothing on the map — the background map document hidden, no story places (keep `past`: none kept; keep `all`:
+     the grey layer hidden), no time filter.
+   - End (Artem asked which is better; chosen: **keep the state of the last element**): the places of the last element
+     with its own map settings, its time filter, the earlier places by the keep mode — without its animation (preset
+     `none`, no flight when the map is there already). An empty map after the last element looks like an error; the
+     end info usually sums up the result.
+3. View pane (viewer mode of the Story map tool): no *Add story element*; it stays in the editor.
+4. *Play / Stop* before *Go to*: from the next item (the first one again when it is current; from the start after the
+   last one); each item with its animation, then 1 s; stops after the last item. Stop: the button, Go to, a new story.
+   While Play runs the scroll of the list does not choose another item (the most visible card after a scroll may be
+   another one).
+5. *Clear previous stories on map* (checkbox in *Animation and styles of the story element*, not in the story map form
+   nor in the Map layer dialog): field 2-1090 `clearPrevious: true`. The places kept before an element start at the last
+   element with the checkbox (that element itself: none before it); End the same. Hidden, not removed: an earlier
+   element shows them again. Keep `all` (the whole story in grey) is not changed.
+6. *Animation and styles of the story element*: a Help toggle (?) in the header shows / hides the hints of the fields;
+   hidden at first, kept for the page session; also in the Map layer variant of the dialog.
+
+### 18.2 Implementation
+
+- `HStoryMap.css`: header / footer `max-height: 30%; overflow: auto`.
+- `HStoryMap`: `featuresOf` start → [], end → the last element; `_setCurrent` returns the promise of the animation,
+  calls `binding.setStoryVisible(kind !== 'start')`, `keepUpTo(keptBefore(...))` (exported helper); `play()` / `stop()`,
+  Play button in the toolbar (option `playPause` for tests).
+- `StoryMapBinding.setStoryVisible(visible)`: hides the visible layers of map layer records (`getLayers`, `recordId`
+  set; not the story's own or the result layers) with `setLayerVisibility` and shows only those again; `clear` /
+  `clearStory` restore them. No new Map API.
+- `elementMapSettings` / `storyStylesFields({element})` / `stylesFormValues` / `stylesFromValues` /
+  `describeElementStyles`: `clearPrevious`.
+- `HMsg.showMsgDlg` option `headerButtons` (icon buttons before Maximize / Close, `pressed` = toggle); used by
+  `editStoryElementStyles` with `HEditForm.setFieldHelpVisible`.
+- `StoryMapTool._mountStory`: `addElement` only in the editor.
+- Localization eng/fre: Play the story, Clear previous stories on map (+ help), clears earlier places, Show or hide the
+  hints.
+- Tests: `hStoryMap.test.js` (start nothing, end = last element without animation, Play / Stop, keptBefore,
+  setStoryVisible), `storyMapStyles.test.js` (clearPrevious). `npm test` 2100 pass.
+
+### 18.3 Browser check (open)
+
+Long start text above the story; Start / End inline with the background time filter on; Play through a story; an
+element of the Franks story (Clovis) with *Clear previous stories on map*; the Help toggle of the element dialog.

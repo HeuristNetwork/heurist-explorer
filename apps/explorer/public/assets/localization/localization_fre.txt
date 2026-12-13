@@ -1862,3 +1862,8 @@
 #Not public: visitors can not read it. Make it public in the Query Source manager.#Non publique : les visiteurs ne peuvent pas la lire. Rendez-la publique dans le gestionnaire des sources de requête.
 #Drag to re-arrange values (or Up / Down keys)#Glisser pour réordonner les valeurs (ou touches Haut / Bas)
 #Cancel reorder#Annuler le nouvel ordre
+#Play the story#Lire le récit
+#Clear previous stories on map#Effacer les récits précédents de la carte
+#This element begins a new part of the story (e.g. a new campaign): the places of the elements before it are hidden on the map. They are shown again when an earlier element becomes current.#Cet élément commence une nouvelle partie du récit (p. ex. une nouvelle campagne) : les lieux des éléments précédents sont masqués sur la carte. Ils réapparaissent lorsqu'un élément antérieur devient l'élément courant.
+#clears earlier places#masque les lieux précédents
+#Show or hide the hints#Afficher ou masquer les aides

@@ -832,9 +832,9 @@ export class StoryMapTool extends HBaseWidget {
       onCurrent: (index, item) => this._syncTimeline(item),
       // the story elements can be edited (plan 27q4 §6), in the editor and in the View pane (§11)
       ...(this.tool.editRecord ? { editRecord: (id) => this.tool.editRecord(id) } : {}),
-      // Go to and Add story element above the list (2026-12-10)
+      // Play, Go to and Add story element above the list (2026-12-10); Add only in the editor (review 9, 2026-12-12)
       toolbar: true,
-      ...(this.tool.addRecord ? { addElement: { check: () => this._addElementReason(), run: (topic, anchor) => this._addElement(topic, anchor) } } : {})
+      ...(this.tool.addRecord && this.mode === 'editor' ? { addElement: { check: () => this._addElementReason(), run: (topic, anchor) => this._addElement(topic, anchor) } } : {})
     }).render();
     this.source = this.tool.getDataSource?.() || null;
   }

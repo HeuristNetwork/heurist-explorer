@@ -21,6 +21,14 @@
   opacity: 0.5;
 }
 
+/* start / end info above / below the story (review 9, 2026-12-12): at most 30% of the height, scrolled */
+.h-storymap-header,
+.h-storymap-footer {
+  flex: 0 0 auto;
+  max-height: 30%;
+  overflow: auto;
+}
+
 .h-storymap-header:empty,
 .h-storymap-footer:empty {
   display: none;

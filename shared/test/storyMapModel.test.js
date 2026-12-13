@@ -137,12 +137,11 @@ test('path lines: as legacy _createPointLinks', () => {
   assert.deepEqual(pathGeometry([a], [], [d]), { type: 'LineString', coordinates: [a, d] });
   assert.equal(pathGeometry([a], [], []), null, 'one point is no line');
   assert.deepEqual(pathGeometry([a, b], [c, d], [e]), { type: 'MultiLineString', coordinates: [[a, c], [b, c], [c, d, e]] }, 'forks into the first transition, the single end on the path');
-  assert.deepEqual(pathGeometry([a], [c], [d, e]), { type: 'MultiLineString', coordinates: [[a, c], [c, d], [c, e]] }, 'star from the last transition');
+  assert.deepEqual(pathGeometry([a], [c], [d, e]), { type: 'MultiLineString', coordinates: [[a, c, d], [c, e]] }, 'triplet, the other end branches from the last transition (27q4 §17)');
   assert.deepEqual(pathGeometry([a, b], [], [d, e]), { type: 'MultiLineString', coordinates: [[a, d], [b, e]] }, 'pairs');
   assert.deepEqual(pathGeometry([a], [], [d, e]), { type: 'MultiLineString', coordinates: [[a, d], [a, e]] }, 'several ends: a star');
   assert.deepEqual(pathGeometry([a, b], [], [d]), { type: 'MultiLineString', coordinates: [[a, d], [b, d]] }, 'several begins: a star');
-  assert.deepEqual(pathGeometry([a, b, c], [], [d, e]), { type: 'MultiLineString', coordinates: [[a, d], [b, e], [c, e]] },
-    'unequal pairs: the rest to the last end');
+  assert.equal(pathGeometry([a, b, c], [], [d, e]), null, 'unequal pairs: not supported (27q4 §17)');
 });
 
 test('features: places with roles, the line when connected, the own geometry without places', () => {

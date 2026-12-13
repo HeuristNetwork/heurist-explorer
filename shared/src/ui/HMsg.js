@@ -78,6 +78,8 @@ export class HMsg {
    * @param {boolean} [options.hideFooter] Hide the footer/buttons bar.
    * @param {boolean} [options.maximize] A Maximize / Restore button in the header (2026-11-16): the dialog over the
    *        whole window and back. The state stays with the dialog id while the dialog is shown again with this option.
+   * @param {Array<{icon: string, title: string, pressed?: boolean, onClick: function(HTMLButtonElement): void}>} [options.headerButtons]
+   *        Icon buttons in the header before Close (2026-12-12, e.g. a Help toggle); `pressed` makes it a toggle.
    * @param {boolean} [options.preventClose] Disallow closing via backdrop click, Escape, or the close button.
    * @param {boolean} [options.closeOnBackdrop] A click outside closes the dialog; the default for a message
    *        (a text, or `message: true`). A form stays open.
@@ -107,6 +109,7 @@ export class HMsg {
     const maximizeBtn = dlg.querySelector('[data-role="maximize"]');
     if (maximizeBtn) maximizeBtn.hidden = options.maximize !== true;
     HMsg._setMaximized(dlg, options.maximize === true && dlg.classList.contains('h-dialog-maximized'));
+    HMsg._renderHeaderButtons(header, options.headerButtons);
     title.textContent = $HR(options.title ?? 'Generic_Title');
     body.replaceChildren();
     footer.replaceChildren();
@@ -149,6 +152,34 @@ export class HMsg {
   static closeMsgDlg(dialogId) {
     const dlg = HMsg.getMsgDlg(dialogId);
     if (dlg.open) dlg.close();
+  }
+
+  /**
+   * The icon buttons of `headerButtons` before Maximize / Close; those of the dialog shown before go.
+   *
+   * @private
+   * @param {HTMLElement} header
+   * @param {Array<object>|undefined} buttons
+   * @returns {void}
+   */
+  static _renderHeaderButtons(header, buttons) {
+    header.querySelectorAll('[data-role="header-button"]').forEach((node) => node.remove());
+    const before = header.querySelector('[data-role="maximize"]');
+    for (const item of Array.isArray(buttons) ? buttons : []) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'h-dialog-close h-dialog-header-button';
+      button.dataset.role = 'header-button';
+      button.title = $HR(item.title || '');
+      button.setAttribute('aria-label', button.title);
+      if (item.pressed != null) button.setAttribute('aria-pressed', item.pressed ? 'true' : 'false');
+      const icon = document.createElement('span');
+      icon.className = `fa-solid ${item.icon || 'fa-circle'}`;
+      icon.setAttribute('aria-hidden', 'true');
+      button.append(icon);
+      button.addEventListener('click', () => item.onClick?.(button));
+      header.insertBefore(button, before);
+    }
   }
 
   /**

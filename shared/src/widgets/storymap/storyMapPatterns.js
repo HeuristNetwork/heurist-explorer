@@ -273,11 +273,15 @@ const nodeHead = (node) => (isPathNode(node) ? node[0] : node);
 const nodeTail = (node) => (isPathNode(node) ? node[node.length - 1] : node);
 
 /**
- * The lines of the places of one element by their numbers (review 6 §14, 2026-12-08), as nodes (points or paths). A
- * single begin and a single end are the ends of the main path (begin → transitions → end); several begins fork into
- * the first transition (or into the single end), several ends fork from the last transition (or from the single
- * begin); several begins and ends without transitions are pairs, the rest go to the last place of the other side.
- * A polyline transition (review 8 §16, 2026-12-09) is part of the main path: the forks meet its first or last point.
+ * The lines of the places of one element by their numbers (§17, 2026-12-11: rules of the Slavs dataset; review 6 §14),
+ * as nodes (points or paths). A transition place counts as one node, a polyline one too (review 8 §16).
+ * - Without transitions: as many begins as ends → pairs; one begin → to every end; one end → from every begin;
+ *   otherwise no line.
+ * - With transitions: as many begins, transitions and ends → triplets begin[i] → transition[i] → end[i]; as many
+ *   begins as transitions and more ends → triplets for the first ends, the other ends branch from the last
+ *   transition; otherwise one shared path: every begin into the first transition, the transitions in order, the last
+ *   one to every end (a single begin and a single end are on the main path).
+ * Without begins or ends (other story maps) the transitions alone are the path.
  *
  * @param {Array<number[]>} begin Begin points ([lng, lat]; a polygon gives its centre).
  * @param {Array<number[]|Array<number[]>>} transition Transition points or paths, in order.
@@ -288,10 +292,16 @@ function placeLines(begin, transition, end) {
   const lines = [];
   const add = (nodes, stage) => lines.push({ nodes, stage });
   if (!transition.length && begin.length > 1 && end.length > 1) {
-    const count = Math.max(begin.length, end.length);
-    for (let index = 0; index < count; index += 1) {
-      add([begin[Math.min(index, begin.length - 1)], end[Math.min(index, end.length - 1)]], LINE_STAGES.main);
-    }
+    // pairs; unequal numbers are not supported (no line)
+    if (begin.length === end.length) begin.forEach((point, index) => add([point, end[index]], LINE_STAGES.main));
+    return lines;
+  }
+  if (transition.length && begin.length === transition.length && end.length >= transition.length
+      && (begin.length > 1 || end.length > 1)) {
+    // independent triplets; the further ends branch from the last transition
+    transition.forEach((node, index) => add([begin[index], node, end[index]], LINE_STAGES.main));
+    const forkFrom = nodeTail(transition[transition.length - 1]);
+    for (const point of end.slice(transition.length)) add([forkFrom, point], LINE_STAGES.end);
     return lines;
   }
   // the begin forks: into the first transition (its first point), else into the single end
@@ -439,13 +449,14 @@ export const ELEMENT_MAP_FIELD = '2-1090';
  * The own map settings of one story element from its field *Animation and Styles* (2-1090; plan 27q4 §10, §11): they
  * replace those of the story map for this element. Accepted forms:
  * - JSON of the Animation and styles dialog: `{places: {begin, transition, end}, connect, animation, duration,
- *   symbology: {begin, transition, end, mover, line}}` (`animation` a preset name or `{preset, steps}`);
+ *   symbology: {begin, transition, end, mover, line}, clearPrevious}` (`animation` a preset name or `{preset, steps}`;
+ *   `clearPrevious`: the element begins a new part of the story, the places before it are hidden);
  * - the older text: lines or parts separated by `;` or `,`: `connect: arc` / `animation: draw_path` (also `=`).
  * Unknown names are ignored; the JSON of the legacy story map (a list of actions) gives nothing.
  *
  * @param {string|string[]|null} value The field value (the first one is read).
  * @returns {{places?: object, connect?: string, animation?: {preset: string, steps?: Array<object>}, duration?: number,
- *          symbology?: object}} Only what the element has.
+ *          symbology?: object, clearPrevious?: boolean}} Only what the element has.
  */
 export function elementMapSettings(value) {
   const first = [value ?? ''].flat()[0];
@@ -490,6 +501,8 @@ export function elementMapSettings(value) {
     }
     if (Object.keys(symbology).length) result.symbology = symbology;
   }
+  // a new part of the story (review 9, 2026-12-12): the places of the elements before it are hidden
+  if (stored.clearPrevious === true) result.clearPrevious = true;
   return result;
 }
 

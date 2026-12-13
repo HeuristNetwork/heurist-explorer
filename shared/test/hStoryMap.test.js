@@ -43,7 +43,11 @@ function fakeBinding() {
     map: {},
     async showBackground(background) { calls.push(['background', background?.mapDocument ?? null]); },
     async showStory(features) { calls.push(['story', features.length]); },
-    async showElement(features) { calls.push(['element', features.map((feature) => feature.properties.rec_ID)]); },
+    async showElement(features, options = {}) {
+      calls.push(['element', features.map((feature) => feature.properties.rec_ID)]);
+      if (options.animation) calls.push(['animation', options.animation.preset]);
+    },
+    async setStoryVisible(visible) { calls.push(['visible', visible]); },
     async keepUpTo(ids) { calls.push(['keep', ids]); },
     async clearStory() { calls.push(['clearStory']); },
     async clear() { calls.push(['clear']); }
@@ -123,7 +127,7 @@ test('HStoryMap: one source record shows its story without a selection; nothing 
   await second.widget.destroy();
 });
 
-test('HStoryMap: tabs with the start info as a tab; the start shows the whole story; layout changes without reading again', async () => {
+test('HStoryMap: tabs with the start info as a tab; the start shows nothing; layout changes without reading again', async () => {
   const service = fakeService();
   const binding = fakeBinding();
   const settings = {
@@ -140,11 +144,13 @@ test('HStoryMap: tabs with the start info as a tab; the start shows the whole st
   assert.equal(start.textContent, 'Life of John');
   assert.equal(widget.footer.textContent, 'The end');
   assert.ok(!host.classList.contains('h-storymap-veil'), 'veil only in Vertical');
-  assert.deepEqual(binding.calls.find((call) => call[0] === 'element'), ['element', [1, 2]], 'start: all places');
+  assert.deepEqual(binding.calls.find((call) => call[0] === 'element'), ['element', []], 'start: no places (review 9)');
+  assert.deepEqual(binding.calls.find((call) => call[0] === 'visible'), ['visible', false], 'start: no background map');
   assert.deepEqual(binding.calls.find((call) => call[0] === 'keep'), ['keep', []], 'start: no earlier element kept');
   list.context.onCurrentRecordChange(2, 2);
   assert.deepEqual(binding.calls.at(-1), ['element', [2]]);
   assert.deepEqual(binding.calls.at(-2), ['keep', [1]], 'the second element: the first one kept (27q4 §15)');
+  assert.deepEqual(binding.calls.at(-3), ['visible', true], 'an element: the background map again');
 
   await widget.setSettings({ ...settings, presentation: { layout: 'carousel' } });
   assert.equal(service.calls.stories.length, 1, 'a layout is applied to the shown story');
@@ -278,7 +284,7 @@ test('HStoryMap: after a save of an element the story is read again and its curr
   await widget.destroy();
 });
 
-test('HStoryMap: background time filter — an element by its time, the start card by the time of the whole story', async () => {
+test('HStoryMap: background time filter — an element by its time; start: none; end: the last element (review 9)', async () => {
   const service = fakeService({ elements: [
     { id: 1, title: 'Birth', rectype: 48, date: 850, time: { start: '0850-01-01', end: '0850-12-31' }, fields: {}, places: { begin: [PLACES.get(96)], transition: [], end: [] }, geo: [] },
     { id: 2, title: 'Battle', rectype: 48, date: 955, time: { start: '0955-01-01', end: '0955-12-31' }, fields: {}, places: { begin: [PLACES.get(74)], transition: [], end: [] }, geo: [] }
@@ -287,12 +293,16 @@ test('HStoryMap: background time filter — an element by its time, the start ca
   const filters = [];
   binding.setTimeFilter = async (range) => { filters.push(range); };
   const { widget, lists } = await mount({ service, binding, settings: { start: { mode: 'inline', text: { def: 'Start' } },
-    map: { background: { mapDocument: 25, timeFilter: true } } } });
+    end: { mode: 'inline', text: { def: 'End' } }, map: { background: { mapDocument: 25, timeFilter: true } } } });
   await widget.setSelection([153]);
-  assert.deepEqual(widget.items.map((item) => item.kind), ['start', 'element', 'element']);
-  assert.deepEqual(filters.at(-1), { start: '0850-01-01', end: '0955-12-31' }, 'start card: the whole story');
-  lists[0].context.onCurrentRecordChange(2, 2);
-  assert.deepEqual(filters.at(-1), { start: '0955-01-01', end: '0955-12-31' }, 'an element: its own time');
+  assert.deepEqual(widget.items.map((item) => item.kind), ['start', 'element', 'element', 'end']);
+  assert.equal(filters.length, 0, 'start card: no filter (the background map is hidden)');
+  lists[0].context.onCurrentRecordChange(1, 1);
+  assert.deepEqual(filters.at(-1), { start: '0850-01-01', end: '0850-12-31' }, 'an element: its own time');
+  lists[0].context.onCurrentRecordChange(-2, 3);
+  assert.deepEqual(filters.at(-1), { start: '0955-01-01', end: '0955-12-31' }, 'end: the time of the last element');
+  assert.deepEqual(binding.calls.slice(-4), [['visible', true], ['keep', [1]], ['element', [2]], ['animation', 'none']],
+    'end: the last element without animation');
   await widget.destroy();
 });
 
@@ -326,4 +336,62 @@ test('HStoryMap toolbar: Go to jumps at once, Add story element with its reason,
 test('HStoryMap: no toolbar without the option (website)', async () => {
   const { host } = await mount({ service: fakeService(), binding: fakeBinding(), settings: {} });
   assert.equal(host.querySelector('.h-storymap-toolbar'), null);
+});
+
+test('HStoryMap Play: the items one after another, the first one again when current; Stop; Go to stops (review 9)', async () => {
+  const binding = fakeBinding();
+  const { host, widget } = await mount({ service: fakeService(), binding, toolbar: true, playPause: 0,
+    settings: { end: { mode: 'inline', text: { def: 'End' } } } });
+  await widget.setSelection([153]);
+  await flush(5);
+  const button = host.querySelector('.h-storymap-play');
+  assert.equal(button.disabled, false);
+  const shown = [];
+  widget.options.onCurrent = (index) => shown.push(index);
+  await widget.play();
+  assert.deepEqual(shown, [0, 1, 2], 'from the current first element to the end');
+  assert.equal(widget.playing, false, 'stops after the last item');
+  shown.length = 0;
+  await widget.play();
+  assert.deepEqual(shown, [0, 1, 2], 'after the last item: from the first one');
+  shown.length = 0;
+  widget.goTo(2);
+  const playing = widget.play();
+  assert.equal(widget.playing, true);
+  assert.ok(button.querySelector('.fa-stop'), 'the button is Stop');
+  widget.stop();
+  await playing;
+  assert.deepEqual(shown, [1, 2], 'Go to the second element, then Play: the next one; then stopped');
+  assert.equal(widget.playing, false);
+  await widget.destroy();
+});
+
+test('HStoryMap: an element with Clear previous stories hides the places before it (review 9)', async () => {
+  installFakeDom();
+  const { keptBefore } = await import('../src/widgets/storymap/HStoryMap.js');
+  const elements = [{ id: 1, map: {} }, { id: 2, map: {} }, { id: 3, map: { clearPrevious: true } }, { id: 4, map: {} }, { id: 5 }];
+  assert.deepEqual(keptBefore(elements, elements[1]), [1]);
+  assert.deepEqual(keptBefore(elements, elements[2]), [], 'the element that clears: none before it');
+  assert.deepEqual(keptBefore(elements, elements[4]), [3, 4], 'from the element that clears');
+});
+
+test('binding: setStoryVisible hides the visible map layer records and shows only those again (review 9)', async () => {
+  const visibility = [];
+  const api = {
+    getLayers: () => [
+      { id: 'a', recordId: 11, visible: true }, { id: 'b', recordId: 12, visible: false }, { id: 'result', recordId: null, visible: true }
+    ],
+    setLayerVisibility: async (id, visible) => { visibility.push([id, visible]); }
+  };
+  const binding = new StoryMapBinding({ getMap: () => api, settings: { map: { keep: 'past' } } });
+  await binding.setStoryVisible(true);
+  assert.deepEqual(visibility, [], 'shown already');
+  await binding.setStoryVisible(false);
+  await binding.setStoryVisible(false);
+  assert.deepEqual(visibility, [['a', false]], 'the visible layer of a map layer record, once');
+  await binding.setStoryVisible(true);
+  assert.deepEqual(visibility.at(-1), ['a', true]);
+  await binding.setStoryVisible(false);
+  await binding.clear();
+  assert.deepEqual(visibility.at(-1), ['a', true], 'clear shows them again');
 });

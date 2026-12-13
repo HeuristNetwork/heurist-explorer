@@ -131,3 +131,18 @@ test('arrows: the location arrow icon in the colour of the line, turned by the b
   assert.equal(added[0].style.color, RED.color);
   assert.deepEqual(added[0].source.data.features[0].properties, { role: 'arrow', bearing: 90, iconRotate: 45, iconTip: 45 });
 });
+
+test('Clear previous stories on map (review 9): only in the popup of one element, round trip, description', () => {
+  assert.ok(!storyStylesFields({ inherit: true }).some((field) => field.name === 'clearPrevious'), 'not for a Map layer');
+  assert.ok(!storyStylesFields().some((field) => field.name === 'clearPrevious'), 'not for the story map');
+  const field = storyStylesFields({ inherit: true, element: true }).find((item) => item.name === 'clearPrevious');
+  assert.equal(field.type, 'boolean');
+  const own = stylesFromValues({ clearPrevious: true }, { inherit: true });
+  assert.deepEqual(own, { clearPrevious: true });
+  const stored = elementStylesValue(own);
+  assert.deepEqual(elementMapSettings(stored), { clearPrevious: true });
+  assert.equal(stylesFormValues(elementMapSettings(stored)).clearPrevious, true);
+  assert.deepEqual(stylesFromValues({ clearPrevious: false }, { inherit: true }), {});
+  assert.equal(describeElementStyles({ clearPrevious: true }), 'clears earlier places');
+  assert.equal(effectiveMap({}, { clearPrevious: true }).clearPrevious, undefined, 'not a setting of the map');
+});

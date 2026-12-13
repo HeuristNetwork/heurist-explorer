@@ -135,6 +135,8 @@ export class StoryMapBinding {
     this._storyTurn = 0;
     // keep `past` (27q4 §15): the elements shown in the story layer (null = all)
     this._keptIds = [];
+    // the layers hidden by setStoryVisible(false): `{background: layer ids}`, null when shown
+    this._hidden = null;
   }
 
   /** @returns {string} The places kept on the map: `none`, `past` (the elements before the current one), `all`. */
@@ -217,6 +219,8 @@ export class StoryMapBinding {
     }
     this.layers.story = layer;
     if (past) await this._animate(api, layer, { action: 'filter', ids: this._keptIds });
+    // added while the start info hides the story (setStoryVisible)
+    else if (this._hidden) await this._animate(api, layer, { action: 'hide' });
   }
 
   /**
@@ -313,6 +317,42 @@ export class StoryMapBinding {
     }
   }
 
+  /**
+   * Show or hide the background map and the kept places (review 9, 2026-12-12: the start info as the first element shows
+   * nothing). Hidden are the visible layers of map layer records (the background map document) and the story layer;
+   * only the layers hidden here are shown again.
+   *
+   * @param {boolean} visible
+   * @returns {Promise<void>}
+   */
+  async setStoryVisible(visible) {
+    const shown = Boolean(visible);
+    if (shown === !this._hidden) return;
+    const api = await this._api();
+    if (!api) return;
+    if (!shown) {
+      const own = new Set(Object.values(this.layers).filter(Boolean).map((layer) => String(layer.id)));
+      const background = (api.getLayers?.() || [])
+        .filter((layer) => layer?.recordId != null && layer.visible !== false && !own.has(String(layer.id)))
+        .map((layer) => layer.id);
+      this._hidden = { background };
+      await Promise.all(background.map((id) => Promise.resolve(api.setLayerVisibility?.(id, false)).catch(() => {})));
+      // keep `past`: the caller filters it to none (keepUpTo); keep `all`: hidden
+      if (this.layers.story && this.keepMode === 'all') await this._animate(api, this.layers.story, { action: 'hide' });
+      return;
+    }
+    await this._restoreHidden(api);
+  }
+
+  /** @private The layers hidden by setStoryVisible again (keep `past`: the story layer by keepUpTo). */
+  async _restoreHidden(api) {
+    const hidden = this._hidden;
+    this._hidden = null;
+    if (!hidden) return;
+    await Promise.all(hidden.background.map((id) => Promise.resolve(api.setLayerVisibility?.(id, true)).catch(() => {})));
+    if (this.layers.story && this.keepMode === 'all') await this._animate(api, this.layers.story, { action: 'show' });
+  }
+
   /** Remove every layer of the story map (and its time filter of the background map). */
   async clear() {
     this._clears += 1;
@@ -320,6 +360,7 @@ export class StoryMapBinding {
     this._flown = null;
     const api = await this._api();
     if (!api) return;
+    await this._restoreHidden(api);
     if (this._timeFiltered) {
       this._timeFiltered = false;
       api.setTimeFilter?.(null);
@@ -334,6 +375,7 @@ export class StoryMapBinding {
     this._flown = null;
     const api = await this._api();
     if (!api) return;
+    await this._restoreHidden(api);
     await Promise.all(['story', ...ELEMENT_LAYERS].map((key) => this._remove(api, key)));
   }
 

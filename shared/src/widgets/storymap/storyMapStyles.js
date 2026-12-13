@@ -51,7 +51,8 @@ export const STYLES_HELP = Object.freeze({
   transitionSymbology: 'Symbol of the transition places. Thematic map: the symbol by the values of fields of the story element.',
   endSymbology: 'Symbol of the end places. Thematic map: the symbol by the values of fields of the story element.',
   moverSymbology: 'Symbol that moves along the line with the animation Follow the path.',
-  lineSymbology: 'Line between the places of the current element. Thematic map: the line by the values of fields of the story element.'
+  lineSymbology: 'Line between the places of the current element. Thematic map: the line by the values of fields of the story element.',
+  clearPrevious: 'This element begins a new part of the story (e.g. a new campaign): the places of the elements before it are hidden on the map. They are shown again when an earlier element becomes current.'
 });
 
 /** The note of the popup of one element (the help texts stay the same: they are translated as they are). */
@@ -91,9 +92,10 @@ function parseSymbology(value) {
  *
  * @param {object} [options]
  * @param {boolean} [options.inherit=false] The popup of one element: every field may be empty (the story map value).
+ * @param {boolean} [options.element=false] The popup of one story element: also *Clear previous stories on map*.
  * @returns {Array<object>}
  */
-export function storyStylesFields({ inherit = false } = {}) {
+export function storyStylesFields({ inherit = false, element = false } = {}) {
   const help = (key) => STYLES_HELP[key];
   const select = (name, label, terms) => ({
     name, type: 'enum', mode: 'select', label, help: help(name), terms: [...terms],
@@ -112,7 +114,9 @@ export function storyStylesFields({ inherit = false } = {}) {
       name: symbologyName(role), type: 'special', special: role === 'mover' ? 'symbol' : 'symbology', label: SYMBOLOGY_LABELS[role],
       help: help(symbologyName(role)),
       ...(role === 'mover' ? { showWhen: { animation: inherit ? ['follow_path', ''] : 'follow_path' } } : {})
-    }))
+    })),
+    ...(element ? [{ name: 'clearPrevious', type: 'boolean', mode: 'checkbox', label: 'Clear previous stories on map',
+      help: help('clearPrevious'), clearable: false, default: false }] : [])
   ];
 }
 
@@ -132,6 +136,7 @@ export function stylesFormValues(map) {
     animation: source.animation?.preset ?? null,
     duration: source.duration ?? null
   };
+  if (source.clearPrevious === true) values.clearPrevious = true;
   for (const role of PLACE_ROLES) values[role] = [...(places[role] || [])];
   for (const role of SYMBOLOGY_ROLES) values[symbologyName(role)] = symbology[role] ? JSON.stringify(symbology[role]) : '';
   return values;
@@ -166,6 +171,8 @@ export function stylesFromValues(values, { inherit = false, previous = null } = 
     if (value || !inherit) symbology[role] = value;
   }
   if (!inherit || Object.keys(symbology).length) result.symbology = symbology;
+  const clear = one(values?.clearPrevious);
+  if (inherit && (clear === true || clear === 'true' || clear === 1 || clear === '1')) result.clearPrevious = true;
   return result;
 }
 
@@ -196,5 +203,6 @@ export function describeElementStyles(own, translate = (text) => text) {
   if (own.duration != null) parts.push(`${translate('flight')} ${own.duration} ms`);
   const styles = Object.keys(own.symbology || {}).length;
   if (styles) parts.push(`${styles} ${translate(styles === 1 ? 'style' : 'styles')}`);
+  if (own.clearPrevious) parts.push(translate('clears earlier places'));
   return parts.join(', ');
 }

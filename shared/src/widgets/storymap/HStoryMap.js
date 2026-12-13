@@ -26,7 +26,7 @@ import { HBaseWidget } from '../HBaseWidget.js';
 import { $HR } from '../../ui/i18n/HResource.js';
 import { HRecordList } from '../record-list/HRecordList.js';
 import { HValueCombo } from '../picker/HValueCombo.js';
-import { elementFeatures, normalizeStoryMapSettings, storySourceId, storyText, storyTimeSpan } from './storyMapModel.js';
+import { elementFeatures, normalizeStoryMapSettings, storySourceId, storyText } from './storyMapModel.js';
 import { effectiveMap } from './storyMapPatterns.js';
 import './HStoryMap.css';
 
@@ -41,6 +41,9 @@ const LIST_MODES = Object.freeze({
 /** Record ids of the start and end info in the list. */
 const START_ID = -1;
 const END_ID = -2;
+
+/** The pause between the items of Play (ms). */
+const PLAY_PAUSE = 1000;
 
 /** Settings whose change needs the story to be read again. */
 const storyKey = (settings) => JSON.stringify([settings.story, settings.map.places]);
@@ -59,11 +62,13 @@ export class HStoryMap extends HBaseWidget {
    * @param {(recordId: number) => Promise<{saved?: boolean}|*>} [options.editRecord] Edit a story element (the Story map
    *        editor of Explorer, plan 27q4 §6): the pen and a double click on its card; the story is read again after a save.
    * @param {() => object} [options.createList] The list widget (an HRecordList by default; tests give a stand-in).
-   * @param {boolean} [options.toolbar] The bar above the list (the Story map tool of Explorer, 2026-12-10): Go to an
-   *        element at once (no animations of the elements between) and, with `addElement`, Add story element.
+   * @param {boolean} [options.toolbar] The bar above the list (the Story map tool of Explorer, 2026-12-10): Play / Stop
+   *        (review 9, 2026-12-12), Go to an element at once (no animations of the elements between) and, with
+   *        `addElement`, Add story element.
    * @param {{check: (topicId: number) => string, run: (topicId: number) => Promise<{saved?: boolean, recordId?: number}>}} [options.addElement]
    *        Add a story element of the topic: `check` gives the reason why it can not be added now ('' = it can),
    *        `run` opens the record editor; after a save the story is read again and the new element is the current one.
+   * @param {number} [options.playPause] The pause between the items of Play (ms, default 1000).
    * @returns {HStoryMap}
    */
   attach(container, options = {}) {
@@ -75,6 +80,8 @@ export class HStoryMap extends HBaseWidget {
     this.items = [];
     this.current = -1;
     this._token = 0;
+    this._playToken = 0;
+    this.playing = false;
     this.list = null;
     return this;
   }
@@ -230,14 +237,20 @@ export class HStoryMap extends HBaseWidget {
   }
 
   /**
-   * Features of an item for the map: the places of an element; start and end show the whole story.
+   * Features of an item for the map: the places of an element; start: none; end: those of the last element (review 9,
+   * 2026-12-12: before, start and end played the whole story).
    *
    * @param {object} item `{kind, element?}`.
    * @returns {Array<object>}
    */
   featuresOf(item) {
     if (!this.story) return [];
-    if (item?.kind !== 'element') return this._allFeatures();
+    if (item?.kind === 'start') return [];
+    if (item?.kind === 'end') {
+      const last = this.story.elements.at(-1);
+      return last ? this.featuresOf({ kind: 'element', element: last }) : [];
+    }
+    if (item?.kind !== 'element') return [];
     // the element's own pattern (field Animation and Styles, plan 27q4 §10), else the one of the story map
     return elementFeatures(item.element, { connect: effectiveMap(this.settings.map, item.element.map).connect });
   }
@@ -250,14 +263,50 @@ export class HStoryMap extends HBaseWidget {
    * @returns {boolean} Whether the story has it.
    */
   goTo(recordId) {
+    this.stop();
     const index = this.items.findIndex((item) => this._recordOf(item).rec_ID === Number(recordId));
     if (index < 0) return false;
     this._setCurrent(index, { force: true, scroll: true, instant: true });
     return true;
   }
 
+  /**
+   * Play the story (review 9, 2026-12-12): from the next item (the first one again when it is current; from the start
+   * after the last one), each with its animation and one second after it; stops after the last item.
+   *
+   * @returns {Promise<void>} When the play ends or is stopped.
+   */
+  async play() {
+    if (this.playing || !this.items.length) return;
+    const token = ++this._playToken;
+    this.playing = true;
+    this._syncToolbar();
+    let index = this.current <= 0 ? 0 : this.current + 1;
+    if (index >= this.items.length) index = 0;
+    try {
+      for (; index < this.items.length; index++) {
+        await this._setCurrent(index, { force: true, scroll: true });
+        if (token !== this._playToken) return;
+        await new Promise((resolve) => { this._playTimer = setTimeout(resolve, this.options.playPause ?? PLAY_PAUSE); });
+        if (token !== this._playToken) return;
+      }
+    } finally {
+      if (token === this._playToken) this.stop();
+    }
+  }
+
+  /** Stop the play (the animation of the current item ends as it is). */
+  stop() {
+    this._playToken = (this._playToken || 0) + 1;
+    clearTimeout(this._playTimer);
+    if (!this.playing) return;
+    this.playing = false;
+    this._syncToolbar();
+  }
+
   /** @returns {Promise<void>} */
   async destroy() {
+    this.stop();
     this._token++;
     await this.navCombo?.destroy?.();
     this.navCombo = null;
@@ -332,6 +381,7 @@ export class HStoryMap extends HBaseWidget {
 
   /** @private Remove the story: the list, the start / end cards. */
   async _clearStory() {
+    this.stop();
     const list = this.list;
     this.list = null;
     await list?.destroy?.();
@@ -346,8 +396,15 @@ export class HStoryMap extends HBaseWidget {
   /** @private The toolbar: Go to (HValueCombo of the items of the story) and Add story element. */
   _renderToolbar() {
     this.toolbar = element('div', 'h-presentation-form-switches h-storymap-toolbar');
+    // Play / Stop before Go to (review 9, 2026-12-12)
+    this.playButton = element('button', 'h-btn h-btn-small h-storymap-play');
+    this.playButton.type = 'button';
+    this.playButton.addEventListener('click', () => {
+      if (this.playing) this.stop();
+      else void this.play();
+    });
     const host = element('div', 'h-storymap-goto');
-    this.toolbar.append(host);
+    this.toolbar.append(this.playButton, host);
     // the items of the story now (the list of the combo is read again after each build)
     const source = {
       load: async () => {
@@ -389,6 +446,15 @@ export class HStoryMap extends HBaseWidget {
     void this.navCombo?.markStale?.();
     this.navCombo?.setReadOnly(!this.items.length);
     this.navCombo?.setValue(item ? this._recordOf(item).rec_ID : null);
+    if (this.playButton) {
+      const label = $HR(this.playing ? 'Stop' : 'Play the story');
+      this.playButton.disabled = !this.items.length;
+      this.playButton.title = label;
+      this.playButton.setAttribute('aria-label', label);
+      const icon = element('span', `fa-solid ${this.playing ? 'fa-stop' : 'fa-play'}`);
+      icon.setAttribute('aria-hidden', 'true');
+      this.playButton.replaceChildren(icon);
+    }
     if (this.addButton) {
       const reason = this._addReason();
       this.addButton.disabled = Boolean(reason);
@@ -464,7 +530,11 @@ export class HStoryMap extends HBaseWidget {
       container: host,
       options,
       onRecordContentRequest: (request) => this._content(request),
-      onCurrentRecordChange: (id, index) => this._setCurrent(index, { fromList: true }),
+      // while Play runs the list follows it: the scroll of the list does not choose another item (the most visible
+      // card after a scroll may be another one); Stop or Go to end the play
+      onCurrentRecordChange: (id, index) => {
+        if (!this.playing) void this._setCurrent(index, { fromList: true });
+      },
       // the editor (27q4 §6): a story element, not the start / end cards (ids -1 / -2)
       onEditRecord: (id) => void this._editRecord(id)
     });
@@ -542,9 +612,14 @@ export class HStoryMap extends HBaseWidget {
     return card;
   }
 
-  /** @private Make an item the current one: in the list (unless it told us), and on the map. */
+  /**
+   * @private Make an item the current one: in the list (unless it told us), and on the map. Start (as the first element)
+   * shows nothing — no background map, no places; End keeps the state of the last element, without its animation
+   * (review 9, 2026-12-12).
+   * @returns {Promise<void>} When the animation of the item has run (Play waits for it).
+   */
   _setCurrent(index, { fromList = false, force = false, scroll = false, instant = false } = {}) {
-    if (index < 0 || index >= this.items.length || (index === this.current && !force)) return;
+    if (index < 0 || index >= this.items.length || (index === this.current && !force)) return Promise.resolve();
     this.current = index;
     const item = this.items[index];
     if (!fromList) {
@@ -552,21 +627,44 @@ export class HStoryMap extends HBaseWidget {
       this.list?.setCurrentRecord?.(record.rec_ID, { scroll, instant });
     }
     this._syncToolbar();
-    // an element: its own map settings over those of the story map (27q4 §11); start / end: the story map's
-    const map = item?.kind === 'element' ? effectiveMap(this.settings.map, item.element?.map) : null;
-    // the background map shows the features of the time of the element (plan 41 §4); start / end: of the whole story
-    // (plan 41 §13.3, 2026-12-07: before, all — e.g. every border of 400-1000 at once)
-    if (this.settings.map?.background?.timeFilter === true) {
-      const time = item?.kind === 'element' ? item.element?.time || null : storyTimeSpan(this.story?.elements);
-      void this.options.binding?.setTimeFilter?.(time);
-    }
-    // keep `past` (27q4 §15): the elements before this item stay (start: none; end: all)
-    const earlier = this.items.slice(0, index).filter((entry) => entry.kind === 'element').map((entry) => Number(entry.element?.id));
-    void this.options.binding?.keepUpTo?.(earlier)?.catch?.((error) => console.warn('Story map: kept places', error));
-    void this.options.binding?.showElement?.(this.featuresOf(item), map ? { map } : {})
-      .catch((error) => console.warn('Story map: element', error));
+    const binding = this.options.binding;
+    const elements = this.story?.elements || [];
+    // the element on the map: End = the last element
+    const shown = item?.kind === 'element' ? item.element : (item?.kind === 'end' ? elements.at(-1) : null);
+    // its own map settings over those of the story map (27q4 §11)
+    const map = shown ? effectiveMap(this.settings.map, shown.map) : null;
+    void binding?.setStoryVisible?.(item?.kind !== 'start')?.catch?.((error) => console.warn('Story map: background', error));
+    // the background map shows the features of the time of the element (plan 41 §4)
+    if (this.settings.map?.background?.timeFilter === true && shown) void binding?.setTimeFilter?.(shown.time || null);
+    // keep `past` (27q4 §15): the elements before the shown one stay, from the last one that clears the previous
+    // places (review 9); start: none
+    void binding?.keepUpTo?.(shown ? keptBefore(elements, shown) : [])?.catch?.((error) => console.warn('Story map: kept places', error));
+    const options = { ...(map ? { map } : {}), ...(item?.kind === 'end' ? { animation: { preset: 'none' } } : {}) };
+    const done = binding?.showElement?.(this.featuresOf(item), options)?.catch?.((error) => console.warn('Story map: element', error));
     this.options.onCurrent?.(index, item);
+    return Promise.resolve(done);
   }
+}
+
+/**
+ * The ids of the elements kept on the map before an element: those before it, from the last one with *Clear previous
+ * stories on map* (that one itself: none before it).
+ *
+ * @param {Array<object>} elements The elements of the story.
+ * @param {object} shown The element on the map.
+ * @returns {Array<number>}
+ */
+export function keptBefore(elements, shown) {
+  const at = elements.indexOf(shown);
+  if (at < 0 || shown.map?.clearPrevious === true) return [];
+  let from = 0;
+  for (let index = at - 1; index >= 0; index--) {
+    if (elements[index].map?.clearPrevious === true) {
+      from = index;
+      break;
+    }
+  }
+  return elements.slice(from, at).map((item) => Number(item.id));
 }
 
 /** A new element with a class. */

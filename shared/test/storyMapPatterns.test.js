@@ -35,13 +35,13 @@ test('lines by the numbers of places (review 6 §14): path, forks, pairs, stages
   assert.equal(connectGeometry('none', [A], [], [B]), null);
   assert.deepEqual(lines([A], [], [B, C, D]), [[2, [A, B]], [2, [A, C]], [2, [A, D]]], 'one begin, several ends: forks from the begin');
   assert.deepEqual(lines([B, C], [], [A]), [[0, [B, A]], [0, [C, A]]], 'several begins into the single end');
-  assert.deepEqual(lines([A, B], [C, D], [E, F]), [[0, [A, C]], [0, [B, C]], [1, [C, D]], [2, [D, E]], [2, [D, F]]],
-    'begins fork into the first transition, ends from the last one');
+  assert.deepEqual(lines([A, B], [C, D, F], [E, B]), [[0, [A, C]], [0, [B, C]], [1, [C, D, F]], [2, [F, E]], [2, [F, B]]],
+    'begins fork into the first transition, ends from the last one (B≠T: shared path, §17)');
   assert.deepEqual(lines([A, B], [C], [E]), [[0, [A, C]], [0, [B, C]], [1, [C, E]]], 'begin forks, then the path to the single end');
   assert.deepEqual(lines([A], [B, C], [E]), [[1, [A, B, C, E]]], 'begin and end on the path');
   assert.deepEqual(lines([A, B], [], [D, C]), [[1, [A, D]], [1, [B, C]]], 'pairs');
-  assert.deepEqual(lines([A, B, E], [], [D, C]), [[1, [A, D]], [1, [B, C]], [1, [E, C]]], 'the rest to the last end');
-  assert.deepEqual(lines([A, B], [], [D, C, E]), [[1, [A, D]], [1, [B, C]], [1, [B, E]]], 'the rest from the last begin');
+  assert.deepEqual(lines([A, B, E], [], [D, C]), [], 'unequal begins and ends: not supported (§17)');
+  assert.deepEqual(lines([A, B], [], [D, C, E]), [], 'unequal begins and ends: not supported (§17)');
   assert.deepEqual(lines([], [A, B], []), [[1, [A, B]]], 'transitions only');
   assert.deepEqual(lines([A], [], []), [], 'one place: no line');
   assert.deepEqual(lines([A, B], [], []), [], 'begins only: no line');
@@ -67,8 +67,21 @@ test('a polyline transition is the path (review 8 §16): from its first point, a
   assert.deepEqual(arrowPoints({ type: 'LineString', coordinates: arc })[0].coordinates, C, 'the arrow at the end');
 });
 
+test('triplets and branches by the numbers of places (§17, Slavs dataset rules)', () => {
+  const [E, F, G] = [[20, 20], [30, 30], [40, 40]];
+  const route = [[2, 0], [4, 3], [6, 0]];
+  const lines = (begin, transition, end) => connectLines('path', begin, transition, end).map((line) => [line.stage, line.coordinates]);
+  assert.deepEqual(lines([A, B], [C, D], [E, F]), [[1, [A, C, E]], [1, [B, D, F]]], 'B=T=E: independent triplets');
+  assert.deepEqual(lines([A], [B], [E, F, G]), [[1, [A, B, E]], [2, [B, F]], [2, [B, G]]], 'B=T, E>T: triplet, then branches');
+  assert.deepEqual(lines([A, B], [C, D], [E, F, G]), [[1, [A, C, E]], [1, [B, D, F]], [2, [D, G]]], 'branches from the last transition');
+  assert.deepEqual(lines([A], [C, D], [E]), [[1, [A, C, D, E]]], 'shared path');
+  assert.deepEqual(lines([A, B], [C], [E, F]), [[0, [A, C]], [0, [B, C]], [2, [C, E]], [2, [C, F]]], 'shared: B≠T');
+  assert.deepEqual(lines([A, B], [route, C], [E, F]), [[1, [A, ...route, E]], [1, [B, C, F]]], 'a polyline counts as one transition');
+  assert.deepEqual(finalLines(connectLines('path', [A], [B], [E, F, G])).length, 3, 'arrows at all three ends');
+});
+
 test('arrows only where no other line goes on', () => {
-  const lines = connectLines('path', [A, B], [C, D], [[20, 20], [30, 30]]);
+  const lines = connectLines('path', [A, B], [C, D, [40, 40]], [[20, 20], [30, 30]]);
   assert.deepEqual(finalLines(lines).map((line) => line.stage), [2, 2], 'the end forks only');
   assert.equal(finalLines(connectLines('path', [A, B], [C], [])).length, 2, 'begin forks into a single transition: both final');
   assert.equal(finalLines(connectLines('path', [A], [B], [A])).length, 1, 'a round trip keeps its arrow');

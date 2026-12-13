@@ -301,6 +301,8 @@ select.h-select:not([multiple]):not([size]) {
 /* Maximize / Restore button of the header (HMsg.showMsgDlg `maximize`, 2026-11-16): the dialog over the whole window;
    `dialog.` wins over the size rules of single dialogs (record editor, record manager) */
 .h-dialog-maximize { font-size:var(--h-font-size-large); }
+.h-dialog-header-button { font-size:var(--h-font-size-large); }
+.h-dialog-header-button[aria-pressed="true"] { color:var(--h-color-accent, #1f6fb2); }
 dialog.h-dialog.h-dialog-maximized[open] {
   display:flex;
   flex-direction:column;

@@ -36,6 +36,9 @@ export const STORY_ELEMENT_TYPE = '1414-100';
 /** The note of the dialog of a Map layer. */
 const LAYER_NOTE = 'Story elements of this layer are drawn with these values; an element with its own values in Animation and Styles uses them. Animation and flight are used only by story maps.';
 
+/** The hints of the fields shown in the dialog (review 9, 2026-12-12: hidden at first, kept for the page session). */
+let hintsShown = false;
+
 /** A JSON text → object, null when empty or not JSON. */
 function parse(value) {
   if (value && typeof value === 'object') return value;
@@ -153,12 +156,13 @@ export async function editStoryElementStyles(value, { dbdefs, rectypeId, editSym
   const form = new HEditForm().attach(body, {
     ...(services || {}),
     dbdefs: services?.dbdefs || dbdefs,
-    form: { format: 'heurist-edit-form/1', groups: [{ id: 'styles', type: 'group', children: storyStylesFields({ inherit: true }) }] },
+    form: { format: 'heurist-edit-form/1', groups: [{ id: 'styles', type: 'group', children: storyStylesFields({ inherit: true, element: !layer }) }] },
     values: stylesFormValues(own),
     labelPos: 'inline',
     specialEditors: storyStylesSpecials({ dbdefs, rectypeId: () => rectypeId, editSymbology })
   });
   form.render();
+  form.setFieldHelpVisible(hintsShown);
   const result = await new Promise((resolve) => {
     // own dialog id: the geographic fields helper opens its own dialog over this one
     const dialogId = 'h-storymap-styles-dialog';
@@ -166,6 +170,17 @@ export async function editStoryElementStyles(value, { dbdefs, rectypeId, editSym
       dialogId,
       title: $HR(layer ? 'Story elements of this layer: connection and styles' : 'Animation and styles of the story element'),
       preventClose: true,
+      // Help: the hints of the fields
+      headerButtons: [{
+        icon: 'fa-circle-question',
+        title: 'Show or hide the hints',
+        pressed: hintsShown,
+        onClick: (button) => {
+          hintsShown = !hintsShown;
+          form.setFieldHelpVisible(hintsShown);
+          button.setAttribute('aria-pressed', hintsShown ? 'true' : 'false');
+        }
+      }],
       buttons: [
         { label: $HR('Apply'), class: 'h-btn h-btn-primary', onClick: () => { const values = form.getValues(); HMsg.closeMsgDlg(dialogId); resolve(values); } },
         { label: $HR('Cancel'), class: 'h-btn', onClick: () => { HMsg.closeMsgDlg(dialogId); resolve(null); } }
