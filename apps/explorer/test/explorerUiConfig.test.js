@@ -21,6 +21,8 @@ test('save() persists and load() round-trips a valid value', () => {
     lists: 'popup',
     language: 'fre',
     isSimplifiedUI: false,
+    // the inline Query Source editor (2026-12-14)
+    inlineSourceEditor: true,
     recordLimits: { fields: 100, values: 20, thumbs: 50, links: 500 },
     // plan 25: the record editor settings
     recordEditor: { showHelp: false, showOptional: true, reverseRelations: false, nonStandardFields: true, wysiwygInline: true },

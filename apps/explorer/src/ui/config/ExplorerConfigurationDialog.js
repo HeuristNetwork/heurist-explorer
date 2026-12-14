@@ -164,6 +164,10 @@ export class ExplorerConfigurationDialog {
     simplifiedCaption.textContent = 'Advanced UI';
     simplifiedRow.append(simplifiedCaption, simplified);
     body.append(simplifiedRow);
+    // advanced interface only: the inline presentation settings of the Query Source editor (2026-12-14)
+    const inlineRow = this.checkboxRow(body, 'Inline Query Source editor', this.value.inlineSourceEditor === true,
+      (checked) => { this.value.inlineSourceEditor = checked; });
+    inlineRow.classList.add('h-explorer-config-inline-source');
 
     const positionRow = this.radioGroup(body, 'Toolbar position', [
       ['vertical', 'Vertical (side rails)'],
@@ -180,7 +184,7 @@ export class ExplorerConfigurationDialog {
       ['docked', 'Docked in the search pane'],
       ['popup', 'Popup']
     ], this.value.lists, (next) => { this.value.lists = next; });
-    this._advancedControls = [positionRow, listsRow];
+    this._advancedControls = [inlineRow, positionRow, listsRow];
 
     // Explorer and every module use this language; changing it reloads Explorer
     this.selectRow(body, 'Language', LANGUAGES, this.value.language, (next) => { this.value.language = next; });
@@ -447,6 +451,7 @@ function mergeDefaults(value) {
     lists: value?.lists === 'popup' ? 'popup' : defaults.lists,
     language: LANGUAGES.some(([code]) => code === value?.language) ? value.language : defaults.language,
     isSimplifiedUI: typeof value?.isSimplifiedUI === 'boolean' ? value.isSimplifiedUI : defaults.isSimplifiedUI,
+    inlineSourceEditor: value?.inlineSourceEditor === true,
     recordLimits: normalizeRecordLimits(value?.recordLimits),
     recordEditor: normalizeRecordEditorSettings(value?.recordEditor),
     // edited in Base style settings; kept as it is

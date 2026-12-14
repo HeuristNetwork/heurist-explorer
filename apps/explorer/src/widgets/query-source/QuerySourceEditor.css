@@ -9,6 +9,8 @@
  * (no captions) and .is-wrapped.
  * Vertical (west pane): p1..p5 stacked; p1 and p2 share a row when wider than 400px.
  * `.h-qse` is the size container; the layout is on `.h-qse-body`.
+ * .h-qse-source-title: read-only name of the attached Query Source, above the query
+ * (vertical) or the first line of p2 (horizontal); p4 and More/Less are off (2026-12-14).
  */
 .h-qse { container-type:inline-size; box-sizing:border-box; padding:6px 8px; border-bottom:1px solid var(--h-color-border); background:var(--h-color-bg); }
 .h-qse.is-dirty { box-shadow:inset 3px 0 0 var(--h-color-accent,#777); }
@@ -30,6 +32,15 @@
 .h-qse-p3.is-off,
 .h-qse-p3:has(> .h-fih-sentence[hidden]) { display:none; }
 .h-qse .h-qse-sentence-hide { position:absolute; left:2px; bottom:4px; z-index:1; }
+
+/* name of the attached Query Source (read-only) */
+.h-qse-source-title {
+  display:flex; align-items:center; gap:5px; min-width:0; overflow:hidden;
+  font-weight:600; color:var(--h-color-text, inherit);
+}
+.h-qse-source-title[hidden] { display:none; }
+.h-qse-source-title > i { flex:0 0 auto; color:var(--h-color-text-muted, #666); }
+.h-qse-source-title-text { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
 /* p2: main actions (Save/Add come from DataSourceActions through .h-qse-actions) */
 .h-qse-p2 { display:flex; flex-wrap:wrap; align-items:flex-start; gap:4px; min-width:30px; }
@@ -68,6 +79,7 @@
 .h-qse.is-horizontal .h-qse-p2 { display:grid; grid-template-columns:var(--qse-p2-columns, repeat(4, 90px)); gap:4px; flex:0 0 auto; }
 .h-qse.is-horizontal .h-qse-p2 .h-btn,
 .h-qse.is-horizontal .h-qse-config-edit { width:var(--qse-btn-w, 90px); max-width:none; }
+.h-qse.is-horizontal .h-qse-p2 > .h-qse-source-title { grid-column:1 / -1; height:16px; }
 .h-qse.is-horizontal .h-qse-advanced:not([hidden]) {
   display:grid; grid-template-columns:var(--qse-p4-columns, repeat(4, 90px) 132px); gap:4px; flex:0 0 auto; align-items:center;
   padding-left:8px;
@@ -88,6 +100,7 @@
 /* ---- vertical (west pane) ---- */
 .h-qse.is-vertical .h-qse-body { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; }
 .h-qse.is-vertical .h-qse-row1 { display:contents; }
+.h-qse.is-vertical .h-qse-source-title { order:0; grid-column:1 / -1; }
 .h-qse.is-vertical .h-qse-p1 { order:1; }
 .h-qse.is-vertical .h-qse-p2 { order:2; }
 .h-qse.is-vertical .h-qse-p3 { order:3; }

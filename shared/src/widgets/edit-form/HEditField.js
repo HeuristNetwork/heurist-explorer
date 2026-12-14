@@ -378,8 +378,11 @@ export class HEditField extends HBaseWidget {
   }
 
   /** Move the focus to the first value. */
-  focus() {
-    this._rows[0]?.input?.control?.focus?.();
+  focus({ select = false } = {}) {
+    const control = this._rows[0]?.input?.control;
+    control?.focus?.();
+    // the whole value selected, so that typing replaces it (the name of a new Query Source, 2026-12-14)
+    if (select) control?.select?.();
   }
 
   /** @returns {Promise<void>} Completion after the inputs are removed. */

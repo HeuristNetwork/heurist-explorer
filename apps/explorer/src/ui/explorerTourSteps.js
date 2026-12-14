@@ -38,7 +38,6 @@ export function explorerTourSteps(app) {
   // while a Filter Form is open the editor is hidden and its steps are skipped
   // (closing the form would lose the user's values)
   const openEditor = () => { app.showQuerySourcePanel?.(); };
-  const showSettings = () => { openEditor(); app.querySourcePanel?.editor?.setExpanded(true); };
   const rail = (side, id) => () => app.controlPanel?.[side]?.getButtonElement(id) || null;
   // a visible module's pane, otherwise its toolbar button
   const module = (id) => () => {
@@ -54,8 +53,7 @@ export function explorerTourSteps(app) {
     step('qse', 'qse-query', 'Inline query helper', inEditor('.h-qse-query'), { before: openEditor, manualAnchor: 'inline-query-helper' }),
     step('qse', 'qse-builder', 'Filter Builder', inEditor('.h-qse-builder'), { before: openEditor, manualAnchor: 'filter-builder' }),
     step('qse', 'qse-parameters', 'Parameterized filter and Filter Form', inEditor('.h-qse-builder'), { before: openEditor, manualAnchor: 'parameterized-filter' }),
-    step('qse', 'qse-settings', 'Geographic, time and column fields', inEditor('.h-qse-advanced'), { before: showSettings, manualAnchor: 'presentation-fields' }),
-    step('qse', 'qse-rules', 'Expansion rules', inEditor('.h-qse-config-edit'), { before: showSettings, manualAnchor: 'expansion-rules' }),
+    // the presentation settings are edited in the Quick editor of Save / Update (2026-12-14)
     step('qse', 'qse-save', 'Save and Add', inEditor('.h-dsa-save'), { before: openEditor, manualAnchor: 'query-source-editor' }),
     step('qse', 'qse-layout', 'Layout and more options', inEditor('.h-qse-layout'), { before: openEditor, manualAnchor: 'query-source-editor' }),
 

@@ -72,12 +72,11 @@ test('after Clear, a new parameterized query of another type keeps its Filter Fo
   const form = { groups: [{ id: 'new' }] };
   editor.draft.request.q = [{ t: '12' }, { 'f:1': '$X1$' }];
   editor.draft.presentation.filterForm = form;
-  editor._hasSourceConfiguration = () => { throw new Error('should not ask'); };
   assert.equal(await editor._ensureRecordTypeConsistency(), true);
   assert.deepEqual(editor.draft.presentation.filterForm, form);
 });
 
-test('a Filter Form that came with a query of another type is kept; empty profiles and the title do not ask', async () => {
+test('a Filter Form that came with a query of another type is kept; the title is cleared', async () => {
   const editor = new QuerySourceEditor({ dbdefs: {} });
   editor.setDataSource({
     title: 'Some title',
@@ -87,7 +86,6 @@ test('a Filter Form that came with a query of another type is kept; empty profil
   const form = { groups: [{ id: 'new' }] };
   editor.draft.request.q = [{ t: '12' }, { 'f:1': '$X1$' }];
   editor.draft.presentation.filterForm = form;
-  assert.equal(editor._hasSourceConfiguration(true), false);
   assert.equal(await editor._ensureRecordTypeConsistency(), true);
   assert.deepEqual(editor.draft.presentation.filterForm, form);
   assert.equal(editor.draft.title, '');
@@ -120,4 +118,20 @@ test('the panel returns a copy of the last Filter Form values of a source', () =
   const values = panel.lastParameterValues('source:5');
   values.X1 = 'changed';
   assert.deepEqual(panel.lastParameterValues('source:5'), { X1: '12' });
+});
+
+test('another record type detaches from a configured Query Source without asking (2026-12-14)', async () => {
+  const editor = new QuerySourceEditor({ dbdefs: {} });
+  editor.setDataSource({
+    reference: { type: 'source', id: 44, key: 'source:44' },
+    title: 'Persons',
+    request: { q: [{ t: '10' }], rules: [{ levels: [] }] },
+    presentation: { data: { fields: ['1'] }, map: { geoFields: ['28'] } }
+  });
+  editor.draft.request.q = [{ t: '12' }];
+  assert.equal(await editor._ensureRecordTypeConsistency(), true);
+  assert.deepEqual(editor.draft.reference, { type: 'query', id: null, key: 'query:draft' });
+  assert.equal(editor.draft.title, '');
+  assert.deepEqual(editor.draft.request.rules, []);
+  assert.deepEqual(editor.draft.request.q, [{ t: '12' }]);
 });

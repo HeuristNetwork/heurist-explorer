@@ -124,5 +124,7 @@
     cursor: no-drop;
 }
 
-/* "Advanced UI [ ]" (reverse of isSimplifiedUI): caption, then the checkbox in the control column */
-.h-explorer-config-simplified input[type='checkbox'] { width: auto; justify-self: start; }
+/* "Advanced UI [ ]" (reverse of isSimplifiedUI) and "Inline Query Source editor [ ]": caption, then the checkbox
+   in the control column */
+.h-explorer-config-simplified input[type='checkbox'],
+.h-explorer-config-inline-source input[type='checkbox'] { width: auto; justify-self: start; }

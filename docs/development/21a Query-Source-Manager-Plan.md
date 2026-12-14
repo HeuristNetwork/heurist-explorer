@@ -149,3 +149,42 @@ option / no method). An empty selection or collection: the item is disabled.
 Fix 2026-12-14: the IDs did not reach the Quick editor - `HRecordEditor.open()` returned before the first values with
 a host structure (`options.structure`, the Quick editor). Now `_setFirstValues()` runs in both paths. Test in
 `shared/test/recordEditor.test.js`.
+
+## Addition 2026-12-14 (2): the Query Source editor uses the Quick editor (Artem, item 3)
+
+- **No inline settings.** The presentation settings of the Query Source editor (`.h-qse-advanced`: Expansion rules,
+  Geographic, Time, Column fields, Title) and the More/Less button are hidden: they confused users. The code is kept
+  behind the editor option `advanced` (default false; Explorer does not set it).
+- **Record type change without warning.** A query of another record type detaches from the Query Source at once
+  (reference `query:draft`; title, rules and presentation cleared; a Filter Form that came with the new query kept);
+  the dialog "Changing the record type will clear…" is removed.
+- **Save / Update opens the Quick editor** (decided at review of the plan: no separate pen button). The inline Save
+  button keeps its icon and hint (*Update Source* / *Save as Source*); caption **Update** while attached, **Save**
+  when detached. `DataSourceActions` option `onEditSource` → `ExplorerApplication.editCurrentQuerySource(draft)`:
+  attached - the Quick editor of that record with the current filter put in (`DT_QUERY_STRING`, `DT_FILTER_FORM`;
+  new HRecordEditor option `changes`, only values that differ from the stored ones, so an unchanged filter leaves the
+  record unchanged); detached - a new Query Source with name, filter, Filter Form and expansion rules filled in. After
+  Save the editor is attached to the record (`_querySourceSaved`, shared with `_saveQuerySourceDraft`), the lists load
+  again; a filter changed in the Quick editor runs. The unsaved-changes dialog still saves directly.
+- **Read-only Query Source name** (`.h-qse-source-title`, bookmark icon): shown while the editor is attached to a saved
+  Query Source (chosen in a list or a module, or just saved), hidden after Clear and a record type change. Vertical
+  layout: a full-width line above the query (p2 is a narrow column beside the query in a wide pane); horizontal: the
+  first line of p2, above the buttons (`_fitHorizontal` counts its height).
+- Tour: steps *Geographic, time and column fields* and *Expansion rules* removed; getting started and the user manual
+  (eng) describe Save / Update and the name.
+
+Tests: `apps/explorer/test/querySourceUpdate.test.js` (new), `querySourceEditorApply.test.js`,
+`querySourcePanel.test.js`, `shared/test/recordEditor.test.js`. Explorer deployed, not committed, no browser check.
+
+**Review 1 (Artem, 2026-12-14):**
+- Explorer configuration, Interface, after *Advanced UI*: **Inline Query Source editor** (default off; hidden while
+  Advanced UI is off, and the simplified interface never has it). On: the inline presentation settings and More/Less
+  come back, the read-only name is hidden (the Title input has it) and Save / Update saves the inline values directly
+  as before. Applied at once (`QuerySourcePanel.setAdvanced`), no reload. UI config key `inlineSourceEditor`;
+  `ExplorerApplication.isInlineSourceEditor()`; `DataSourceActions` option `canEditSource`.
+- The Quick editor focuses the name field ("Title for query data source"); for a new Query Source its suggested name is
+  selected, so typing replaces it (HRecordEditor options `focusField`, `selectFocused`; `HEditField.focus({select})`).
+- Save of the Quick editor was disabled after Update put the current filter in: values set by `setValue` do not send
+  `h-input-change`. `_setFirstValues()` now syncs the footer buttons, so changed values (or a new record's values)
+  can be saved at once.
+Tests pass; Explorer deployed, not committed, no browser check.

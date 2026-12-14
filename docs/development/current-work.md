@@ -4,6 +4,13 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-14: Query Source editor uses the Quick editor** (Artem, item 3; addition (2) to plan 21a): inline
+presentation settings and More/Less hidden; a record type change detaches without the warning; Save / Update (caption
+Update while attached) opens the Quick editor with the current filter (new HRecordEditor option `changes`); read-only
+name of the attached Query Source above the query / buttons. Review 1: configuration *Inline Query Source editor*
+(default off, Advanced UI only) brings the inline settings back; the Quick editor focuses the name (selected for a new
+one); its Save is enabled when values were put in. Tests pass; Explorer deployed, not committed, no browser check.
+
 **2026-12-14: Save selection / collection as Query Source** (Artem, item 2; addition to plan 21a): new items in the
 Data module's *Selected* menu (list views and Table view) open the Query Source Quick editor with the name and
 `[{"ids":"…"}]` filled in; new bridge method `saveSelectionAsSource` (Explorer only); hidden in the record manager and

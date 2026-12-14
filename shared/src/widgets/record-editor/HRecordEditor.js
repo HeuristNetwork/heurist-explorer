@@ -106,6 +106,11 @@ export class HRecordEditor extends HBaseWidget {
    * @param {{recordId:number, rectypeId:number, fieldId:number, title?:string}} [options.parentContext]
    *        Creation from a parent's resource input; that input owns the forward write, so do not prompt or write twice.
    * @param {Object<number, *>} [options.values] First values of a new record, by field id.
+   * @param {Object<number, *>} [options.changes] Values put into a saved record when it is loaded, by field id
+   *        (only those that differ from the stored value, so the record is changed only by them): the Update
+   *        of Explorer's Query Source editor puts the current filter into the Quick editor (2026-12-14).
+   * @param {number|string} [options.focusField] Field (id or name) focused when the form is shown.
+   * @param {boolean} [options.selectFocused] Select the value of that field, so that typing replaces it.
    * @param {Function} [options.fileUrl] Link to view a file of a file field.
    * @param {Function} [options.editFile] Edit button of file fields (host file editor): `(id) → Promise<{saved, record}>`.
    * @param {{baseUrl: string, database: string}} [options.fileViewer] File fields: show the file below the input.
@@ -173,13 +178,29 @@ export class HRecordEditor extends HBaseWidget {
   }
 
   /**
-   * Put the first values of a new record (`options.values`, by field id) into the form.
+   * Put the first values of a new record (`options.values`, by field id) into the form, or the
+   * changes of a saved one (`options.changes`, only values that differ from the stored ones).
    *
    * @returns {Promise<void>}
    */
   async _setFirstValues() {
-    if (!this.isNew || !this.editForm) return;
-    for (const [field, value] of Object.entries(this.options.values || {})) await this.editForm.setValue(field, value);
+    if (!this.editForm) return;
+    if (this.isNew) {
+      for (const [field, value] of Object.entries(this.options.values || {})) await this.editForm.setValue(field, value);
+    } else {
+      for (const [field, value] of Object.entries(this.options.changes || {})) {
+        if (!this.editForm.getField(field)) continue;
+        if (sameFieldValue(this.editForm.getValue(field), value)) continue;
+        await this.editForm.setValue(field, value);
+      }
+    }
+    // changes given by the host can be saved at once (Save was disabled, 2026-12-14)
+    this._syncButtons();
+    const focus = this.options.focusField;
+    if (focus !== undefined && focus !== null && focus !== '') {
+      this.editForm.revealField?.(String(focus));
+      this.editForm.getFieldWidget(String(focus))?.focus({ select: this.options.selectFocused === true });
+    }
   }
 
   /**
@@ -1904,4 +1925,28 @@ function iconElement(icon) {
   element.className = `fa-solid ${icon}`;
   element.setAttribute('aria-hidden', 'true');
   return element;
+}
+
+/**
+ * Whether two values of a field are the same: empty values are equal, a single value equals a list of
+ * it, JSON texts are compared parsed (stored and new JSON may differ in spacing).
+ *
+ * @param {*} a Value.
+ * @param {*} b Value.
+ * @returns {boolean}
+ */
+function sameFieldValue(a, b) {
+  const norm = (value) => {
+    let v = Array.isArray(value) && value.length === 1 ? value[0] : value;
+    if (v == null || v === '' || (Array.isArray(v) && !v.length)) return '';
+    if (typeof v === 'string') {
+      const text = v.trim();
+      if (/^[[{]/.test(text)) {
+        try { return JSON.stringify(JSON.parse(text)); } catch { /* plain text */ }
+      }
+      return text;
+    }
+    return typeof v === 'object' ? JSON.stringify(v) : String(v);
+  };
+  return norm(a) === norm(b);
 }

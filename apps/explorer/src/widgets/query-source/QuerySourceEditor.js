@@ -57,11 +57,13 @@ export class QuerySourceEditor extends HBaseWidget {
    *        the query text, resolves the new query text or null (without it p6 opens our Filter Builder).
    * @param {Function} [options.onFacetBuilder] p6 Facet builder: opens the legacy faceted search wizard.
    * @param {Function} [options.canFacetBuilder] `() → boolean`: whether Facet builder is offered.
+   * @param {boolean} [options.advanced=false] Offer the inline presentation settings (p4) and their More/Less button.
+   *        Off since 2026-12-14: the Query Source is edited in the Quick editor (Save / Update); the code is kept.
    */
   constructor({ dbdefs, lang = 'eng', openFilterBuilder, editRules, describeRules, onExecute, onApply, onDirtyChange,
     orientation = 'vertical', expanded = false, onExpandedChange, onLayoutChange, canChangeLayout, onHelp,
     simplified = false, onSaveFilterForReuse = null, canSaveFilterForReuse = null,
-    openSearchBuilder = null, onFacetBuilder = null, canFacetBuilder = null } = {}) {
+    openSearchBuilder = null, onFacetBuilder = null, canFacetBuilder = null, advanced = false } = {}) {
     super();
     if (!dbdefs) throw new TypeError('QuerySourceEditor requires dbdefs');
     this.dbdefs = dbdefs;
@@ -78,6 +80,7 @@ export class QuerySourceEditor extends HBaseWidget {
     this._baseline = null;
     this.orientation = orientation === 'horizontal' ? 'horizontal' : 'vertical';
     this._expanded = expanded === true;
+    this._advancedEnabled = advanced === true;
     this.onExpandedChange = onExpandedChange;
     this.onLayoutChange = onLayoutChange;
     this.canChangeLayout = canChangeLayout;
@@ -155,10 +158,14 @@ export class QuerySourceEditor extends HBaseWidget {
     builder.innerHTML = iconCaption('fa-sliders', $HR('Builder'));
     this._builder = builder;
     this.actionsSlot = div('h-qse-actions');
+    // read-only name of the Query Source the editor is attached to (2026-12-14): above the
+    // query (vertical) or above the buttons (horizontal), hidden when detached
+    this._sourceTitle = div('h-qse-source-title');
+    this._sourceTitle.hidden = true;
     p2.append(this._run, builder, this.actionsSlot);
 
     this._advanced = div('h-qse-advanced');
-    this._advanced.hidden = !this._expanded;
+    this._advanced.hidden = !this._showsAdvanced();
     this._advanced.append(
       this._configRow('Expansion rules', 'rules', 'fa-hexagon-nodes', () => void this.openRuleBuilder(), 'Rules used by Graph to expand the result through linked records.'),
       this._configRow('Geographic fields', 'geo', 'fa-map-location-dot', () => void this.openGeoFieldSelector(), 'Fields used by Map to obtain geometry, including linked geographic fields.'),
@@ -181,6 +188,7 @@ export class QuerySourceEditor extends HBaseWidget {
       this.setExpanded(!this._expanded);
       this.onExpandedChange?.(this._expanded);
     }, 'h-qse-toggle-advanced');
+    this._advancedButton.hidden = !this._advancedEnabled;
     p5.append(this._advancedButton, this._layoutButton);
 
     const p3 = div('h-qse-p3');
@@ -204,6 +212,7 @@ export class QuerySourceEditor extends HBaseWidget {
     body.append(row, p3, p6);
     this.container.append(body);
     Object.assign(this, { _row: row, _p1: p1, _p2: p2, _p5: p5, _p6: p6 });
+    this._placeSourceTitle();
     this._applySimplified();
     this._syncLayoutButtons();
     if (typeof ResizeObserver === 'function') {
@@ -306,11 +315,44 @@ export class QuerySourceEditor extends HBaseWidget {
    */
   setExpanded(value) {
     this._expanded = value === true;
-    if (this._advanced) this._advanced.hidden = !this._expanded;
+    if (this._advanced) this._advanced.hidden = !this._showsAdvanced();
     this._syncLayoutButtons();
     this._fitHorizontal();
     return this;
   }
+
+  /**
+   * Put the Query Source name where it has room: a full-width line above the query in the
+   * vertical layout (p2 can be a narrow button column there), the first line of the
+   * buttons (p2) in the horizontal one.
+   *
+   * @private
+   * @returns {void}
+   */
+  _placeSourceTitle() {
+    if (!this._sourceTitle || !this._row || !this._p2) return;
+    if (this.orientation === 'horizontal') this._p2.prepend(this._sourceTitle);
+    else this._row.prepend(this._sourceTitle);
+  }
+
+  /**
+   * Offer the inline presentation settings (p4) and More/Less, or not (configuration *Inline Query Source
+   * editor*, 2026-12-14). With them the read-only Query Source name is hidden: the Title input has it.
+   *
+   * @param {boolean} on Whether they are offered.
+   * @returns {QuerySourceEditor} this, for chaining.
+   */
+  setAdvanced(on) {
+    this._advancedEnabled = on === true;
+    if (this._advanced) this._advanced.hidden = !this._showsAdvanced();
+    if (this._advancedButton) this._advancedButton.hidden = !this._advancedEnabled;
+    this._syncSourceTitle();
+    this._fitHorizontal();
+    return this;
+  }
+
+  /** @returns {boolean} Whether the inline presentation settings (p4) are shown: offered and expanded. */
+  _showsAdvanced() { return this._advancedEnabled && this._expanded; }
 
   /** @returns {'vertical'|'horizontal'} The current layout. */
   getOrientation() { return this.orientation; }
@@ -334,6 +376,7 @@ export class QuerySourceEditor extends HBaseWidget {
     const horizontal = this.orientation === 'horizontal';
     this.container?.classList.toggle('is-horizontal', horizontal);
     this.container?.classList.toggle('is-vertical', !horizontal);
+    this._placeSourceTitle();
     // horizontal: the query fills the pane height (minus the sentence), so the height
     // set by resizing it in the vertical layout is put aside and restored on return
     if (!this._query) return;
@@ -415,11 +458,12 @@ export class QuerySourceEditor extends HBaseWidget {
       return;
     }
     const width = this._row.clientWidth;
-    const height = this._row.clientHeight;
+    // the Query Source name takes a line above the buttons
+    const height = this._row.clientHeight - (this._sourceTitle && !this._sourceTitle.hidden ? FIT.titleLine : 0);
     if (!(width > 0)) return;
     const visible = (el) => !el.hidden && !el.closest('[hidden]');
     const buttons = [...this._p2.querySelectorAll('.h-btn')].filter(visible).length;
-    const advanced = this._expanded && !this._simplified;
+    const advanced = this._showsAdvanced() && !this._simplified;
     const fixed = this._p5.offsetWidth || 22;
     const maxRows = Math.max(1, Math.floor((height + FIT.gap) / (FIT.button + FIT.gap)));
     const span = (count, size) => count * size + (count - 1) * FIT.gap;
@@ -696,6 +740,7 @@ export class QuerySourceEditor extends HBaseWidget {
     if (!this._query || !this.draft) return;
     const q = this.draft.request.q;
     if (this._title) this._title.value = this.draft.title || '';
+    this._syncSourceTitle();
 
     // Always keep the real query visible in the editor.  Structured JSON is
     // displayed as JSON; only parameterized JSON is protected from direct edits.
@@ -723,6 +768,26 @@ export class QuerySourceEditor extends HBaseWidget {
 
     this._renderSummary();
     this._updateControlState();
+  }
+
+  /**
+   * The read-only Query Source name: shown while the draft is attached to a saved Query
+   * Source (chosen in a list or a module, or just saved); hidden after Clear and a record
+   * type change, which detach it, and with the inline settings (their Title input has it).
+   *
+   * @private
+   * @returns {void}
+   */
+  _syncSourceTitle() {
+    if (!this._sourceTitle) return;
+    const attached = this.draft?.reference?.type === 'source' && !this._advancedEnabled;
+    const title = attached ? String(this.draft.title || '').trim() : '';
+    this._sourceTitle.hidden = !title;
+    this._sourceTitle.title = title ? `${$HR('Query Source')}: ${title}` : '';
+    this._sourceTitle.innerHTML = title
+      ? `<i class="fa-solid fa-bookmark" aria-hidden="true"></i><span class="h-qse-source-title-text">${escapeHtml(title)}</span>`
+      : '';
+    this.container?.classList.toggle('has-source-title', !!title);
   }
 
   _renderSummary() {
@@ -786,24 +851,6 @@ export class QuerySourceEditor extends HBaseWidget {
     return description || $HR('Query Source');
   }
 
-  /**
-   * Settings lost on a record type change that are worth asking about: expansion
-   * rules, presentation profiles with values, and a Filter Form of the previous
-   * query. The title is not asked about, and a Filter Form that came with the new
-   * query (Filter Builder, setQuery) belongs to it.
-   *
-   * @private
-   * @param {boolean} freshForm Whether the Filter Form came with the new query.
-   * @returns {boolean} Whether to ask before clearing them.
-   */
-  _hasSourceConfiguration(freshForm) {
-    const d = this.draft || {};
-    const p = d.presentation || {};
-    return (Array.isArray(d.request?.rules) && d.request.rules.length > 0)
-      || hasValues(p.data) || hasValues(p.map) || hasValues(p.graph) || hasValues(p.timeline)
-      || (!freshForm && hasValues(p.filterForm));
-  }
-
   /** True when a transient query has Query Source-specific configuration worth protecting on navigation. */
   hasConfiguredFields() {
     const d = this.draft || {};
@@ -845,18 +892,7 @@ export class QuerySourceEditor extends HBaseWidget {
     // a Filter Form that changed with the query belongs to the new query
     const freshForm = JSON.stringify(filterForm) !== JSON.stringify(this._acceptedFilterForm ?? null);
 
-    // asked whether or not the settings (More) are shown: they are lost either way
-    if (this._hasSourceConfiguration(freshForm)) {
-      const accepted = await confirmRecordTypeChange();
-      if (!accepted) {
-        this.draft.request.q = clone(this._acceptedQuery);
-        this.draft.presentation.filterForm = clone(this._acceptedFilterForm);
-        this._syncFromDraft();
-        this._markDirty();
-        return false;
-      }
-    }
-
+    // another record type detaches from the Query Source without asking (2026-12-14)
     this._detachForRecordTypeChange(freshForm ? filterForm : null);
     this._acceptedRecordTypeId = nextType;
     this._acceptedQuery = query;
@@ -874,9 +910,9 @@ export class QuerySourceEditor extends HBaseWidget {
  * Horizontal layout sizes (px), mirrored in QuerySourceEditor.css: button height and
  * gap, button width with and without caption, query width range, the gap between
  * panes, the p4 left padding, the number of p4 config buttons, and the Title width
- * (4 buttons without captions).
+ * (4 buttons without captions); the line of the Query Source name above the buttons.
  */
-const FIT = { button: 30, gap: 4, captioned: 90, queryMin: 270, queryMax: 600, paneGap: 6, p4Padding: 8, config: 4, title: 4 * 30 + 3 * 4 };
+const FIT = { button: 30, gap: 4, captioned: 90, queryMin: 270, queryMax: 600, paneGap: 6, p4Padding: 8, config: 4, title: 4 * 30 + 3 * 4, titleLine: 20 };
 
 function div(className) { const el = document.createElement('div'); el.className = className; return el; }
 function iconCaption(icon, caption) { return `<i class="fa-solid ${icon}" aria-hidden="true"></i><span class="h-qse-caption">${escapeHtml(caption)}</span>`; }
@@ -934,13 +970,6 @@ function editableFingerprint(source) {
 function blankDraft() { return { reference: { type: 'query', id: null, key: 'query:draft' }, title: null, request: { q: '' }, presentation: { data: null, map: null, graph: null, timeline: null, filterForm: null } }; }
 function hasQuery(q) { return q != null && (typeof q !== 'string' || q.trim().length > 0); }
 function hasProfile(value) { return value != null && (typeof value !== 'object' || Object.keys(value).length > 0); }
-/** Whether a profile holds any value: empty strings, arrays and objects (also nested) do not count. */
-function hasValues(value) {
-  if (value == null || value === '') return false;
-  if (Array.isArray(value)) return value.some(hasValues);
-  if (typeof value === 'object') return Object.values(value).some(hasValues);
-  return true;
-}
 function queryToInputText(query) {
   if (query == null) return '';
   if (typeof query === 'string') return query;
@@ -961,19 +990,6 @@ function parseQueryText(value) {
 }
 function isParameterizedQuery(query) { return hasQueryParameters(query); }
 
-function confirmRecordTypeChange() {
-  return new Promise((resolve) => {
-    const finish = (value) => { HMsg.closeMsgDlg?.(); resolve(value); };
-    HMsg.showMsgDlg($HR('Changing the record type will clear the Query Source title and presentation configuration. Continue?'), {
-      title: $HR('Change record type'),
-      preventClose: true,
-      buttons: [
-        { label: $HR('Change record type'), class: 'h-btn h-btn-primary', onClick: () => finish(true) },
-        { label: $HR('Cancel'), class: 'h-btn', onClick: () => finish(false) }
-      ]
-    });
-  });
-}
 function escapeHtml(value) { return String(value ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 /** A p6 icon button with its caption beside the icon. */
 function captionedIcon(b, caption) {

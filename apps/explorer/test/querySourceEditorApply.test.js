@@ -53,32 +53,64 @@ test('closing the Expansion rules dialog with Cancel (or an unchanged Apply) doe
   }
 });
 
-test('changing the record type asks before dropping settings, also while More is hidden', async () => {
+test('changing the record type detaches without asking; the Query Source name goes (2026-12-14)', async () => {
   const { HMsg } = await import('#shared/ui');
   const show = HMsg.showMsgDlg;
-  const close = HMsg.closeMsgDlg;
-  HMsg.closeMsgDlg = () => {};
   const asked = [];
+  HMsg.showMsgDlg = (message) => { asked.push(message); };
   const qse = new QuerySourceEditor({ dbdefs: {} });
+  qse.attach(document.createElement('div')).render();
   qse.setDataSource({ reference: { type: 'source', id: 7, key: 'source:7' }, title: 'People', request: { q: 't:10', rules: [{ levels: [] }] }, presentation: {} });
-  assert.equal(qse.isExpanded(), false);
+  const label = qse.container.querySelector('.h-qse-source-title');
+  assert.equal(label.hidden, false);
+  assert.match(label.innerHTML, /People/);
   try {
-    // Cancel: the query goes back, the rules stay
-    HMsg.showMsgDlg = (message, { buttons }) => { asked.push(message); buttons[1].onClick(); };
     qse.draft.request.q = 't:12';
-    assert.equal(await qse._ensureRecordTypeConsistency(), false);
-    assert.equal(asked.length, 1);
-    assert.equal(qse.draft.request.q, 't:10');
-    assert.equal(qse.draft.request.rules.length, 1);
+    assert.equal(await qse._ensureRecordTypeConsistency(), true);
+    assert.equal(asked.length, 0, 'no dialog');
+    assert.equal(qse.draft.request.q, 't:12');
+    assert.equal(qse.draft.reference.type, 'query');
+    assert.deepEqual(qse.draft.request.rules, []);
+    assert.equal(label.hidden, true);
   } finally {
     HMsg.showMsgDlg = show;
-    HMsg.closeMsgDlg = close;
+    await qse.destroy();
   }
+});
+
+test('the Query Source name: shown while attached, hidden after Clear, above the query or the buttons', async () => {
+  const qse = new QuerySourceEditor({ dbdefs: {} });
+  qse.attach(document.createElement('div')).render();
+  const root = qse.container;
+  const label = root.querySelector('.h-qse-source-title');
+  assert.equal(label.hidden, true, 'a blank draft has no name');
+  qse.setDataSource({ reference: { type: 'query', id: null, key: 'query:draft' }, title: 'Draft', request: { q: 't:10' }, presentation: {} });
+  assert.equal(label.hidden, true, 'not attached');
+  qse.setDataSource({ reference: { type: 'source', id: 7, key: 'source:7' }, title: 'People <b>', request: { q: 't:10' }, presentation: {} });
+  assert.equal(label.hidden, false);
+  assert.match(label.innerHTML, /People &lt;b&gt;/);
+  assert.equal(label.parentElement, qse._row, 'vertical: above the query');
+  qse.setOrientation('horizontal');
+  assert.equal(label.parentElement, qse._p2, 'horizontal: above the buttons');
+  qse.clearSettings();
+  assert.equal(label.hidden, true);
+  await qse.destroy();
+});
+
+test('the inline presentation settings and More/Less are off by default (2026-12-14)', async () => {
+  const qse = new QuerySourceEditor({ dbdefs: {}, expanded: true });
+  qse.attach(document.createElement('div')).render();
+  const root = qse.container;
+  assert.equal(root.querySelector('.h-qse-advanced').hidden, true);
+  assert.equal(root.querySelector('.h-qse-toggle-advanced').hidden, true);
+  qse.setExpanded(true);
+  assert.equal(root.querySelector('.h-qse-advanced').hidden, true);
+  await qse.destroy();
 });
 
 test('render: five panes, the sentence in p3, Layout and More/Less buttons in p5', async () => {
   const changes = [];
-  const qse = new QuerySourceEditor({ dbdefs: {}, onExpandedChange: (value) => changes.push(value), onHelp: () => {} });
+  const qse = new QuerySourceEditor({ dbdefs: {}, advanced: true, onExpandedChange: (value) => changes.push(value), onHelp: () => {} });
   qse.attach(document.createElement('div')).render();
   const root = qse.container;
   for (const pane of ['h-qse-p1', 'h-qse-p2', 'h-qse-p3', 'h-qse-advanced', 'h-qse-p5']) {
@@ -129,7 +161,7 @@ test('render: the query sentence is hidden by default; glasses show it, × hides
 });
 
 test('horizontal fit: wrap when the height allows, otherwise drop captions, then shrink the query', async () => {
-  const qse = new QuerySourceEditor({ dbdefs: {}, orientation: 'horizontal', expanded: true });
+  const qse = new QuerySourceEditor({ dbdefs: {}, orientation: 'horizontal', expanded: true, advanced: true });
   qse.attach(document.createElement('div')).render();
   const root = qse.container;
   qse._p5.offsetWidth = 22;
@@ -158,5 +190,22 @@ test('horizontal: the query fills the pane height; the vertical resize height co
   assert.equal(query.style.height, '', 'no fixed height in the north pane');
   qse.setOrientation('vertical');
   assert.equal(query.style.height, '180px');
+  await qse.destroy();
+});
+
+test('Inline Query Source editor (configuration): settings and More/Less offered, the read-only name hidden', async () => {
+  const qse = new QuerySourceEditor({ dbdefs: {}, expanded: true });
+  qse.attach(document.createElement('div')).render();
+  const root = qse.container;
+  qse.setDataSource({ reference: { type: 'source', id: 7, key: 'source:7' }, title: 'People', request: { q: 't:10' }, presentation: {} });
+  const label = root.querySelector('.h-qse-source-title');
+  assert.equal(label.hidden, false);
+  qse.setAdvanced(true);
+  assert.equal(root.querySelector('.h-qse-advanced').hidden, false);
+  assert.equal(root.querySelector('.h-qse-toggle-advanced').hidden, false);
+  assert.equal(label.hidden, true);
+  qse.setAdvanced(false);
+  assert.equal(root.querySelector('.h-qse-advanced').hidden, true);
+  assert.equal(label.hidden, false);
   await qse.destroy();
 });

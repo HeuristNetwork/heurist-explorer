@@ -31,14 +31,18 @@ export class DataSourceActions extends HBaseWidget {
    * @param {Function} [options.prepareSourceDraft] Returns a save-ready draft, e.g. with an auto-generated title.
    * @param {Function} [options.canSaveFilter] `() → boolean`: whether Save as Filter is offered (default yes).
    * @param {Function} [options.canSaveSource] `() → boolean`: whether Save/Update Source is offered (default yes).
+   * @param {Function} [options.onEditSource] Called with the prepared draft in place of onSaveSource / onUpdateSource:
+   *        the host opens the Quick editor of the Query Source (Explorer, 2026-12-14).
+   * @param {Function} [options.canEditSource] `() → boolean`: whether onEditSource is used now (default yes); no:
+   *        Save / Update saves the draft directly (Explorer's inline Query Source editor).
    * @param {boolean} [options.inline=false] Render only Save and Add as icon+caption buttons, without the
    *        status line (its text goes into the button tooltips); the host lays them out (Query Source editor).
    */
-  constructor({ onSaveFilter, onSaveSource, onUpdateSource, onWorkspaceAdd, onWorkspaceRemove, isInWorkspace, prepareSourceDraft,
-    canSaveFilter = null, canSaveSource = null, inline = false } = {}) {
+  constructor({ onSaveFilter, onSaveSource, onUpdateSource, onEditSource = null, canEditSource = null, onWorkspaceAdd,
+    onWorkspaceRemove, isInWorkspace, prepareSourceDraft, canSaveFilter = null, canSaveSource = null, inline = false } = {}) {
     super();
-    Object.assign(this, { onSaveFilter, onSaveSource, onUpdateSource, onWorkspaceAdd, onWorkspaceRemove, isInWorkspace, prepareSourceDraft,
-      canSaveFilter, canSaveSource });
+    Object.assign(this, { onSaveFilter, onSaveSource, onUpdateSource, onEditSource, canEditSource, onWorkspaceAdd,
+      onWorkspaceRemove, isInWorkspace, prepareSourceDraft, canSaveFilter, canSaveSource });
     this.inline = inline === true;
     this.dataSource = null;
     this.getDraft = null;
@@ -117,7 +121,8 @@ export class DataSourceActions extends HBaseWidget {
     if (this._filter) this._filter.disabled = !hasQuery;
     if (this._source) {
       if (this.inline) {
-        setCaption(this._source, $HR('Save'));
+        // Update while attached to a saved Query Source, Save for a new one (2026-12-14)
+        setCaption(this._source, sourceId ? $HR('Update') : $HR('Save'));
         this._source.title = `${sourceId ? $HR('Update Source') : $HR('Save as Source')}: ${$HR('Save the query together with presentation settings for reuse.')} (${status})`;
       } else this._source.textContent = sourceId ? $HR('Update Source') : $HR('Save as Source');
       this._source.disabled = !hasQuery;
@@ -147,8 +152,12 @@ export class DataSourceActions extends HBaseWidget {
       else if (kind === 'source') {
         const prepared = typeof this.prepareSourceDraft === 'function' ? (this.prepareSourceDraft() || draft) : draft;
         const id = prepared.reference?.type === 'source' ? prepared.reference.id : null;
-        const result = await (id ? this.onUpdateSource?.(prepared, id) : this.onSaveSource?.(prepared));
-        if (result?.saved === true) flash($HR('Saved'));
+        // the host's editor saves (and tells) itself
+        if (typeof this.onEditSource === 'function' && this.canEditSource?.() !== false) await this.onEditSource(prepared);
+        else {
+          const result = await (id ? this.onUpdateSource?.(prepared, id) : this.onSaveSource?.(prepared));
+          if (result?.saved === true) flash($HR('Saved'));
+        }
       } else {
         const sourceId = draft.reference?.type === 'source' ? Number(draft.reference.id) : 0;
         if (!(sourceId > 0)) return;

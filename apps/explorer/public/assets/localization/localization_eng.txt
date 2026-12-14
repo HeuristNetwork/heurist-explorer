@@ -180,8 +180,6 @@
 #Rule#Rule
 #Query Source#Query Source
 #more#more
-#Changing the record type will clear the Query Source title and presentation configuration. Continue?#Changing the record type will clear the Query Source title and presentation configuration. Continue?
-#Change record type#Change record type
 #Expansion rules#Expansion rules
 #Geographic fields#Geographic fields
 #Time fields#Time fields
@@ -571,6 +569,7 @@
 #Crosstabs / Charts#Crosstabs / Charts
 #Actions Dashboard#Actions Dashboard
 #Advanced UI#Advanced UI
+#Inline Query Source editor#Inline Query Source editor
 #Filter builder#Filter builder
 #Save filter for re-use#Save filter for re-use
 #Filter help#Filter help

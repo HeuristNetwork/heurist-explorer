@@ -87,6 +87,7 @@ export class QuerySourcePanel {
       onExpandedChange: this.options.onExpandedChange, onLayoutChange: this.options.onLayoutChange,
       canChangeLayout: this.options.canChangeLayout, onHelp: this.options.onHelp,
       simplified: this.options.simplified === true,
+      advanced: this.options.advanced === true,
       onSaveFilterForReuse: this.options.onSaveFilterForReuse,
       canSaveFilterForReuse: this.options.canSaveFilterForReuse,
       openSearchBuilder: this.options.openSearchBuilder,
@@ -123,6 +124,19 @@ export class QuerySourcePanel {
   setSimplified(on) {
     this.options.simplified = on === true;
     this.editor?.setSimplified(on === true);
+    return this;
+  }
+
+  /**
+   * Show or hide the editor's inline presentation settings (configuration *Inline Query Source editor*).
+   *
+   * @param {boolean} on Whether they are offered.
+   * @returns {QuerySourcePanel} this, for chaining.
+   */
+  setAdvanced(on) {
+    this.options.advanced = on === true;
+    this.editor?.setAdvanced(on === true);
+    this.actions?.refresh();
     return this;
   }
 

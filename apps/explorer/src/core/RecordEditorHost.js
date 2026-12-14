@@ -216,8 +216,9 @@ export class RecordEditorHost {
    * the whole record (or a new one, when the new record was not saved).
    *
    * @param {number|string} [recordId] Query Source record; 0 = a new one.
-   * @param {{values?: Object<number, *>}} [options] First values of a new Query Source by field id (Save selection
-   *        as Query Source of the Data module, 2026-12-14).
+   * @param {{values?: Object<number, *>}} [options] Values by field id: the first values of a new Query Source (Save
+   *        selection as Query Source of the Data module), or the changes of a saved one (the current filter, Update
+   *        of the Query Source editor; only values that differ are set), 2026-12-14.
    * @returns {Promise<{saved: boolean, recordId: number, record: object|null}|*>} Result of the last editor.
    */
   async quickEditQuerySource(recordId = 0, { values = null } = {}) {
@@ -244,6 +245,10 @@ export class RecordEditorHost {
       onShown,
       editorOptions: {
         structure: () => this._quickQuerySourceStructure(rectypeId),
+        ...(id > 0 && values ? { changes: values } : {}),
+        // the name first; a new one's suggested name selected, to be typed over (2026-12-14)
+        focusField: (await this.options.ensureDbDefs())?.dbconst?.('DT_NAME') || null,
+        selectFocused: !(id > 0),
         structurePane: false,
         summary: false,
         footerActions: [fullEditor]

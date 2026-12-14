@@ -493,6 +493,11 @@ export class ExplorerApplication {
       canSaveSource: () => this.canSaveSources(),
       onSaveSource: (source) => this._saveQuerySourceDraft(source),
       onUpdateSource: (source, id) => this._saveQuerySourceDraft(source, id),
+      // Save / Update opens the Quick editor with the current filter (2026-12-14)
+      onEditSource: (source) => this.editCurrentQuerySource(source),
+      // with the inline editor (configuration) Save / Update saves its values directly
+      canEditSource: () => !this.isInlineSourceEditor(),
+      advanced: this.isInlineSourceEditor(),
       onWorkspaceAdd: (source) => this.addDataSourceToWorkspace(source),
       onWorkspaceRemove: (source) => this.removeDataSourceFromWorkspace(source),
       selectExtent: (current) => this.selectFilterExtent(current),
@@ -717,18 +722,72 @@ export class ExplorerApplication {
     if (!queryDefined(prepared?.request?.q)) return { saved: false, reason: 'empty-query' };
     const result = await this.saveDatasourceAsSource(prepared, id ? { id } : {});
     const recordId = Number(result?.recordId ?? id);
-    if (result?.saved !== false && recordId > 0) {
-      const resolved = await this.querySources.resolveDataSource(recordId);
-      if (resolved) {
-        panel?.markCommitted(resolved);
-      } else {
-        panel?.markCommitted();
-      }
-      await this.querySources.load().catch(() => {});
-      if (this.workspace.has(resolved)) this.updateDataSourceInWorkspace(resolved);
-      this.controlPanel?.refreshNavigationLists?.();
-    }
+    if (result?.saved !== false && recordId > 0) await this._querySourceSaved(recordId);
     return result;
+  }
+
+  /**
+   * A Query Source of the editor was saved: the editor is attached to it (its name is shown),
+   * the lists load again and a Workspace copy is updated.
+   *
+   * @private
+   * @param {number} recordId Query Source record.
+   * @returns {Promise<object|null>} The saved Query Source as a DataSource.
+   */
+  async _querySourceSaved(recordId) {
+    const panel = this._currentQuerySourcePanel();
+    const resolved = await this.querySources.resolveDataSource(recordId);
+    if (resolved) panel?.markCommitted(resolved);
+    else panel?.markCommitted();
+    await this.querySources.load().catch(() => {});
+    if (resolved && this.workspace.has(resolved)) this.updateDataSourceInWorkspace(resolved);
+    this.controlPanel?.refreshNavigationLists?.();
+    return resolved || null;
+  }
+
+  /**
+   * Save / Update of the Query Source editor (2026-12-14): the Quick editor (plan 21a) of the attached
+   * Query Source with the current filter put in, or of a new one filled in from the editor (name,
+   * filter, Filter Form, expansion rules). When saved, the editor is attached to it; a saved query that
+   * differs from the one shown runs.
+   *
+   * @param {object} draft Save-ready draft of the editor (`prepareDraftForSave`).
+   * @returns {Promise<{saved: boolean, recordId: number|null}>}
+   */
+  async editCurrentQuerySource(draft) {
+    try {
+      if (!draft || !queryDefined(draft.request?.q)) return { saved: false, recordId: null };
+      if (!this.canSaveSources()) throw new Error($HR('Source editor is not available'));
+      const dbdefs = await this._ensureDbDefs();
+      const sourceId = draft.reference?.type === 'source' ? Number(draft.reference.id) || 0 : 0;
+      const { details } = querySourceDetails(draft, dbdefs);
+      const values = {};
+      const put = (code) => {
+        const field = Number(dbdefs.dbconst?.(code)) || 0;
+        if (field > 0 && details[String(field)]) values[field] = details[String(field)][0] ?? '';
+      };
+      put('DT_QUERY_STRING');
+      put('DT_FILTER_FORM');
+      if (!(sourceId > 0)) {
+        put('DT_NAME');
+        if (Array.isArray(draft.request?.rules) && draft.request.rules.length) put('DT_EXPANSION_RULES');
+      }
+      const result = await this.recordEditing.quickEditQuerySource(sourceId, { values });
+      const recordId = Number(result?.recordId) || (result?.saved ? sourceId : 0) || null;
+      if (result?.saved && recordId > 0) {
+        const saved = await this._querySourceSaved(recordId);
+        // the record's filter was changed in the Quick editor: show its result
+        const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+        if (saved && (!same(saved.request?.q, draft.request?.q)
+          || !same(saved.presentation?.filterForm || null, draft.presentation?.filterForm || null))) {
+          await this.activateDataSource(saved);
+        }
+      }
+      return { saved: result?.saved === true, recordId };
+    } catch (error) {
+      HMsg.showMsgErr?.(error?.message || String(error));
+      return { saved: false, recordId: null };
+    }
   }
 
   _currentQuerySourcePanel() {
@@ -1154,6 +1213,14 @@ export class ExplorerApplication {
   /** @returns {boolean} Whether the simplified interface ("Interface for dummies (v7 like)") is on. */
   isSimplifiedUI() {
     return this.uiConfigValue?.isSimplifiedUI === true;
+  }
+
+  /**
+   * @returns {boolean} Whether the Query Source editor shows its inline presentation settings (configuration
+   *          *Inline Query Source editor*, advanced interface only, 2026-12-14).
+   */
+  isInlineSourceEditor() {
+    return !this.isSimplifiedUI() && this.uiConfigValue?.inlineSourceEditor === true;
   }
 
   /**
@@ -1974,6 +2041,7 @@ export class ExplorerApplication {
     this.uiConfigSaved = saved;
     this.uiConfigValue = applied;
     this.applySimplifiedUI();
+    this.querySourcePanel?.setAdvanced(this.isInlineSourceEditor());
 
     // another interface language, other record view limits or another base style: Explorer
     // reloads, and passes them to every module at start

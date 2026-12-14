@@ -83,6 +83,35 @@ test('a host structure (the Quick editor) also takes the first values of a new r
   assert.deepEqual(editor.editForm.getValue('1'), ['[{"ids":"5,6"}]']);
 });
 
+test('a saved record takes the changes given by the host; equal values change nothing (2026-12-14)', async () => {
+  const { editor } = await openEditor({ options: { structure: async () => STRUCTURE, changes: { 12: '[{"t":"12"}]' } } });
+  assert.equal(editor.editForm.getValue('12'), '[{"t":"12"}]');
+  assert.equal(editor.isDirty(), true);
+  assert.equal(editor.saveButton.disabled, false, 'the changes can be saved at once');
+  await editor.destroy();
+  const same = await openEditor({ options: { structure: async () => STRUCTURE, changes: { 12: 't:10', 32: '' } } });
+  assert.equal(same.editor.editForm.getValue('12'), 't:10');
+  assert.equal(same.editor.isDirty(), false);
+  await same.editor.destroy();
+});
+
+test('focusField: the field is focused, its value selected with selectFocused (2026-12-14)', async () => {
+  const { HEditField } = await import('../src/widgets/edit-form/HEditField.js');
+  const focus = HEditField.prototype.focus;
+  const calls = [];
+  HEditField.prototype.focus = function (options) { calls.push([this.field?.name ?? this.options?.field?.name, options]); };
+  try {
+    const { editor } = await openEditor({ recordId: 0, rectypeId: 29, options: {
+      structure: async () => STRUCTURE, values: { 1: 'Query Source' }, focusField: 1, selectFocused: true
+    } });
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0][1], { select: true });
+    await editor.destroy();
+  } finally {
+    HEditField.prototype.focus = focus;
+  }
+});
+
 test('virtual parent is the first field, read only, and absent from the save body', async () => {
   const { editor } = await openEditor({ options: {
     dbdefs: parentDefs,

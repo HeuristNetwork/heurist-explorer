@@ -188,6 +188,9 @@ function defaults() {
     // "Interface for dummies (v7 like)": fixed toolbar and layout, fewer buttons; the
     // other settings above are kept for when it is switched off (2026-10-14)
     isSimplifiedUI: true,
+    // the inline presentation settings of the Query Source editor (More/Less), advanced interface only; off: the
+    // Query Source is edited in the Quick editor of Save / Update (2026-12-14)
+    inlineSourceEditor: false,
     // fields, values, thumbnails and reverse links of the built-in record view shown
     // before "Show all"; passed to every module (runtime.recordLimits, plan 23 §3.1)
     recordLimits: { ...DEFAULT_RECORD_LIMITS },
@@ -251,6 +254,7 @@ function normalize(value) {
     lists: LIST_MODES.includes(source.lists) ? source.lists : fallback.lists,
     language: UI_LANGUAGES.includes(source.language) ? source.language : fallback.language,
     isSimplifiedUI: typeof source.isSimplifiedUI === 'boolean' ? source.isSimplifiedUI : fallback.isSimplifiedUI,
+    inlineSourceEditor: source.inlineSourceEditor === true,
     recordLimits: normalizeRecordLimits(source.recordLimits),
     recordEditor: normalizeRecordEditorSettings(source.recordEditor),
     baseStyle: normalizeBaseStyle(source.baseStyle)
