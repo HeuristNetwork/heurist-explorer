@@ -4,6 +4,14 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-14: `03a` Record IDs in the Filter Builder** (Artem): Record ID *equals* / *not equals* = a list of
+picked records (as the branch row *<type> records is*): search by title or ID, a pasted ID list (*Add N records*),
+Browse (record manager, several records), values joined by OR, `+` puts the new value first (Filter Builder only; edit
+form unchanged, next meeting). More than 10: *Show all (N)* opens the record manager in list mode - the collection UI
+of the Data module on the filter's own list, plus *Add from my collection* / *Copy to my collection*; *Remove all*.
+Query description: a list of more than 6 values shows the first 5 and "and N more" (§7).
+Tests pass; Explorer deployed, not committed, no browser check.
+
 **2026-12-12: `27q4` §18** (Artem, review 9): start/end cards above/below at most 30 % and scrolled; Start as the
 first element shows nothing (background map hidden), End keeps the last element (no animation); no Add story element
 in the View pane; Play / Stop before Go to; *Clear previous stories on map* per element (2-1090 `clearPrevious`);

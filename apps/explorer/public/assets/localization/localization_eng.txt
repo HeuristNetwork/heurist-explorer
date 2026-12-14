@@ -1847,3 +1847,23 @@
 #This element begins a new part of the story (e.g. a new campaign): the places of the elements before it are hidden on the map. They are shown again when an earlier element becomes current.#This element begins a new part of the story (e.g. a new campaign): the places of the elements before it are hidden on the map. They are shown again when an earlier element becomes current.
 #clears earlier places#clears earlier places
 #Show or hide the hints#Show or hide the hints
+#— select record —#— select record —
+#Select records#Select records
+#Records of the filter#Records of the filter
+#Show and edit the whole list in the record manager#Show and edit the whole list in the record manager
+#In the list#In the list
+#Add to the list#Add to the list
+#Remove from the list#Remove from the list
+#Add selected to the list#Add selected to the list
+#Add page to the list#Add page to the list
+#Remove selected from the list#Remove selected from the list
+#Clear the list#Clear the list
+#Show the list#Show the list
+#The list#The list
+#All records#All records
+#Show only the records of the list#Show only the records of the list
+#Show all records to add them to the list#Show all records to add them to the list
+#Add from my collection#Add from my collection
+#Copy to my collection#Copy to my collection
+#Add the records of your collection to the list#Add the records of your collection to the list
+#Add the records of the list to your collection#Add the records of the list to your collection

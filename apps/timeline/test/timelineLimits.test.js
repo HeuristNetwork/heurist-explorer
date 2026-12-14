@@ -55,5 +55,5 @@ test("the years widen to records outside them; the extent limits without years; 
   const extent = engine({ limitToExtent: true }, magyars)._limitOptions();
   assert.deepEqual([year(extent.min), year(extent.max)], [844, 960]);
   // no years, no extent, no records
-  assert.deepEqual([engine({}, magyars)._limitOptions().min, engine({ minYear: 1200 }, [])._limitOptions().max], [null, null]);
+  assert.deepEqual([engine({}, magyars)._limitOptions().min, engine({ minYear: 1200 }, [])._limitOptions().max], [undefined, undefined]);
 });

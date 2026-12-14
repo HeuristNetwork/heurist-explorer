@@ -247,3 +247,13 @@ test('tag ids are described by the user\'s tag names', () => {
   assert.equal(queryDescribe([{ tag: 6 }], { dbdefs, vocabulary: VOCAB }), 'Find records where tag is "DBM 1"');
   assert.equal(queryDescribe([{ tag: '9' }], { dbdefs, vocabulary: VOCAB }), 'Find records where tag is "9"');
 });
+
+test('a long value list shows its first values and "and N more" (2026-12-14)', () => {
+  const ids = Array.from({ length: 40 }, (_, index) => 2800 + index);
+  assert.equal(say([{ ids: ids.join(',') }]),
+    'Find records where record ID is 2800 or 2801 or 2802 or 2803 or 2804 and 35 more');
+  assert.equal(say([{ ids }]), say([{ ids: ids.join(',') }]), 'an array reads the same');
+  // up to one more value is shown, never "and 1 more"
+  assert.equal(say([{ ids: '1,2,3,4,5,6' }]), 'Find records where record ID is 1 or 2 or 3 or 4 or 5 or 6');
+  assert.equal(say([{ ids: '-1,2,3,4,5,6,7' }]), 'Find records where record ID is not 1 or 2 or 3 or 4 or 5 and 2 more');
+});

@@ -3192,7 +3192,8 @@ export class ExplorerApplication {
       apiClient: () => this.apiClient,
       ensureDbDefs: () => this._ensureDbDefs(),
       getDbDefs: () => this._dbDefs || null,
-      hostActions: () => this._hostActions()
+      hostActions: () => this._hostActions(),
+      browseRecords: (options) => this.recordEditing.browseRecords(options)
     });
     return this._editorServices;
   }

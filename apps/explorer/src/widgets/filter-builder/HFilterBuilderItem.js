@@ -38,6 +38,8 @@ const HEADER_LABELS = {
   exists: 'records'
 };
 const MULTI_INPUTS = ['text', 'term', 'record', 'tag', 'tags', 'linkedrecord'];
+/** Record lines shown at most; more: *Show all (N)* opens the record manager with the list (plan 03a). */
+export const RECORD_LINES_SHOWN = 10;
 /** Enum sub-parts (`f:<id>:<part>`): the value is a text of the term, not its id. */
 const ENUM_PART_LABELS = {
   term: 'Term', label: 'Term', code: 'Code', conceptid: 'Concept ID', concept: 'Concept ID', desc: 'Description'
@@ -67,12 +69,15 @@ export class HFilterBuilderItem extends HBaseWidget {
    *        `fixedField`: the field is set by the owner (`setField`): no field button, no remove, and
    *        only operators that compare values (FIXED_FIELD_EXCLUDED left out) - the value condition
    *        of the Actions tool (plan 33).
+   *        `browseRecords` (the host's record manager, plan 03a): Browse in the record pickers and
+   *        *Show all* of a long record list.
    */
   constructor({ dbdefs, vocabulary, lang = 'eng', onChange, onRequestFieldPick,
     selectExtent, scopeRtyId = '', relationVocabRoots = null, apiClient = null,
-    allowParameters = null, askByDefault = null, fixedField = false } = {}) {
+    allowParameters = null, askByDefault = null, fixedField = false, browseRecords = null } = {}) {
     super();
     this._fixedField = fixedField === true;
+    this._browseRecords = typeof browseRecords === 'function' ? browseRecords : null;
     // "Ask the user" toggles (values become Filter Form inputs) and their default for a new field
     this._allowParameters = allowParameters || (() => false);
     this._askByDefault = askByDefault || (() => false);
@@ -132,6 +137,8 @@ export class HFilterBuilderItem extends HBaseWidget {
     this._opSel.className = 'h-select h-fbitem-op';
     this._opSel.addEventListener('change', () => {
       const wasCount = this.row.op === 'op.count';
+      // a record list stays when the operator changes between "equals" and "not equals" (plan 03a)
+      const keepList = this._inputOf(this.row.op) === 'linkedrecord' && this._inputOf(this._opSel.value) === 'linkedrecord';
       this.row.op = this._opSel.value;
       // where an operator negates ("is not"), the picked operator alone decides negation:
       // drop a "-" prefix read from the query (a date keeps it - it is a negative year)
@@ -141,7 +148,7 @@ export class HFilterBuilderItem extends HBaseWidget {
         // WKT, text …) - never carry one over as the other
         this.row.values = [''];
         this.row.geoExtent = null;
-      } else if (operatorByKey(this.vocab, this.row.kind, this.row.op)?.input !== 'range') {
+      } else if (!keepList && operatorByKey(this.vocab, this.row.kind, this.row.op)?.input !== 'range') {
         this.row.values = [this.row.values[0] ?? ''];
       }
       this._renderValues();
@@ -349,10 +356,32 @@ export class HFilterBuilderItem extends HBaseWidget {
     }
     const noNull = ['ids', 'title', 'added', 'modified', 'addedby', 'owner', 'access', 'anyfield'].includes(this.row.dty);
     // hidden operators (ends with: no index can serve it) stay only for a loaded query using one
-    return list.filter((op) => (!noNull || !['op.is_set', 'op.is_empty'].includes(op.i18nKey))
+    const shown = list.filter((op) => (!noNull || !['op.is_set', 'op.is_empty'].includes(op.i18nKey))
       && (/^\d+$/.test(String(this.row.dty)) || op.i18nKey !== 'op.count')
       && (!this._fixedField || !FIXED_FIELD_EXCLUDED.includes(op.i18nKey))
       && (!op.hidden || op.i18nKey === this.row.op));
+    // Record ID equals / not equals: a list of picked records (plan 03a); other operators: a number
+    if (this.row.dty === 'ids' && this.apiClient) {
+      return shown.map((op) => (['op.equals', 'op.not_equals'].includes(op.i18nKey) ? { ...op, input: 'linkedrecord' } : op));
+    }
+    return shown;
+  }
+
+  /**
+   * Value input of an operator of the row: the vocabulary's, for Record ID the one of `_operators()`
+   * (`linkedrecord` for equals / not equals, plan 03a).
+   *
+   * @private
+   * @param {?string} opKey Operator i18nKey.
+   * @returns {string} Input kind; `none` for an operator on the whole field.
+   */
+  _inputOf(opKey) {
+    const opDef = operatorByKey(this.vocab, this.row.kind, opKey) || { input: 'text' };
+    if (opDef.whole) return 'none';
+    if (this.row.dty === 'ids') {
+      return this._operators().find((entry) => entry.i18nKey === opKey)?.input || opDef.input || 'text';
+    }
+    return opDef.input || 'text';
   }
 
   /** Pick an operator i18nKey from a raw token carried over by parseQuery. */
@@ -389,7 +418,7 @@ export class HFilterBuilderItem extends HBaseWidget {
    */
   _renderValues() {
     const opDef = operatorByKey(this.vocab, this.row.kind, this.row.op) || { input: 'text' };
-    const input = opDef.whole ? 'none' : (opDef.input || 'text');
+    const input = this._inputOf(this.row.op);
     if (opDef.whole) this.row.placeholderIds = [];
     for (const widget of this._valueWidgets) void widget.destroy();
     this._valueWidgets = [];
@@ -430,9 +459,13 @@ export class HFilterBuilderItem extends HBaseWidget {
     const asked = this._canAsk() && this.row.ask?.[0] === true;
     if (asked) this.row.values = [this.row.values[0] ?? ''];
     const multiOk = MULTI_INPUTS.includes(input) && !asked;
-    for (let i = 0; i < this.row.values.length; i++) {
+    // a record list: the first lines only, the whole list in the record manager (plan 03a)
+    const records = input === 'linkedrecord';
+    const shown = records ? Math.min(this.row.values.length, RECORD_LINES_SHOWN) : this.row.values.length;
+    this._pendingLabels = [];
+    for (let i = 0; i < shown; i++) {
       const line = valRow();
-      line.append(this._conjPrefix(i, multiOk));
+      line.append(this._conjPrefix(i, multiOk, input));
       // several fixed values: no "Ask the user" (one parameter can not stand for one of them)
       line.append(this.row.values.length === 1 ? this._askToggle(0) : askSlot());
       line.append(this._askedValue(i, () => this._valueControl(input, i)));
@@ -445,6 +478,182 @@ export class HFilterBuilderItem extends HBaseWidget {
       }
       this._valuesHost.append(line);
     }
+    if (records && this.row.values.length > RECORD_LINES_SHOWN) this._valuesHost.append(this._moreLine());
+    // the titles of the shown records: one request
+    if (records) this._loadLabels();
+  }
+
+  /**
+   * The line after the shown records of a long list: *Show all (N)* (the record manager with the list) and
+   * *Remove all*.
+   *
+   * @private
+   * @returns {HTMLElement}
+   */
+  _moreLine() {
+    const line = valRow();
+    line.classList.add('h-fbitem-more');
+    line.append(conjSlot(), askSlot());
+    const links = document.createElement('span');
+    links.className = 'h-fbitem-more-links';
+    if (this._browseRecords) {
+      const all = mkbtn(`${$HR('Show all')} (${this.row.values.length})`, 'h-fbitem-morelink h-fbitem-showall', () => void this._openList());
+      all.title = $HR('Show and edit the whole list in the record manager');
+      links.append(all);
+    } else {
+      const more = document.createElement('span');
+      more.textContent = `+ ${this.row.values.length - RECORD_LINES_SHOWN} ${$HR('more')}`;
+      links.append(more);
+    }
+    const clear = mkbtn($HR('Remove all'), 'h-fbitem-morelink h-fbitem-removeall', () => {
+      this.row.values = [''];
+      this._renderValues();
+      this._emit();
+    });
+    links.append(clear);
+    line.append(links);
+    return line;
+  }
+
+  /**
+   * Record source of the record lines (one per row and scope type): title and ID search, ID lists, `#id` marks.
+   *
+   * @private
+   * @returns {RecordTitleSource}
+   */
+  _recordSource() {
+    const scope = this._scopeType();
+    if (!this._records || this._recordsScope !== scope) {
+      this._recordsScope = scope;
+      this._records = new RecordTitleSource(this.apiClient, {
+        rtyId: scope,
+        byId: true,
+        idListLabel: (ids) => `${$HR('Add')} ${ids.length} ${$HR('records')}: ${ids.slice(0, 10).join(', ')}${ids.length > 10 ? ', …' : ''}`
+      });
+    }
+    return this._records;
+  }
+
+  /**
+   * @param {number} index Value line.
+   * @returns {Set<string>} Records of the list in the other lines (also those not shown).
+   */
+  _usedByOtherLines(index) {
+    return new Set(this.row.values.filter((value, i) => i !== index).map((value) => String(value ?? '').trim()).filter(Boolean));
+  }
+
+  /**
+   * The record source of one line: the shared source without the records of the other lines (no duplicates in the
+   * list); the item of a typed ID list stays.
+   *
+   * @private
+   * @param {RecordTitleSource} source Shared source of the row.
+   * @param {number} index Value line.
+   * @returns {object} Value source.
+   */
+  _lineSource(source, index) {
+    return new Proxy(source, {
+      get: (target, prop) => {
+        if (prop === 'load') {
+          return async (...args) => {
+            const result = await target.load(...args);
+            const used = this._usedByOtherLines(index);
+            const items = (result?.items || []).filter((item) => item.idList || !used.has(String(item.value)));
+            return { ...result, items, total: Math.max(0, (Number(result?.total) || 0) - (result.items.length - items.length)) };
+          };
+        }
+        const value = Reflect.get(target, prop, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      }
+    });
+  }
+
+  /** @returns {number|null} Record type of the filter or branch, null for any. */
+  _scopeType() {
+    return Number(this.scopeRtyId) > 0 ? Number(this.scopeRtyId) : null;
+  }
+
+  /**
+   * Load the titles of the record lines just rendered with one request, then show them.
+   *
+   * @private
+   * @returns {void}
+   */
+  _loadLabels() {
+    const pending = this._pendingLabels || [];
+    this._pendingLabels = [];
+    if (!pending.length || !this.apiClient) return;
+    void this._recordSource().fetchLabels(pending.map(([, id]) => id)).then(() => {
+      for (const [widget, id] of pending) {
+        if (this._valueWidgets.includes(widget)) widget.setValue(id);
+      }
+    }).catch(() => {});
+  }
+
+  /**
+   * Add records to the list: new ones first (in sight), records already there and empty lines left out.
+   *
+   * @private
+   * @param {Array<number|string>} ids Record IDs.
+   * @param {number} [replace=-1] Index of the line that picked them (an ID list item), removed.
+   * @returns {void}
+   */
+  _addRecords(ids, replace = -1) {
+    const values = this.row.values.map((value) => String(value ?? ''));
+    if (replace >= 0) values.splice(replace, 1);
+    const kept = values.filter((value) => value !== '');
+    const have = new Set(kept);
+    const fresh = [];
+    for (const id of (ids || []).map((value) => String(Number(value)))) {
+      if (Number(id) > 0 && !have.has(id)) {
+        have.add(id);
+        fresh.push(id);
+      }
+    }
+    this.row.values = [...fresh, ...kept];
+    if (!this.row.values.length) this.row.values = [''];
+    this._renderValues();
+    this._emit();
+  }
+
+  /**
+   * Browse in the record picker: the record manager of the scope type, several records (plan 03a).
+   *
+   * @private
+   * @returns {Promise<void>}
+   */
+  async _browse() {
+    const ids = await this._browseRecords?.({
+      selectMode: 'select_multi',
+      recordTypes: this._scopeType() ? [this._scopeType()] : [],
+      title: $HR('Select records')
+    });
+    if (Array.isArray(ids) && ids.length) this._addRecords(ids);
+  }
+
+  /**
+   * *Show all*: the record manager with the whole list, edited with the collection checkboxes; Apply gives
+   * the new list (plan 03a). Values that are not record IDs (a parameter) are kept.
+   *
+   * @private
+   * @returns {Promise<void>}
+   */
+  async _openList() {
+    const values = this.row.values.map((value) => String(value ?? '').trim()).filter(Boolean);
+    const ids = values.filter((value) => /^\d+$/.test(value)).map(Number);
+    const others = values.filter((value) => !/^\d+$/.test(value));
+    const result = await this._browseRecords?.({
+      selectMode: 'select_multi',
+      recordTypes: this._scopeType() ? [this._scopeType()] : [],
+      allowAddition: false,
+      collection: { ids },
+      title: $HR('Records of the filter')
+    });
+    if (!Array.isArray(result)) return;
+    this.row.values = [...others, ...result.map(String)];
+    if (!this.row.values.length) this.row.values = [''];
+    this._renderValues();
+    this._emit();
   }
 
   /**
@@ -508,15 +717,18 @@ export class HFilterBuilderItem extends HBaseWidget {
    *   0  -> the "add value" button (multi inputs only)
    *   1  -> the AND/OR selector
    *   2+ -> a static AND/OR label
+   * A record list (`linkedrecord`) has the OR label only: one record cannot be two.
    */
-  _conjPrefix(index, multiOk = false) {
+  _conjPrefix(index, multiOk = false, input = '') {
     if (index === 0) {
       const slot = conjSlot();
       if (multiOk) {
+        // the new value is the first line, beside the button (plan 03a)
         const add = mkbtn('+', 'heurist-icon-button h-fbitem-addval', () => {
-          this.row.values.push('');
+          this.row.values.unshift('');
           this._renderValues();
           this._emit();
+          this._focusFirstValue();
         });
         add.title = $HR('Add another value');
         slot.append(add);
@@ -525,7 +737,7 @@ export class HFilterBuilderItem extends HBaseWidget {
     }
 
     // several picked linked records are always alternatives (one record cannot be two)
-    if (index >= 1 && this.row.kind === 'exists') {
+    if (index >= 1 && (this.row.kind === 'exists' || input === 'linkedrecord')) {
       this.row.valueConj = 'any';
       const lbl = document.createElement('span');
       lbl.className = 'h-fbitem-conjlabel';
@@ -555,6 +767,22 @@ export class HFilterBuilderItem extends HBaseWidget {
     lbl.className = 'h-fbitem-conjlabel';
     lbl.textContent = this._conjWord();
     return lbl;
+  }
+
+  /**
+   * Focus the control of the first value line; a picker (records, terms) opens its list.
+   *
+   * @private
+   * @returns {void}
+   */
+  _focusFirstValue() {
+    const line = this._valuesHost?.firstElementChild;
+    const combo = line?.querySelector('.h-value-combo');
+    if (combo) {
+      combo.click();
+      return;
+    }
+    line?.querySelector('input, select, textarea')?.focus();
   }
 
   /**
@@ -670,19 +898,37 @@ export class HFilterBuilderItem extends HBaseWidget {
       }
       const host = document.createElement('div');
       host.className = 'h-fbitem-value-widget';
-      const source = new RecordTitleSource(this.apiClient, { rtyId: this.scopeRtyId });
+      // one source for all lines: search by title or ID, a typed / pasted ID list (plan 03a);
+      // the picker of a line leaves out the records of the other lines
+      const source = this._recordSource();
       const selected = /^\d+$/.test(String(current)) ? Number(current) : null;
       const widget = createHInput('enum', host, {
         suppressLabel: true,
-        source,
+        source: this._lineSource(source, index),
         value: selected,
         multiple: false,
-        emptyLabel: $HR('— select record —')
+        numeric: false,
+        emptyLabel: $HR('— select record —'),
+        actions: this._browseRecords
+          ? [{ id: 'browse', icon: 'fa-table', title: 'Browse', run: () => void this._browse() }] : undefined
       });
-      host.addEventListener('h-input-change', () => set(widget.getValue() == null ? '' : String(widget.getValue())));
+      host.addEventListener('h-input-change', () => {
+        const value = widget.getValue();
+        // the item "Add N records" of an ID list: all of them, in place of this line
+        if (/,/.test(String(value ?? ''))) this._addRecords(String(value).split(','), index);
+        // a record already in the list is not added again: the line keeps its value
+        else if (value != null && this._usedByOtherLines(index).has(String(value))) {
+          const kept = String(this.row.values[index] ?? '');
+          widget.setValue(/^\d+$/.test(kept) ? Number(kept) : null);
+        }
+        else set(value == null ? '' : String(value));
+      });
       this._valueWidgets.push(widget);
-      // a saved condition: show its title once known
-      if (selected) void source.fetchLabels([selected]).then(() => widget.setValue(selected)).catch(() => {});
+      // a saved condition: its title once known (one request for all lines, _loadLabels)
+      if (selected) {
+        if (source.labelFor(selected)) widget.setValue(selected);
+        else this._pendingLabels?.push([widget, selected]);
+      }
       return host;
     }
 

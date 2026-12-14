@@ -5,6 +5,7 @@
  *        selected (`select_multi`); Cancel, Escape and the close button give null.
  *        The relations mode (plan 24) has Close only and gives `{changed}`; its
  *        "Find or Add" opens another manager of the other types in `select_multi`.
+ *        List mode (`collection: {ids}`, plan 03a) has Apply / Cancel and gives the edited ID list.
  *        A session (createRecordManagerSession, 2026-11-03) keeps one manager for the
  *        Browse of one field: opened again it keeps its filter and page, until destroyed.
  *
@@ -129,21 +130,28 @@ function showManager(host, manager, options, { dialogId, render, keep }) {
     const onDialogClose = () => {
       if (!dialog?.open) void finish(closed());
     };
-    const buttons = selecting
+    // list mode (plan 03a): Apply gives the ID list, whatever is selected
+    const listMode = manager.isListMode?.() === true;
+    const buttons = listMode
       ? [
-        { label: $HR('Select'), class: 'h-btn h-btn-primary', onClick: () => manager.select() },
+        { label: $HR('Apply'), class: 'h-btn h-btn-primary', onClick: () => void finish(manager.getCollection()) },
         { label: $HR('Cancel'), class: 'h-btn', onClick: () => void finish(null) }
       ]
-      : [{ label: $HR('Close'), class: 'h-btn', onClick: () => void finish(closed()) }];
+      : selecting
+        ? [
+          { label: $HR('Select'), class: 'h-btn h-btn-primary', onClick: () => manager.select() },
+          { label: $HR('Cancel'), class: 'h-btn', onClick: () => void finish(null) }
+        ]
+        : [{ label: $HR('Close'), class: 'h-btn', onClick: () => void finish(closed()) }];
     on('h-record-manager-finish', (event) => void finish(event.detail.ids));
-    on('h-record-manager-selection', (event) => syncSelect(dialog, event.detail.ids));
+    if (!listMode) on('h-record-manager-selection', (event) => syncSelect(dialog, event.detail.ids));
     on('h-record-manager-error', (event) => {
       HMsg.showMsgErr?.(event.detail.error?.message || String(event.detail.error));
     });
     dialog = HMsg.showMsgDlg(host, { dialogId, title: options.title || managerTitle(options), buttons, maximize: true });
     dialog?.classList.add('h-dialog-record-manager');
     dialog?.addEventListener('close', onDialogClose);
-    syncSelect(dialog, manager.getSelection());
+    if (!listMode) syncSelect(dialog, manager.getSelection());
     if (render) {
       manager.render().catch((error) => {
         HMsg.showMsgErr?.(error?.message || String(error));

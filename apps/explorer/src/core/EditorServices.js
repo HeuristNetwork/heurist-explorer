@@ -34,13 +34,16 @@ export class EditorServices {
    * @param {Function} options.ensureDbDefs Resolves with HDbDefs.
    * @param {Function} options.getDbDefs Returns the loaded HDbDefs or null (sync).
    * @param {Function} [options.hostActions] Host actions given to the drawing Map module.
+   * @param {Function} [options.browseRecords] The record manager (`(options) → Promise<number[]|null>`): Browse and
+   *        Show all of the record ID lists in the Filter Builder (plan 03a).
    */
-  constructor({ config, apiClient, ensureDbDefs, getDbDefs, hostActions = () => ({}) }) {
+  constructor({ config, apiClient, ensureDbDefs, getDbDefs, hostActions = () => ({}), browseRecords = null }) {
     this.config = config;
     this._apiClient = apiClient;
     this.ensureDbDefs = ensureDbDefs;
     this.getDbDefs = getDbDefs;
     this.hostActions = hostActions;
+    this.browseRecords = browseRecords;
     this._drawDialog = null;
     this._drawModule = null;
   }
@@ -89,7 +92,8 @@ export class EditorServices {
     }
     const host = document.createElement('div');
     const builder = new HFilterBuilder({
-      dbdefs, vocabulary: queryVocabulary, lang: this.config.language, selectExtent, apiClient: this.apiClient
+      dbdefs, vocabulary: queryVocabulary, lang: this.config.language, selectExtent, apiClient: this.apiClient,
+      browseRecords: this.browseRecords
     });
     builder.attach(host).render();
     builder.setAllowParameters(allowParameters);

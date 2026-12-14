@@ -167,6 +167,17 @@
 .h-fbitem-values .flatpickr-wrapper,
 .h-fbitem-count .h-input { width: 9em; max-width: 100%; }
 .h-fbitem-valrow.h-fbitem-range { grid-template-columns: 54px auto auto auto auto auto; justify-content: start; }
+/* a long record list: Show all (N) and Remove all after the first lines (plan 03a) */
+.h-fbitem-more-links { display: flex; gap: 12px; align-items: center; color: var(--h-color-text-muted); font-size: var(--h-font-size-small); }
+.h-fbitem-morelink {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--h-color-link, var(--h-color-primary));
+    font-size: var(--h-font-size-small);
+    text-decoration: underline;
+    cursor: pointer;
+}
 
 /* "Ask the user": the value is an input of the Filter Form (2026-10-17) */
 .h-fbitem-ask {

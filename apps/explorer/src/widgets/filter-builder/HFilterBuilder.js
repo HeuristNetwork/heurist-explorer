@@ -50,16 +50,19 @@ const GUIDANCE_PARAMETERS = 'Select fields, comparison operators and values. Cho
 export class HFilterBuilder extends HBaseWidget {
   /**
    * @param {{dbdefs:object, vocabulary:object, lang?:string, onChange?:Function, hideUnusedRectypes?:boolean,
-   *          apiClient?:object}} deps
+   *          apiClient?:object, browseRecords?:Function}} deps
    *        `hideUnusedRectypes` is the initial state of the "hide record types without records" checkbox.
    *        `apiClient` lets the filter form preview count facets and list text values; the
    *        builder itself never asks the server for values (V5).
+   *        `browseRecords` (the host's record manager): Browse and Show all of record ID lists (plan 03a).
    */
-  constructor({ dbdefs, vocabulary, lang = 'eng', onChange, selectExtent, hideUnusedRectypes = true, apiClient = null } = {}) {
+  constructor({ dbdefs, vocabulary, lang = 'eng', onChange, selectExtent, hideUnusedRectypes = true, apiClient = null,
+    browseRecords = null } = {}) {
     super();
     if (!dbdefs) throw new TypeError('HFilterBuilder requires dbdefs (HDbDefs)');
     if (!vocabulary) throw new TypeError('HFilterBuilder requires vocabulary (queryVocabulary.json)');
     this.apiClient = apiClient;
+    this.browseRecords = typeof browseRecords === 'function' ? browseRecords : null;
     this.dbdefs = dbdefs;
     this.vocab = vocabulary;
     this.lang = lang;
@@ -626,6 +629,7 @@ export class HFilterBuilder extends HBaseWidget {
       vocabulary: this.vocab,
       lang: this.lang,
       apiClient: this.apiClient,
+      browseRecords: this.browseRecords,
       scopeRtyId: this.model.rtyId,
       selectExtent: this.selectExtent,
       allowParameters: () => this._allowParameters,
@@ -1149,6 +1153,7 @@ class LinkPanel {
       vocabulary: this.vocab,
       lang: this.builder.lang,
       apiClient: this.builder.apiClient,
+      browseRecords: this.builder.browseRecords,
       scopeRtyId: this.row.targetRty,
       selectExtent: this.builder.selectExtent,
       allowParameters: () => this.builder._allowParameters,

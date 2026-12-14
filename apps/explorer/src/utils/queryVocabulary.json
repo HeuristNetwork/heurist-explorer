@@ -116,7 +116,8 @@
     "related_from": "phrase.related_from",
     "related":      "phrase.related",
     "sort_by":      "phrase.sort_by",
-    "value_list":   "phrase.value_list"
+    "value_list":   "phrase.value_list",
+    "more_values":  "phrase.more_values"
   },
 
   "strings": {
@@ -173,7 +174,8 @@
       "phrase.related_from": "related from {subquery}",
       "phrase.related": "related to {subquery}",
       "phrase.sort_by": "sorted by {fields}",
-      "phrase.value_list": "{values}"
+      "phrase.value_list": "{values}",
+      "phrase.more_values": "{values} and {count} more"
     }
   }
 }

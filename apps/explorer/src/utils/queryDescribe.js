@@ -312,7 +312,7 @@ function describeOpValue(kind, rawValue, dtyId, ctx, opts = {}) {
   if (Array.isArray(rawValue)) {
     const parts = rawValue.filter((v) => v == null || typeof v !== 'object')
       .map((v) => humanizeValue(kind, String(v), dtyId, ctx, opts.literalText)).filter(Boolean);
-    return { op: str(ctx.vocab, ctx.lang, 'op.is'), val: parts.join(phrase(ctx, 'or')) };
+    return { op: str(ctx.vocab, ctx.lang, 'op.is'), val: joinValues(parts, phrase(ctx, 'or'), ctx) };
   }
   if (rawValue && typeof rawValue === 'object') {
     const entry = firstPredicateEntry(rawValue);
@@ -324,7 +324,7 @@ function describeOpValue(kind, rawValue, dtyId, ctx, opts = {}) {
         const e = firstPredicateEntry(p);
         return e ? describeOpValue(kind, e[1], dtyId, ctx, opts).val : '';
       }).filter(Boolean);
-      return { op: str(ctx.vocab, ctx.lang, 'op.is'), val: parts.join(joinWord) };
+      return { op: str(ctx.vocab, ctx.lang, 'op.is'), val: joinValues(parts, joinWord, ctx) };
     }
     return { op: str(ctx.vocab, ctx.lang, 'op.is'), val: '' };
   }
@@ -390,7 +390,7 @@ function describeOpValue(kind, rawValue, dtyId, ctx, opts = {}) {
   // a comma list means "or" - except in WKT, where commas separate coordinates
   const parts = kind !== 'geo' && bare.includes(',') ? bare.split(',').map((s) => s.trim()) : [bare];
   const humanized = parts.map((p) => humanizeValue(kind, p, dtyId, ctx, opts.literalText)).filter((p) => p !== '');
-  const val = humanized.join(' ' + phrase(ctx, 'or').trim() + ' ');
+  const val = joinValues(humanized, ' ' + phrase(ctx, 'or').trim() + ' ', ctx);
 
   return { op: str(ctx.vocab, ctx.lang, opKey), val };
 }
@@ -623,6 +623,26 @@ const SORT_LABELS = {
 function phrase(ctx, name) {
   const key = ctx.vocab?.phrases?.[name] || `phrase.${name}`;
   return str(ctx.vocab, ctx.lang, key);
+}
+
+/** Values shown of a long list in a description; the others are counted (record ID lists, 2026-12-14). */
+export const DESCRIBED_VALUES = 5;
+
+/**
+ * Join values of a list: all of a short one; of a long one the first `DESCRIBED_VALUES` and
+ * "and N more" (never "and 1 more": up to one more is shown).
+ *
+ * @param {string[]} parts Value texts.
+ * @param {string} joiner The localized "or" / "and" between them.
+ * @param {object} ctx Describer context.
+ * @returns {string}
+ */
+function joinValues(parts, joiner, ctx) {
+  if (parts.length <= DESCRIBED_VALUES + 1) return parts.join(joiner);
+  return fill(phrase(ctx, 'more_values'), {
+    values: parts.slice(0, DESCRIBED_VALUES).join(joiner),
+    count: parts.length - DESCRIBED_VALUES
+  });
 }
 
 /** Substitute `{name}` placeholders in a template string from a values object. */

@@ -53,6 +53,8 @@ export class HRecordList extends HBaseWidget {
    * @param {Function} context.onEditRecord Called with a record ID to edit and `{pageIds}` (the ids of the page).
    * @param {Function} context.onCollectionToggle Called with `(recordId, collected)` to toggle persistent collection membership.
    * @param {Function} context.onCollectionAction Called with `(action, recordIds)` for bulk collection actions.
+   *        Option `collectionLabels`: other English texts of the collection labels, by the default text (`{"Clear
+   *        collection": "Clear the list"}`; the ID list of the Filter Builder, plan 03a).
    * @param {Function} context.onDataRequest Called with `{offset, limit, sort, filter}` to request a page of data.
    * @param {Function} context.onRecordContentRequest Called to lazily load a record's presentation HTML.
    * @param {Function} context.onViewRecord Called with a record ID to view.
@@ -137,7 +139,7 @@ export class HRecordList extends HBaseWidget {
   /** Localize static labels and wire up toolbar/list interaction listeners. */
   _initializeControls() {
     this.$$("[data-label]").forEach((el) => {
-      el.textContent = $HR(el.dataset.label);
+      el.textContent = this._collectionLabel(el.dataset.label);
     });
     const search = this.$('[data-role="search"]');
     search.placeholder = $HR("Search");
@@ -741,8 +743,13 @@ export class HRecordList extends HBaseWidget {
     if (this.options.collectionMode !== "permanent") return "";
     return (
       `<input type="checkbox" class="h-checkbox h-recordlist-collection"` +
-      ` data-record-id="${recordId(record)}" aria-label="${escapeAttr($HR("In collection"))}">`
+      ` data-record-id="${recordId(record)}" aria-label="${escapeAttr(this._collectionLabel("In collection"))}">`
     );
+  }
+
+  /** @returns {string} Localized label; a collection label as the host renamed it (`collectionLabels`). */
+  _collectionLabel(text) {
+    return $HR(this.options.collectionLabels?.[text] || text);
   }
 
   /** Build the record-type icon markup shown on each list item. */
@@ -1101,7 +1108,7 @@ export class HRecordList extends HBaseWidget {
     });
     this.$$(".h-recordlist-collect").forEach((button) => {
       const collected = this.collected.has(Number(button.dataset.recordId));
-      button.title = $HR(collected ? "Remove from collection" : "Add to collection");
+      button.title = this._collectionLabel(collected ? "Remove from collection" : "Add to collection");
       button.setAttribute("aria-label", button.title);
       button.setAttribute("aria-pressed", String(collected));
       const icon = button.querySelector("i");

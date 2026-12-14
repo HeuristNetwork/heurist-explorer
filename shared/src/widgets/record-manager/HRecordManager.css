@@ -5,6 +5,9 @@
 .h-record-manager-list .h-recordlist-content { min-height:0; overflow:auto; }
 .h-record-manager-add { display:flex; flex-wrap:wrap; gap:4px; }
 .h-record-manager-add-button { display:inline-flex; align-items:center; gap:5px; }
+/* list mode (plan 03a): The list / All records and the browser collection buttons */
+.h-record-manager-list-bar { align-items:center; }
+.h-record-manager-list-bar .h-btn { display:inline-flex; align-items:center; gap:5px; }
 /* filter form pane (plan 21 §7.1) and the list in an HCardinalLayout */
 .h-record-manager-layout { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; position:relative; }
 .h-record-manager-filter { height:100%; overflow:auto; padding:6px; box-sizing:border-box; }

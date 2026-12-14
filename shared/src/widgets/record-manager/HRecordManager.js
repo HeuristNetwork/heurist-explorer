@@ -22,6 +22,11 @@
  * icon, relation type, pen, bin) and the top bar a relation type and "Find or Add <type>"
  * (a manager in `select_multi`, `browseRecords`). Every change is written at once.
  *
+ * List mode (`collection: {ids}`, plan 03a): an ID list edited with the collection UI of HRecordList (the checkbox
+ * of each record, the menu Add selected / Add page / Remove / Clear / Show); the list starts with its records,
+ * *All records* shows the others to tick; *Add from my collection* / *Copy to my collection* exchange with the
+ * browser collection (HCollection). `getCollection()` gives the IDs (the dialog's Apply).
+ *
  * Events on the container: `h-record-manager-selection` (detail `{ids}`),
  * `h-record-manager-finish` (detail `{ids}`), `h-record-manager-error` (detail `{error}`).
  *
@@ -49,6 +54,7 @@ import { recordTypeIconUrl } from '../record-list/recordAdminInfo.js';
 import { confirmRelationshipDelete } from '../relationship/relationshipDialog.js';
 import { openProgressDialog } from '../../ui/progressDialog.js';
 import { $HR } from '../../ui/i18n/HResource.js';
+import { HCollection } from '../../utils/HCollection.js';
 import './HRecordManager.css';
 
 /** Modes of the manager. */
@@ -62,6 +68,18 @@ const RELATION_TYPE_KEY = 'heurist.recordManager.relationType';
 
 /** From this number of new relationships "Find or Add" shows a progress dialog with Cancel (plan 24). */
 export const RELATION_PROGRESS_FROM = 5;
+
+/** Collection labels of HRecordList in list mode: the list, not the browser collection (plan 03a). */
+const LIST_LABELS = Object.freeze({
+  'In collection': 'In the list',
+  'Add to collection': 'Add to the list',
+  'Remove from collection': 'Remove from the list',
+  'Add selected to collection': 'Add selected to the list',
+  'Add page to collection': 'Add page to the list',
+  'Remove selected from collection': 'Remove selected from the list',
+  'Clear collection': 'Clear the list',
+  'Show collection': 'Show the list'
+});
 
 /** Record types of an unconstrained list (moved to recordDomains.js, Phase 4). */
 export { userDataRecordTypeIds };
@@ -130,7 +148,9 @@ export class HRecordManager extends HBaseWidget {
    *        `manager` and the select modes (the Website manager, plan 27b); `reload` loads the list again after a
    *        change (plan 21a); the relations mode has its own.
    * @param {string} [options.baseUrl] Heurist base URL (record type icons).
-   * @param {string} [options.database] Database name (record type icons).
+   * @param {string} [options.database] Database name (record type icons; the browser collection of list mode).
+   * @param {{ids: Array<number|string>}} [options.collection] List mode (plan 03a, select modes): the ID list
+   *        edited with the collection checkboxes; no Add buttons; `getCollection()` gives the result.
    * @returns {HRecordManager} This manager.
    */
   attach(container, options = {}) {
@@ -148,7 +168,21 @@ export class HRecordManager extends HBaseWidget {
       throw new TypeError('The record manager needs record types in manager mode');
     }
     this.selection = [];
+    // list mode: the ID list and whether only its records are shown
+    this.collected = Array.isArray(options.collection?.ids) && this.mode !== 'relations'
+      ? [...new Set(options.collection.ids.map(Number).filter((id) => id > 0))] : null;
+    this.showingList = Boolean(this.collected?.length);
     return this;
+  }
+
+  /** @returns {boolean} Whether the manager edits an ID list (`collection` option, plan 03a). */
+  isListMode() {
+    return Array.isArray(this.collected);
+  }
+
+  /** @returns {number[]} The ID list of list mode (empty otherwise). */
+  getCollection() {
+    return [...(this.collected || [])];
   }
 
   /** @returns {boolean} Whether this is one of the select modes. */
@@ -191,7 +225,9 @@ export class HRecordManager extends HBaseWidget {
         return this;
       }
     }
-    this.loader = new RecordListLoader({ apiClient: this.options.apiClient, path, query: this._listQuery(types), sort: saved.sort,
+    // list mode starts with the records of the list
+    const query = this.showingList ? this._idListQuery() : this._listQuery(types);
+    this.loader = new RecordListLoader({ apiClient: this.options.apiClient, path, query, sort: saved.sort,
       fields: [...RECORD_LIST_FIELDS, ...(this.options.listFields || []).map(String)] });
     // Record type of the filter: only the types with records (review 2026-11-09)
     if (this.unconstrained && path === '/records') await this._loadRectypeCounts();
@@ -217,17 +253,118 @@ export class HRecordManager extends HBaseWidget {
       onDeleteRecord: (id) => void this._delete(id),
       // the Extended view: the built-in record renderer (the records of the list's domain)
       onRecordContentRequest: (request) => this._recordContent(request, path),
-      // select modes: double-click selects that record and finishes (plan 21 §3.2)
-      onRecordActivate: this.isSelectMode() ? (id) => this._finish([id])
-        : (typeof this.options.activateRecord === 'function' ? (id) => this.options.activateRecord(id) : undefined),
+      // select modes: double-click selects that record and finishes (plan 21 §3.2); list mode: in / out of the list
+      onRecordActivate: this.isListMode() ? (id) => void this._collectionAction(this.collected.includes(Number(id)) ? 'remove' : 'add', [id])
+        : this.isSelectMode() ? (id) => this._finish([id])
+          : (typeof this.options.activateRecord === 'function' ? (id) => this.options.activateRecord(id) : undefined),
+      // list mode: the checkbox and the menu of the collection edit the list (plan 03a)
+      onCollectionToggle: (id, on) => this._collectionAction(on ? 'add' : 'remove', [id]),
+      onCollectionAction: (action, ids) => this._collectionAction(action, ids),
       recordTools: this.store ? (record) => this._relationTools(record)
         // the host's tools may load the list again after a change (plan 21a)
         : (typeof this.options.recordTools === 'function' ? (record) => this.options.recordTools(record, { reload: () => this.reload() }) : undefined)
     });
-    const bar = this.store ? this._renderRelationsBar() : this._renderAddBar();
+    if (this.isListMode()) await this.list.setCollection(this.collected);
+    const bar = this.store ? this._renderRelationsBar() : this.isListMode() ? this._renderListBar() : this._renderAddBar();
     if (bar) this.list.setTopBarContent(bar);
     await this.list.reload();
     return this;
+  }
+
+  // -------------------------------------------------------------------- list mode ---
+
+  /** @returns {Array<object>} Query of the records of the ID list (any type: the list may hold other types). */
+  _idListQuery() {
+    return [{ ids: this.collected.length ? this.collected.join(',') : '0' }];
+  }
+
+  /**
+   * Change the ID list (list mode): add, remove, clear; `show` shows only its records.
+   *
+   * @param {'add'|'remove'|'clear'|'show'} action Action.
+   * @param {Array<number|string>} [ids] Records of add / remove.
+   * @returns {Promise<void>}
+   */
+  async _collectionAction(action, ids = []) {
+    if (!this.isListMode()) return;
+    if (action === 'show') {
+      await this._showList(true);
+      return;
+    }
+    const given = (ids || []).map(Number).filter((id) => id > 0);
+    if (action === 'add') this.collected = [...new Set([...this.collected, ...given])];
+    else if (action === 'remove') this.collected = this.collected.filter((id) => !given.includes(id));
+    else if (action === 'clear') this.collected = [];
+    await this.list?.setCollection(this.collected);
+    this._syncListBar();
+  }
+
+  /**
+   * Show only the records of the list, or all records of the types (with the filter form's conditions).
+   *
+   * @param {boolean} list Only the list.
+   * @returns {Promise<void>}
+   */
+  async _showList(list) {
+    this.showingList = list;
+    this._syncListBar();
+    if (list) {
+      this.loader?.setQuery(this._idListQuery());
+      await this.list?.reload();
+    } else {
+      await this.applyFilter(this.filterConditions || []);
+    }
+  }
+
+  /** Top bar of list mode: The list (N) / All records, and the exchange with the browser collection. */
+  _renderListBar() {
+    const bar = document.createElement('div');
+    bar.className = 'h-record-manager-add h-record-manager-list-bar';
+    const button = (label, icon, onClick, title = '') => {
+      const element = document.createElement('button');
+      element.type = 'button';
+      element.className = 'h-btn h-btn-small';
+      if (icon) {
+        const glyph = document.createElement('i');
+        glyph.className = `fa-solid ${icon}`;
+        glyph.setAttribute('aria-hidden', 'true');
+        element.append(glyph);
+      }
+      const text = document.createElement('span');
+      text.textContent = $HR(label);
+      element.append(text);
+      if (title) element.title = $HR(title);
+      this.listen(element, 'click', onClick);
+      bar.append(element);
+      return element;
+    };
+    this._listButton = button('The list', null, () => void this._showList(true), 'Show only the records of the list');
+    this._listCount = document.createElement('span');
+    this._listCount.className = 'h-record-manager-list-count';
+    this._listButton.append(this._listCount);
+    this._allButton = button('All records', null, () => void this._showList(false), 'Show all records to add them to the list');
+    // the browser collection of the database (Data module, plan 16)
+    this._browserCollection ??= this.options.database && globalThis.localStorage
+      ? new HCollection({ database: this.options.database }) : null;
+    const browser = this._browserCollection;
+    if (browser) {
+      button('Add from my collection', 'fa-plus', () => void this._collectionAction('add', browser.get()),
+        'Add the records of your collection to the list');
+      button('Copy to my collection', 'fa-copy', () => browser.add(this.collected),
+        'Add the records of the list to your collection');
+    }
+    this._syncListBar();
+    return bar;
+  }
+
+  /** Pressed state of The list / All records and the count of the list. */
+  _syncListBar() {
+    if (!this._listButton) return;
+    this._listCount.textContent = ` (${this.collected.length})`;
+    this._listButton.setAttribute('aria-pressed', String(this.showingList));
+    this._allButton.setAttribute('aria-pressed', String(!this.showingList));
+    this._listButton.classList.toggle('h-btn-primary', this.showingList);
+    this._allButton.classList.toggle('h-btn-primary', !this.showingList);
   }
 
   /** @returns {number[]} Selected record ids (single mode: at most one). */
@@ -275,6 +412,8 @@ export class HRecordManager extends HBaseWidget {
     this.layout = null;
     await this.list?.destroy();
     this.list = null;
+    this._browserCollection?.destroy();
+    this._browserCollection = null;
     this.container?.classList.remove('h-record-manager');
     await super.destroy();
   }
@@ -299,6 +438,11 @@ export class HRecordManager extends HBaseWidget {
   async applyFilter(conditions) {
     const extra = Array.isArray(conditions) ? conditions.filter(Boolean) : [];
     this.filterConditions = extra;
+    // list mode: a filter shows the records it finds, not the list
+    if (this.isListMode() && this.showingList) {
+      this.showingList = false;
+      this._syncListBar();
+    }
     this.loader?.setQuery([...this._query(this.types || this.recordTypes), ...extra]);
     await this.list?.reload();
   }
@@ -400,12 +544,15 @@ export class HRecordManager extends HBaseWidget {
       baseUrl: this.options.baseUrl || given.baseUrl,
       database: this.options.database || given.database,
       emptyResultMessage: given.emptyResultMessage || $HR('No records'),
+      // list mode: the collection checkbox and menu edit the ID list (plan 03a)
+      ...(this.isListMode() ? { collectionMode: 'permanent', collectionLabels: LIST_LABELS } : {}),
       interaction: {
         editEnabled: typeof this.options.editRecord === 'function',
         deleteEnabled: typeof this.options.deleteRecord === 'function',
         popupEnabled: typeof this.options.viewRecord === 'function',
         persistentSelectionEnabled: false,
         ...(given.interaction || {}),
+        ...(this.isListMode() ? { persistentSelectionEnabled: true } : {}),
         selectionEnabled: true
       }
     };

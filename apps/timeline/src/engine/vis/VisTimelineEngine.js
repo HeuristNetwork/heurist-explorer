@@ -276,7 +276,18 @@ export class VisTimelineEngine {
     const zoomMin = TIMELINE_ZOOM_UNITS[settings.zoomInLimit] || 10;
     let zoomMax = TIMELINE_ZOOM_UNITS[settings.zoomOutLimit] ? TIMELINE_ZOOM_UNITS[settings.zoomOutLimit] * 10 : settings.zoomMax;
     if (!(zoomMax > zoomMin)) zoomMax = settings.zoomMax;
-    return { min, max, zoomMin, zoomMax: zoomMax ?? null };
+
+    // vis-timeline rejects null for min, max and zoomMax (console warning on every setOptions, 2026-12-13):
+    // only set limits are passed, a limit no longer set is cleared in the range options directly
+    const limits = { min, max, zoomMin, zoomMax: zoomMax ?? null };
+    const options = {};
+    for (const [key, value] of Object.entries(limits)) {
+      if (value != null) options[key] = value;
+      else if (this.timeline?.range?.options && this.timeline.range.options[key] != null) {
+        this.timeline.range.options[key] = null;
+      }
+    }
+    return options;
   }
 
   /**

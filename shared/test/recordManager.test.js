@@ -631,3 +631,59 @@ test('unconstrained: record counts are loaded once for the Record type of the fi
   assert.equal(defs.isRectypeUsed(10), true);
   assert.equal(defs.isRectypeUsed(11), false);
 });
+
+test('list mode (plan 03a): collection checkboxes edit the ID list; The list / All records; Apply gives the list', async () => {
+  const { widget, calls } = manager({ selectMode: 'select_multi', recordTypes: [10], collection: { ids: [5, '6', 5, 0] } });
+  const collected = [];
+  widget.list.setCollection = async (ids) => collected.push(ids);
+  assert.equal(widget.isListMode(), true);
+  assert.deepEqual(widget.getCollection(), [5, 6]);
+  assert.equal(widget.showingList, true, 'it opens with the records of the list');
+  assert.deepEqual(widget._idListQuery(), [{ ids: '5,6' }]);
+  const options = widget._listOptions();
+  assert.equal(options.collectionMode, 'permanent');
+  assert.equal(options.interaction.persistentSelectionEnabled, true);
+  assert.equal(options.collectionLabels['Clear collection'], 'Clear the list');
+  await widget._collectionAction('add', [7, 5]);
+  await widget._collectionAction('remove', [6]);
+  assert.deepEqual(widget.getCollection(), [5, 7]);
+  assert.deepEqual(collected.at(-1), [5, 7]);
+  // a filter shows the records it finds; Show the list goes back
+  await widget.applyFilter([{ title: 'x' }]);
+  assert.equal(widget.showingList, false);
+  await widget._collectionAction('show');
+  assert.equal(widget.showingList, true);
+  assert.ok(calls.includes('setQuery'));
+  await widget._collectionAction('clear');
+  assert.deepEqual(widget.getCollection(), []);
+  assert.deepEqual(widget._idListQuery(), [{ ids: '0' }], 'an empty list shows no records');
+  // other modes: no list
+  assert.equal(manager({ recordTypes: [10] }).widget.isListMode(), false);
+});
+
+test('list mode: top bar The list (N) / All records and the exchange with the browser collection', async () => {
+  const store = new Map();
+  const storage = { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, String(value)), removeItem: (key) => store.delete(key) };
+  const previous = globalThis.localStorage;
+  globalThis.localStorage = storage;
+  try {
+    const { HCollection } = await import('../src/utils/HCollection.js');
+    new HCollection({ database: 'db1', storage }).replace([8, 9]);
+    const { widget } = manager({ selectMode: 'select_multi', recordTypes: [10], database: 'db1', collection: { ids: [5] } });
+    widget.list.setCollection = async () => {};
+    const bar = widget._renderListBar();
+    const buttons = [...bar.querySelectorAll('button')];
+    assert.deepEqual(buttons.map((button) => button.querySelector('span').textContent),
+      ['The list', 'All records', 'Add from my collection', 'Copy to my collection']);
+    assert.match(buttons[0].textContent, /\(1\)/);
+    assert.equal(buttons[0].getAttribute('aria-pressed'), 'true');
+    buttons[2].click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepEqual(widget.getCollection(), [5, 8, 9]);
+    buttons[3].click();
+    assert.deepEqual(new HCollection({ database: 'db1', storage }).get().map(Number), [8, 9, 5]);
+    await widget.destroy();
+  } finally {
+    globalThis.localStorage = previous;
+  }
+});

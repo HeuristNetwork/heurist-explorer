@@ -1867,3 +1867,23 @@
 #This element begins a new part of the story (e.g. a new campaign): the places of the elements before it are hidden on the map. They are shown again when an earlier element becomes current.#Cet élément commence une nouvelle partie du récit (p. ex. une nouvelle campagne) : les lieux des éléments précédents sont masqués sur la carte. Ils réapparaissent lorsqu'un élément antérieur devient l'élément courant.
 #clears earlier places#masque les lieux précédents
 #Show or hide the hints#Afficher ou masquer les aides
+#— select record —#— choisir un enregistrement —
+#Select records#Choisir des enregistrements
+#Records of the filter#Enregistrements du filtre
+#Show and edit the whole list in the record manager#Afficher et modifier toute la liste dans le gestionnaire d'enregistrements
+#In the list#Dans la liste
+#Add to the list#Ajouter à la liste
+#Remove from the list#Retirer de la liste
+#Add selected to the list#Ajouter la sélection à la liste
+#Add page to the list#Ajouter la page à la liste
+#Remove selected from the list#Retirer la sélection de la liste
+#Clear the list#Vider la liste
+#Show the list#Afficher la liste
+#The list#La liste
+#All records#Tous les enregistrements
+#Show only the records of the list#Afficher seulement les enregistrements de la liste
+#Show all records to add them to the list#Afficher tous les enregistrements pour les ajouter à la liste
+#Add from my collection#Ajouter depuis ma collection
+#Copy to my collection#Copier dans ma collection
+#Add the records of your collection to the list#Ajouter les enregistrements de votre collection à la liste
+#Add the records of the list to your collection#Ajouter les enregistrements de la liste à votre collection

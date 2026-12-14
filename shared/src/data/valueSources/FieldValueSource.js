@@ -175,8 +175,12 @@ export class RecordTitleSource {
    *         query?: Array<object>, fields?: string|null}} [options]
    *        Record type or types (none: any), page size, API domain (`/records/` or `/files`),
    *        predicates added to every load, output fields (none: the default headers).
+   *        `byId` (plan 03a): a number typed in the filter finds the record with that ID too (first), a list of
+   *        numbers (`12, 34 56`) gives one item *Add N records* whose value is the list `"12,34,56"`; each title has
+   *        its `#id` mark. `idListLabel(ids)`: the label of that item (localized by the caller).
    */
-  constructor(api, { rtyId = null, limit = 200, path = '/records/', query = [], fields = null } = {}) {
+  constructor(api, { rtyId = null, limit = 200, path = '/records/', query = [], fields = null, byId = false,
+    idListLabel = null } = {}) {
     if (!api?.get) throw new TypeError('RecordTitleSource requires an API client');
     this.api = api;
     const types = (Array.isArray(rtyId) ? rtyId : [rtyId]).map(Number).filter((id) => id > 0);
@@ -185,6 +189,8 @@ export class RecordTitleSource {
     this.path = path;
     this.query = Array.isArray(query) ? query : [];
     this.fields = fields;
+    this.byId = byId === true;
+    this.idListLabel = typeof idListLabel === 'function' ? idListLabel : null;
     this._labels = new Map();
     this._types = new Map();
   }
@@ -192,18 +198,31 @@ export class RecordTitleSource {
   /** Nothing cached besides labels. */
   invalidate() {}
 
-  /** @returns {Promise<{items: Array<object>, total: number, complete: boolean}>} Records by title. */
+  /** @returns {Promise<{items: Array<object>, total: number, complete: boolean}>} Records by title (and ID). */
   async load({ text = '', signal } = {}) {
     const filter = String(text ?? '').trim();
+    const list = this.byId ? idList(filter) : null;
+    if (list) {
+      const label = this.idListLabel?.(list) || `${list.length}: ${list.slice(0, 10).join(', ')}${list.length > 10 ? ', …' : ''}`;
+      return { items: [{ value: list.join(','), label, idList: list }], total: 1, complete: false };
+    }
+    const byId = this.byId && /^\d+$/.test(filter);
     const q = [...this.query];
     if (this.rtyId) q.push({ t: String(this.rtyId) });
-    if (filter) q.push({ title: filter });
+    // a number: the record with that ID, and titles with the number
+    if (byId) q.push({ any: [{ ids: filter }, { title: filter }] });
+    else if (filter) q.push({ title: filter });
     q.push({ sortby: 't' });
     const query = { q, limit: this.limit };
     if (this.fields) query.fields = this.fields;
     const payload = await this.api.get(this.path, { query, signal });
     const rows = recordRows(payload);
     const items = rows.map((row) => this._item(row)).filter(Boolean);
+    // the record with the typed ID first
+    if (byId) {
+      const index = items.findIndex((item) => String(item.value) === String(Number(filter)));
+      if (index > 0) items.unshift(...items.splice(index, 1));
+    }
     const total = Number(payload?.pagination?.total ?? payload?.total) || items.length;
     return { items, total, complete: !filter && items.length >= total };
   }
@@ -253,8 +272,20 @@ export class RecordTitleSource {
     const label = String(row?.rec_Title ?? row?.title ?? '') || `#${id}`;
     this._labels.set(String(id), label);
     if (Number(row?.rec_RecTypeID) > 0) this._types.set(String(id), Number(row.rec_RecTypeID));
-    return { value: id, label };
+    return this.byId ? { value: id, label, marks: [`#${id}`] } : { value: id, label };
   }
+}
+
+/**
+ * Record IDs of a typed or pasted list (two or more numbers, separated by commas, semicolons or spaces).
+ *
+ * @param {string} text Filter text.
+ * @returns {number[]|null} Distinct IDs, or null when the text is not such a list.
+ */
+export function idList(text) {
+  if (!/^\d+(?:\s*[,;\s]\s*\d+)+[,;\s]*$/.test(String(text ?? '').trim())) return null;
+  const ids = [...new Set(String(text).split(/[,;\s]+/).map(Number).filter((id) => id > 0))];
+  return ids.length > 1 ? ids : null;
 }
 
 /** @returns {Array<object>} Record rows of a `/records/` payload. */

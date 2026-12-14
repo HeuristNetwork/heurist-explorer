@@ -257,3 +257,29 @@ test('TagSource: the user\'s tags by owner, personal first, then each group they
     [['My tags', 'key1'], ['My tags', 'Keyword2'], ['Database Managers', 'DBM 1'], ['Test group', 'WEB']]);
   assert.equal(source.labelFor(1), 'key1');
 });
+
+test('RecordTitleSource byId (plan 03a): a number finds that ID first, an ID list is one item, titles have #id marks', async () => {
+  const { RecordTitleSource, idList } = await import('../../src/data/valueSources/index.js');
+  const requests = [];
+  const api = { async get(path, { query }) {
+    requests.push(query);
+    return { records: [{ rec_ID: '1510', rec_Title: 'Abbey 151' }, { rec_ID: '151', rec_Title: 'Petersen' }], pagination: { total: 2 } };
+  } };
+  const source = new RecordTitleSource(api, { rtyId: 10, byId: true, idListLabel: (ids) => `Add ${ids.length}` });
+  const found = await source.load({ text: '151' });
+  assert.deepEqual(requests[0].q, [{ t: '10' }, { any: [{ ids: '151' }, { title: '151' }] }, { sortby: 't' }]);
+  assert.deepEqual(found.items.map((item) => item.value), [151, 1510], 'the record with the typed ID first');
+  assert.deepEqual(found.items[0].marks, ['#151']);
+  // a pasted list: one item, no request
+  const list = await source.load({ text: '12, 34;56 34' });
+  assert.equal(requests.length, 1);
+  assert.deepEqual(list.items, [{ value: '12,34,56', label: 'Add 3', idList: [12, 34, 56] }]);
+  assert.deepEqual(idList('12 34'), [12, 34]);
+  assert.equal(idList('12'), null);
+  assert.equal(idList('12 abc'), null);
+  // without byId a number is a title search, no marks
+  const plain = new RecordTitleSource(api, { rtyId: 10 });
+  const titles = await plain.load({ text: '151' });
+  assert.deepEqual(requests.at(-1).q, [{ t: '10' }, { title: '151' }, { sortby: 't' }]);
+  assert.equal(titles.items[0].marks, undefined);
+});

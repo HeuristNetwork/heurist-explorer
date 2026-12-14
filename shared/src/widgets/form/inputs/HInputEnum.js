@@ -43,7 +43,8 @@ export class HInputEnum extends HInput {
    *        `fallbackSource` (used when `source` fails), `emptyLabel` (single select: the first
    *        item of the list, which gives no value),
    *        `countsMode` (`brackets` default | `badge` | `none`),
-   *        `countsAlign` (`label` default | `right`; column lists only), `langCode` (as HInputText).
+   *        `countsAlign` (`label` default | `right`; column lists only), `langCode` (as HInputText),
+   *        `actions` (HValuePicker icon buttons after the filter input).
    * @returns {HInputEnum} This input.
    */
   attach(container, options = {}) {
@@ -181,6 +182,8 @@ export class HInputEnum extends HInput {
       value,
       emptyLabel: this.options.emptyLabel,
       filterThreshold: this.options.filterThreshold,
+      // icon buttons after the filter input (Browse of the Filter Builder's record list, plan 03a)
+      ...(Array.isArray(this.options.actions) ? { actions: this.options.actions } : {}),
       ...(this.options.countsMode === 'none' ? { showCounts: false } : {}),
       onChange: (next) => {
         this._selected = toValues(next);
