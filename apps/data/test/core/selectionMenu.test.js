@@ -69,3 +69,46 @@ test("list and Table view share the admin info markup (regular eye and bookmark 
   assert.match(list, /adminInfoHtml\(record, "h-recordlist"\)/);
   assert.match(table, /adminInfoHtml\(\s*record,\s*"heurist-data"/);
 });
+
+test("Save selection / collection as Query Source: menu items only with selectionSaveEnabled (not in the record manager)", () => {
+  assert.match(html, /<li data-selection-save><button class="h-menu-item" data-save-selection="selection">/);
+  assert.match(html, /<li data-collection-action data-selection-save><button class="h-menu-item" data-save-selection="collection">/);
+  assert.match(list, /el\.hidden = this\.options\.selectionSaveEnabled !== true/);
+  assert.match(list, /this\.onSaveSelection\?\.\(kind, ids\)/);
+  assert.match(table, /const saveEnabled = this\.options\.selectionSaveEnabled === true;/);
+  assert.match(table, /this\.onSaveSelection\?\.\(kind, ids\)/);
+});
+
+test("requestSaveSelection: the selection or the collection goes to the host with a name; nothing to save: false", async () => {
+  const { HeuristDataHostAdapter } = await import("../../src/host/HeuristDataHostAdapter.js");
+  const calls = [];
+  const host = new HeuristDataHostAdapter({ bridge: { saveSelectionAsSource: async (ids, options) => { calls.push([ids, options]); return { saved: true, recordId: 9 }; } } });
+  assert.equal(host.supportsSaveSelection(), true);
+  assert.equal(new HeuristDataHostAdapter({ bridge: {} }).supportsSaveSelection(), false);
+  const app = Object.create(DataApplication.prototype);
+  app.host = host;
+  app.selection = [3, 4];
+  app.collection = [7];
+  assert.deepEqual(await app.requestSaveSelection("selection"), { saved: true, recordId: 9 });
+  assert.deepEqual(calls[0], [[3, 4], { title: "Selected records (2)" }]);
+  await app.requestSaveSelection("collection");
+  assert.deepEqual(calls[1], [[7], { title: "My collection (1)" }]);
+  await app.requestSaveSelection("selection", [5]);
+  assert.deepEqual(calls[2][0], [5], "the records given by the engine");
+  app.selection = [];
+  assert.equal(await app.requestSaveSelection("selection"), false);
+  app.host = new HeuristDataHostAdapter({ bridge: {} });
+  app.selection = [3];
+  assert.equal(await app.requestSaveSelection("selection"), false);
+});
+
+test("engine option selectionSaveEnabled: a host that can edit and has the Quick editor", () => {
+  const app = Object.create(DataApplication.prototype);
+  app.config = { engineOptions: {} };
+  app.host = { supportsEditing: () => true, supportsSaveSelection: () => true };
+  assert.equal(app._engineOptions().selectionSaveEnabled, true);
+  app.host = { supportsEditing: () => false, supportsSaveSelection: () => true };
+  assert.equal(app._engineOptions().selectionSaveEnabled, false);
+  app.host = { supportsEditing: () => true };
+  assert.equal(app._engineOptions().selectionSaveEnabled, false);
+});

@@ -129,6 +129,9 @@ export class IframeModuleAdapter extends ExplorerModule {
       viewRecord: (id) => outer.viewRecord?.(id),
       addRecord: (recordTypeId) => outer.addRecord?.(recordTypeId),
       browseRecords: (options) => outer.browseRecords?.(options),
+      // Data module: Save selection / collection as Query Source (Explorer's Quick editor, 2026-12-14)
+      ...(outer.saveSelectionAsSource
+        ? { saveSelectionAsSource: (ids, options) => outer.saveSelectionAsSource(ids, options) } : {}),
       editExtent: (value, options) => outer.editExtent?.(value, options),
       editRules: (value, options) => outer.editRules?.(value, options),
       updateRules: (rules) => outer.updateRules?.(rules),

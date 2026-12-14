@@ -187,6 +187,11 @@ Modules ask their host to edit records through the bridge:
   is an id or a code name such as `RT_MAP_LAYER`.
 - `browseRecords({recordTypes, selectMode})` opens the record manager (plan 21) and resolves
   with the selected record ids, or null when cancelled (`HostAdapter.supportsBrowse()`).
+- `saveSelectionAsSource(ids, {title})` (Explorer only, 2026-12-14) opens the Quick editor of a new
+  Query Source (plan 21a) with the name and the query `[{"ids":"…"}]` filled in; it resolves with
+  `{saved, recordId}`. The Data module offers it in its *Selected* menu (*Save selection / collection
+  as Query Source*, HRecordList option `selectionSaveEnabled`); without the method the items are hidden.
+  It only opens the editor: the user saves there (the datasource persistence methods stay off the bridge).
 
 `HostAdapter.supportsEditing(recordType)` uses `canEditRecordType` when the bridge has it, and
 `canEditRecords` otherwise.

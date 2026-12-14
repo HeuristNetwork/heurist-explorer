@@ -1867,3 +1867,6 @@
 #Copy to my collection#Copy to my collection
 #Add the records of your collection to the list#Add the records of your collection to the list
 #Add the records of the list to your collection#Add the records of the list to your collection
+#Save selection as Query Source#Save selection as Query Source
+#Save collection as Query Source#Save collection as Query Source
+#My collection#My collection

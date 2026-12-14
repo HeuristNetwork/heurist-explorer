@@ -235,13 +235,18 @@ export class HFilterBuilderItem extends HBaseWidget {
   }
 
   /**
-   * Change the row's scope record type (affects field-name resolution).
+   * Change the row's scope record type (affects field-name resolution). The record pickers of Record ID and
+   * "<type> records is" list the records of the new type (2026-12-14): new source, lines rendered again.
    *
    * @param {number|string} rtyId Scope record type id.
    * @returns {void}
    */
   setScope(rtyId) {
+    const changed = String(this.scopeRtyId ?? '') !== String(rtyId ?? '');
     this.scopeRtyId = rtyId;
+    if (!changed) return;
+    this._records = null;
+    if (this.isRendered && this._inputOf(this.row.op) === 'linkedrecord') this._renderValues();
   }
 
   /** Open the shared field picker for this condition. */

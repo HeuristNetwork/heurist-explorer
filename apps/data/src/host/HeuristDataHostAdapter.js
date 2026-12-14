@@ -246,6 +246,22 @@ export class HeuristDataHostAdapter extends HostAdapter {
     return this.bridge.saveDatasourceAsSource?.(source, options);
   }
 
+  /** Whether the host saves records as a new Query Source in its Quick editor (Explorer, 2026-12-14). */
+  supportsSaveSelection() {
+    return typeof this.bridge?.saveSelectionAsSource === "function";
+  }
+
+  /**
+   * Ask the host to save records as a new Query Source: its Quick editor with the IDs in the query.
+   *
+   * @param {Array<number>} ids Record IDs (the selection or the collection).
+   * @param {{title?: string}} [options] Name of the new Query Source.
+   * @returns {Promise<{saved: boolean, recordId: number|null}|undefined>} Result of the host action.
+   */
+  saveSelectionAsSource(ids, options = {}) {
+    return this.bridge?.saveSelectionAsSource?.(ids, options);
+  }
+
   /** Whether the host lets the user edit the DataSource's expansion rules (authors only). */
   supportsRulesEditing() {
     return (

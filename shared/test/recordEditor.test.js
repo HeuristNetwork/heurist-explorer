@@ -76,6 +76,13 @@ test('a new record takes the first values given by the host', async () => {
   assert.deepEqual(editor.editForm.getValue('1'), ['Given']);
 });
 
+test('a host structure (the Quick editor) also takes the first values of a new record (2026-12-14)', async () => {
+  const { editor } = await openEditor({ recordId: 0, rectypeId: 29, options: {
+    structure: async () => STRUCTURE, values: { 1: '[{"ids":"5,6"}]' }
+  } });
+  assert.deepEqual(editor.editForm.getValue('1'), ['[{"ids":"5,6"}]']);
+});
+
 test('virtual parent is the first field, read only, and absent from the save body', async () => {
   const { editor } = await openEditor({ options: {
     dbdefs: parentDefs,

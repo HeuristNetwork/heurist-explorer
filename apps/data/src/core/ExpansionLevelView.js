@@ -269,6 +269,8 @@ export class ExpansionLevelView {
       onViewRecord: (id, anchor) => app.requestViewRecord(id, anchor),
       onCollectionToggle: (id, collected) => app.setRecordCollected(id, collected),
       onCollectionAction: (action, ids) => (action === "show" ? false : app.applyCollectionAction(action, ids)),
+      // the records of this level as a new Query Source (2026-12-14)
+      onSaveSelection: (kind, ids) => app.requestSaveSelection(kind, ids),
       onRecordContentRequest: (request) => app.requestRecordContent(request),
       onDataRequest: (request) => this._loadPage(pane, request),
     });

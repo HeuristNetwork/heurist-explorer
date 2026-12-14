@@ -1887,3 +1887,6 @@
 #Copy to my collection#Copier dans ma collection
 #Add the records of your collection to the list#Ajouter les enregistrements de votre collection à la liste
 #Add the records of the list to your collection#Ajouter les enregistrements de la liste à votre collection
+#Save selection as Query Source#Enregistrer la sélection comme source de requête
+#Save collection as Query Source#Enregistrer la collection comme source de requête
+#My collection#Ma collection

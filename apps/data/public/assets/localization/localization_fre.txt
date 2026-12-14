@@ -272,3 +272,7 @@
 #Report templates only. No record type icon and owner info above the template, so it takes the full card.#Modèles de rapport uniquement. Pas d’icône de type d’enregistrement ni d’informations sur le propriétaire au-dessus du modèle, qui occupe toute la carte.
 #Drag to re-arrange values (or Up / Down keys)#Glisser pour réordonner les valeurs (ou touches Haut / Bas)
 #Cancel reorder#Annuler le nouvel ordre
+#Save selection as Query Source#Enregistrer la sélection comme source de requête
+#Save collection as Query Source#Enregistrer la collection comme source de requête
+#Selected records#Enregistrements sélectionnés
+#My collection#Ma collection

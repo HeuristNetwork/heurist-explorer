@@ -272,3 +272,7 @@
 #Report templates only. No record type icon and owner info above the template, so it takes the full card.#Report templates only. No record type icon and owner info above the template, so it takes the full card.
 #Drag to re-arrange values (or Up / Down keys)#Drag to re-arrange values (or Up / Down keys)
 #Cancel reorder#Cancel reorder
+#Save selection as Query Source#Save selection as Query Source
+#Save collection as Query Source#Save collection as Query Source
+#Selected records#Selected records
+#My collection#My collection

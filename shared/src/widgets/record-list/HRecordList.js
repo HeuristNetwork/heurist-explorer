@@ -55,6 +55,9 @@ export class HRecordList extends HBaseWidget {
    * @param {Function} context.onCollectionAction Called with `(action, recordIds)` for bulk collection actions.
    *        Option `collectionLabels`: other English texts of the collection labels, by the default text (`{"Clear
    *        collection": "Clear the list"}`; the ID list of the Filter Builder, plan 03a).
+   * @param {Function} [context.onSaveSelection] Called with `('selection'|'collection', recordIds)` by *Save selection
+   *        / collection as Query Source* of the selection menu, shown only with the option `selectionSaveEnabled`
+   *        (the Data module in Explorer, 2026-12-14; not in the record manager).
    * @param {Function} context.onDataRequest Called with `{offset, limit, sort, filter}` to request a page of data.
    * @param {Function} context.onRecordContentRequest Called to lazily load a record's presentation HTML.
    * @param {Function} context.onViewRecord Called with a record ID to view.
@@ -77,6 +80,7 @@ export class HRecordList extends HBaseWidget {
     onEditRecord,
     onCollectionToggle,
     onCollectionAction,
+    onSaveSelection,
     onDataRequest,
     onRecordContentRequest,
     onViewRecord,
@@ -98,6 +102,7 @@ export class HRecordList extends HBaseWidget {
       onEditRecord,
       onCollectionToggle,
       onCollectionAction,
+      onSaveSelection,
       onDataRequest,
       onRecordContentRequest,
       onViewRecord,
@@ -220,6 +225,19 @@ export class HRecordList extends HBaseWidget {
         event.preventDefault();
         this._closeDropdown(target);
         void this._collectionAction(target.dataset.collectionActionName);
+      },
+    );
+    // Save selection / collection as Query Source (selectionSaveEnabled, 2026-12-14)
+    this.delegate(
+      this.container,
+      "click",
+      "[data-save-selection]",
+      (event, target) => {
+        event.preventDefault();
+        this._closeDropdown(target);
+        const kind = target.dataset.saveSelection;
+        const ids = [...(kind === "collection" ? this.collected : this.selected)];
+        if (ids.length) Promise.resolve(this.onSaveSelection?.(kind, ids)).catch(() => {});
       },
     );
     this.delegate(
@@ -1128,6 +1146,10 @@ export class HRecordList extends HBaseWidget {
     }
     const count = this.$('[data-role="collection-count"]');
     if (count) count.textContent = `(${this.collected?.size || 0})`;
+    // Save selection / collection as Query Source: nothing to save, nothing to click
+    this.$$("[data-save-selection]").forEach((item) => {
+      item.disabled = !(item.dataset.saveSelection === "collection" ? this.collected : this.selected)?.size;
+    });
   }
 
   /** Rebuild the pagination control from the current offset, page length, and filtered total. */
@@ -1322,6 +1344,11 @@ export class HRecordList extends HBaseWidget {
     );
     this.$$("[data-collection-action]").forEach((el) => {
       el.hidden = this.options.interaction.persistentSelectionEnabled !== true;
+    });
+    // Save selection / collection as Query Source: only with a host that offers it (not the record manager)
+    this.$$("[data-selection-save]").forEach((el) => {
+      el.hidden = this.options.selectionSaveEnabled !== true
+        || (el.hasAttribute("data-collection-action") && this.options.interaction.persistentSelectionEnabled !== true);
     });
     const pageAction = this.$('[data-selection-action="page"]')?.closest("li");
     if (pageAction) pageAction.hidden = this._isSingleSelection();

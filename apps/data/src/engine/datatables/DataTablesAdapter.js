@@ -48,6 +48,8 @@ export class DataTablesAdapter extends DataEngineAdapter {
    * @param {Function} context.onDataRequest Called with `{offset, limit, sort, filter}` to request a page of data.
    * @param {Function} context.onViewModeChange Called with the new view mode.
    * @param {Function} context.onDataSourceAction Called with a datasource action id (workspace/save-filter/save-source).
+   * @param {Function} [context.onSaveSelection] Called with `('selection'|'collection', recordIds)`: Save selection /
+   *        collection as Query Source (option `selectionSaveEnabled`, 2026-12-14).
    * @returns {Promise<void>}
    */
   async initialize({
@@ -61,6 +63,7 @@ export class DataTablesAdapter extends DataEngineAdapter {
     onDataRequest,
     onViewModeChange,
     onDataSourceAction,
+    onSaveSelection,
     getListSort,
     onListSortChange,
     onOwnersToggle,
@@ -76,6 +79,7 @@ export class DataTablesAdapter extends DataEngineAdapter {
     this.onDataRequest = onDataRequest;
     this.onViewModeChange = onViewModeChange;
     this.onDataSourceAction = onDataSourceAction;
+    this.onSaveSelection = onSaveSelection;
     this.pendingRequestKey = null;
     this.pendingRequest = null;
     this.selected = new Set();
@@ -165,9 +169,12 @@ export class DataTablesAdapter extends DataEngineAdapter {
     menu.className = "h-menu";
     const collectionEnabled =
       interaction.persistentSelectionEnabled === true;
+    // Save selection / collection as Query Source (a host with the Quick editor: Explorer, 2026-12-14)
+    const saveEnabled = this.options.selectionSaveEnabled === true;
     const menuItems = [
       { selection: "page", label: "Select all on page" },
       { selection: "none", label: "Select none" },
+      ...(saveEnabled ? [{ save: "selection", label: "Save selection as Query Source" }] : []),
       ...(collectionEnabled
         ? [
             { divider: true },
@@ -179,6 +186,7 @@ export class DataTablesAdapter extends DataEngineAdapter {
             },
             { collection: "clear", label: "Clear collection" },
             { collection: "show", label: "Show collection" },
+            ...(saveEnabled ? [{ save: "collection", label: "Save collection as Query Source" }] : []),
           ]
         : []),
     ];
@@ -192,6 +200,7 @@ export class DataTablesAdapter extends DataEngineAdapter {
         button.className = "h-menu-item";
         button.textContent = $HR(item.label);
         if (item.selection) button.dataset.selectionAction = item.selection;
+        else if (item.save) button.dataset.saveSelection = item.save;
         else button.dataset.collectionActionName = item.collection;
         if (item.collection === "show") {
           // "Show collection (N)"
@@ -209,13 +218,14 @@ export class DataTablesAdapter extends DataEngineAdapter {
       controls.selectionActions === false;
     actions.addEventListener("click", (event) => {
       const target = event.target.closest(
-        "[data-selection-action],[data-collection-action-name]",
+        "[data-selection-action],[data-collection-action-name],[data-save-selection]",
       );
       if (!target) return;
       event.preventDefault();
       actions.removeAttribute("open");
       if (target.dataset.selectionAction)
         this._selectionAction(target.dataset.selectionAction);
+      else if (target.dataset.saveSelection) this._saveSelection(target.dataset.saveSelection);
       else void this._collectionAction(target.dataset.collectionActionName);
     });
 
@@ -343,6 +353,17 @@ export class DataTablesAdapter extends DataEngineAdapter {
     else return;
     this._applySelectionClasses();
     this.onSelectionChange?.([...this.selected]);
+  }
+
+  /**
+   * Save selection / collection as Query Source: the records go to the host (nothing to save: nothing happens).
+   *
+   * @param {'selection'|'collection'} kind Which records.
+   * @returns {void}
+   */
+  _saveSelection(kind) {
+    const ids = [...(kind === "collection" ? this.collected : this.selected)];
+    if (ids.length) Promise.resolve(this.onSaveSelection?.(kind, ids)).catch(() => {});
   }
 
   /** Dispatch a toolbar persistent-collection shortcut to the host-level collection action handler. */

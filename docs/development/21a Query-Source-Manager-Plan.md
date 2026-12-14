@@ -134,3 +134,18 @@ removed) with the mark. `HEditForm.updateField` keeps `marks`, `disabled` and `t
 empty label (`fieldButtonRow` in `apps/website/src/designer/widgetForms.js`, class `h-cms-form-buttons`, buttons
 `margin-left: 20px`): *Query Source manager* after *Available filters*, *Edit story map / Edit crosstab* and *Refresh*
 after the presentation field (`preset`; before they were at the end of the form). Website deployed, no browser check.
+
+## Addition 2026-12-14: Save selection / collection as Query Source (Artem, item 2)
+
+The Data module's *Selected* menu (list views and Table view) has *Save selection as Query Source* and, with the
+collection items, *Save collection as Query Source*. They open the Quick editor of a new Query Source with the name
+("Selected records (N)" / "My collection (N)") and the query `[{"ids":"…"}]` filled in
+(`RecordEditorHost.quickEditQuerySource(0, {values})`, `ExplorerApplication.saveSelectionAsSource`); after Save the
+Query Source lists are loaded again. Bridge method `saveSelectionAsSource` (IframeModuleAdapter, only when Explorer has
+the host action); Data module: `HeuristDataHostAdapter.supportsSaveSelection()`, engine option `selectionSaveEnabled`
+(a host that can edit and has the method). The items are hidden in the record manager and in the legacy wrapper (no
+option / no method). An empty selection or collection: the item is disabled.
+
+Fix 2026-12-14: the IDs did not reach the Quick editor - `HRecordEditor.open()` returned before the first values with
+a host structure (`options.structure`, the Quick editor). Now `_setFirstValues()` runs in both paths. Test in
+`shared/test/recordEditor.test.js`.

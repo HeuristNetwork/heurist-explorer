@@ -1061,6 +1061,35 @@ export class ExplorerApplication {
     }
   }
 
+  /**
+   * A new Query Source of some records (Save selection / collection as Query Source of the Data module,
+   * 2026-12-14): the Quick editor (plan 21a) with the name and the query `[{"ids":"…"}]` filled in.
+   *
+   * @param {Array<number|string>} ids Record ids.
+   * @param {{title?: string}} [options] Name of the new Query Source.
+   * @returns {Promise<{saved: boolean, recordId: number|null}>}
+   */
+  async saveSelectionAsSource(ids, { title = '' } = {}) {
+    const list = [...new Set((ids || []).map(Number).filter((id) => id > 0))];
+    try {
+      if (!list.length) throw new Error($HR('No records'));
+      if (!this.canSaveSources()) throw new Error($HR('Source editor is not available'));
+      const dbdefs = await this._ensureDbDefs();
+      const name = Number(dbdefs.dbconst?.('DT_NAME')) || 0;
+      const query = Number(dbdefs.dbconst?.('DT_QUERY_STRING')) || 0;
+      if (!(query > 0)) throw new Error($HR('Query Source record type is not available'));
+      const values = { [query]: JSON.stringify([{ ids: list.join(',') }]) };
+      if (name > 0 && title) values[name] = title;
+      const result = await this.recordEditing.quickEditQuerySource(0, { values });
+      const recordId = Number(result?.recordId) || null;
+      if (result?.saved) await this._querySourcesChanged();
+      return { saved: result?.saved === true, recordId };
+    } catch (error) {
+      HMsg.showMsgErr?.(error?.message || String(error));
+      return { saved: false, recordId: null };
+    }
+  }
+
   /** @private Load the Query Sources again and show the lists (a change in the manager, plan 21a). */
   async _querySourcesChanged() {
     try {
@@ -3004,6 +3033,8 @@ export class ExplorerApplication {
       addRecord: (rt) => this.addRecord(rt),
       // the record manager (plan 21): Select records of some types in a dialog
       browseRecords: (options) => this.recordEditing.browseRecords(options),
+      // Data module: Save selection / collection as Query Source (Quick editor, 2026-12-14)
+      saveSelectionAsSource: (ids, options) => this.saveSelectionAsSource(ids, options),
       // same draw-mode Map dialog as the Filter Builder extent picker;
       // the outer host editor is only a fallback without a Map module URL
       editExtent: (value, options) => (this.config.moduleUrls?.map

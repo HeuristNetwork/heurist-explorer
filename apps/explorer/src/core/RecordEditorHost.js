@@ -216,9 +216,11 @@ export class RecordEditorHost {
    * the whole record (or a new one, when the new record was not saved).
    *
    * @param {number|string} [recordId] Query Source record; 0 = a new one.
+   * @param {{values?: Object<number, *>}} [options] First values of a new Query Source by field id (Save selection
+   *        as Query Source of the Data module, 2026-12-14).
    * @returns {Promise<{saved: boolean, recordId: number, record: object|null}|*>} Result of the last editor.
    */
-  async quickEditQuerySource(recordId = 0) {
+  async quickEditQuerySource(recordId = 0, { values = null } = {}) {
     if (!this.options.isLoggedIn()) throw new Error($HR('Record editor is not available'));
     const id = Number(recordId) || 0;
     const rectypeId = await this._rectypeId('RT_QUERY_SOURCE');
@@ -237,6 +239,7 @@ export class RecordEditorHost {
       recordId: id,
       rectypeId: id > 0 ? 0 : rectypeId,
       access: id > 0 ? null : await this._addDefaults(rectypeId),
+      values: id > 0 ? null : values,
       title: id > 0 ? $HR('Edit Query Source') : $HR('New Query Source'),
       onShown,
       editorOptions: {
@@ -247,7 +250,7 @@ export class RecordEditorHost {
       }
     }));
     if (full === null) return result;
-    return full > 0 ? this.editRecord(full, { recordType: rectypeId }) : this.addRecord(rectypeId);
+    return full > 0 ? this.editRecord(full, { recordType: rectypeId }) : this.addRecord(rectypeId, { values });
   }
 
   /** @returns {Promise<object>} The short edit structure of the Quick editor (plan 21a). */

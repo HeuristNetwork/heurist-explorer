@@ -136,3 +136,9 @@ The picker of a line offered the records of the other lines, so one record could
 its own view of the shared source (`_lineSource`): the records of the other lines (also those after the first 10)
 are left out. A pick of a record already in the list (a list loaded before another line changed) is not taken: the
 line keeps its value. Browse, ID lists and Show all skipped duplicates already. Test in `filterBuilderRecordIds.test.js`.
+
+## 9. Change 2026-12-14: new record type, new picker list (Artem)
+
+A change of the filter's record type (or a branch's target type) left the record pickers with the records of the old
+type. `HFilterBuilderItem.setScope` now drops the row's record source and renders the record lines again when the type
+changes; the picked IDs stay. Test in `filterBuilderRecordIds.test.js`.

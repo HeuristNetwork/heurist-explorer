@@ -128,3 +128,18 @@ test('a record of the list is not offered again by the picker of another line, a
   assert.deepEqual(item.getRowModel().values, ['151', '', '152']);
   assert.equal(widget.getValue(), null);
 });
+
+test('a new record type of the filter: the record pickers list records of that type (new source, lines again)', () => {
+  const client = api();
+  const { host, item } = recordIdRow(['151'], { apiClient: client });
+  const before = item._recordSource();
+  const combo = host.querySelector('.h-value-combo');
+  item.setScope(10);
+  assert.equal(host.querySelector('.h-value-combo'), combo, 'the same type: nothing changes');
+  item.setScope(12);
+  assert.notEqual(host.querySelector('.h-value-combo'), combo, 'the lines are rendered again');
+  const after = item._recordSource();
+  assert.notEqual(after, before);
+  assert.equal(after.rtyId, '12');
+  assert.deepEqual(item.getRowModel().values, ['151'], 'the values stay');
+});

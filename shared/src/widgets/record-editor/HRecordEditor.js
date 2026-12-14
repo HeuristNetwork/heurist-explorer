@@ -173,6 +173,16 @@ export class HRecordEditor extends HBaseWidget {
   }
 
   /**
+   * Put the first values of a new record (`options.values`, by field id) into the form.
+   *
+   * @returns {Promise<void>}
+   */
+  async _setFirstValues() {
+    if (!this.isNew || !this.editForm) return;
+    for (const [field, value] of Object.entries(this.options.values || {})) await this.editForm.setValue(field, value);
+  }
+
+  /**
    * @returns {boolean} Whether the user may change the record: the server gives `rec_EditGroups`
    *          only with the records the user may change (plan 14); a new record always.
    */
@@ -214,6 +224,8 @@ export class HRecordEditor extends HBaseWidget {
       this.structure = await this.options.structure(this.record, this.dbdefs);
       await users;
       this.render();
+      // first values of a new record here too (the Quick editor of a Query Source, 2026-12-14)
+      await this._setFirstValues();
       return this;
     }
     // a relationship record: constraints of the relmarker field it was opened from (2026-10-22)
@@ -237,9 +249,7 @@ export class HRecordEditor extends HBaseWidget {
     await users;
     this.render();
     if (relationsMessage) this._showMessages([relationsMessage]);
-    if (this.isNew) {
-      for (const [field, value] of Object.entries(this.options.values || {})) await this.editForm.setValue(field, value);
-    }
+    await this._setFirstValues();
     if (this.isNew && this._parentField && !this.options.parentContext) {
       const choice = await childCreationChoice(this.dbdefs, rty);
       if (!choice) this.close();

@@ -4,6 +4,11 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-14: Save selection / collection as Query Source** (Artem, item 2; addition to plan 21a): new items in the
+Data module's *Selected* menu (list views and Table view) open the Query Source Quick editor with the name and
+`[{"ids":"…"}]` filled in; new bridge method `saveSelectionAsSource` (Explorer only); hidden in the record manager and
+the legacy wrapper. Tests pass; data and explorer deployed, not committed, no browser check.
+
 **2026-12-14: `03a` Record IDs in the Filter Builder** (Artem): Record ID *equals* / *not equals* = a list of
 picked records (as the branch row *<type> records is*): search by title or ID, a pasted ID list (*Add N records*),
 Browse (record manager, several records), values joined by OR, `+` puts the new value first (Filter Builder only; edit

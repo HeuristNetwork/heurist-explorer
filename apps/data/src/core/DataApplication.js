@@ -141,6 +141,8 @@ export class DataApplication extends EventTarget {
       ...options,
       interaction: { ...options.interaction, editEnabled: options.interaction?.editEnabled !== false && canEdit },
       sourceSaveEnabled: canEdit,
+      // Save selection / collection as Query Source: only with a host that has the Quick editor (Explorer)
+      selectionSaveEnabled: canEdit && this.host.supportsSaveSelection?.() === true,
     };
   }
 
@@ -156,6 +158,7 @@ export class DataApplication extends EventTarget {
         this.setRecordCollected(id, collected),
       onCollectionAction: (action, ids) =>
         this.applyCollectionAction(action, ids),
+      onSaveSelection: (kind, ids) => this.requestSaveSelection(kind, ids),
       onRecordContentRequest: (request) => this.requestRecordContent(request),
       onDataRequest: (request) => this._loadPage(request),
       onViewModeChange: (mode) => this.requestViewMode(mode),
@@ -703,6 +706,29 @@ export class DataApplication extends EventTarget {
       : this.host.removeFromCollection(id));
     await this.engine.setCollection?.(this.collection);
     return true;
+  }
+
+  /**
+   * Save the selected records, or the collection, as a new Query Source: the host's Quick editor with the IDs in
+   * its query (Explorer, 2026-12-14).
+   *
+   * @param {'selection'|'collection'} kind Which records.
+   * @param {Array<number|string>} [ids] Records given by the engine (default: the selection / the collection).
+   * @returns {Promise<{saved: boolean, recordId: number|null}|false>} The host's result; false when nothing to save
+   *          or the host can not.
+   */
+  async requestSaveSelection(kind, ids = null) {
+    if (!this.host.supportsSaveSelection?.()) return false;
+    const collection = kind === "collection";
+    const list = normalizeIds(ids ?? (collection ? this.collection : this.selection));
+    if (!list.length) return false;
+    const title = `${$HR(collection ? "My collection" : "Selected records")} (${list.length})`;
+    try {
+      return await this.host.saveSelectionAsSource(list, { title });
+    } catch (error) {
+      this.dispatch("heurist-data-error", { error, operation: "save-selection" });
+      return false;
+    }
   }
 
   /**
