@@ -4,6 +4,10 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-15: `27q4` §19** (Artem): one begin, several transitions that are all polylines and at least as many ends =
+separate routes B → T[i] → E[i] (`placeLines`); point transitions stay one shared path. Help text and manuals corrected.
+Tests pass; deployed (explorer, map, website), not committed, no browser check.
+
 **2026-12-14: `27q5` Story places editor** (Artem, item 4 "Story Map - map editor"; agreed the same day: drag only
 within a list, styles only of the element): *Edit places* on the story toolbar of the Story map editor opens a full
 screen dialog — the element selector and pen, Begin / Transition / End lists (drag, + new Place record or location,

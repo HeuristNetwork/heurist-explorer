@@ -1,6 +1,6 @@
 # 27q4 Story map: place patterns, animation, test data
 
-**Status: proposal 2026-11-29; open points answered by Artem the same day (§8); phases A-E implemented 2026-11-29 (§9) and committed; review 2 (§10) committed; review 3 *Animation and styles* dialog implemented 2026-11-30 (§11), both repos, not committed, deployed (explorer, map, website), no browser check. Review 4 (§12, 2026-12-05): Thematic map button per role, story elements drawn with their 2-1090 in ordinary map layers, 2-1090 on the Map layer — implemented, deployed, not committed, no browser check. Review 5 (§13, 2026-12-07): current element kept after an edit, role thematic maps all in force, timeline years widen to the records, no flash before the animation — deployed, not committed. Review 6 (§14, 2026-12-08): connection by the numbers of places, five options, forks animated in stages — deployed, not committed, no browser check. Review 7 (§15, 2026-12-08): keep the places up to the current element in their own styles — deployed, not committed, no browser check. Review 8 (§16, 2026-12-09): a polyline transition place is the path — implemented, not committed, not deployed, no browser check. §17 (2026-12-11): route rules of the Slavs dataset (triplets, branches, no line for unequal pairs) — implemented, not committed, no browser check. Review 9 (§18, 2026-12-12): start/end cards at most 30 %, Start shows nothing / End = last element, no Add in the View pane, Play / Stop, Clear previous stories on map, help toggle in the element dialog — implemented, deployed (explorer, map, website), not committed, no browser check.** Phase F of `27q1 DONE Story-Map-Plan.md`
+**Status: proposal 2026-11-29; open points answered by Artem the same day (§8); phases A-E implemented 2026-11-29 (§9) and committed; review 2 (§10) committed; review 3 *Animation and styles* dialog implemented 2026-11-30 (§11), both repos, not committed, deployed (explorer, map, website), no browser check. Review 4 (§12, 2026-12-05): Thematic map button per role, story elements drawn with their 2-1090 in ordinary map layers, 2-1090 on the Map layer — implemented, deployed, not committed, no browser check. Review 5 (§13, 2026-12-07): current element kept after an edit, role thematic maps all in force, timeline years widen to the records, no flash before the animation — deployed, not committed. Review 6 (§14, 2026-12-08): connection by the numbers of places, five options, forks animated in stages — deployed, not committed, no browser check. Review 7 (§15, 2026-12-08): keep the places up to the current element in their own styles — deployed, not committed, no browser check. Review 8 (§16, 2026-12-09): a polyline transition place is the path — implemented, not committed, not deployed, no browser check. §17 (2026-12-11): route rules of the Slavs dataset (triplets, branches, no line for unequal pairs) — implemented, not committed, no browser check. Review 9 (§18, 2026-12-12): start/end cards at most 30 %, Start shows nothing / End = last element, no Add in the View pane, Play / Stop, Clear previous stories on map, help toggle in the element dialog — implemented, deployed (explorer, map, website), not committed, no browser check. §19 (2026-12-15): one begin with several polyline transitions = separate routes — implemented, deployed (explorer, map, website), not committed, no browser check.** Phase F of `27q1 DONE Story-Map-Plan.md`
 (§6.1 place patterns, §15.7 animation).
 
 ## 1. Context
@@ -594,3 +594,18 @@ along the Vardar polyline; layer 13805 shows the new territories with the time f
 
 Long start text above the story; Start / End inline with the background time filter on; Play through a story; an
 element of the Franks story (Clovis) with *Clear previous stories on map*; the Help toggle of the element dialog.
+
+## 19. Several polyline transitions from one begin (Artem 2026-12-15) — implemented, not committed
+
+Request: B, T1 T2, E1 E2 gave B → T1 → T2, then T2 → E1 and T2 → E2. Right for points; when T1 and T2 are polylines the
+lines must be B → T1 → E1 and B → T2 → E2, as the triplets of §17.
+
+- Rule, before the shared path of §17: B = 1, T ≥ 2, **all** transitions polylines, E ≥ T → B → T[i] → E[i] (stage 1,
+  animated together); the other ends branch from the last point of the last polyline.
+- Not changed (shared path): a point or polygon among the transitions; fewer ends than transitions (B, T1 T2, E is one
+  route); several begins with another number of transitions.
+- `storyMapPatterns.placeLines`; test in `storyMapPatterns.test.js`. Help text of *Connect the places* and the Explorer
+  manuals (eng / fre): this rule, and "the rest go to the last place" corrected (no line since §17).
+
+Browser check (open): an element with one begin, two polylines, two ends — two routes, an arrow at each end, *Draw the
+path* and *Follow the path* run both together; with point transitions as before.

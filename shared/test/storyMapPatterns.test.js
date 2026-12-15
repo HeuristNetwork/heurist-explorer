@@ -80,6 +80,21 @@ test('triplets and branches by the numbers of places (§17, Slavs dataset rules)
   assert.deepEqual(finalLines(connectLines('path', [A], [B], [E, F, G])).length, 3, 'arrows at all three ends');
 });
 
+test('one begin and several polyline transitions (§19): each polyline is a route of its own', () => {
+  const [E, F, G] = [[20, 20], [30, 30], [40, 40]];
+  const north = [[2, 1], [4, 3], [6, 1]];
+  const south = [[2, -1], [4, -3], [6, -1]];
+  const lines = (begin, transition, end) => connectLines('path', begin, transition, end).map((line) => [line.stage, line.coordinates]);
+  assert.deepEqual(lines([A], [north, south], [E, F]), [[1, [A, ...north, E]], [1, [A, ...south, F]]], 'two routes from the begin');
+  assert.equal(finalLines(connectLines('path', [A], [north, south], [E, F])).length, 2, 'an arrow at each end');
+  assert.deepEqual(lines([A], [north, south], [E, F, G]), [[1, [A, ...north, E]], [1, [A, ...south, F]], [2, [south[2], G]]],
+    'the further end branches from the last polyline');
+  assert.deepEqual(lines([A], [B, C], [E, F]), [[1, [A, B, C]], [2, [C, E]], [2, [C, F]]], 'points: shared path');
+  assert.deepEqual(lines([A], [B, south], [E, F]), [[1, [A, B, ...south]], [2, [south[2], E]], [2, [south[2], F]]],
+    'a point and a polyline: shared path');
+  assert.deepEqual(lines([A], [north, south], [E]), [[1, [A, ...north, ...south, E]]], 'a single end: one route');
+});
+
 test('arrows only where no other line goes on', () => {
   const lines = connectLines('path', [A, B], [C, D, [40, 40]], [[20, 20], [30, 30]]);
   assert.deepEqual(finalLines(lines).map((line) => line.stage), [2, 2], 'the end forks only');

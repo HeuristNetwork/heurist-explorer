@@ -279,8 +279,10 @@ const nodeTail = (node) => (isPathNode(node) ? node[node.length - 1] : node);
  *   otherwise no line.
  * - With transitions: as many begins, transitions and ends → triplets begin[i] → transition[i] → end[i]; as many
  *   begins as transitions and more ends → triplets for the first ends, the other ends branch from the last
- *   transition; otherwise one shared path: every begin into the first transition, the transitions in order, the last
- *   one to every end (a single begin and a single end are on the main path).
+ *   transition. One begin and several transitions, all polylines, with at least as many ends (§19): each polyline is a
+ *   route of its own begin → transition[i] → end[i], the other ends branch as well. Otherwise one shared path: every
+ *   begin into the first transition, the transitions in order, the last one to every end (a single begin and a single
+ *   end are on the main path).
  * Without begins or ends (other story maps) the transitions alone are the path.
  *
  * @param {Array<number[]>} begin Begin points ([lng, lat]; a polygon gives its centre).
@@ -296,10 +298,12 @@ function placeLines(begin, transition, end) {
     if (begin.length === end.length) begin.forEach((point, index) => add([point, end[index]], LINE_STAGES.main));
     return lines;
   }
-  if (transition.length && begin.length === transition.length && end.length >= transition.length
+  // one begin and several polylines: each polyline is a route of its own from the begin
+  const ownRoutes = begin.length === 1 && transition.length > 1 && transition.every(isPathNode);
+  if (transition.length && (begin.length === transition.length || ownRoutes) && end.length >= transition.length
       && (begin.length > 1 || end.length > 1)) {
     // independent triplets; the further ends branch from the last transition
-    transition.forEach((node, index) => add([begin[index], node, end[index]], LINE_STAGES.main));
+    transition.forEach((node, index) => add([ownRoutes ? begin[0] : begin[index], node, end[index]], LINE_STAGES.main));
     const forkFrom = nodeTail(transition[transition.length - 1]);
     for (const point of end.slice(transition.length)) add([forkFrom, point], LINE_STAGES.end);
     return lines;
