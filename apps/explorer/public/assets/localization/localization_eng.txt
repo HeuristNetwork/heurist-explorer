@@ -1869,3 +1869,52 @@
 #Save selection as Query Source#Save selection as Query Source
 #Save collection as Query Source#Save collection as Query Source
 #My collection#My collection
+#Edit places#Edit places
+#Edit the places of the current story element on the map#Edit the places of the current story element on the map
+#Go to a story element first#Go to a story element first
+#Story places editor#Story places editor
+#Close the places editor#Close the places editor
+#Story element#Story element
+#Edit the record of the story element#Edit the record of the story element
+#Begin places#Begin places
+#Transition places#Transition places
+#End places#End places
+#Begin#Begin
+#for story#for story
+#Add a place#Add a place
+#Symbology of these places (this story element)#Symbology of these places (this story element)
+#Remove the place from the story element (the Place record stays)#Remove the place from the story element (the Place record stays)
+#Remove this location#Remove this location
+#Too complex - edit in the record editor#Too complex - edit in the record editor
+#No places#No places
+#The story map defines no places for this story element#The story map defines no places for this story element
+#Place#Place
+#new#new
+#location#location
+#no location yet: draw it on the map#no location yet: draw it on the map
+#Draw the location of the new place on the map#Draw the location of the new place on the map
+#The place is used by {n} other records: a change of its location changes it for them too#The place is used by {n} other records: a change of its location changes it for them too
+#The record type of the story element has no field Animation and Styles#The record type of the story element has no field Animation and Styles
+#Places of the story element#Places of the story element
+#The places of all story elements in grey#The places of all story elements in grey
+#Neighbour places#Neighbour places
+#Show neighbour places#Show neighbour places
+#Hide neighbour places#Hide neighbour places
+#Hide the places around#Hide the places around
+#The places in the current extent of the map (points, at most 500)#The places in the current extent of the map (points, at most 500)
+#No places in this extent#No places in this extent
+#The first {n} places of {total}#The first {n} places of {total}
+#The neighbour places could not be read#The neighbour places could not be read
+#Use as begin place#Use as begin place
+#Use as transition place#Use as transition place
+#Use as end place#Use as end place
+#Add this place to the story element#Add this place to the story element
+#This place can not be used here: its record type is not a target of the field#This place can not be used here: its record type is not a target of the field
+#The places have been changed. Save changes?#The places have been changed. Save changes?
+#The places could not be saved#The places could not be saved
+#{n} new places without a location were not added#{n} new places without a location were not added
+#The new place record was not created#The new place record was not created
+#The places editor could not be opened#The places editor could not be opened
+#The story element could not be read#The story element could not be read
+#The location could not be drawn#The location could not be drawn
+#Record not found#Record not found

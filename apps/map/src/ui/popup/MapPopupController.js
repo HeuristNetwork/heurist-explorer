@@ -83,9 +83,12 @@ export class MapPopupController {
    * @param {?{latitude: number, longitude: number}} [options.latlng] Clicked coordinate.
    * @param {string} options.mode Popup mode or template; see `normalizePopupMode`.
    * @param {Array<PopupEntry>} options.entries Records at the clicked spot, the clicked one first.
+   * @param {Array<{id: string, label: string, icon?: string, title?: string}>} [options.actions] Buttons of the host
+   *        (plan 27q5) for the record holding the clicked geometry.
+   * @param {?(actionId: string, record: PopupRecord) => void} [options.onAction] Called when one is clicked.
    * @returns {boolean} Whether a popup was opened.
    */
-  open({ layerId, featureId, latlng = null, mode, entries }) {
+  open({ layerId, featureId, latlng = null, mode, entries, actions = [], onAction = null }) {
     const list = uniqueEntries(entries);
     if (!list.length) return false;
     this.content?.cancel();
@@ -103,7 +106,15 @@ export class MapPopupController {
       onLayout: () => this.handle?.update?.()
     });
     this.content = content;
-    this.handle = this.mapEngine.openFeaturePopup?.(layerId, featureId, content.element, { latlng }) || null;
+    // the buttons of the host below the content (which renders itself again on Back): the record holding the
+    // geometry is the last one of the path of the clicked feature
+    let element = content.element;
+    if (actions?.length && typeof onAction === 'function') {
+      element = document.createElement('div');
+      element.className = 'heurist-map-popup-with-actions';
+      element.append(content.element, buildActions(actions, list[0].chain.at(-1), onAction));
+    }
+    this.handle = this.mapEngine.openFeaturePopup?.(layerId, featureId, element, { latlng }) || null;
     if (!this.handle) return false;
     this.mode = normalizePopupMode(mode);
     if (list.length === 1 && list[0].chain.length === 1) content.showRecord(list[0].chain[0], mode);
@@ -180,6 +191,40 @@ export class MapPopupController {
     if (!basic) item.addEventListener('click', () => content.openRecord(record));
     return item;
   }
+}
+
+/**
+ * The buttons of the host under the popup (plan 27q5).
+ *
+ * @param {Array<{id: string, label: string, icon?: string, title?: string}>} actions Buttons.
+ * @param {PopupRecord} record The record they act on.
+ * @param {(actionId: string, record: PopupRecord) => void} onAction Click.
+ * @returns {HTMLElement} The bar.
+ */
+export function buildActions(actions, record, onAction) {
+  const bar = document.createElement('div');
+  bar.className = 'heurist-map-popup-actions';
+  for (const item of actions) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'h-btn h-btn-small heurist-map-popup-action';
+    if (item.icon) {
+      const icon = document.createElement('i');
+      icon.className = `fa-solid ${item.icon}`;
+      icon.setAttribute('aria-hidden', 'true');
+      button.append(icon);
+    }
+    const text = document.createElement('span');
+    text.textContent = item.label;
+    button.append(text);
+    if (item.title) button.title = item.title;
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      onAction(item.id, record);
+    });
+    bar.append(button);
+  }
+  return bar;
 }
 
 /**

@@ -235,3 +235,26 @@ test('the built-in record view shows the edit pencil only when the host can edit
   await flush();
   assert.equal(findAll(opened[2], 'heurist-recordview-edit-button').length, 0);
 });
+
+test('popup actions of the host (plan 27q5): buttons under the record, the click is dispatched with the record', async () => {
+  const { application, opened } = createApplication({ layerExtra: { source: { type: 'inline-geojson' } } });
+  const sent = [];
+  application.dispatch = (name, detail) => sent.push([name, detail]);
+  application.setPopupActions([{ id: 'begin', label: 'Use as begin place', icon: 'fa-plus' }, { id: '', label: '' }]);
+  assert.deepEqual(application.popupActions.map((item) => item.id), ['begin']);
+  // a feature of an inline layer with rec_ID: the basic popup with the buttons
+  await application.handleFeatureClick({ layerId: 'L1', featureId: 'f1', recordId: null, selectable: true,
+    popupProperties: { rec_ID: '96', rec_Title: 'Berlin', rec_RecTypeID: '12' } });
+  await flush();
+  const buttons = findAll(opened[0], 'heurist-map-popup-action');
+  assert.equal(buttons.length, 1);
+  buttons[0].click();
+  const action = sent.find(([name]) => name === 'heurist-map-popup-action');
+  assert.deepEqual(action[1], { action: 'begin', recordId: 96, title: 'Berlin', layerId: 'L1' });
+
+  // no actions: the property table of the inline feature, as before
+  application.setPopupActions([]);
+  await application.handleFeatureClick({ layerId: 'L1', featureId: 'f1', recordId: null, selectable: true, popupProperties: { rec_ID: '96' } });
+  assert.equal(opened.length, 2);
+  assert.equal(typeof opened[1], 'string');
+});

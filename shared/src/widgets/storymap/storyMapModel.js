@@ -377,6 +377,37 @@ export function defaultPlaces(rectypeId, { fieldOf, placeType, geoField }) {
 }
 
 /**
+ * The place fields of a story element type that the story places editor can edit (plan 27q5 §5), by role: its own geo
+ * field (`rty:dty`, kind `geo`) or one pointer to a place record with a geo field (`rty:lt<ptr>:<place type>:<geo>`,
+ * kind `pointer`). Paths of other record types are left out; a deeper path or a relationship of this type makes the
+ * role `complex` (edited in the record editor).
+ *
+ * @param {{begin?: string[], transition?: string[], end?: string[]}} places Geo field paths by role (effectiveMap).
+ * @param {number} rectypeId Type of the story element.
+ * @returns {Object<string, {fields: Array<{path: string, kind: 'geo'|'pointer', field: number, placeType: number|null,
+ *          geoField: number|null}>, complex: boolean}>} Every role of PATH_ROLES.
+ */
+export function storyPlaceFields(places, rectypeId) {
+  const rty = positiveId(rectypeId);
+  const result = {};
+  for (const role of PATH_ROLES) {
+    const entry = { fields: [], complex: false };
+    for (const path of paths(places?.[role])) {
+      const parts = path.split(':');
+      if (Number(parts[0]) !== rty) continue;
+      const own = /^\d+:(\d+)$/.exec(path);
+      const pointer = /^\d+:lt(\d+):(\d+):(\d+)$/i.exec(path);
+      if (own) entry.fields.push({ path, kind: 'geo', field: Number(own[1]), placeType: null, geoField: null });
+      else if (pointer) {
+        entry.fields.push({ path, kind: 'pointer', field: Number(pointer[1]), placeType: Number(pointer[2]), geoField: Number(pointer[3]) });
+      } else entry.complex = true;
+    }
+    result[role] = entry;
+  }
+  return result;
+}
+
+/**
  * Connection lines of a path (legacy `_createPointLinks`) as one geometry: `connectGeometry('path', …)` — one begin →
  * transitions → one end, forks of several begins or ends, pairs (storyMapPatterns.connectLines).
  *

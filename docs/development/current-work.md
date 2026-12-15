@@ -4,6 +4,14 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-14: `27q5` Story places editor** (Artem, item 4 "Story Map - map editor"; agreed the same day: drag only
+within a list, styles only of the element): *Edit places* on the story toolbar of the Story map editor opens a full
+screen dialog — the element selector and pen, Begin / Transition / End lists (drag, + new Place record or location,
+− , palette), Connect and Animation of the element (2-1090), The whole story, Neighbour places (≤ 500 points in the
+extent), popup *Use as … place*; one Save writes new Places, moved Places, the element fields in list order and its
+styles. Map: compact drawing panel collapsible to icons, drawing options `hostActions` / `editOnLoad`, popup actions
+API. Tests pass; deployed (explorer, map, website), not committed, no browser check.
+
 **2026-12-14: Query Source editor uses the Quick editor** (Artem, item 3; addition (2) to plan 21a): inline
 presentation settings and More/Less hidden; a record type change detaches without the warning; Save / Update (caption
 Update while attached) opens the Quick editor with the current filter (new HRecordEditor option `changes`); read-only

@@ -136,7 +136,8 @@
   width: 100%;
 }
 
-.h-storymap-add {
+.h-storymap-add,
+.h-storymap-places {
   display: inline-flex;
   align-items: center;
   gap: 4px;

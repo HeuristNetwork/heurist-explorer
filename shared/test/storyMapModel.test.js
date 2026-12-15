@@ -209,3 +209,24 @@ test('story element link: one level with a pointer field only (Add story element
   assert.deepEqual(storyElementLink({ query: { 'lt:1176': [] } }), { reason: 'any-type' });
   assert.deepEqual(storyElementLink(null), { reason: 'none' });
 });
+
+test('storyPlaceFields: own geo fields and one pointer to a place are editable, the rest is complex (plan 27q5)', async () => {
+  const { storyPlaceFields } = await import('../src/widgets/storymap/storyMapModel.js');
+  const fields = storyPlaceFields({
+    begin: ['15:28', '15:lt134:12:28', '16:28'],
+    transition: ['15:lt20:12:lt5:13:28'],
+    end: ['15:rt7:12:28', '15:lt134:12:28']
+  }, 15);
+  assert.deepEqual(fields.begin, {
+    complex: false,
+    fields: [
+      { path: '15:28', kind: 'geo', field: 28, placeType: null, geoField: null },
+      { path: '15:lt134:12:28', kind: 'pointer', field: 134, placeType: 12, geoField: 28 }
+    ]
+  });
+  assert.deepEqual(fields.transition, { complex: true, fields: [] });
+  assert.equal(fields.end.complex, true);
+  assert.equal(fields.end.fields.length, 1);
+  // another element type: nothing of it
+  assert.deepEqual(storyPlaceFields({ begin: ['15:28'] }, 16).begin, { complex: false, fields: [] });
+});

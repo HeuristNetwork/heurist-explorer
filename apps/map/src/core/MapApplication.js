@@ -1196,11 +1196,25 @@ export class MapApplication {
     }
 
     if (layer?.popup?.enabled === false || this.config.interaction?.popupEnabled === false) return;
+    const popup = this.getPopupController();
+    // the actions of the host (plan 27q5): any feature of a record gets the basic popup with them, also one of an
+    // inline layer (its `rec_ID` / `rec_Title` properties)
+    const actions = this.popupActions || [];
+    const onAction = actions.length
+      ? (action, record) => this.dispatch('heurist-map-popup-action', { action, recordId: record.id, title: record.title, layerId: detail.layerId })
+      : null;
+    const actionRecord = actions.length && !isHeuristBackedLayer(layer) ? popupRecordOf(payload.recordId, detail.popupProperties) : null;
+    if (actionRecord) {
+      popup.open({
+        layerId: detail.layerId, featureId: payload.featureId, latlng: payload.latlng, mode: 'basic',
+        entries: [{ chain: [actionRecord] }], actions, onAction
+      });
+      return;
+    }
     // The mode is read from the current settings on every click, so a changed
     // Popup template applies at once, without reloading the layer.
     const popupMode = normalizePopupMode(this.currentPopupTemplate(detail.layerId, layer));
     if (popupMode === 'none') return;
-    const popup = this.getPopupController();
     try {
       if (!isHeuristBackedLayer(layer)) {
         // Features of files/external services have no record: show their properties.
@@ -1225,7 +1239,9 @@ export class MapApplication {
         featureId: payload.featureId,
         latlng: payload.latlng,
         mode: popupMode,
-        entries: this.popupEntries(features.length ? features : [clicked])
+        entries: this.popupEntries(features.length ? features : [clicked]),
+        actions,
+        onAction
       });
     } catch (error) {
       if (error?.name === 'AbortError') return;
@@ -1236,6 +1252,20 @@ export class MapApplication {
         error: serializeError(error)
       });
     }
+  }
+
+  /**
+   * Buttons of the host under the records of the feature popup (plan 27q5: *Use as begin place* of the story places
+   * editor). A click sends `heurist-map-popup-action` `{action, recordId, title, layerId}` for the record of the
+   * popup (the record holding the geometry). Features of inline layers with `rec_ID` get the basic popup then.
+   *
+   * @param {Array<{id: string, label: string, icon?: string, title?: string}>} actions Empty: none.
+   * @returns {void}
+   */
+  setPopupActions(actions = []) {
+    this.popupActions = (Array.isArray(actions) ? actions : [])
+      .filter((item) => item && item.id != null && item.label)
+      .map((item) => ({ id: String(item.id), label: String(item.label), icon: item.icon ? String(item.icon) : '', title: item.title ? String(item.title) : '' }));
   }
 
   /**
@@ -3871,6 +3901,19 @@ function positiveIntegerOrNull(value) {
  */
 function isHeuristBackedLayer(layer) {
   return layer?.source?.type === 'heurist-query' || layer?.source?.type === 'record';
+}
+
+/**
+ * The record of a feature of an inline layer for the popup actions (plan 27q5): its record id and `rec_Title`.
+ *
+ * @param {?number} recordId Record id of the click.
+ * @param {?Object} properties Feature properties.
+ * @returns {?{id: number, rty: ?number, title: string}} Null without a record.
+ */
+function popupRecordOf(recordId, properties) {
+  const id = positiveIntegerOrNull(recordId ?? properties?.rec_ID);
+  if (!id) return null;
+  return { id, rty: positiveIntegerOrNull(properties?.rec_RecTypeID), title: String(properties?.rec_Title || '') };
 }
 
 /**

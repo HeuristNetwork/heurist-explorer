@@ -69,6 +69,8 @@ export class DrawController {
       return null;
     }
     await this.mapEngine.setDrawingGeoJson(geojson, { clear });
+    // the vertices can be moved at once (the story places editor, plan 27q5; the extent modes in begin)
+    if (this.options.editOnLoad) await this.mapEngine.startDrawingEdit?.();
     if (zoom) await this.zoom();
     return this.get();
   }
@@ -176,7 +178,7 @@ export class DrawController {
   }
 }
 
-/** Normalize raw drawing-session options (mode, seed geometry, style, screenshot flag). */
+/** Normalize raw drawing-session options (mode, seed geometry, style, screenshot flag, host actions, edit on load). */
 function normalizeOptions(options) {
   const requested = String(options.mode || options.tool || options.tool_option || 'full').toLowerCase();
   const mode = requested === 'image' ? 'image'
@@ -190,6 +192,10 @@ function normalizeOptions(options) {
     zoomToGeometry: options.zoomToGeometry !== false,
     style: options.style && typeof options.style === 'object' ? { ...options.style } : {},
     imageUrl: options.imageUrl || options.imageurl || null,
-    needScreenshot: options.needScreenshot === true || options.need_screenshot === true
+    needScreenshot: options.needScreenshot === true || options.need_screenshot === true,
+    // the host has its own Save / Cancel: the panel does not show them (plan 27q5)
+    hostActions: options.hostActions === true,
+    // a loaded geometry is in vertex edit at once (plan 27q5)
+    editOnLoad: options.editOnLoad === true
   };
 }

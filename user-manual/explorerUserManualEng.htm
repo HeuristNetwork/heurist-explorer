@@ -196,6 +196,20 @@
     (<code>connect: arc; animation: draw_path</code>) is still read.</li>
     <li>The pen on a story element (or a double click on it), in the editor and in the pane, opens it in the record
     editor; after Save the story is shown again.</li>
+    <li><strong>Edit places</strong> (editor toolbar) opens the places of the current element over the whole screen.
+    On the left: the element (choose another one; the pen opens its record), its <em>Begin</em>, <em>Transition</em>
+    and <em>End places</em> (only the fields the story map uses), <em>Connect the places</em> and <em>Animation</em> of
+    this element, <em>The whole story</em> (the places of the other elements in grey) and <em>Show neighbour
+    places</em> (up to 500 places in the current extent of the map; click again to hide, once more to read the new
+    extent). Click a place to move its vertices on the map; the other places of the element and its line stay around
+    it. Drag places to change their order within a list. <strong>+</strong> adds a place: a new Place record named
+    "Begin for story &lt;element&gt;" or a new location of the element; draw it on the map. <strong>−</strong> removes
+    the place from the element (the Place record stays). The palette sets the symbology of the places of that list for
+    this element. In the pop-up of a place on the map, <em>Use as begin / transition / end place</em> adds it to the
+    element. A place that the story map reaches through more than one link is edited in the record editor
+    (<em>Too complex</em>). Nothing is written until <strong>Save</strong>; <strong>Close</strong> asks about unsaved
+    changes. Moving a Place used by other records moves it for them too.</li>
+    <li>The drawing panel of the map can be collapsed to icons with the arrows at its top.</li>
   </ul>
   <p>Most changes are shown at once. A new query, rule or background map is applied with <strong>Apply</strong>.
   Changes are kept only after <strong>Save</strong>.</p>

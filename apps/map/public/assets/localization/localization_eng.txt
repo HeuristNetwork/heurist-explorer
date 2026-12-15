@@ -388,3 +388,5 @@
 #Zoom to selection#Zoom to selection
 #Zoom to the records selected in another module#Zoom to the records selected in another module
 #Zoom to the features the user selects on this map#Zoom to the features the user selects on this map
+#Expand#Expand
+#Collapse#Collapse

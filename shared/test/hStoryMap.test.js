@@ -333,6 +333,23 @@ test('HStoryMap toolbar: Go to jumps at once, Add story element with its reason,
   assert.equal(add.title, 'complex');
 });
 
+test('HStoryMap toolbar: Edit places for the current element; after a save that element stays current (plan 27q5)', async () => {
+  const service = fakeService();
+  const binding = fakeBinding();
+  const opened = [];
+  const { host, widget } = await mount({ service, binding, toolbar: true, settings: {},
+    editPlaces: { run: async (id, story) => { opened.push([id, story.elements.length]); return { saved: true, elementId: id }; } } });
+  const button = host.querySelector('.h-storymap-places');
+  assert.equal(button.disabled, true, 'no story yet');
+  await widget.setSelection([153]);
+  await flush(5);
+  widget.goTo(2);
+  assert.equal(button.disabled, false);
+  await widget._editPlaces();
+  assert.deepEqual(opened, [[2, 2]]);
+  assert.equal(widget.items[widget.current].element.id, 2, 'the element stays current after the story is read again');
+});
+
 test('HStoryMap: no toolbar without the option (website)', async () => {
   const { host } = await mount({ service: fakeService(), binding: fakeBinding(), settings: {} });
   assert.equal(host.querySelector('.h-storymap-toolbar'), null);

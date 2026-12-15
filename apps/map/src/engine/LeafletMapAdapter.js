@@ -348,6 +348,9 @@ export class LeafletMapAdapter extends MapEngineAdapter {
    */
   async setDrawingGeoJson(geojson, { clear = true, silent = false } = {}) {
     const session = this.requireDrawSession();
+    // the vertex edit holds the shapes it was started with: stopped before new ones come (plan 27q5); the edited
+    // shapes already have their new positions
+    if (clear) this.stopDrawingEdit();
     if (clear) session.group.clearLayers();
     const rectangleBounds = ['rectangle', 'image', 'filter'].includes(session.mode)
       ? getAxisAlignedRectangleBounds(geojson) : null;
@@ -419,6 +422,18 @@ export class LeafletMapAdapter extends MapEngineAdapter {
   }
 
   /**
+   * Leave Leaflet.draw edit mode, keeping the shapes where they are now (no revert).
+   *
+   * @returns {boolean} Whether edit mode was on.
+   */
+  stopDrawingEdit() {
+    const handler = this.drawSession?.control?._toolbars?.edit?._modes?.edit?.handler;
+    if (!handler?.enabled?.()) return false;
+    handler.disable();
+    return true;
+  }
+
+  /**
    * Return the active drawing session's geometry as GeoJSON.
    *
    * @returns {?Object} GeoJSON Feature/FeatureCollection, or `null` when nothing is drawn.
@@ -445,6 +460,7 @@ export class LeafletMapAdapter extends MapEngineAdapter {
    */
   async clearDrawing() {
     const session = this.requireDrawSession();
+    this.stopDrawingEdit();
     session.group.clearLayers();
     session.imageOverlay?.removeFrom?.(this.map);
     session.imageOverlay = null;

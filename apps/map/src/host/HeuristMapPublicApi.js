@@ -625,6 +625,16 @@ export class HeuristMapPublicApi extends HeuristModulePublicApi {
   }
 
   /**
+   * Buttons of the host under the records of the feature popup (plan 27q5). A click dispatches
+   * `heurist-map-popup-action` with `{action, recordId, title, layerId}`; features of inline layers with `rec_ID`
+   * get the basic popup with the buttons.
+   *
+   * @param {Array<{id: string, label: string, icon?: string, title?: string}>} [actions] Translated labels; empty: none.
+   * @returns {void}
+   */
+  setPopupActions(actions = []) { return this.application.setPopupActions(actions); }
+
+  /**
    * Remove a runtime layer from the map and application registry.
    *
    * @param {*} layerId Layer id.

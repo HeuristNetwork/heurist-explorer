@@ -16,7 +16,13 @@
 import { showMapMessage } from './mapMessages.js';
 import { $HR, applyI18n } from '#shared/ui';
 
-/** Compact floating panel exposing controls for an active map drawing session. */
+/** Local storage key of the collapsed state of the panel (plan 27q5). */
+const COLLAPSED_KEY = 'heurist-map-draw-panel-collapsed';
+
+/**
+ * Compact floating panel exposing controls for an active map drawing session. It can be collapsed to a column of icon
+ * buttons (plan 27q5, 2026-12-14); the state is kept in the browser.
+ */
 export class DrawPanel {
   /**
    * @param {{api: object, container: HTMLElement}} options `api` is the map's public API;
@@ -35,47 +41,85 @@ export class DrawPanel {
    */
   mount() {
     const panel = document.createElement('aside');
-    panel.className = 'heurist-map-draw-panel';
-    const multiple = checkbox('Allow multiple objects');
-    this.multipleControl = multiple.control;
-    multiple.control.addEventListener('change', () => {
-      void this.api.setDrawingOptions({ allowMultiple: multiple.control.checked });
-    });
+    panel.className = 'heurist-map-draw-panel h-compact';
+    stopMapInteraction(panel);
+    this.toggleButton = action('Collapse', () => this.setCollapsed(!this.collapsed), 'heurist-map-draw-panel-toggle', 'fa-angles-right');
+    // Allow multiple objects: a toggle button, so it is an icon too when collapsed
+    this.multipleControl = action('Allow multiple objects', () => {
+      const pressed = this.multipleControl.getAttribute('aria-pressed') !== 'true';
+      this.setMultiple(pressed);
+      void this.api.setDrawingOptions({ allowMultiple: pressed });
+    }, 'heurist-map-draw-panel-multiple', 'fa-clone');
     this.standardControls = [
-      multiple.row,
-      action('Set style', () => this.api.editDrawingStyle()),
-      action('Add Geometry', () => this.openGeometryEditor('add')),
-      action('Get Geometry', () => this.openGeometryEditor('get')),
-      action('Zoom to drawing', () => this.api.zoomToDrawing()),
-      action('Clear all', () => this.api.clearDrawing())
+      this.multipleControl,
+      action('Set style', () => this.api.editDrawingStyle(), '', 'fa-palette'),
+      action('Add Geometry', () => this.openGeometryEditor('add'), '', 'fa-upload'),
+      action('Get Geometry', () => this.openGeometryEditor('get'), '', 'fa-download'),
+      action('Zoom to drawing', () => this.api.zoomToDrawing(), '', 'fa-magnifying-glass'),
+      action('Clear all', () => this.api.clearDrawing(), '', 'fa-eraser')
     ];
-    this.cancelButton = action('Cancel', () => this.api.cancelDrawing());
-    this.finishButton = action('Save', () => this.api.finishDrawing(), 'primary');
-    panel.append(...this.standardControls, this.cancelButton, this.finishButton);
+    this.cancelButton = action('Cancel', () => this.api.cancelDrawing(), '', 'fa-xmark');
+    this.finishButton = action('Save', () => this.api.finishDrawing(), 'primary', 'fa-check');
+    panel.append(this.toggleButton, ...this.standardControls, this.cancelButton, this.finishButton);
     this.container.append(panel);
     applyI18n(panel);
+    this.element = panel;
+    this.setCollapsed(readCollapsed());
     this.sessionHandler = (event) => {
-      this.multipleControl.checked = event.detail?.options?.allowMultiple === true;
+      this.setMultiple(event.detail?.options?.allowMultiple === true);
       this.applySessionOptions(event.detail?.options || {});
     };
     this.container.addEventListener('heurist-map-drawing-session-started', this.sessionHandler);
-    this.element = panel;
     return this;
+  }
+
+  /**
+   * Collapse the panel to icon buttons, or expand it (the labels shown).
+   *
+   * @param {boolean} collapsed
+   * @returns {void}
+   */
+  setCollapsed(collapsed) {
+    this.collapsed = collapsed === true;
+    this.element?.classList.toggle('is-collapsed', this.collapsed);
+    const label = $HR(this.collapsed ? 'Expand' : 'Collapse');
+    this.toggleButton.title = label;
+    this.toggleButton.setAttribute('aria-label', label);
+    this.toggleButton.setAttribute('aria-expanded', String(!this.collapsed));
+    this.toggleButton.querySelector('.heurist-map-draw-panel-label').textContent = label;
+    this.toggleButton.querySelector('i').className = `fa-solid ${this.collapsed ? 'fa-angles-left' : 'fa-angles-right'}`;
+    try {
+      globalThis.localStorage?.setItem(COLLAPSED_KEY, this.collapsed ? '1' : '0');
+    } catch {
+      // storage refused (private mode): the state is not kept
+    }
+  }
+
+  /** @private The state of Allow multiple objects. */
+  setMultiple(on) {
+    this.multipleControl.setAttribute('aria-pressed', String(on === true));
+    this.multipleControl.classList.toggle('is-active', on === true);
   }
 
   /**
    * Show/hide and relabel controls to match the active drawing session mode.
    *
-   * @param {object} options Drawing session options (`{ mode }`).
+   * @param {object} options Drawing session options (`{ mode, hostActions }`).
    * @returns {void}
    */
   applySessionOptions(options) {
     const mode = options.mode || 'full';
     const bboxExtent = mode === 'image' || mode === 'rectangle' || mode === 'filter';
     for (const control of this.standardControls) control.hidden = bboxExtent;
-    this.finishButton.textContent = $HR(mode === 'image' ? 'Apply image extent'
+    // the host saves and cancels (the story places editor, plan 27q5)
+    this.cancelButton.hidden = options.hostActions === true;
+    this.finishButton.hidden = options.hostActions === true;
+    const finish = $HR(mode === 'image' ? 'Apply image extent'
       : mode === 'rectangle' ? 'Save extent'
         : mode === 'filter' ? 'Apply Extent' : 'Save');
+    this.finishButton.querySelector('.heurist-map-draw-panel-label').textContent = finish;
+    this.finishButton.title = finish;
+    this.finishButton.setAttribute('aria-label', finish);
   }
 
   /**
@@ -167,7 +211,7 @@ export class DrawPanel {
     this.element?.remove();
     this.geometryDialog?.close();
     this.geometryDialog?.remove();
-    this.element = this.multipleControl = this.sessionHandler = this.geometryDialog = null;
+    this.element = this.multipleControl = this.toggleButton = this.sessionHandler = this.geometryDialog = null;
   }
 }
 
@@ -214,33 +258,41 @@ function stopMapInteraction(element) {
 /**
  * Build a button that runs an async handler and surfaces failures as a map error message.
  *
- * @param {string} label Localizable button label.
+ * @param {string} label Localizable button label (also the tip, for the collapsed panel).
  * @param {Function} handler Click handler; may be async.
  * @param {string} [className] Additional CSS class(es).
+ * @param {string} [icon] Font Awesome icon class: the button gets the icon and the label in its own span.
  * @returns {HTMLButtonElement} The button element.
  */
-function action(label, handler, className = '') {
+function action(label, handler, className = '', icon = '') {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = `${className} h-btn h-i18n`.trim();
-  button.textContent = $HR(label);
+  if (icon) {
+    button.className = `${className} h-btn`.trim();
+    const glyph = document.createElement('i');
+    glyph.className = `fa-solid ${icon}`;
+    glyph.setAttribute('aria-hidden', 'true');
+    const text = document.createElement('span');
+    text.className = 'heurist-map-draw-panel-label h-i18n';
+    text.textContent = $HR(label);
+    button.append(glyph, text);
+    button.title = $HR(label);
+    button.setAttribute('aria-label', $HR(label));
+  } else {
+    button.className = `${className} h-btn h-i18n`.trim();
+    button.textContent = $HR(label);
+  }
   button.addEventListener('click', async () => {
     try { await handler(); } catch (error) { showMapMessage(error, { error: true, title: 'Map error' }); }
   });
   return button;
 }
 
-/**
- * Build a labeled checkbox row.
- *
- * @param {string} label Localizable label text.
- * @returns {{row: HTMLElement, control: HTMLInputElement}} The row element and its checkbox input.
- */
-function checkbox(label) {
-  const row = document.createElement('label');
-  const control = document.createElement('input');
-  control.type = 'checkbox';
-  const text = document.createElement('span'); text.className = 'h-checkbox h-i18n'; text.textContent = label;
-  row.append(control, text);
-  return { row, control };
+/** @returns {boolean} The panel was collapsed the last time. */
+function readCollapsed() {
+  try {
+    return globalThis.localStorage?.getItem(COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
 }

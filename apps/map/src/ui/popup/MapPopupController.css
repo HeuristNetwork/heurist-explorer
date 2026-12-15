@@ -53,3 +53,19 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+/* Buttons of the host below the record (plan 27q5: Use as begin / transition / end place) */
+.heurist-map-popup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--h-color-border, #ddd);
+}
+.heurist-map-popup-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--h-font-size-small);
+}

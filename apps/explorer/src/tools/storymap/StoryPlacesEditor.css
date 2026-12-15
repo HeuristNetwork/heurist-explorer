@@ -1,0 +1,202 @@
+/**
+ * @file StoryPlacesEditor.css
+ * @brief Story places editor (plan 27q5): the panel of the story element on the left, the map on the right.
+ *
+ * @project     Heurist academic knowledge management system
+ * @package     heurist-explorer
+ * @license     https://www.gnu.org/licenses/gpl-3.0.txt GNU License 3.0
+ * @since       8.0
+ */
+
+/* above the story map editor (opened from it, also from the CMS editor) */
+.h-presentation-fullscreen.h-storyplaces-host { z-index: 10040; }
+
+.h-storyplaces-host.h-storyplaces-loading { cursor: progress; }
+
+.h-storyplaces-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.h-storyplaces-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 260px;
+  gap: 6px;
+  min-height: 0;
+  padding: 6px;
+  overflow: auto;
+  box-sizing: border-box;
+  border-right: 1px solid var(--h-color-border, #ddd);
+  font-size: var(--h-font-size);
+}
+
+.h-storyplaces-map {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* the element: selector and pen */
+.h-storyplaces-element {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.h-storyplaces-combo {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.h-storyplaces-combo .h-value-combo { width: 100%; }
+
+/* small icon buttons: pen, +, palette, − */
+.h-storyplaces-panel .h-btn-icon {
+  min-height: 20px;
+  padding: 1px 4px;
+  border-color: transparent;
+  background: none;
+  color: var(--h-color-icon, #666);
+}
+
+.h-storyplaces-panel .h-btn-icon:hover:not(:disabled) { color: var(--h-color-primary, #285b82); }
+
+.h-storyplaces-lists {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.h-storyplaces-role-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--h-color-border, #ddd);
+}
+
+.h-storyplaces-role-title {
+  flex: 1 1 auto;
+  font-weight: bold;
+}
+
+.h-storyplaces-list {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.h-storyplaces-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 22px;
+  padding: 0 2px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.h-storyplaces-item:hover { background: var(--h-color-hover, #f0f4f8); }
+
+.h-storyplaces-item.is-current {
+  background: var(--h-color-selected, #dcecff);
+  color: var(--h-color-primary, #285b82);
+}
+
+.h-storyplaces-item.is-dragged { opacity: 0.5; }
+
+/* a place without a location yet */
+.h-storyplaces-item.is-empty .h-storyplaces-item-label { font-style: italic; color: var(--h-color-text-muted, #888); }
+
+.h-storyplaces-grip {
+  color: var(--h-color-icon, #999);
+  cursor: grab;
+}
+
+.h-storyplaces-item-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.h-storyplaces-item .h-btn-icon { visibility: hidden; }
+.h-storyplaces-item:hover .h-btn-icon,
+.h-storyplaces-item.is-current .h-btn-icon { visibility: visible; }
+
+.h-storyplaces-empty {
+  padding: 2px 4px;
+  color: var(--h-color-text-muted, #888);
+  font-style: italic;
+}
+
+.h-storyplaces-note {
+  color: var(--h-color-text-muted, #777);
+  font-size: var(--h-font-size-small);
+}
+
+.h-storyplaces-note:empty { display: none; }
+
+.h-storyplaces-used { color: var(--h-color-warning, #a15c00); }
+
+/* Connect the places, Animation */
+.h-storyplaces-styles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--h-color-border, #ddd);
+}
+
+.h-storyplaces-style-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.h-storyplaces-style-label {
+  flex: 0 0 90px;
+}
+
+.h-storyplaces-style-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* the whole story, neighbour places */
+.h-storyplaces-context {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--h-color-border, #ddd);
+}
+
+.h-storyplaces-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.h-storyplaces-neighbours {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.h-storyplaces-neighbours.is-active {
+  color: var(--h-color-primary, #285b82);
+  background: var(--h-color-selected, #dcecff);
+}
+
+.h-storyplaces-footer {
+  display: flex;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px solid var(--h-color-border, #ddd);
+}

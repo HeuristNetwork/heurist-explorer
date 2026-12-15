@@ -68,6 +68,9 @@ export class HStoryMap extends HBaseWidget {
    * @param {{check: (topicId: number) => string, run: (topicId: number) => Promise<{saved?: boolean, recordId?: number}>}} [options.addElement]
    *        Add a story element of the topic: `check` gives the reason why it can not be added now ('' = it can),
    *        `run` opens the record editor; after a save the story is read again and the new element is the current one.
+   * @param {{run: (elementId: number, story: object) => Promise<{saved?: boolean, elementId?: number}>}} [options.editPlaces]
+   *        Edit places (plan 27q5): the story places editor for the current element (`story`: the story shown, its
+   *        elements with their places); after a save the story is read again and that element is current.
    * @param {number} [options.playPause] The pause between the items of Play (ms, default 1000).
    * @returns {HStoryMap}
    */
@@ -435,6 +438,17 @@ export class HStoryMap extends HBaseWidget {
       this.addButton.addEventListener('click', () => void this._addElement());
       this.toolbar.append(this.addButton);
     }
+    if (this.options.editPlaces) {
+      this.placesButton = element('button', 'h-btn h-btn-small h-storymap-places');
+      this.placesButton.type = 'button';
+      const icon = element('span', 'fa-solid fa-map-location-dot');
+      icon.setAttribute('aria-hidden', 'true');
+      const label = element('span', 'h-i18n');
+      label.textContent = $HR('Edit places');
+      this.placesButton.append(icon, label);
+      this.placesButton.addEventListener('click', () => void this._editPlaces());
+      this.toolbar.append(this.placesButton);
+    }
     this._syncToolbar();
     return this.toolbar;
   }
@@ -455,6 +469,11 @@ export class HStoryMap extends HBaseWidget {
       icon.setAttribute('aria-hidden', 'true');
       this.playButton.replaceChildren(icon);
     }
+    if (this.placesButton) {
+      const element = this._placesElement();
+      this.placesButton.disabled = !element;
+      this.placesButton.title = $HR(element ? 'Edit the places of the current story element on the map' : 'Go to a story element first');
+    }
     if (this.addButton) {
       const reason = this._addReason();
       this.addButton.disabled = Boolean(reason);
@@ -467,6 +486,24 @@ export class HStoryMap extends HBaseWidget {
     const topic = Number(this.story?.source?.id) || 0;
     if (!topic) return $HR('Choose a story topic first');
     return this.options.addElement?.check?.(topic) || '';
+  }
+
+  /** @private The element whose places Edit places opens: the current one, the last one for the end info. */
+  _placesElement() {
+    const item = this.items[this.current];
+    if (item?.kind === 'element') return item.element;
+    return item?.kind === 'end' ? this.story?.elements?.at(-1) || null : null;
+  }
+
+  /** @private Edit places (plan 27q5): the story places editor, then the story again with that element current. */
+  async _editPlaces() {
+    const current = this._placesElement();
+    if (!current || !this.story) return;
+    this.stop();
+    const result = await this.options.editPlaces.run(Number(current.id), this.story);
+    if (!result?.saved) return;
+    await this.refresh();
+    this.goTo(Number(result.elementId) || Number(current.id));
   }
 
   /** @private Add story element: the record editor, then the story again with the new element current. */

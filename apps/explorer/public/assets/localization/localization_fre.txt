@@ -1889,3 +1889,52 @@
 #Save selection as Query Source#Enregistrer la sélection comme source de requête
 #Save collection as Query Source#Enregistrer la collection comme source de requête
 #My collection#Ma collection
+#Edit places#Modifier les lieux
+#Edit the places of the current story element on the map#Modifier sur la carte les lieux de l'élément courant du récit
+#Go to a story element first#Allez d'abord à un élément du récit
+#Story places editor#Éditeur des lieux du récit
+#Close the places editor#Fermer l'éditeur des lieux
+#Story element#Élément du récit
+#Edit the record of the story element#Modifier la fiche de l'élément du récit
+#Begin places#Lieux de départ
+#Transition places#Lieux de passage
+#End places#Lieux d'arrivée
+#Begin#Départ
+#for story#pour le récit
+#Add a place#Ajouter un lieu
+#Symbology of these places (this story element)#Symbologie de ces lieux (cet élément du récit)
+#Remove the place from the story element (the Place record stays)#Retirer le lieu de l'élément du récit (la fiche du lieu reste)
+#Remove this location#Supprimer cette localisation
+#Too complex - edit in the record editor#Trop complexe - modifier dans l'éditeur de fiche
+#No places#Aucun lieu
+#The story map defines no places for this story element#La carte narrative ne définit aucun lieu pour cet élément du récit
+#Place#Lieu
+#new#nouveau
+#location#localisation
+#no location yet: draw it on the map#pas encore de localisation : dessinez-la sur la carte
+#Draw the location of the new place on the map#Dessinez la localisation du nouveau lieu sur la carte
+#The place is used by {n} other records: a change of its location changes it for them too#Le lieu est utilisé par {n} autres fiches : un changement de sa localisation les modifie aussi
+#The record type of the story element has no field Animation and Styles#Le type de fiche de l'élément du récit n'a pas de champ Animation et styles
+#Places of the story element#Lieux de l'élément du récit
+#The places of all story elements in grey#Les lieux de tous les éléments du récit en gris
+#Neighbour places#Lieux voisins
+#Show neighbour places#Afficher les lieux voisins
+#Hide neighbour places#Masquer les lieux voisins
+#Hide the places around#Masquer les lieux alentour
+#The places in the current extent of the map (points, at most 500)#Les lieux dans l'étendue actuelle de la carte (points, 500 au plus)
+#No places in this extent#Aucun lieu dans cette étendue
+#The first {n} places of {total}#Les {n} premiers lieux sur {total}
+#The neighbour places could not be read#Les lieux voisins n'ont pas pu être lus
+#Use as begin place#Utiliser comme lieu de départ
+#Use as transition place#Utiliser comme lieu de passage
+#Use as end place#Utiliser comme lieu d'arrivée
+#Add this place to the story element#Ajouter ce lieu à l'élément du récit
+#This place can not be used here: its record type is not a target of the field#Ce lieu ne peut pas être utilisé ici : son type de fiche n'est pas une cible du champ
+#The places have been changed. Save changes?#Les lieux ont été modifiés. Enregistrer les modifications ?
+#The places could not be saved#Les lieux n'ont pas pu être enregistrés
+#{n} new places without a location were not added#{n} nouveaux lieux sans localisation n'ont pas été ajoutés
+#The new place record was not created#La nouvelle fiche de lieu n'a pas été créée
+#The places editor could not be opened#L'éditeur des lieux n'a pas pu être ouvert
+#The story element could not be read#L'élément du récit n'a pas pu être lu
+#The location could not be drawn#La localisation n'a pas pu être dessinée
+#Record not found#Fiche introuvable

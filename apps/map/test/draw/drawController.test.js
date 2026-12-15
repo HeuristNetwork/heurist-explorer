@@ -72,3 +72,29 @@ test('draw controller normalizes legacy modes, loads initial WKT and returns the
   await controller.clear();
   assert.equal(controller.get(), null);
 });
+
+test('draw controller options of the story places editor (plan 27q5): host actions, vertex edit after each load', async () => {
+  let drawing = null;
+  let edits = 0;
+  const engine = {
+    async beginDrawing(options) { this.options = options; },
+    async setDrawingGeoJson(value) { drawing = value; },
+    getDrawingGeoJson() { return drawing; },
+    async startDrawingEdit() { edits++; return true; },
+    async zoomToDrawing() { return true; },
+    async clearDrawing() { drawing = null; },
+    async endDrawing() {}
+  };
+  const controller = new DrawController({ mapEngine: engine });
+  await controller.begin({ mode: 'full', hostActions: true, editOnLoad: true });
+  assert.equal(engine.options.hostActions, true);
+  assert.equal(edits, 0);
+  await controller.set('POINT (10 20)', { zoom: false });
+  await controller.set('POINT (11 21)', { zoom: false });
+  assert.equal(edits, 2);
+  // without the option: no edit mode for a full drawing
+  const plain = new DrawController({ mapEngine: engine });
+  await plain.begin({ mode: 'full', wkt: 'POINT (1 2)' });
+  assert.equal(edits, 2);
+  assert.equal(engine.options.hostActions, false);
+});

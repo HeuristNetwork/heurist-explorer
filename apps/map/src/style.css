@@ -151,10 +151,10 @@ html.heurist-map-configuration-mode .h-module-config-dialog::backdrop {
   z-index: 900;
   bottom: 8px;
   right: 8px;
-  width: 180px;
+  width: 140px;
   display: grid;
-  gap: 8px;
-  padding: 12px;
+  gap: 3px;
+  padding: 6px;
   border: 1px solid #aaa;
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.96);
@@ -170,22 +170,67 @@ html.heurist-map-configuration-mode .h-module-config-dialog::backdrop {
   border-radius: 50%;
 }
 
-:is(#heurist-map, .heurist-map-host) .heurist-map-draw-panel label {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-
 :is(#heurist-map, .heurist-map-host) .heurist-map-draw-panel [hidden] {
   display: none !important;
 }
 
+/* compact buttons: the icon and the label in one line (plan 27q5) */
 :is(#heurist-map, .heurist-map-host) .heurist-map-draw-panel button {
-  min-height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 2px 6px;
+  font-size: var(--h-font-size-small);
+  text-align: left;
+}
+
+:is(#heurist-map, .heurist-map-host) .heurist-map-draw-panel button > i {
+  width: 14px;
+  flex: 0 0 auto;
+  text-align: center;
 }
 
 :is(#heurist-map, .heurist-map-host) .heurist-map-draw-panel button.primary {
   font-weight: bold;
+}
+
+:is(#heurist-map, .heurist-map-host) .heurist-map-draw-panel button.is-active {
+  color: var(--h-color-primary, #285b82);
+  background: var(--h-color-selected, #dcecff);
+}
+
+/* the toggle: a small button at the right edge */
+:is(#heurist-map, .heurist-map-host) .heurist-map-draw-panel .heurist-map-draw-panel-toggle {
+  justify-self: end;
+  min-height: 18px;
+  padding: 0 4px;
+  border-color: transparent;
+  background: none;
+  color: var(--h-color-icon, #777);
+}
+
+:is(#heurist-map, .heurist-map-host) .heurist-map-draw-panel .heurist-map-draw-panel-toggle .heurist-map-draw-panel-label {
+  display: none;
+}
+
+/* collapsed: a column of icon buttons */
+:is(#heurist-map, .heurist-map-host) .heurist-map-draw-panel.is-collapsed {
+  width: auto;
+  padding: 3px;
+}
+
+:is(#heurist-map, .heurist-map-host) .heurist-map-draw-panel.is-collapsed .heurist-map-draw-panel-label {
+  display: none;
+}
+
+:is(#heurist-map, .heurist-map-host) .heurist-map-draw-panel.is-collapsed button {
+  justify-content: center;
+  padding: 2px 4px;
+}
+
+:is(#heurist-map, .heurist-map-host) .heurist-map-draw-panel.is-collapsed .heurist-map-draw-panel-toggle {
+  justify-self: center;
 }
 
 /* Clock button of the time filter (plan 41 §4): pressed while the map is filtered by the timeline. */

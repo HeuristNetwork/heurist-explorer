@@ -2799,6 +2799,17 @@ export class ExplorerApplication {
       mountOwnMap: (container) => mountDirectMap({
         container, bootstrap: { runtime: this._reportsRuntime(), settings: structuredClone(OWN_MAP_SETTINGS) }, assetBaseUrl: this.config.moduleAssetUrls?.map || null
       }),
+      // the Map of the story places editor (plan 27q5): drawing mode, the map documents to choose a background
+      mountPlacesMap: this.config.published ? null : (container) => mountDirectMap({
+        container,
+        bootstrap: {
+          runtime: { ...this._reportsRuntime(), viewerMode: 'draw' },
+          settings: { options: { ui: {
+            initiallyExpanded: false, showCurrentDocument: false, showMapDocuments: true, showOptions: false, showPublish: false, showSourceHeader: false
+          } } }
+        },
+        assetBaseUrl: this.config.moduleAssetUrls?.map || null
+      }),
       mountOwnTimeline: (container) => mountDirectTimeline({
         container, bootstrap: { runtime: this._reportsRuntime(), settings: structuredClone(OWN_TIMELINE_SETTINGS) }, assetBaseUrl: this.config.moduleAssetUrls?.timeline || null
       }),

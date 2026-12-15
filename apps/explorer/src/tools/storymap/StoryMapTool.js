@@ -57,6 +57,7 @@ import {
 } from '#shared/widgets/storymap/storyMapModel.js';
 import { RecordEditClient } from '#shared/data/RecordEditClient.js';
 import { storyStylesSpecials } from './storyStylesEditors.js';
+import { StoryPlacesEditor } from './StoryPlacesEditor.js';
 import { MANUAL_APPLY, formValues, orderTerms, storyMapForm, valuesSettings } from './storyMapForm.js';
 import './StoryMapTool.css';
 
@@ -112,6 +113,8 @@ export class StoryMapTool extends HBaseWidget {
    *        `{presetId, title, topic, presets, topicTitle, typeName, hasQuery, range, query}`.
    * @param {function(HTMLElement): Promise<object>} [options.mountOwnMap] Mount a Map of its own (its public API).
    * @param {function(HTMLElement): Promise<object>} [options.mountOwnTimeline] Mount a Timeline of its own.
+   * @param {function(HTMLElement): Promise<object>} [options.mountPlacesMap] Mount the Map of the story places editor
+   *        (drawing mode, plan 27q5); none: no Edit places.
    * @param {object} options.runtime `{apiBaseUrl, database, requestHeaders, accessToken, language}`.
    */
   constructor(options) {
@@ -794,6 +797,26 @@ export class StoryMapTool extends HBaseWidget {
     return { saved: true, recordId };
   }
 
+  /**
+   * @private Edit places (plan 27q5): the story places editor over the story shown, with the settings applied now.
+   * @param {number} elementId The element shown first.
+   * @param {object} story The story of HStoryMap (`source`, `elements` with their places).
+   * @returns {Promise<{saved: boolean, elementId: number}>} When it is closed.
+   */
+  async _editPlaces(elementId, story) {
+    const editor = new StoryPlacesEditor({
+      apiClient: this.tool.apiClient,
+      dbdefs: this.dbdefs,
+      service: this.service,
+      settings: this.applied,
+      story,
+      mountMap: this.tool.mountPlacesMap,
+      editRecord: this.tool.editRecord || null,
+      editSymbology: this.tool.editSymbology || null
+    });
+    return editor.open(elementId);
+  }
+
   /** @private The new element appended to the pointer field of the topic (PATCH `detailsAdd`, plan 32). */
   async _appendToTopic(topicId, fieldId, recordId) {
     const client = new RecordEditClient({ apiClient: this.tool.apiClient });
@@ -834,7 +857,9 @@ export class StoryMapTool extends HBaseWidget {
       ...(this.tool.editRecord ? { editRecord: (id) => this.tool.editRecord(id) } : {}),
       // Play, Go to and Add story element above the list (2026-12-10); Add only in the editor (review 9, 2026-12-12)
       toolbar: true,
-      ...(this.tool.addRecord && this.mode === 'editor' ? { addElement: { check: () => this._addElementReason(), run: (topic, anchor) => this._addElement(topic, anchor) } } : {})
+      ...(this.tool.addRecord && this.mode === 'editor' ? { addElement: { check: () => this._addElementReason(), run: (topic, anchor) => this._addElement(topic, anchor) } } : {}),
+      // Edit places (plan 27q5): in the editor, as Add story element
+      ...(this.tool.mountPlacesMap && this.mode === 'editor' ? { editPlaces: { run: (id, story) => this._editPlaces(id, story) } } : {})
     }).render();
     this.source = this.tool.getDataSource?.() || null;
   }

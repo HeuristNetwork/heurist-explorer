@@ -31,6 +31,13 @@ API: `addLayer` (inline GeoJSON and query layers in the active map document), `r
 `animateLayer(layerId, step, {signal})` (plan 27q4: fade, style, draw the line, follow the path, morph). Explorer gives
 it its Map module (`IframeModuleAdapter.getPublicApi()`); a website page the map instance chosen in the element.
 
+The story places editor of Explorer (plan 27q5) uses a Map of its own in drawing mode: `beginDrawing` with
+`hostActions: true` (the drawing panel hides its Save / Cancel) and `editOnLoad: true` (a loaded geometry is in vertex
+edit at once), `setDrawing` / `getDrawing` per place, `addLayer` / `removeLayer` for the context layers,
+`getViewState().bounds` for the neighbour places, and `setPopupActions([{id, label, icon, title}])`: buttons under the
+record of the feature popup; a click dispatches `heurist-map-popup-action` `{action, recordId, title, layerId}`
+(features of inline layers with `rec_ID` get the basic popup with the buttons).
+
 ## Run modes
 
 The same application source supports standalone, legacy-hosted, Explorer-hosted,
