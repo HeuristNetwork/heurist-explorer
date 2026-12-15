@@ -24,6 +24,7 @@ import wellknown from 'wellknown';
 import { $HR, HMsg } from '#shared/ui';
 import { RecordEditClient } from '#shared/data/RecordEditClient.js';
 import { HValueCombo } from '#shared/widgets/picker/HValueCombo.js';
+import { HValuePicker } from '#shared/widgets/picker/HValuePicker.js';
 import { createHInput } from '#shared/widgets/form/inputs/createHInput.js';
 import {
   confirmLeave, createSourceHeader, openFullScreenHost, togglePresentationList
@@ -103,14 +104,51 @@ function drawingGeometry(drawing) {
   return value;
 }
 
+/** A title without formatting tags. */
+const plainTitle = (text) => String(text ?? '').replace(/<[^>]*>/g, '').trim();
+
 /** A title shortened for a list. */
 function shortTitle(text) {
-  const plain = String(text ?? '').replace(/<[^>]*>/g, '').trim();
+  const plain = plainTitle(text);
   return plain.length > TITLE_LENGTH ? `${plain.slice(0, TITLE_LENGTH - 1)}…` : plain;
 }
 
 /** An inline GeoJSON source of features. */
 const inline = (features) => ({ type: 'inline-geojson', data: { type: 'FeatureCollection', features } });
+
+/**
+ * The places of story elements as features of their records (`placeRecords` of StoryMapService; the own geometry of an
+ * element: the element itself). A place used by several elements once; large ones first, so the small ones stay above.
+ *
+ * @param {Array<object>} elements Elements of the story.
+ * @returns {Array<object>} Features with `rec_ID`, `rec_Title`, `rec_RecTypeID`.
+ */
+export function storyPlaceFeatures(elements) {
+  const found = new Map();
+  const add = (geometry, record) => {
+    const key = `${record.id}:${JSON.stringify(geometry)}`;
+    if (!geometry || found.has(key)) return;
+    const bounds = featureBounds([{ geometry }]);
+    found.set(key, {
+      size: bounds ? (bounds.east - bounds.west) * (bounds.north - bounds.south) : 0,
+      feature: { type: 'Feature', id: `story-${found.size + 1}`, geometry, properties: {
+        rec_ID: record.id, rec_Title: plainTitle(record.title), rec_RecTypeID: record.rectype || null } }
+    });
+  };
+  for (const item of elements) {
+    const own = { id: Number(item.id), title: item.title, rectype: item.rectype };
+    const before = found.size;
+    let places = 0;
+    for (const role of PATH_ROLES) {
+      (item.places?.[role] || []).forEach((geometry, index) => {
+        places++;
+        add(geometry, item.placeRecords?.[role]?.[index] || own);
+      });
+    }
+    if (!places && found.size === before) for (const geometry of item.geo || []) add(geometry, own);
+  }
+  return [...found.values()].sort((a, b) => b.size - a.size).map((entry) => entry.feature);
+}
 
 /** The story places editor (one per opening). */
 export class StoryPlacesEditor {
@@ -139,13 +177,16 @@ export class StoryPlacesEditor {
     this.states = new Map();
     this.state = null;
     this.current = null;
-    this.layers = { element: null, story: null, neighbours: null };
+    this.layers = { element: null, storyLines: null, storyPlaces: null, neighbours: null };
+    // the features of the neighbour places by record id, those of the whole story by feature id
     this.neighbours = new Map();
+    this.storyPlaces = new Map();
     this.showStory = false;
     this.saved = false;
     this._keys = 0;
     this._turn = 0;
     this._elementTurn = 0;
+    this._storyTurn = 0;
   }
 
   /**
@@ -226,7 +267,8 @@ export class StoryPlacesEditor {
 
     // the context: the whole story, the neighbour places
     const context = element('div', 'h-storyplaces-context', this.panel);
-    const wholeLabel = element('label', 'h-storyplaces-check', context);
+    const checks = element('div', 'h-storyplaces-checks', context);
+    const wholeLabel = element('label', 'h-storyplaces-check', checks);
     this.wholeStory = element('input', '', wholeLabel);
     this.wholeStory.type = 'checkbox';
     element('span', 'h-i18n', wholeLabel).textContent = $HR('The whole story');
@@ -235,11 +277,27 @@ export class StoryPlacesEditor {
       this.showStory = this.wholeStory.checked;
       void this._drawStory();
     });
-    this.neighboursButton = element('button', 'h-btn h-btn-small h-storyplaces-neighbours', context);
-    this.neighboursButton.type = 'button';
-    this.neighboursButton.addEventListener('click', () => void this._toggleNeighbours());
+    const neighboursLabel = element('label', 'h-storyplaces-check', checks);
+    this.neighboursCheck = element('input', '', neighboursLabel);
+    this.neighboursCheck.type = 'checkbox';
+    element('span', 'h-i18n', neighboursLabel).textContent = $HR('Neighbour places');
+    neighboursLabel.title = $HR('The places in the current extent of the map (points, at most 500)');
+    this.neighboursCheck.addEventListener('change', () => void this._toggleNeighbours(this.neighboursCheck.checked));
     this.neighboursNote = element('div', 'h-storyplaces-note', context);
-    this._syncNeighboursButton();
+    // the neighbour places as a list: the picked one is selected on the map
+    this.neighboursList = element('div', 'h-storyplaces-neighbours', context);
+    this.neighboursList.hidden = true;
+    this.neighboursPicker = new HValuePicker().attach(this.neighboursList, {
+      source: {
+        load: async () => {
+          const items = this._neighbourItems();
+          return { items, total: items.length, complete: true };
+        }
+      },
+      filterThreshold: 10,
+      maxRows: NEIGHBOURS_LIMIT,
+      onPick: (item) => void this._pickNeighbour(item.value)
+    }).render();
 
     const footer = element('div', 'h-storyplaces-footer', this.panel);
     this.saveButton = element('button', 'h-btn h-btn-primary', footer);
@@ -275,12 +333,15 @@ export class StoryPlacesEditor {
   _listen() {
     this.map.addEventListener('heurist-map-feature-click', (event) => {
       const detail = event.detail || {};
+      // the feature of the popup opened next (its action gives the record only)
+      this._clicked = detail;
       if (detail.layerId === this.layers.element?.id) {
         const key = this._featureKeys?.get(String(detail.featureId));
         const item = key && this._items().find((entry) => entry.key === key);
         if (item) void this._selectItem(item);
       }
     });
+    this.map.addEventListener('heurist-map-selection-changed', (event) => this._syncNeighbour(event.detail?.selection));
     this.map.addEventListener('heurist-map-popup-action', (event) => void this._usePlace(event.detail || {}));
     // a shape drawn, edited (Save of the edit toolbar) or deleted: the line and the lists follow
     this.map.addEventListener('heurist-map-drawing-changed', (event) => {
@@ -371,15 +432,21 @@ export class StoryPlacesEditor {
       for (const item of PATH_ROLES.flatMap((role) => state.roles[role])) {
         if (item.kind !== 'pointer') continue;
         const place = byId.get(item.placeId);
-        if (!place) continue;
-        item.title = String(place.rec_Title ?? '');
-        item.label = shortTitle(item.title) || `#${item.placeId}`;
-        item.placeValues = [place.details?.[item.geoField] ?? []].flat();
-        item.wkt = geoWkt(item.placeValues[0]) || null;
-        item.geometry = wktGeometry(item.wkt);
+        if (place) this._setPlace(item, place);
       }
     }
     return state;
+  }
+
+  /** @private The title and the location of an item from its Place record (the first value of its geo field). */
+  _setPlace(item, place) {
+    item.title = String(place.rec_Title ?? '');
+    item.label = shortTitle(item.title) || `#${item.placeId}`;
+    item.placeValues = [place.details?.[item.geoField] ?? []].flat();
+    item.valuesUnknown = false;
+    item.wkt = geoWkt(item.placeValues[0]) || null;
+    item.geometry = wktGeometry(item.wkt);
+    item.changed = false;
   }
 
   /** @private A new item of a list. */
@@ -452,7 +519,7 @@ export class StoryPlacesEditor {
     this._syncStyles();
   }
 
-  /** @private One place of a list: drag to reorder within the list, − removes it. */
+  /** @private One place of a list: drag to reorder within the list, the pen opens its Place record, − removes it. */
   _itemRow(item) {
     const row = element('li', 'h-storyplaces-item');
     row.dataset.key = item.key;
@@ -463,6 +530,10 @@ export class StoryPlacesEditor {
     const label = element('span', 'h-storyplaces-item-label', row);
     label.textContent = item.label + (item.isNew ? ` (${$HR('new')})` : '');
     row.title = item.title + (item.wkt ? '' : ` — ${$HR('no location yet: draw it on the map')}`);
+    if (item.kind === 'pointer' && typeof this.editRecord === 'function') {
+      const pen = iconButton('fa-pen', item.placeId ? 'Edit the Place record' : 'A new place: save it first', () => this._editPlace(item), row);
+      pen.disabled = !item.placeId;
+    }
     iconButton('fa-minus', item.kind === 'pointer' ? 'Remove the place from the story element (the Place record stays)' : 'Remove this location', () => this._removeItem(item), row);
     row.addEventListener('click', () => void this._selectItem(item));
     row.addEventListener('dragstart', (event) => {
@@ -700,60 +771,108 @@ export class StoryPlacesEditor {
     this.layers.element = layer;
   }
 
-  /** @private The whole story: the places of the other elements in grey (the story already read). */
+  /**
+   * @private The whole story (as it was read by the story map): the lines of the other elements, and above them their
+   * places in grey. The places can be selected and have the popup of a Place record (*Use as … place*).
+   */
   async _drawStory() {
-    await this._removeLayer(this.layers.story);
-    this.layers.story = null;
-    if (!this.showStory || !this.state) return;
-    const features = (this.story?.elements || [])
-      .filter((item) => Number(item.id) !== this.state.id)
+    const turn = ++this._storyTurn;
+    const old = [this.layers.storyLines, this.layers.storyPlaces];
+    this.layers.storyLines = null;
+    this.layers.storyPlaces = null;
+    this.storyPlaces = new Map();
+    for (const layer of old) await this._removeLayer(layer);
+    if (turn !== this._storyTurn || !this.showStory || !this.state) return;
+    const elements = (this.story?.elements || []).filter((item) => Number(item.id) !== this.state.id);
+    const lines = elements
       .flatMap((item) => elementFeatures(item, { connect: effectiveMap(this.settings.map, item.map).connect }))
-      .filter((feature) => feature.properties.role !== 'arrow')
-      // no popup of the story element (it is no place to use)
-      .map((feature) => ({ ...feature, properties: { title: feature.properties.rec_Title || '', role: feature.properties.role } }));
-    if (features.length) this.layers.story = await this._addLayer($HR('The whole story'), features, STORY_STYLE, { popup: false });
+      .filter((feature) => feature.properties.role === 'line')
+      .map((feature) => ({ ...feature, properties: { role: 'line' } }));
+    const places = storyPlaceFeatures(elements);
+    const linesLayer = lines.length ? await this._addLayer($HR('The whole story'), lines, STORY_STYLE, { popup: false }) : null;
+    const placesLayer = places.length ? await this._addLayer($HR('The whole story'), places, STORY_STYLE, { selectable: true }) : null;
+    if (turn !== this._storyTurn) {
+      await this._removeLayer(linesLayer);
+      await this._removeLayer(placesLayer);
+      return;
+    }
+    this.layers.storyLines = linesLayer;
+    this.layers.storyPlaces = placesLayer;
+    this.storyPlaces = new Map(places.map((feature) => [feature.id, feature]));
+    // a new layer is on top: the neighbour places and the places of the element go above the story again
+    if (this.layers.neighbours) await this._drawNeighbours();
+    await this._drawElement();
   }
 
-  /** @private Neighbour places: show (read in the current extent) / hide. */
-  async _toggleNeighbours() {
-    if (this.layers.neighbours) {
-      await this._removeLayer(this.layers.neighbours);
-      this.layers.neighbours = null;
-      this.neighboursNote.textContent = '';
-      this._syncNeighboursButton();
+  /** @private Neighbour places: on = read in the current extent, shown on the map and in the list; off = hidden. */
+  async _toggleNeighbours(shown) {
+    this.neighboursNote.textContent = '';
+    if (!shown) {
+      this.neighbours = new Map();
+      this.neighboursList.hidden = true;
+      await this._drawNeighbours();
       return;
     }
     const bounds = this.map.getViewState?.()?.bounds;
     const types = this._placeTypes();
-    if (!bounds || !types.length) return;
-    this.neighboursButton.disabled = true;
+    if (!bounds || !types.length) {
+      this.neighboursCheck.checked = false;
+      return;
+    }
+    this.neighboursCheck.disabled = true;
     try {
       const answer = await this.service.get('/map', {
         q: [{ t: types.join(',') }, { geo: { west: bounds.west, south: bounds.south, east: bounds.east, north: bounds.north } }],
         limit: NEIGHBOURS_LIMIT
       });
+      if (!this.host) return;
       const features = (answer?.features || []).filter((feature) => feature?.geometry?.type === 'Point');
       this.neighbours = new Map(features.map((feature) => [Number(feature.properties?.rec_ID), feature]));
-      this.layers.neighbours = features.length ? await this._addLayer($HR('Neighbour places'), features, {}, { popup: true }) : null;
+      await this._drawNeighbours();
+      this.neighboursList.hidden = !features.length;
+      await this.neighboursPicker.setValue(null).refresh();
       const total = Number(answer?.meta?.totalRecords) || features.length;
       this.neighboursNote.textContent = !features.length ? $HR('No places in this extent')
         : (total > features.length ? $HR('The first {n} places of {total}').replace('{n}', String(features.length)).replace('{total}', String(total)) : '');
     } catch (error) {
+      this.neighboursCheck.checked = false;
       HMsg.showMsgFlash?.(`${$HR('The neighbour places could not be read')}: ${error?.message || error}`, { showDelay: 3000 });
     } finally {
-      this.neighboursButton.disabled = false;
-      this._syncNeighboursButton();
+      this.neighboursCheck.disabled = false;
     }
   }
 
-  /** @private The caption of Neighbour places. */
-  _syncNeighboursButton() {
-    const shown = Boolean(this.layers.neighbours);
-    this.neighboursButton.replaceChildren();
-    element('i', 'fa-solid fa-location-dot', this.neighboursButton).setAttribute('aria-hidden', 'true');
-    element('span', 'h-i18n', this.neighboursButton).textContent = $HR(shown ? 'Hide neighbour places' : 'Show neighbour places');
-    this.neighboursButton.title = $HR(shown ? 'Hide the places around' : 'The places in the current extent of the map (points, at most 500)');
-    this.neighboursButton.classList.toggle('is-active', shown);
+  /** @private The layer of the neighbour places read (none: the layer goes). */
+  async _drawNeighbours() {
+    const old = this.layers.neighbours;
+    this.layers.neighbours = null;
+    await this._removeLayer(old);
+    const features = [...this.neighbours.values()];
+    if (features.length) this.layers.neighbours = await this._addLayer($HR('Neighbour places'), features, {}, { selectable: true });
+  }
+
+  /** @private The neighbour places as items of their list, by title. */
+  _neighbourItems() {
+    return [...this.neighbours].map(([id, feature]) => ({ value: id, label: plainTitle(feature.properties?.rec_Title) || `#${id}` }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }
+
+  /** @private A neighbour place picked in the list: selected on the map, which moves there when it is out of view. */
+  async _pickNeighbour(id) {
+    const feature = this.neighbours.get(Number(id));
+    const layer = this.layers.neighbours;
+    if (!feature || !layer) return;
+    await Promise.resolve(this.map.selectRecord(layer.id, Number(id))).catch((error) => console.warn('Story places: select', error));
+    await this._showGeometry(feature.geometry);
+  }
+
+  /** @private The list follows the selection of the map: the neighbour place selected there, else none. */
+  _syncNeighbour(selection) {
+    if (!this.neighboursPicker || this.neighboursList.hidden) return;
+    const id = this.layers.neighbours && selection?.layerId === this.layers.neighbours.id ? selection.features?.[0]?.recordId ?? null : null;
+    if (id === this.neighboursPicker.getValue()) return;
+    this.neighboursPicker.setValue(id);
+    this.neighboursList.querySelector('.is-selected')?.scrollIntoView?.({ block: 'nearest' });
   }
 
   /** @private The types of the places of the element (its pointer fields), else Place. */
@@ -779,11 +898,13 @@ export class StoryPlacesEditor {
    * @private A place of the map used for the element (popup action): a pointer to it (a field of the role that accepts
    * its type), or a copy of its point for a role with geo fields only.
    */
-  async _usePlace({ action, recordId, title }) {
+  async _usePlace({ action, recordId, title, layerId }) {
     const role = PATH_ROLES.includes(action) ? action : null;
     if (!role || !this.state) return;
     const fields = this.state.fields[role].fields;
-    const feature = this.neighbours.get(Number(recordId));
+    // a place of the whole story: the feature clicked (a record may have several)
+    const inStory = this.layers.storyPlaces && layerId === this.layers.storyPlaces.id;
+    const feature = inStory ? this.storyPlaces.get(String(this._clicked?.featureId)) : this.neighbours.get(Number(recordId));
     const type = Number(feature?.properties?.rec_RecTypeID) || 0;
     const pointer = fields.find((field) => field.kind === 'pointer' && (!type || field.placeType === type));
     const geo = fields.find((field) => field.kind === 'geo');
@@ -811,13 +932,13 @@ export class StoryPlacesEditor {
 
   /**
    * @private Add an inline layer (its features styled by `_symbology`) to the map document shown now; `popup: false`
-   * for no popup.
+   * for no popup, `selectable`: a click selects the record.
    */
-  async _addLayer(title, features, style, { popup = true } = {}) {
+  async _addLayer(title, features, style, { popup = true, selectable = false } = {}) {
     if (!this.map) return null;
     const documentId = this.map.getActiveMapDocument?.()?.id ?? null;
     const layer = await Promise.resolve(this.map.addLayer({
-      title, visible: true, selectable: false, source: inline(features), style: { ...style },
+      title, visible: true, selectable, source: inline(features), style: { ...style },
       ...(popup ? {} : { options: { popup: { enabled: false } } })
     }, documentId != null ? { documentId } : {})).catch((error) => {
       console.warn('Story places: layer', error);
@@ -872,6 +993,55 @@ export class StoryPlacesEditor {
     // read again with the changes of the record editor
     this.states.delete(state.id);
     await this._selectElement(state.id);
+  }
+
+  /**
+   * @private The pen of a place: the record editor of its Place record. A changed location of this place is saved (or
+   * discarded) first; after a save the place is read again in every list.
+   */
+  async _editPlace(item) {
+    const id = item?.placeId;
+    if (!id || typeof this.editRecord !== 'function') return;
+    await this._capture();
+    const changed = this._itemsOfPlace(id).some((entry) => entry.changed);
+    if (changed && !(await confirmLeave({ dirty: true, save: () => this.save(), message: 'The places have been changed. Save changes?' }))) return;
+    try {
+      const result = await this.editRecord(id);
+      if (!result?.saved || !this.host) return;
+      this.saved = true;
+      await this._refreshPlace(id);
+    } catch (error) {
+      HMsg.showMsgErr?.(`${$HR('The Place record could not be edited')}: ${error?.message || error}`);
+    }
+  }
+
+  /** @private The items of all elements read that point to a Place record. */
+  _itemsOfPlace(id) {
+    return [...this.states.values()].flatMap((state) => PATH_ROLES.flatMap((role) => state.roles[role]))
+      .filter((item) => item.kind === 'pointer' && item.placeId === id);
+  }
+
+  /** @private A Place record changed in the record editor: its title and location in the lists and on the map. */
+  async _refreshPlace(id) {
+    const items = this._itemsOfPlace(id);
+    const geoFields = [...new Set(items.map((item) => item.geoField))];
+    const answer = await this.service.get('/records', { q: `ids:${id}`, fields: `rec_ID,rec_Title,rec_RecTypeID,${geoFields.join(',')}`, limit: 1 });
+    const place = answer?.records?.[0];
+    if (!place || !this.host) return;
+    for (const item of items) this._setPlace(item, place);
+    const neighbour = this.neighbours.get(id);
+    if (neighbour) {
+      const geometry = items[0]?.geometry;
+      this.neighbours.set(id, {
+        ...neighbour, geometry: geometry?.type === 'Point' ? geometry : neighbour.geometry,
+        properties: { ...neighbour.properties, rec_Title: String(place.rec_Title ?? '') }
+      });
+      await this._drawNeighbours();
+      await this.neighboursPicker.refresh();
+    }
+    this._renderLists();
+    // the new location in the drawing (the same place may be selected), the line of the element
+    await this._selectItem(this.current, { force: true });
   }
 
   /**
@@ -963,6 +1133,8 @@ export class StoryPlacesEditor {
     await Promise.resolve(map?.destroy?.()).catch(() => {});
     await this.combo?.destroy?.();
     this.combo = null;
+    await this.neighboursPicker?.destroy?.();
+    this.neighboursPicker = null;
     this.host?.remove();
     this.host = null;
     this._resolve?.({ saved: this.saved, elementId: this.state?.id || 0 });

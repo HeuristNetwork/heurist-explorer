@@ -702,7 +702,8 @@ export class StoryMapTool extends HBaseWidget {
     this.ownMapButton?.setAttribute('aria-pressed', String(this.ownMapOn));
     this._layout();
     // the background and the story on the map now used
-    await this.binding?.showBackground?.(this.applied.map.background);
+    await this.binding?.showBackground?.(this.applied.map.background)
+      .catch((error) => console.warn('Story map: background', error));
     if (this.story?.story) await this.story.refresh();
     this._timeline.reset();
     void this._hostTimeline.reset();

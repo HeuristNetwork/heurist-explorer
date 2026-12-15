@@ -4,6 +4,15 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-15: `27q4` §20** (Artem): AbortError when a story map with a background is opened with the own map on —
+the background is activated once (`StoryMapBinding.showBackground`). Explorer and website deployed, not committed,
+no browser check.
+
+**2026-12-15: `27q5` review 1** (§14, Artem): Story places editor — pen of a place (its Place record), the places of *The
+whole story* selectable with the popup *Use as … place* (`element.placeRecords` of `StoryMapService`), *Neighbour places* a
+checkbox with an `HValuePicker` list below (picked = selected on the map). Tests pass; deployed (explorer, website), not
+committed, no browser check.
+
 **2026-12-15: `27q4` §19** (Artem): one begin, several transitions that are all polylines and at least as many ends =
 separate routes B → T[i] → E[i] (`placeLines`); point transitions stay one shared path. Help text and manuals corrected.
 Tests pass; deployed (explorer, map, website), not committed, no browser check.

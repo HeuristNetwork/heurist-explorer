@@ -133,6 +133,8 @@ export class StoryMapBinding {
     this._clears = 0;
     // counts showStory: an older call does not keep its layer
     this._storyTurn = 0;
+    // the activation of the background that runs now: `{api, id, promise}` (27q4 §20)
+    this._background = null;
     // keep `past` (27q4 §15): the elements shown in the story layer (null = all)
     this._keptIds = [];
     // the layers hidden by setStoryVisible(false): `{background: layer ids}`, null when shown
@@ -148,7 +150,9 @@ export class StoryMapBinding {
 
   /**
    * The background map: a map document is loaded (when the map does not list it yet) and activated. The story layers
-   * go into the active document, so this comes before the story.
+   * go into the active document, so this comes before the story. A call while the same document is being activated
+   * waits for it (a second activation would abort the first one); a call replaced by one for another document waits
+   * for that one.
    *
    * @param {{mapDocument: number}|null} background `map.background` of the settings; null keeps the map as it is.
    * @returns {Promise<void>}
@@ -158,7 +162,30 @@ export class StoryMapBinding {
     if (!id) return;
     const api = await this._api();
     if (!api || typeof api.activateMapDocument !== 'function') return;
-    if (Number(api.getActiveMapDocument?.()?.id) === id) return;
+    const running = this._background?.api === api ? this._background : null;
+    if (running?.id === id) {
+      await running.promise;
+      return;
+    }
+    if (!running && Number(api.getActiveMapDocument?.()?.id) === id) return;
+    const own = { api, id, promise: null };
+    this._background = own;
+    own.promise = this._activateBackground(own, { force: Boolean(running) });
+    try {
+      await own.promise;
+    } finally {
+      if (this._background === own) this._background = null;
+    }
+  }
+
+  /**
+   * @private List (when needed) and activate the map document of `own`.
+   * @param {{api: object, id: number}} own The entry of `_background`.
+   * @param {{force: boolean}} options `force`: another activation runs, also the active document is activated again.
+   */
+  async _activateBackground(own, { force }) {
+    const { api, id } = own;
+    const replaced = () => this._background !== own;
     const listed = () => (api.getMapDocuments?.() || []).some((item) => Number(item.id) === id);
     if (!listed()) await api.loadMapDocuments?.(null, { activateFirst: false });
     if (!listed()) {
@@ -167,7 +194,15 @@ export class StoryMapBinding {
     }
     // the layers of the story stay in the document they were added to
     await this.clearStory();
-    await api.activateMapDocument(id);
+    if (!replaced()) {
+      try {
+        await api.activateMapDocument(id, { force });
+      } catch (error) {
+        // replaced by another activation (a newer background, the user, the map was closed): not an error
+        if (error?.name !== 'AbortError') throw error;
+      }
+    }
+    if (replaced() && this._background?.api === api) await this._background.promise;
   }
 
   /**

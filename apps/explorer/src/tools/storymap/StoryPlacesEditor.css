@@ -182,21 +182,31 @@
   gap: 6px;
 }
 
+.h-storyplaces-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+/* the list of the neighbour places (HValuePicker): scrolls in itself */
 .h-storyplaces-neighbours {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  align-self: stretch;
+  flex: 0 0 auto;
+  max-height: 120px;
+  border: 1px solid var(--h-color-border, #ddd);
 }
 
-.h-storyplaces-neighbours.is-active {
-  color: var(--h-color-primary, #285b82);
-  background: var(--h-color-selected, #dcecff);
-}
+.h-storyplaces-neighbours[hidden] { display: none; }
 
+/* Save / Close: always visible, the panel scrolls behind them */
 .h-storyplaces-footer {
+  position: sticky;
+  bottom: -6px;
+  z-index: 2;
   display: flex;
   gap: 6px;
-  margin-top: auto;
-  padding-top: 6px;
+  margin: auto 0 -6px;
+  padding: 6px 0;
+  background: var(--h-color-bg, #fff);
   border-top: 1px solid var(--h-color-border, #ddd);
 }

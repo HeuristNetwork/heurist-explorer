@@ -95,7 +95,8 @@ export function presetFromRecords(payload) {
  * @param {object} record `{rec_ID, rec_Title, rec_RecTypeID, details}`.
  * @param {Map<number, string>} types Field types.
  * @returns {{id: number, title: string, rectype: number, date: number|null, time: {start: string, end: string}|null,
- *           fields: object, places: object, geo: Array, record: object}} `record`: the record as found (HRecordList);
+ *           fields: object, places: object, placeRecords: object, geo: Array, record: object}} `record`: the record as found (HRecordList);
+ *           `placeRecords`: the record holding each geometry of `places` (`{id, title, rectype}`, the same order);
  *           `time`: from the first to the last date of all its date fields (time filter of the background map).
  */
 export function storyElement(record, types) {
@@ -118,7 +119,7 @@ export function storyElement(record, types) {
   }
   return {
     id: Number(record.rec_ID), title: String(record.rec_Title ?? ''), rectype: Number(record.rec_RecTypeID) || 0, date, time,
-    fields, places: { begin: [], transition: [], end: [] }, geo: [], record
+    fields, places: { begin: [], transition: [], end: [] }, placeRecords: { begin: [], transition: [], end: [] }, geo: [], record
   };
 }
 
@@ -237,12 +238,14 @@ export class StoryMapService {
     const ids = `ids:${elements.map((element) => element.id).join(',')}`;
     const byId = new Map(elements.map((element) => [element.id, element]));
     const roles = PATH_ROLES.filter((role) => places[role]?.length);
+    const titles = new Map();
     const read = async (geofields) => {
       const payload = await this.get('/map', { q: ids, geofields, geoOutputMode: geofields ? 'features' : null, limit: elements.length })
         .catch((error) => {
           console.warn('Story map: places', error);
           return null;
         });
+      for (const record of payload?.meta?.records || []) titles.set(Number(record.rec_ID), String(record.rec_Title ?? ''));
       return (payload?.features || []).filter((feature) => feature?.geometry);
     };
     if (!roles.length) {
@@ -256,7 +259,13 @@ export class StoryMapService {
     roles.forEach((role, index) => {
       for (const feature of results[index]) {
         const element = byId.get(Number(feature.properties?.rec_ID ?? String(feature.id).split(':')[0]));
-        if (element) (element.places[role] ||= []).push(feature.geometry);
+        if (!element) continue;
+        (element.places[role] ||= []).push(feature.geometry);
+        // the record holding the geometry: a Place, or the element itself (its own geo field)
+        const holder = Number(feature.properties?._geoRecordID) || element.id;
+        element.placeRecords[role].push(holder === element.id
+          ? { id: element.id, title: element.title, rectype: element.rectype }
+          : { id: holder, title: titles.get(holder) || '', rectype: Number(feature.properties?._geoRecordTypeID) || 0 });
       }
     });
   }

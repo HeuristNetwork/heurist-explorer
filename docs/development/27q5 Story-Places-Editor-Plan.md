@@ -1,7 +1,7 @@
 # 27q5 Story map: places editor (map editor mode "story element")
 
 **Status: proposal 2026-12-14 (Artem, item 4 "Story Map - map editor"); agreed the same day with the answers of §12;
-phases A-E implemented 2026-12-14 (§13), tests pass, deployed (explorer, map, website), not committed, no browser check.**
+phases A-E implemented 2026-12-14 (§13), committed, no browser check. Review 1 (§14, 2026-12-15): pen of a place, places of the whole story selectable, neighbour places as a checkbox with a list — implemented, tests pass, deployed (explorer, website), not committed, no browser check.**
 Follows `27q4 Story-Map-Patterns-and-Animation-Plan.md`.
 
 ## 1. Context
@@ -172,3 +172,24 @@ Details and deviations:
   read again when the editor is closed.
 - Element Animation and Styles: written as `elementStylesValue(own)` (the whole own JSON of the element, other keys
   kept).
+
+## 14. Review 1 (Artem, 2026-12-15) — implemented, not committed
+
+1. **Pen of a place** in the lists (pointer fields only; disabled for a new place not saved yet): the record editor of
+   its Place record. A changed location of this place is saved or discarded first; after a save the title and location
+   are read again in every list, in the drawing and in the neighbour places.
+2. **The places of *The whole story* are selectable**, with the same popup as the neighbour places (the Place record,
+   *Use as … place*). `StoryMapService` keeps the record holding each geometry: `element.placeRecords[role]`
+   (`{id, title, rectype}` from `_geoRecordID` and `meta.records` of `/map`, no new request). Two layers: the lines (no
+   popup) and above them the places (`storyPlaceFeatures`: each place once, large ones first). An own location of an
+   element has the popup of the element; *Use as* copies it when the role has a geo field.
+3. **Neighbour places** is a checkbox beside *The whole story* (it was a button). On = read in the current extent; off
+   and on again reads the new extent, as before.
+4. **The neighbour places as a list** (`HValuePicker`, filter from 10 places, by title) below the checkboxes: a picked
+   one is selected on the map, which moves only when it is out of view. The list follows the selection of the map.
+
+No change in the Map module. Browser check (open): the pen; a click on a grey place and *Use as end place*; the list ↔ the
+map; large grey territories do not cover the neighbour places.
+
+Review 2 (Artem 2026-12-15): the list of the neighbour places is lower (120px, was 220px); Save / Close stay visible at the
+bottom of the panel, the panel scrolls behind them. CSS only.

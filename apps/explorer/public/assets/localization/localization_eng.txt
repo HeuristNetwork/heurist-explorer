@@ -1898,10 +1898,10 @@
 #Places of the story element#Places of the story element
 #The places of all story elements in grey#The places of all story elements in grey
 #Neighbour places#Neighbour places
-#Show neighbour places#Show neighbour places
-#Hide neighbour places#Hide neighbour places
-#Hide the places around#Hide the places around
 #The places in the current extent of the map (points, at most 500)#The places in the current extent of the map (points, at most 500)
+#Edit the Place record#Edit the Place record
+#A new place: save it first#A new place: save it first
+#The Place record could not be edited#The Place record could not be edited
 #No places in this extent#No places in this extent
 #The first {n} places of {total}#The first {n} places of {total}
 #The neighbour places could not be read#The neighbour places could not be read

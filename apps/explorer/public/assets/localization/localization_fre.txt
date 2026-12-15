@@ -1918,10 +1918,10 @@
 #Places of the story element#Lieux de l'élément du récit
 #The places of all story elements in grey#Les lieux de tous les éléments du récit en gris
 #Neighbour places#Lieux voisins
-#Show neighbour places#Afficher les lieux voisins
-#Hide neighbour places#Masquer les lieux voisins
-#Hide the places around#Masquer les lieux alentour
 #The places in the current extent of the map (points, at most 500)#Les lieux dans l'étendue actuelle de la carte (points, 500 au plus)
+#Edit the Place record#Modifier la fiche du lieu
+#A new place: save it first#Un nouveau lieu : enregistrez-le d'abord
+#The Place record could not be edited#La fiche du lieu n'a pas pu être modifiée
 #No places in this extent#Aucun lieu dans cette étendue
 #The first {n} places of {total}#Les {n} premiers lieux sur {total}
 #The neighbour places could not be read#Les lieux voisins n'ont pas pu être lus

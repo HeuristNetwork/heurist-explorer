@@ -1,6 +1,6 @@
 # 27q4 Story map: place patterns, animation, test data
 
-**Status: proposal 2026-11-29; open points answered by Artem the same day (§8); phases A-E implemented 2026-11-29 (§9) and committed; review 2 (§10) committed; review 3 *Animation and styles* dialog implemented 2026-11-30 (§11), both repos, not committed, deployed (explorer, map, website), no browser check. Review 4 (§12, 2026-12-05): Thematic map button per role, story elements drawn with their 2-1090 in ordinary map layers, 2-1090 on the Map layer — implemented, deployed, not committed, no browser check. Review 5 (§13, 2026-12-07): current element kept after an edit, role thematic maps all in force, timeline years widen to the records, no flash before the animation — deployed, not committed. Review 6 (§14, 2026-12-08): connection by the numbers of places, five options, forks animated in stages — deployed, not committed, no browser check. Review 7 (§15, 2026-12-08): keep the places up to the current element in their own styles — deployed, not committed, no browser check. Review 8 (§16, 2026-12-09): a polyline transition place is the path — implemented, not committed, not deployed, no browser check. §17 (2026-12-11): route rules of the Slavs dataset (triplets, branches, no line for unequal pairs) — implemented, not committed, no browser check. Review 9 (§18, 2026-12-12): start/end cards at most 30 %, Start shows nothing / End = last element, no Add in the View pane, Play / Stop, Clear previous stories on map, help toggle in the element dialog — implemented, deployed (explorer, map, website), not committed, no browser check. §19 (2026-12-15): one begin with several polyline transitions = separate routes — implemented, deployed (explorer, map, website), not committed, no browser check.** Phase F of `27q1 DONE Story-Map-Plan.md`
+**Status: proposal 2026-11-29; open points answered by Artem the same day (§8); phases A-E implemented 2026-11-29 (§9) and committed; review 2 (§10) committed; review 3 *Animation and styles* dialog implemented 2026-11-30 (§11), both repos, not committed, deployed (explorer, map, website), no browser check. Review 4 (§12, 2026-12-05): Thematic map button per role, story elements drawn with their 2-1090 in ordinary map layers, 2-1090 on the Map layer — implemented, deployed, not committed, no browser check. Review 5 (§13, 2026-12-07): current element kept after an edit, role thematic maps all in force, timeline years widen to the records, no flash before the animation — deployed, not committed. Review 6 (§14, 2026-12-08): connection by the numbers of places, five options, forks animated in stages — deployed, not committed, no browser check. Review 7 (§15, 2026-12-08): keep the places up to the current element in their own styles — deployed, not committed, no browser check. Review 8 (§16, 2026-12-09): a polyline transition place is the path — implemented, not committed, not deployed, no browser check. §17 (2026-12-11): route rules of the Slavs dataset (triplets, branches, no line for unequal pairs) — implemented, not committed, no browser check. Review 9 (§18, 2026-12-12): start/end cards at most 30 %, Start shows nothing / End = last element, no Add in the View pane, Play / Stop, Clear previous stories on map, help toggle in the element dialog — implemented, deployed (explorer, map, website), not committed, no browser check. §19 (2026-12-15): one begin with several polyline transitions = separate routes — implemented, deployed (explorer, map, website), not committed, no browser check. §20 (2026-12-15): AbortError of two background activations at the same time — deployed, not committed, no browser check.** Phase F of `27q1 DONE Story-Map-Plan.md`
 (§6.1 place patterns, §15.7 animation).
 
 ## 1. Context
@@ -609,3 +609,17 @@ lines must be B → T1 → E1 and B → T2 → E2, as the triplets of §17.
 
 Browser check (open): an element with one begin, two polylines, two ends — two routes, an arrow at each end, *Draw the
 path* and *Follow the path* run both together; with point transitions as before.
+
+## 20. AbortError when a story map is opened (Artem 2026-12-15) — implemented, not committed
+
+"Uncaught (in promise) AbortError" in the editor with the own map on and a background map document. Not the animation:
+`StoryMapTool._setOwnMap` and `HStoryMap._start` activated the same background at the same time; the second activation
+aborted the first one. The error also stopped `_setOwnMap` before it filled the own timeline.
+
+- `StoryMapBinding.showBackground`: the same document is activated once, the second call waits for it; a call replaced by
+  another document waits for that one. An AbortError is not given to the caller, a real error is.
+- `StoryMapTool._setOwnMap`: an error of the background is a console warning (as in `HStoryMap`), the rest goes on.
+- Test in `hStoryMap.test.js`. The Map module is not changed.
+
+Browser check (open): open a story map with a background in the editor, own map on — no error, background, story and
+timeline shown.

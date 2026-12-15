@@ -186,7 +186,8 @@ test('service: preset and elements from /records answers; places per role from /
       : { records: [{ rec_ID: '153', rec_Title: 'John' }] }),
     // the features of the elements: rec_ID = the element (top record), one per geometry
     '/map': (params) => (params.get('geofields') === '48:lt134:12:28'
-      ? { features: [{ id: '1:1:96:28:1', properties: { rec_ID: '1' }, geometry: PLACES.get(96) },
+      ? { meta: { records: [{ rec_ID: '96', rec_RecTypeID: '12', rec_Title: 'Berlin' }] },
+        features: [{ id: '1:1:96:28:1', properties: { rec_ID: '1', _geoRecordID: '96', _geoRecordTypeID: '12' }, geometry: PLACES.get(96) },
         { id: '2:1:74:28:1', properties: { rec_ID: '2' }, geometry: PLACES.get(74) }] }
       : { features: [{ id: '2', properties: { rec_ID: '2' }, geometry: PLACES.get(96) }] })
   };
@@ -204,6 +205,8 @@ test('service: preset and elements from /records answers; places per role from /
   assert.equal(story.source.title, 'John');
   assert.deepEqual(story.elements[0].places.begin, [PLACES.get(96)]);
   assert.deepEqual(story.elements[1].places.begin, [PLACES.get(74)]);
+  assert.deepEqual(story.elements[0].placeRecords.begin, [{ id: 96, title: 'Berlin', rectype: 12 }], 'the Place holding the geometry');
+  assert.equal(story.elements[1].placeRecords.begin[0].id, 2, 'an own location: the element');
   const map = requests.filter((url) => url.pathname.endsWith('/map'));
   assert.equal(map.length, 1, 'one call per role with fields');
   assert.equal(map[0].searchParams.get('geoOutputMode'), 'features');
@@ -253,6 +256,46 @@ test('binding: element places and lines as inline GeoJSON layers in the active d
   await binding.clear();
   const nothing = new StoryMapBinding({ getMap: () => null });
   await nothing.showElement([place]);
+});
+
+test('StoryMapBinding: background calls at the same time do not abort each other', async () => {
+  const calls = [];
+  let active = 'dyn';
+  let current = null;
+  // as the Map module: a new activation aborts the one that runs
+  const api = {
+    getActiveMapDocument: () => ({ id: active }),
+    getMapDocuments: () => [{ id: 25 }, { id: 26 }],
+    activateMapDocument: (id) => {
+      calls.push(id);
+      current?.reject(new DOMException('aborted', 'AbortError'));
+      return new Promise((resolve, reject) => {
+        current = { reject, finish: () => { active = id; current = null; resolve(); } };
+      });
+    }
+  };
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+  const binding = new StoryMapBinding({ getMap: () => api });
+  const same = [binding.showBackground({ mapDocument: 25 }), binding.showBackground({ mapDocument: 25 })];
+  await settle();
+  assert.deepEqual(calls, [25], 'the same document: activated once');
+  current.finish();
+  await Promise.all(same);
+
+  calls.length = 0;
+  let firstDone = false;
+  const first = binding.showBackground({ mapDocument: 26 }).then(() => { firstDone = true; });
+  await settle();
+  const second = binding.showBackground({ mapDocument: 25 });
+  await settle();
+  assert.deepEqual(calls, [26, 25], 'another document replaces it, also the one active before');
+  assert.equal(firstDone, false, 'the replaced call waits for the new one');
+  current.finish();
+  await Promise.all([first, second]);
+  assert.equal(active, 25);
+
+  api.activateMapDocument = async () => { throw new Error('no access'); };
+  await assert.rejects(binding.showBackground({ mapDocument: 26 }), /no access/, 'a real error is given to the caller');
 });
 
 test('model helpers: temporal sort values and bounds', () => {
