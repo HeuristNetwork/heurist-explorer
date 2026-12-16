@@ -54,7 +54,8 @@ export const ANIMATION_SCOPES = Object.freeze(['begin', 'transition', 'end', 'li
 export const APPEARING_ACTIONS = Object.freeze(['fade_in', 'draw_line']);
 
 /**
- * The animation presets (plan 27q4 §5.1, presets only, §8.2). `fly` without a duration uses `map.duration`.
+ * The animation presets (plan 27q4 §5.1, presets only, §8.2). The steps without a duration (the flight, draw the path,
+ * follow the path, morph) take the animation duration `map.duration` each (§21); the short fades are not longer than it.
  */
 export const ANIMATION_PRESETS = Object.freeze({
   none: Object.freeze([{ action: 'fly', duration: 0 }]),
@@ -70,20 +71,23 @@ export const ANIMATION_PRESETS = Object.freeze({
     { action: 'fly' },
     { action: 'fade_in', scope: 'begin', duration: 400 },
     { action: 'fade_in', scope: 'transition', duration: 400 },
-    { action: 'draw_line', scope: 'line', duration: 1500 },
+    { action: 'draw_line', scope: 'line' },
     { action: 'fade_in', scope: 'end', duration: 400 }
   ]),
   follow_path: Object.freeze([
     { action: 'fly' },
     { action: 'fade_in', scope: 'begin', duration: 400 },
-    { action: 'follow_path', scope: 'line', duration: 3000 },
+    { action: 'follow_path', scope: 'line' },
     { action: 'fade_in', scope: 'end', duration: 400 }
   ]),
   morph: Object.freeze([
     { action: 'fly' },
-    { action: 'morph', scope: 'begin', duration: 2000 }
+    { action: 'morph', scope: 'begin' }
   ])
 });
+
+/** Longest flight (ms) before a path or morph step: a long animation duration must not delay its start (§21). */
+const FLIGHT_MAX = 1500;
 
 /** Preset names in the order of the form. */
 export const ANIMATION_PRESET_NAMES = Object.freeze(Object.keys(ANIMATION_PRESETS));
@@ -205,12 +209,21 @@ export function normalizeAnimation(value) {
  * The steps of an animation: those of its preset, or its own steps.
  *
  * @param {{preset: string, steps?: Array<object>}} animation normalizeAnimation.
+ * @param {number} [duration] Animation duration (ms, `map.duration`): given to the steps without their own; the fades
+ *        of a preset are not longer than it (0 = no animation), nor the flight than FLIGHT_MAX when a path or morph
+ *        step follows. Own steps keep their durations.
  * @returns {Array<object>} Copies of the steps.
  */
-export function animationSteps(animation) {
-  const steps = animation?.preset === 'custom' && Array.isArray(animation.steps)
-    ? animation.steps : (ANIMATION_PRESETS[animation?.preset] || ANIMATION_PRESETS.fly);
-  return steps.map((step) => ({ ...step }));
+export function animationSteps(animation, duration = null) {
+  const custom = animation?.preset === 'custom' && Array.isArray(animation.steps);
+  const steps = custom ? animation.steps : (ANIMATION_PRESETS[animation?.preset] || ANIMATION_PRESETS.fly);
+  // the path or morph step, which takes the animation duration
+  const main = steps.some((step) => step.action !== 'fly' && step.duration == null);
+  return steps.map((step) => {
+    if (duration == null) return { ...step };
+    const own = step.duration ?? (step.action === 'fly' && main && !custom ? FLIGHT_MAX : duration);
+    return { ...step, duration: custom ? own : Math.min(own, duration) };
+  });
 }
 
 /**

@@ -133,6 +133,15 @@ test('animation: presets, own steps, scopes that start hidden', () => {
   assert.deepEqual(normalizeAnimation({ preset: 'custom', steps: [{ action: 'fade_in', scope: 'end', duration: 5 }, { action: 'jump' }] }),
     { preset: 'custom', steps: [{ action: 'fade_in', scope: 'end', duration: 5 }] });
   assert.deepEqual(animationSteps({ preset: 'none' }), [{ action: 'fly', duration: 0 }]);
+  // one animation duration for the flight and the path / morph; fades not longer; own steps keep theirs (§21)
+  const times = (animation, duration) => animationSteps(animation, duration).map((step) => step.duration);
+  assert.deepEqual(times({ preset: 'draw_path' }, 5000), [1500, 400, 400, 5000, 400], 'the flight at most 1500 before a path');
+  assert.deepEqual(times({ preset: 'follow_path' }, 200), [200, 200, 200, 200]);
+  assert.deepEqual(times({ preset: 'morph' }, 6000), [1500, 6000]);
+  assert.deepEqual(times({ preset: 'morph' }, 0), [0, 0]);
+  assert.deepEqual(times({ preset: 'fly' }, 6000), [6000], 'the only animation');
+  assert.deepEqual(times({ preset: 'none' }, 5000), [0]);
+  assert.deepEqual(times({ preset: 'custom', steps: [{ action: 'fly' }, { action: 'fade_in', duration: 900 }] }, 300), [300, 900]);
   assert.deepEqual([...hiddenScopes(animationSteps({ preset: 'draw_path' }))].sort(), ['begin', 'end', 'line', 'transition']);
   assert.deepEqual([...hiddenScopes(animationSteps({ preset: 'follow_path' }))].sort(), ['begin', 'end'], 'the line stays: a marker follows it');
   assert.deepEqual([...hiddenScopes(animationSteps({ preset: 'morph' }))], ['end'], 'the end polygon appears after the morph');
@@ -206,6 +215,38 @@ test('binding: one layer per role, hidden scopes, the steps in order by animateL
   const steps = calls.filter((call) => !['add', 'remove'].includes(call[0]));
   assert.deepEqual(steps.map((call) => call[0]), ['hide', 'fly', 'morph', 'show', 'hide'], 'end hidden, morph, end shown, begin hidden');
   assert.equal(steps[2][2], 'target', 'the morph gets the end polygon');
+});
+
+test('binding: no wait when the map already shows the place (the Map module says false)', async () => {
+  const calls = [];
+  let same = false;
+  const api = {
+    getActiveMapDocument: () => ({ id: 'dyn' }),
+    addLayer: async () => ({ id: `l${calls.length}` }),
+    removeLayer: async () => {},
+    flyTo: async (bounds, options) => {
+      assert.equal(options.skipSame, true);
+      if (same) return false;
+      calls.push(['fly', options.duration]);
+      return true;
+    },
+    animateLayer: async (id, step) => { if (step.action === 'draw_line') calls.push(['draw', step.duration]); return true; }
+  };
+  const line = (x) => [{ type: 'Feature', geometry: { type: 'LineString', coordinates: [[x, 10], [x + 10, 20]] }, properties: { role: 'line' } }];
+  const binding = new StoryMapBinding({ getMap: () => api, settings: { map: { duration: 60, animation: { preset: 'draw_path' } } } });
+  await binding.showElement(line(0));
+  same = true;
+  await binding.showElement(line(0.1));
+  same = false;
+  await binding.showElement(line(5));
+  assert.deepEqual(calls, [['fly', 60], ['draw', 60], ['draw', 60], ['fly', 60], ['draw', 60]]);
+  // skipped: the path does not wait for the 1500 of the flight
+  binding.map = { duration: 6000, animation: { preset: 'draw_path' } };
+  same = true;
+  const start = Date.now();
+  await binding.showElement(line(5.1));
+  assert.ok(Date.now() - start < 1000);
+  assert.deepEqual(calls.at(-1), ['draw', 6000]);
 });
 
 test('element override (field Animation and Styles, 27q4 §10): text or JSON; unknown and legacy values give nothing', () => {

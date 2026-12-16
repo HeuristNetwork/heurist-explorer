@@ -46,7 +46,7 @@ export const STYLES_HELP = Object.freeze({
   end: 'Places where the element ends. Several end places fork from the last transition place (or from the single begin place).',
   connect: 'How the places of one element are connected: straight lines (Path) or light curves (Arc), with or without arrows at the ends. One begin → transitions → one end is one path. Several begin places are connected with the first transition place (or with the single end place); several end places with the last transition place (or with the single begin place). One begin place with several polyline transitions and as many end places: each polyline is a separate route from the begin place to its own end place. Several begin and end places without transitions are connected in pairs; when their numbers differ there is no line. A polygon is connected at its centre.',
   animation: 'What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. A story element can have its own values in its field Animation and Styles.',
-  duration: 'Duration of the smooth move of the map to the current element, in milliseconds. 0 = jump.',
+  duration: 'Duration of each part of the animation, in milliseconds: the move of the map to the element, then the drawing of the path, the marker along the path, or the change of the polygon. Before a path or a change the map moves at most 1500. All paths of one element share this time: a short and a long path take the same time. 0 = no animation.',
   beginSymbology: 'Symbol of the begin places (or the only place) of the current element. Empty: the default style of the map. Thematic map: the symbol by the values of fields of the story element.',
   transitionSymbology: 'Symbol of the transition places. Thematic map: the symbol by the values of fields of the story element.',
   endSymbology: 'Symbol of the end places. Thematic map: the symbol by the values of fields of the story element.',
@@ -107,7 +107,7 @@ export function storyStylesFields({ inherit = false, element = false } = {}) {
     { name: 'end', type: 'special', special: 'geoFields', max: 0, label: 'End', help: help('end') },
     select('connect', 'Connect the places', CONNECT_TERMS),
     select('animation', 'Animation', ANIMATION_TERMS),
-    { name: 'duration', type: 'integer', label: 'Flight (ms)', help: help('duration'), minValue: 0, maxValue: 20000, step: 100,
+    { name: 'duration', type: 'integer', label: 'Animation duration (ms)', help: help('duration'), minValue: 0, maxValue: 20000, step: 100,
       clearable: inherit },
     ...SYMBOLOGY_ROLES.map((role) => ({
       // the moving symbol is one marker: the symbol editor only; the others also a thematic map (2026-12-05)
@@ -200,7 +200,7 @@ export function describeElementStyles(own, translate = (text) => text) {
   if (own.connect) parts.push(label(CONNECT_TERMS, own.connect));
   if (own.animation) parts.push(own.animation.preset === 'custom' ? translate('Own animation steps') : label(ANIMATION_TERMS, own.animation.preset));
   if (own.places) parts.push(translate('own places'));
-  if (own.duration != null) parts.push(`${translate('flight')} ${own.duration} ms`);
+  if (own.duration != null) parts.push(`${translate('duration')} ${own.duration} ms`);
   const styles = Object.keys(own.symbology || {}).length;
   if (styles) parts.push(`${styles} ${translate(styles === 1 ? 'style' : 'styles')}`);
   if (own.clearPrevious) parts.push(translate('clears earlier places'));

@@ -1421,13 +1421,13 @@
 #Deleted#Deleted
 #Descending#Descending
 #Direction#Direction
-#Duration of the smooth move of the map to the current element, in milliseconds. 0 = jump.#Duration of the smooth move of the map to the current element, in milliseconds. 0 = jump.
+#Duration of each part of the animation, in milliseconds: the move of the map to the element, then the drawing of the path, the marker along the path, or the change of the polygon. Before a path or a change the map moves at most 1500. All paths of one element share this time: a short and a long path take the same time. 0 = no animation.#Duration of each part of the animation, in milliseconds: the move of the map to the element, then the drawing of the path, the marker along the path, or the change of the polygon. Before a path or a change the map moves at most 1500. All paths of one element share this time: a short and a long path take the same time. 0 = no animation.
 #Edit symbology#Edit symbology
 #Element symbology#Element symbology
 #End#End
 #End info#End info
 #Find a link to Place and select its Location field#Find a link to Place and select its Location field
-#Flight (ms)#Flight (ms)
+#Animation duration (ms)#Animation duration (ms)
 #Geographic fields of the story element or of linked records#Geographic fields of the story element or of linked records
 #Geographic fields of the story element or of the records it points to: the place where the element begins, or its only place.#Geographic fields of the story element or of the records it points to: the place where the element begins, or its only place.
 #Highlight#Highlight
@@ -1814,10 +1814,10 @@
 #Line between the places of the current element. Thematic map: the line by the values of fields of the story element.#Line between the places of the current element. Thematic map: the line by the values of fields of the story element.
 #Thematic map#Thematic map
 #Story elements of this layer: connection and styles#Story elements of this layer: connection and styles
-#Story elements of this layer are drawn with these values; an element with its own values in Animation and Styles uses them. Animation and flight are used only by story maps.#Story elements of this layer are drawn with these values; an element with its own values in Animation and Styles uses them. Animation and flight are used only by story maps.
+#Story elements of this layer are drawn with these values; an element with its own values in Animation and Styles uses them. Animation and its duration are used only by story maps.#Story elements of this layer are drawn with these values; an element with its own values in Animation and Styles uses them. Animation and its duration are used only by story maps.
 #Animation and styles of this element on the story map: they replace those of the story map#Animation and styles of this element on the story map: they replace those of the story map
 #own places#own places
-#flight#flight
+#duration#duration
 #style#style
 #styles#styles
 #Own animation steps#Own animation steps

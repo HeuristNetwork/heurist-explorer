@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { storyMapConfiguration, storyMapTopicRangeTerms } from '../src/widgets/storymap/storyMapConfiguration.js';
-import { boundsNearlyEqual } from '../src/widgets/storymap/storyMapModel.js';
 import { storyTimelineLayer, storyTimelineSync } from '../src/widgets/storymap/storyMapTimeline.js';
 import { storyTopicInputOptions, topicRangeQuery } from '../src/widgets/storymap/storyTopicInput.js';
 
@@ -58,15 +57,6 @@ test('topic ranges by mode', () => {
   assert.deepEqual(storyMapTopicRangeTerms('publication', { typeName: 'Person' }).map((term) => term.id), ['story', 'any', 'current']);
   assert.deepEqual(storyMapTopicRangeTerms('website', { hasQuery: false }).map((term) => term.id), ['any', 'links']);
   assert.equal(storyMapTopicRangeTerms('website', { typeName: 'Person' })[1].label, 'All Person');
-});
-
-test('bounds nearly equal: no flight to the same place', () => {
-  const a = { west: 10, south: 40, east: 12, north: 42 };
-  assert.equal(boundsNearlyEqual(a, { west: 10.01, south: 40.01, east: 12.02, north: 41.99 }), true);
-  assert.equal(boundsNearlyEqual(a, { west: 10.5, south: 40, east: 12, north: 42 }), false);
-  // single points: at least 0.001 degree
-  assert.equal(boundsNearlyEqual({ west: 1, south: 1, east: 1, north: 1 }, { west: 1.0005, south: 1, east: 1.0005, north: 1 }), true);
-  assert.equal(boundsNearlyEqual(a, null), false);
 });
 
 test('story timeline: the elements once per story, the current element selected', () => {

@@ -529,8 +529,9 @@ export class HeuristMapPublicApi extends HeuristModulePublicApi {
    * Fly to bounds with an animation (story map, plan 27q1 §6).
    *
    * @param {{west: number, south: number, east: number, north: number}} bounds Target bounds.
-   * @param {{duration?: number, maxZoom?: number}} [options] `duration` in ms (0: jump), `maxZoom` for a single point.
-   * @returns {Promise<*>} Resolves when the flight has started.
+   * @param {{duration?: number, maxZoom?: number, skipSame?: boolean}} [options] `duration` in ms (0: jump), `maxZoom`
+   *        for a single point, `skipSame`: no flight when the map already shows this view.
+   * @returns {Promise<boolean>} Resolves when the flight has started; false when it was skipped.
    */
   flyTo(bounds, options = {}) { return this.application.flyTo(bounds, options); }
 

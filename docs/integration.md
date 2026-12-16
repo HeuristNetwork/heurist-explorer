@@ -27,7 +27,8 @@ DataSource, selection and collection synchronization must not bypass them.
 
 The story map (plan 27q1, `shared/src/widgets/storymap/storyMapBinding.js`) drives a Map module through its public
 API: `addLayer` (inline GeoJSON and query layers in the active map document), `removeLayer`, `getActiveMapDocument`,
-`flyTo(bounds, {duration, maxZoom})` (added for it: an animated `fitBounds`, `duration` 0 jumps) and
+`flyTo(bounds, {duration, maxZoom})` (added for it: an animated `fitBounds`, `duration` 0 jumps; `skipSame`: resolves false without moving when
+the map already shows nearly this view) and
 `animateLayer(layerId, step, {signal})` (plan 27q4: fade, style, draw the line, follow the path, morph). Explorer gives
 it its Map module (`IframeModuleAdapter.getPublicApi()`); a website page the map instance chosen in the element.
 

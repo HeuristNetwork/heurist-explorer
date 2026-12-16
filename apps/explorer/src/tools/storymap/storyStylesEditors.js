@@ -34,7 +34,7 @@ export const STORY_STYLES_FIELD = '2-1090';
 export const STORY_ELEMENT_TYPE = '1414-100';
 
 /** The note of the dialog of a Map layer. */
-const LAYER_NOTE = 'Story elements of this layer are drawn with these values; an element with its own values in Animation and Styles uses them. Animation and flight are used only by story maps.';
+const LAYER_NOTE = 'Story elements of this layer are drawn with these values; an element with its own values in Animation and Styles uses them. Animation and its duration are used only by story maps.';
 
 /** The hints of the fields shown in the dialog (review 9, 2026-12-12: hidden at first, kept for the page session). */
 let hintsShown = false;

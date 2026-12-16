@@ -649,20 +649,3 @@ export function featureBounds(features) {
   }
   return Number.isFinite(west) ? { west, south, east, north } : null;
 }
-
-/**
- * Whether two bounds are the same or nearly the same (27q3 §13, 2026-11-27: the map does not fly then). Each edge
- * may differ by `tolerance` of the larger width / height of the two (at least 0.001 degree, for single points).
- *
- * @param {{west: number, south: number, east: number, north: number}|null} a
- * @param {{west: number, south: number, east: number, north: number}|null} b
- * @param {number} [tolerance] Part of the width / height.
- * @returns {boolean}
- */
-export function boundsNearlyEqual(a, b, tolerance = 0.02) {
-  if (!a || !b) return false;
-  const width = Math.max(a.east - a.west, b.east - b.west, 0.05);
-  const height = Math.max(a.north - a.south, b.north - b.south, 0.05);
-  return Math.abs(a.west - b.west) <= width * tolerance && Math.abs(a.east - b.east) <= width * tolerance
-    && Math.abs(a.south - b.south) <= height * tolerance && Math.abs(a.north - b.north) <= height * tolerance;
-}

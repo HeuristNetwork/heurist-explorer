@@ -1421,13 +1421,13 @@
 #Deleted#Supprimé
 #Descending#Décroissant
 #Direction#Sens
-#Duration of the smooth move of the map to the current element, in milliseconds. 0 = jump.#Durée du déplacement progressif de la carte vers l'élément courant, en millisecondes. 0 = saut.
+#Duration of each part of the animation, in milliseconds: the move of the map to the element, then the drawing of the path, the marker along the path, or the change of the polygon. Before a path or a change the map moves at most 1500. All paths of one element share this time: a short and a long path take the same time. 0 = no animation.#Durée de chaque partie de l'animation, en millisecondes : le déplacement de la carte vers l'élément, puis le tracé du chemin, le marqueur le long du chemin ou le changement du polygone. Avant un chemin ou un changement, la carte se déplace en 1500 au plus. Tous les chemins d'un élément partagent ce temps : un chemin court et un long prennent le même temps. 0 = pas d'animation.
 #Edit symbology#Modifier la symbologie
 #Element symbology#Symbologie de l'élément
 #End#Fin
 #End info#Information de fin
 #Find a link to Place and select its Location field#Trouver un lien vers Lieu et sélectionner son champ Localisation
-#Flight (ms)#Vol (ms)
+#Animation duration (ms)#Durée de l'animation (ms)
 #Geographic fields of the story element or of linked records#Champs géographiques de l'élément du récit ou des enregistrements liés
 #Geographic fields of the story element or of the records it points to: the place where the element begins, or its only place.#Champs géographiques de l'élément du récit ou des enregistrements qu'il pointe : le lieu où l'élément commence, ou son seul lieu.
 #Highlight#Mettre en évidence
@@ -1834,10 +1834,10 @@
 #Line between the places of the current element. Thematic map: the line by the values of fields of the story element.#Ligne entre les lieux de l'élément courant. Carte thématique : la ligne selon les valeurs des champs de l'élément du récit.
 #Thematic map#Carte thématique
 #Story elements of this layer: connection and styles#Éléments du récit de cette couche : liaison et styles
-#Story elements of this layer are drawn with these values; an element with its own values in Animation and Styles uses them. Animation and flight are used only by story maps.#Les éléments du récit de cette couche sont dessinés avec ces valeurs ; un élément qui a ses propres valeurs dans Animation and Styles utilise les siennes. L'animation et le vol ne servent qu'aux cartes narratives.
+#Story elements of this layer are drawn with these values; an element with its own values in Animation and Styles uses them. Animation and its duration are used only by story maps.#Les éléments du récit de cette couche sont dessinés avec ces valeurs ; un élément qui a ses propres valeurs dans Animation and Styles utilise les siennes. L'animation et sa durée ne servent qu'aux cartes narratives.
 #Animation and styles of this element on the story map: they replace those of the story map#Animation et styles de cet élément sur la carte narrative : ils remplacent ceux de la carte narrative
 #own places#lieux propres
-#flight#vol
+#duration#durée
 #style#style
 #styles#styles
 #Own animation steps#Étapes d'animation propres

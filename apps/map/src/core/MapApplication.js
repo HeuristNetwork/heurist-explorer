@@ -2510,15 +2510,18 @@ export class MapApplication {
    * Fly to bounds with an animation (story map, plan 27q1 §6); a duration of 0 jumps.
    *
    * @param {{west: number, south: number, east: number, north: number}} bounds Target bounds.
-   * @param {{duration?: number, maxZoom?: number}} [options] `duration` in ms; `maxZoom` (default 14) keeps a single
-   *        point from the deepest zoom.
-   * @returns {Promise<*>} Resolves when the flight has started.
+   * @param {{duration?: number, maxZoom?: number, skipSame?: boolean}} [options] `duration` in ms; `maxZoom` (default 14)
+   *        keeps a single point from the deepest zoom; `skipSame`: no flight when the map already shows this view.
+   * @returns {Promise<boolean>} Resolves when the flight has started; false when it was skipped.
    * @throws {Error} When the application has been destroyed.
    */
-  async flyTo(bounds, { duration = 1500, maxZoom = 14 } = {}) {
+  async flyTo(bounds, { duration = 1500, maxZoom = 14, skipSame = false } = {}) {
     this.assertActive();
     const ms = Math.max(0, Number(duration) || 0);
-    return this.mapEngine.fitBounds(bounds, ms > 0 ? { fly: true, duration: ms / 1000, maxZoom } : { animate: false, maxZoom });
+    // the same padding for a flight and a jump: the same view for the same bounds
+    return this.mapEngine.fitBounds(bounds, {
+      ...(ms > 0 ? { fly: true, duration: ms / 1000 } : { animate: false }), padding: [20, 20], maxZoom, skipSame
+    });
   }
 
   /**

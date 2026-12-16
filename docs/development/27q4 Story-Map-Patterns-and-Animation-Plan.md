@@ -623,3 +623,26 @@ aborted the first one. The error also stopped `_setOwnMap` before it filled the 
 
 Browser check (open): open a story map with a background in the editor, own map on — no error, background, story and
 timeline shown.
+
+## 21. One animation duration (Artem 2026-12-16) — implemented, not committed
+
+*Flight (ms)* was the time of the move of the map only; draw the path (1500), follow the path (3000) and morph (2000)
+had fixed times. Now *Animation duration (ms)*, the same key `map.duration` (story map, or one element in 2-1090):
+
+- The flight takes it, but at most 1500 ms when a path / morph step follows (Artem 2026-12-16: a long duration delayed
+  the start); then the path / morph step takes the whole of it. The short fades of the places (400 / 600) stay, but
+  are not longer than it; 0 = no animation. Own steps (`custom`) keep their durations.
+- Still one time for an element whatever the length of its path; lines of one stage run together, the stages share the
+  time by length (§14). No own animation or time per path.
+- Stored story maps have 1500 (the default): follow the path now takes 1.5 s instead of 3, morph 1.5 instead of 2.
+- `animationSteps(animation, duration)`; help, localization and Explorer manuals (eng / fre); test in
+  `storyMapPatterns.test.js`.
+
+## 22. No flight only when the map is there now (Artem 2026-12-16) — implemented, not committed
+
+The check of 27q3 §13 compared an element with the bounds of the last flight: after the user had moved the map, an
+element at the same place was not flown to. Now the Map module compares with its view of now: `flyTo(bounds,
+{skipSame: true})` resolves false without moving when the zoom would stay and the centre would move by at most 2 % of the
+map size (`LeafletMapAdapter.showsBounds`); the binding does not wait then. A map moved or zoomed by the user goes back to
+the element. A jump (duration 0) has the same padding as a flight, so End does not move the map. `boundsNearlyEqual`
+removed. Map and the story map hosts (explorer, website) must be deployed together.

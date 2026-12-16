@@ -19,7 +19,7 @@
  */
 
 import { $HR } from '../../ui/i18n/HResource.js';
-import { boundsNearlyEqual, featureBounds } from './storyMapModel.js';
+import { featureBounds } from './storyMapModel.js';
 import { combinedThematicSymbology, animationSteps, hiddenScopes, normalizeSymbology } from './storyMapPatterns.js';
 
 /** The layers of the current element: one per role (`place` = the element's own geometry, part of the begin scope). */
@@ -127,8 +127,6 @@ export class StoryMapBinding {
     this.layers = { story: null, line: null, arrow: null, begin: null, transition: null, end: null, place: null };
     // the animation of the current element: aborted by the next element or by clear
     this._animation = null;
-    // the bounds of the last flight: the same place again is not flown to
-    this._flown = null;
     // counts clear / clearStory: a layer added while one ran is removed at once (8a, 2026-12-03)
     this._clears = 0;
     // counts showStory: an older call does not keep its layer
@@ -292,7 +290,8 @@ export class StoryMapBinding {
    *
    * @param {Array<object>} features elementFeatures of the element.
    * @param {object} [options]
-   * @param {number} [options.duration] Duration of the flight (ms); 0 jumps. Default: the fly step, else `map.duration`.
+   * @param {number} [options.duration] Animation duration (ms): of the flight and of the path / morph step each; 0 = no
+   *        animation. Default `map.duration`.
    * @param {object} [options.animation] The element's own animation (`{preset, steps?}`, plan 27q4 §10), else
    *        `map.animation`.
    * @param {object} [options.map] The map settings of this element (effectiveMap: its own values over those of the
@@ -310,7 +309,7 @@ export class StoryMapBinding {
     const animated = typeof api.animateLayer === 'function';
     const map = elementMap || this.map;
     const symbology = map.symbology || normalizeSymbology(map);
-    const steps = animationSteps(own || map.animation);
+    const steps = animationSteps(own || map.animation, duration ?? map.duration ?? 1500);
     const byRole = (role) => (features || []).filter((feature) => (feature.properties?.role || 'place') === role);
     // the roles that appear later are added hidden (2026-12-07: they were shown, then hidden — a flash before the animation)
     const later = new Set(animated ? [...hiddenScopes(steps)].flatMap((scope) => SCOPE_LAYERS[scope] || SCOPE_LAYERS.all) : []);
@@ -338,7 +337,7 @@ export class StoryMapBinding {
     for (const step of steps) {
       if (animation.signal.aborted) return;
       if (step.action === 'fly') {
-        await this._fly(api, features, duration ?? step.duration ?? map.duration ?? 1500, animated && steps.length > 1 ? animation.signal : null);
+        await this._fly(api, features, step.duration, animated && steps.length > 1 ? animation.signal : null);
         continue;
       }
       if (!animated) continue;
@@ -392,7 +391,6 @@ export class StoryMapBinding {
   async clear() {
     this._clears += 1;
     this._animation?.abort();
-    this._flown = null;
     const api = await this._api();
     if (!api) return;
     await this._restoreHidden(api);
@@ -407,7 +405,6 @@ export class StoryMapBinding {
   async clearStory() {
     this._clears += 1;
     this._animation?.abort();
-    this._flown = null;
     const api = await this._api();
     if (!api) return;
     await this._restoreHidden(api);
@@ -416,14 +413,14 @@ export class StoryMapBinding {
 
   /**
    * @private The flight to the element; with more steps it waits until the map is there (the Map module resolves when
-   * the flight starts). No flight to the same place (27q3 §13): e.g. Start and End, or elements at one place.
+   * the flight starts). No flight and no wait when the map already shows the place (the Map module compares with its
+   * view of now, 27q4 §22): e.g. End, or elements at one place.
    */
   async _fly(api, features, duration, signal) {
     const bounds = featureBounds(features);
-    if (!bounds || boundsNearlyEqual(bounds, this._flown) || typeof api.flyTo !== 'function') return;
-    this._flown = bounds;
-    await api.flyTo(bounds, { duration });
-    if (signal) await wait(duration, signal);
+    if (!bounds || typeof api.flyTo !== 'function') return;
+    const flown = await api.flyTo(bounds, { duration, skipSame: true });
+    if (signal && flown !== false) await wait(duration, signal);
   }
 
   /**

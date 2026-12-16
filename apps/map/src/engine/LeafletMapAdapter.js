@@ -977,8 +977,9 @@ export class LeafletMapAdapter extends MapEngineAdapter {
    * Fit the map viewport to geographic bounds.
    *
    * @param {*} bounds Target bounds, in any shape accepted by {@link normalizeBounds}.
-   * @param {Object} [options={}] Leaflet `fitBounds()` options; `fly: true` flies (`flyToBounds`, `duration` in s).
-   * @returns {Promise<*>} Resolves when the operation completes.
+   * @param {Object} [options={}] Leaflet `fitBounds()` options; `fly: true` flies (`flyToBounds`, `duration` in s);
+   *        `skipSame: true` does nothing when the map already shows nearly this view.
+   * @returns {Promise<boolean>} False when skipped.
    * @throws {TypeError} When `bounds` is not valid.
    */
   async fitBounds(bounds, options = {}) {
@@ -987,12 +988,31 @@ export class LeafletMapAdapter extends MapEngineAdapter {
       [normalized.south, normalized.west],
       [normalized.north, normalized.east]
     ];
-    const { fly = false, ...rest } = options;
-    if (fly && typeof this.map.flyToBounds === 'function') {
-      this.map.flyToBounds(target, { padding: [20, 20], ...rest });
-      return;
-    }
-    this.map.fitBounds(target, rest);
+    const { fly = false, skipSame = false, ...rest } = options;
+    const fit = fly ? { padding: [20, 20], ...rest } : rest;
+    if (skipSame && this.showsBounds(target, fit)) return false;
+    if (fly && typeof this.map.flyToBounds === 'function') this.map.flyToBounds(target, fit);
+    else this.map.fitBounds(target, fit);
+    return true;
+  }
+
+  /**
+   * Whether fitting to bounds would leave the map (nearly) where it is: the same zoom and the centre moved by not more
+   * than 2 % of the map size (story map, plan 27q4 §22).
+   *
+   * @param {Array<Array<number>>} target Leaflet bounds.
+   * @param {Object} options Leaflet `fitBounds()` options (padding, maxZoom).
+   * @returns {boolean}
+   * @private
+   */
+  showsBounds(target, options) {
+    const size = this.map.getSize();
+    if (!size.x || !size.y) return false;
+    const { center, zoom } = this.map._getBoundsCenterZoom(target, options);
+    const now = this.map.getZoom();
+    if (!Number.isFinite(zoom) || Math.abs(zoom - now) > 0.05) return false;
+    const shift = this.map.project(center, now).subtract(this.map.project(this.map.getCenter(), now));
+    return Math.abs(shift.x) <= size.x * 0.02 && Math.abs(shift.y) <= size.y * 0.02;
   }
 
   /**

@@ -53,8 +53,8 @@
     de l'information de début et de fin ; les textes affichés avant le choix d'un sujet et quand un sujet n'a pas de
     récit.</li>
     <li><strong>Cartographie</strong> : le document cartographique de fond ; les lieux d'un élément (début, transition,
-    fin) ; comment ils sont reliés ; l'animation ; les lieux de tout le récit gardés sur la carte ; la durée du
-    déplacement (<em>Vol</em>) ; la symbologie des lieux de début, de transition et de fin, du symbole mobile
+    fin) ; comment ils sont reliés ; l'animation ; les lieux de tout le récit gardés sur la carte ; la <em>Durée de
+    l'animation</em> ; la symbologie des lieux de début, de transition et de fin, du symbole mobile
     (<em>Suivre le chemin</em>) et de la ligne. Une symbologie vide prend le style par défaut de la carte.</li>
     <li><strong>Garder sur la carte</strong> : <em>Seulement l'élément courant</em> ; <em>Jusqu'à l'élément
     courant</em> (les éléments avant l'élément courant restent sur la carte dans leurs propres styles, p. ex. toute une
@@ -75,9 +75,11 @@
     ligne est tracée du début à la fin), <em>Suivre le chemin</em> (un marqueur se déplace le long de la ligne ; avec plusieurs lieux de début ou de fin,
     les lignes de début sont tracées ou suivies ensemble, puis le chemin, puis les lignes de fin ensemble),
     <em>Changement (morphose)</em> (le polygone de début prend la forme du polygone de fin). La frise chronologique se
-    déplace vers l'élément courant.</li>
+    déplace vers l'élément courant. La <em>Durée de l'animation</em> est le temps du déplacement de la carte puis, à
+    nouveau, celui du chemin ou du changement (avant ceux-ci, la carte se déplace en 1,5 seconde au plus) ; tous les chemins d'un élément la partagent, un long chemin va donc plus
+    vite qu'un court ; 0 = pas d'animation.</li>
     <li>Un élément peut avoir ses propres valeurs : dans l'éditeur d'enregistrement, son champ <em>Animation and
-    Styles</em> ouvre les mêmes champs (lieux, liaison, animation, vol, symbologie) dans une fenêtre. Les champs vides
+    Styles</em> ouvre les mêmes champs (lieux, liaison, animation et sa durée, symbologie) dans une fenêtre. Les champs vides
     prennent les valeurs de la carte narrative ; les autres éléments utilisent celles de la carte narrative. Une ancienne
     valeur écrite en texte (<code>connect: arc; animation: draw_path</code>) est encore lue.</li>
     <li>Le crayon d'un élément du récit (ou un double clic), dans l'éditeur et dans le volet, l'ouvre dans l'éditeur
