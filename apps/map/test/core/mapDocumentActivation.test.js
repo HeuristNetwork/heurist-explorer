@@ -226,3 +226,29 @@ test('a new MapDocument environment keeps the drawing session (2026-12-08: the e
   console.warn = warn;
   assert.equal(application.getActiveMapDocument?.()?.id ?? application.config.mapDocument.id, 4);
 });
+
+test('the clock button of the time filter is set again on the new map of another MapDocument (2026-12-16)', async () => {
+  const calls = [];
+  const application = new MapApplication({
+    container: { dispatchEvent() {} },
+    config: { mapDocument: {}, baseMaps: [], readonly: true },
+    mapEngine: {
+      async initialize() { calls.push('initialize'); },
+      async destroy() { calls.push('destroy'); },
+      async addLayer() {},
+      setTimeFilter(range) { return range ? 3 : 0; },
+      setTimeFilterControl(state) { calls.push(state ? `clock ${state.active}` : 'no clock'); },
+      getCapabilities() { return {}; }
+    },
+    host: { supportsEditing() { return false; } }
+  });
+  const environment = { initialView: { type: 'view', center: { latitude: 0, longitude: 0 }, zoom: 2 }, zoomLimits: {} };
+
+  await application.initializeMapEngine(environment);
+  assert.deepEqual(calls, ['initialize'], 'no range: no button');
+
+  application.setTimeFilter({ start: '1900-01-01', end: '1999-12-31' });
+  calls.length = 0;
+  await application.beginMapEnvironment({ id: 2, title: 'Two', layers: [] }, environment);
+  assert.deepEqual(calls, ['destroy', 'initialize', 'clock true']);
+});

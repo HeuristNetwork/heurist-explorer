@@ -1179,6 +1179,8 @@ export class LeafletMapAdapter extends MapEngineAdapter {
       control.remove?.();
     }
     this.nativeControls.clear();
+    this.timeFilterControl?.remove();
+    this.timeFilterControl = null;
 
     // Remove handlers and DOM references while the container is still
     // attached. This also makes repeated Vite HMR initialization safe.

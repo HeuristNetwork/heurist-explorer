@@ -1582,6 +1582,8 @@ export class MapApplication {
     try {
       const result = await this.mapEngine.addLayer(definition);
       state.loadState = 'loaded';
+      // the number of hidden features in the title of the clock button
+      if (this.timeRange) this.applyTimeFilter();
       this.dispatch('heurist-map-layer-state-changed', { layer: this.getLayer(state.id) });
       this.dispatch('heurist-map-layer-loaded', { layer: this.getLayer(state.id) });
       return result;
@@ -3421,6 +3423,8 @@ export class MapApplication {
       onMapClick: (detail) => { void this.handleMapClick(detail); },
       onViewChange: (detail) => { this.scheduleDynamicLayerRefresh(detail); }
     });
+    // a new Leaflet map (another map document) has no clock button yet (2026-12-16)
+    if (this.timeRange) this.applyTimeFilter();
   }
 
   /**

@@ -88,7 +88,8 @@ Not in scope: GIATAR (invasive species), Human Lineage age histogram.
   getTimeFilter`, public API `setTimeFilter(range|null)` / `getTimeFilter()`, event
   `heurist-map-time-filter-changed`. Configuration `options.interaction.timeFilter` (default on, *Filter by the
   timeline*, tab Interaction). Clock button top left while a range is set: pressed = filtered (tooltip with the
-  number hidden), a click shows all / filters again.
+  number hidden), a click shows all / filters again. Fixed 2026-12-16: the button was lost when a map document was
+  opened (a new Leaflet map); it is now created again and the number hidden follows the loaded layers.
 - **Sync**: `ModuleHandle` turns `heurist-timeline-range-changed` into `timerangechange` (ISO dates) and
   `setTimeRange` → `api.setTimeFilter` for a map. Explorer: `IframeModuleAdapter` forwards it, `SyncEngine.setTimeRange`
   gives it to the other modules that take the results (a map registered later gets the current range). Website:
