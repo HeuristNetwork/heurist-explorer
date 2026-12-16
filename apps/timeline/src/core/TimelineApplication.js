@@ -55,7 +55,9 @@ export class TimelineApplication extends EventTarget {
         language: this.config.language || "eng"
       },
       onSelectionChange: (ids) => this._selectionFromEngine(ids),
-      onRangeChange: (range) => this.dispatch("heurist-timeline-range-changed", range)
+      onRangeChange: (range) => this.dispatch("heurist-timeline-range-changed", range),
+      // while dragging or zooming too (the date beside the toolbar)
+      onRangeMove: (range) => this.dispatch("heurist-timeline-range-moving", range)
     });
 
     await this.setContexts(this.config.source.contexts || []);

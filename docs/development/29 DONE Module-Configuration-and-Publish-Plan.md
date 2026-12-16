@@ -215,7 +215,8 @@ The sections are new: Interface and Default settings, as in the other modules.
 | options.timeline.orientation | Time axis | enum | both, top, bottom | | both | x | x | | |
 | options.timeline.stack | Stack overlapping items | boolean | | | true | x | x | | |
 | options.timeline.showToolbar | Toolbar | boolean | | | no UI: true | | | | |
-| options.timeline.zoomMax | Maximum zoom out | integer (ms) | | | no UI: 500 000 years | | | | |
+| options.timeline.zoomMax | Maximum zoom out | integer (ms) | | | no UI: 20 000 years (500 000 until 2026-12-16) | | | | |
+| options.timeline.dateMode | Central date / current range | enum: center, range | | | no UI: the toggle in the toolbar (2026-12-16) | | | | |
 | options.mapDocuments.allowed | – | json | | | no UI: null | | | | |
 | options.mapDocuments.initiallyActive | – | freetext | | | no UI: dynamic | | | | publication: the active document |
 | — | Interaction | group | | | x | x | x | | |

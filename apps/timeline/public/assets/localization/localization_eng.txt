@@ -227,3 +227,6 @@
 #Record types without records are not offered (the chosen ones stay)#Record types without records are not offered (the chosen ones stay)
 
 #Zoom to the records selected in another module#Zoom to the records selected in another module
+#Central date#Central date
+#Central date — click to show the current range#Central date — click to show the current range
+#Current range — click to show the central date#Current range — click to show the central date

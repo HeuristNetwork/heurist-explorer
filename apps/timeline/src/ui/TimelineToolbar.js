@@ -15,6 +15,7 @@
 
 import { $HR } from '#shared/ui';
 import { showTimelineMessage } from './timelineMessages.js';
+import { timelineRangeText } from './timelineDates.js';
 
 /**
  * Provides the floating toolbar used to control the display and viewport of the timeline.
@@ -23,11 +24,14 @@ export class TimelineToolbar {
   /**
    * Constructs a toolbar wrapper for the supplied public API.
    *
-   * @param {{ api: object, settings: object }} options - API handle and settings object.
+   * @param {{ api: object, settings: object, language?: string }} options - API handle, settings object and
+   *        language of the dates (3 letters).
    */
-  constructor({ api, settings }) {
+  constructor({ api, settings, language = "eng" }) {
     this.api = api;
     this.settings = settings;
+    this.language = language;
+    this.range = null;
     this.element = null;
   }
 
@@ -50,6 +54,7 @@ export class TimelineToolbar {
       ["fa-chevron-left", "Move to start", () => this.api.moveToStart()],
       ["fa-chevron-right", "Move to end", () => this.api.moveToEnd()],
       ["fa-tag", "Label options", () => this._cycleLabelMode()],
+      ["fa-grip-lines-vertical", "Central date", () => this._syncDateMode(this.api.toggleDateMode())],
     ];
 
     for (const [icon, title, handler] of buttons) {
@@ -64,13 +69,27 @@ export class TimelineToolbar {
       });
       bar.appendChild(button);
       if (icon === "fa-tag") this.labelButton = button;
+      if (icon === "fa-grip-lines-vertical") this.dateButton = button;
     }
 
+    this.dateButton.classList.add("htl-date-mode");
+    this.dateLabel = document.createElement("span");
+    this.dateLabel.className = "htl-date";
+    bar.appendChild(this.dateLabel);
+
     this._syncLabelButton(this.settings.labelMode || "full");
+    this._syncDateMode(this.settings.dateMode);
     container.parentElement?.insertBefore(bar, container);
     this.element = bar;
-    this.optionsHandler = event => this._syncLabelButton(event.detail.labelMode);
+    this.optionsHandler = event => {
+      this._syncLabelButton(event.detail.labelMode);
+      this._syncDateMode(event.detail.dateMode);
+    };
+    this.rangeHandler = event => this._showRange(event.detail);
+    this.readyHandler = () => this._showRange(this.api.getRange());
     this.api.addEventListener("heurist-timeline-options-changed", this.optionsHandler);
+    this.api.addEventListener("heurist-timeline-range-moving", this.rangeHandler);
+    this.api.addEventListener("heurist-timeline-ready", this.readyHandler);
   }
 
   /**
@@ -109,10 +128,41 @@ export class TimelineToolbar {
   }
 
   /**
+   * Updates the icon and tooltip of the date button for the mode, and the date beside it.
+   *
+   * @private
+   * @param {string} mode - `center` (central date) or `range` (current range).
+   */
+  _syncDateMode(mode) {
+    this.dateMode = mode === "range" ? "range" : "center";
+    const range = this.dateMode === "range";
+    const title = $HR(range ? "Current range — click to show the central date" : "Central date — click to show the current range");
+    this.dateButton.title = title;
+    this.dateButton.setAttribute("aria-label", title);
+    this.dateButton.firstElementChild.className = `fa-solid ${range ? "fa-arrows-left-right-to-line" : "fa-grip-lines-vertical"}`;
+    this._showRange(this.range);
+  }
+
+  /**
+   * Shows the central date or the dates of the visible range, as exact as the zoom.
+   *
+   * @private
+   * @param {{start: Date|string, end: Date|string}|null} range - Visible range.
+   */
+  _showRange(range) {
+    this.range = range;
+    const text = timelineRangeText(range, this.dateMode, this.language);
+    this.dateLabel.textContent = text;
+    this.dateLabel.title = text;
+  }
+
+  /**
    * Removes the toolbar from the DOM.
    */
   destroy() {
     if (this.optionsHandler) this.api.removeEventListener("heurist-timeline-options-changed", this.optionsHandler);
+    if (this.rangeHandler) this.api.removeEventListener("heurist-timeline-range-moving", this.rangeHandler);
+    if (this.readyHandler) this.api.removeEventListener("heurist-timeline-ready", this.readyHandler);
     this.element?.remove();
     this.element = null;
   }

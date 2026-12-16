@@ -6,6 +6,14 @@
 .heurist-timeline-toolbar+ :is(#heurist-timeline,.heurist-timeline-host){height:calc(100% - 34px)}
 .heurist-timeline-toolbar .heurist-icon-button{width:30px;height:28px}
 
+/* central date / current range beside the toolbar (timeline.dateMode) */
+.heurist-timeline-toolbar .htl-date-mode{margin-left:8px}
+.htl-date{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* line in the centre, as .vis-current-time (today) of vis-timeline */
+.htl-center-line .vis-panel.vis-background.vis-vertical::after{
+  content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;z-index:1;
+  background:#3b82f6;pointer-events:none}
+
 /* ---------------------------------------------------------------------------
    Custom timeline bars. The 9-value Heurist tuple stays on the item; these
    classes only present it.

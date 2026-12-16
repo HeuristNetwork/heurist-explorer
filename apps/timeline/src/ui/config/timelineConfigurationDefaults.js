@@ -13,8 +13,11 @@
  * @since       8.0
  */
 
-/** Maximum zoom out: 500 000 years in milliseconds. */
-export const TIMELINE_ZOOM_MAX = 31536000000 * 500000;
+/**
+ * Maximum zoom out: 20 000 years in milliseconds. The timeline is distorted beyond it (2026-12-16; it was 500 000);
+ * geological dates need their own extent later.
+ */
+export const TIMELINE_ZOOM_MAX = 31536000000 * 20000;
 
 /** One unit of the zoom limits in milliseconds (a month = 30 days, a year = 365 days). */
 export const TIMELINE_ZOOM_UNITS = Object.freeze({
@@ -46,6 +49,8 @@ export const HEURIST_TIMELINE_OPTIONS_DEFAULTS = Object.freeze({
     orientation: "both",
     stack: true,
     showToolbar: true,
+    // date beside the toolbar: "center" (with a line in the centre of the timeline) or "range" (2026-12-16)
+    dateMode: "center",
     zoomMax: TIMELINE_ZOOM_MAX,
     // icon of the record type before the label (.htl-marker)
     showRectypeIcon: true,

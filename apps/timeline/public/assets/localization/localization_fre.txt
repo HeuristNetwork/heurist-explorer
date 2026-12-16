@@ -227,3 +227,6 @@
 #Record types without records are not offered (the chosen ones stay)#Les types d'enregistrement sans enregistrements ne sont pas proposés (ceux choisis restent)
 
 #Zoom to the records selected in another module#Zoomer sur les fiches sélectionnées dans un autre module
+#Central date#Date centrale
+#Central date — click to show the current range#Date centrale — cliquer pour afficher la période visible
+#Current range — click to show the central date#Période visible — cliquer pour afficher la date centrale

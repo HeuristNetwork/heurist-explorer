@@ -354,10 +354,16 @@
           "default": true
         },
         {
+          "name": "options.timeline.dateMode",
+          "type": "freetext",
+          "req": "forbidden",
+          "default": "center"
+        },
+        {
           "name": "options.timeline.zoomMax",
           "type": "float",
           "req": "forbidden",
-          "default": 15768000000000000
+          "default": 630720000000000
         },
         {
           "name": "options.mapDocuments.allowed",

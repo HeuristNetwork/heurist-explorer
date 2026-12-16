@@ -27,6 +27,7 @@ import {
 const LABEL_MODES = ["full", "truncate", "hidden"];
 const LABEL_POSITIONS = ["bar", "above"];
 const ORIENTATIONS = ["both", "top", "bottom"];
+const DATE_MODES = ["center", "range"];
 const ZOOM_LIMITS = ["", ...Object.keys(TIMELINE_ZOOM_UNITS)];
 const LANGUAGES = ["auto", "eng", "fre", "ger", "por"];
 
@@ -107,6 +108,7 @@ function normalizeTimeline(timeline, defaults) {
     orientation: enumValue(timeline.orientation, ORIENTATIONS, defaults.orientation),
     stack: boolean(timeline.stack, defaults.stack),
     showToolbar: boolean(timeline.showToolbar, defaults.showToolbar),
+    dateMode: enumValue(timeline.dateMode, DATE_MODES, defaults.dateMode),
     zoomMax: Number(timeline.zoomMax) > 0 ? boundedNumber(timeline.zoomMax, defaults.zoomMax, 1, defaults.zoomMax) : defaults.zoomMax,
     showRectypeIcon: boolean(timeline.showRectypeIcon, defaults.showRectypeIcon),
     hideBandLabels: boolean(timeline.hideBandLabels, defaults.hideBandLabels),

@@ -327,13 +327,13 @@ export class HeuristTimelinePublicApi extends HeuristModulePublicApi {
   /**
    * Validates and applies partial display option changes to the engine and configuration.
    *
-   * @param {{labelMode?: string, labelPosition?: string, orientation?: string, stack?: boolean}} [options={}] - Partial option changes.
+   * @param {{labelMode?: string, labelPosition?: string, orientation?: string, dateMode?: string, stack?: boolean}} [options={}] - Partial option changes.
    * @returns {object} The fully resolved settings after applying the changes.
    * @throws {Error} When an option value is not one of its supported choices.
    */
   applyOptions(options = {}) {
     const settings = { ...this.application.config.settings };
-    for (const [key, choices] of Object.entries({ labelMode: ['full', 'truncate', 'hidden'], labelPosition: ['bar', 'above'], orientation: ['top', 'bottom', 'both'] })) {
+    for (const [key, choices] of Object.entries({ labelMode: ['full', 'truncate', 'hidden'], labelPosition: ['bar', 'above'], orientation: ['top', 'bottom', 'both'], dateMode: ['center', 'range'] })) {
       if (key in options) {
         if (!choices.includes(options[key])) throw new Error('Invalid timeline option: ' + key);
         settings[key] = options[key];
@@ -351,6 +351,26 @@ export class HeuristTimelinePublicApi extends HeuristModulePublicApi {
     this.application.host?.bridge?.updateSettings?.({ options: applied.options, config: applied.config });
     this.application.dispatch('heurist-timeline-options-changed', { ...settings });
     return { ...settings };
+  }
+
+  /**
+   * The visible range of the timeline.
+   *
+   * @returns {{start: string, end: string}} ISO dates.
+   */
+  getRange() {
+    return this.application.engine.getRange();
+  }
+
+  /**
+   * Switches the date beside the toolbar between the central date and the current range.
+   *
+   * @returns {string} The new mode: `center` or `range`.
+   */
+  toggleDateMode() {
+    const next = this.application.config.settings?.dateMode === "range" ? "center" : "range";
+    this.applyOptions({ dateMode: next });
+    return next;
   }
 
   /**

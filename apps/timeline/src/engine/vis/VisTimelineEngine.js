@@ -44,16 +44,18 @@ export class VisTimelineEngine {
    * @param {object} options - Runtime settings and callback handlers.
    * @returns {Promise<void>}
    */
-  async initialize({ container, settings = {}, onSelectionChange, onRangeChange }) {
+  async initialize({ container, settings = {}, onSelectionChange, onRangeChange, onRangeMove }) {
     this.container = container;
     this.settings = settings;
     this.onSelectionChange = onSelectionChange;
     this.onRangeChange = onRangeChange;
+    this.onRangeMove = onRangeMove;
     this.groups = new DataSet();
     this.items = new DataSet();
     this.recordItemIds = new Map();
     // Hide band labels: the label column gets no width (style.css)
     container.classList.toggle("htl-hide-band-labels", settings.hideBandLabels === true);
+    this._syncCenterLine();
 
     this.timeline = new Timeline(container, this.items, this.groups, {
       orientation: settings.orientation || "both",
@@ -89,7 +91,19 @@ export class VisTimelineEngine {
         byUser: params.byUser === true,
       }),
     );
+    this.timeline.on("rangechange", (params) => this.onRangeMove?.({ start: params.start, end: params.end }));
     this._watchVisibility();
+  }
+
+  /**
+   * The line in the centre of the timeline, for the central date beside the toolbar (no toolbar: no line). A line
+   * of style.css and not a custom time of vis-timeline: that one can be dragged and has to follow every scroll.
+   *
+   * @private
+   */
+  _syncCenterLine() {
+    const { showToolbar, dateMode } = this.settings;
+    this.container?.classList.toggle("htl-center-line", showToolbar !== false && dateMode !== "range");
   }
 
   /**
@@ -241,6 +255,7 @@ export class VisTimelineEngine {
   setOptions(options = {}) {
     this.settings = { ...this.settings, ...options };
     this.container?.classList.toggle("htl-hide-band-labels", this.settings.hideBandLabels === true);
+    this._syncCenterLine();
     this.timeline.setOptions({
       stack: this.settings.stack !== false,
       orientation: this.settings.orientation || "both",
