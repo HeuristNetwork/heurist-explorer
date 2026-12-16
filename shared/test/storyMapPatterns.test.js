@@ -154,6 +154,8 @@ test('element features: one line per fork with its stage, arrows at the final en
   const roles = (features) => features.map((feature) => feature.properties.role);
   assert.deepEqual(roles(elementFeatures(element, { connect: 'path' })), ['begin', 'transition', 'end', 'line', 'arrow']);
   assert.deepEqual(roles(elementFeatures(element, { connect: 'path_noarrow' })), ['begin', 'transition', 'end', 'line'], 'no arrows');
+  assert.deepEqual(roles(elementFeatures(element, { connect: 'smooth' })), ['begin', 'transition', 'end', 'line', 'arrow']);
+  assert.deepEqual(roles(elementFeatures(element, { connect: 'smooth_noarrow' })), ['begin', 'transition', 'end', 'line']);
   assert.deepEqual(roles(elementFeatures(element, { connect: 'star' })), ['begin', 'transition', 'end', 'line', 'arrow'], 'older star = path');
   assert.deepEqual(roles(elementFeatures(element, { connect: true })), ['begin', 'transition', 'end', 'line', 'arrow'], 'older true = path');
   const forks = { id: 7, places: { begin: [point(A), point(D)], transition: [point(B)], end: [point(C), point([20, 0])] } };
@@ -247,6 +249,37 @@ test('binding: no wait when the map already shows the place (the Map module says
   await binding.showElement(line(5.1));
   assert.ok(Date.now() - start < 1000);
   assert.deepEqual(calls.at(-1), ['draw', 6000]);
+});
+
+test('smooth path: one curve exactly through the places, polylines too; two places stay straight (27q4 §23)', () => {
+  const [line] = connectLines('smooth', [[0, 0]], [[10, 10], [11, 0]], [[60, 5]]);
+  const places = [[0, 0], [10, 10], [11, 0], [60, 5]];
+  assert.equal(line.coordinates.length, 3 * 16 + 1);
+  assert.ok(line.coordinates.flat().every(Number.isFinite));
+  assert.deepEqual(places.map((place) => line.coordinates.findIndex((point) => point[0] === place[0] && point[1] === place[1])), [0, 16, 32, 48]);
+  // no corner: the direction turns little from one piece to the next, also at the places
+  const direction = line.coordinates.slice(1).map((point, index) => Math.atan2(point[1] - line.coordinates[index][1], point[0] - line.coordinates[index][0]));
+  const turns = direction.slice(1).map((value, index) => Math.abs(Math.atan2(Math.sin(value - direction[index]), Math.cos(value - direction[index]))));
+  assert.ok(Math.max(...turns) < 0.6, `largest turn ${Math.max(...turns)}`);
+
+  assert.deepEqual(connectLines('smooth', [A], [], [B]), connectLines('path', [A], [], [B]), 'two places: straight');
+  const route = [[0, 0], [5, 5], [10, 0]];
+  assert.equal(connectLines('smooth', [], [route], [])[0].coordinates.length, 33, 'a polyline is smoothed');
+  const long = Array.from({ length: 900 }, (_, index) => [index / 10, index % 2]);
+  assert.equal(connectLines('smooth', [], [long], [])[0].coordinates.length, 900, 'a long digitised route stays');
+  assert.deepEqual(connectLines('smooth', [A, B], [C], []).map((item) => item.stage), connectLines('path', [A, B], [C], []).map((item) => item.stage));
+
+  // the polyline place itself lies on the smooth line; the stored geometry is not changed
+  const stored = { type: 'LineString', coordinates: [[5, 5], [8, 9], [12, 3]] };
+  const element = { id: 1, places: { begin: [{ type: 'Point', coordinates: A }], transition: [stored], end: [{ type: 'Point', coordinates: [20, 5] }] } };
+  const features = elementFeatures(element, { connect: 'smooth' });
+  const drawn = features.find((item) => item.properties.role === 'transition').geometry.coordinates;
+  const whole = features.find((item) => item.properties.role === 'line').geometry.coordinates;
+  assert.deepEqual(drawn, whole.slice(16, 49));
+  assert.equal(stored.coordinates.length, 3);
+  assert.equal(elementFeatures(element, { connect: 'path' }).find((item) => item.properties.role === 'transition').geometry, stored);
+  assert.deepEqual(elementMapSettings('connect: smooth_noarrow'), { connect: 'smooth_noarrow' });
+  assert.equal(normalizeConnect({ connect: 'smooth' }), 'smooth');
 });
 
 test('element override (field Animation and Styles, 27q4 §10): text or JSON; unknown and legacy values give nothing', () => {

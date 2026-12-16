@@ -439,12 +439,31 @@ function pathOf(geometry) {
 }
 
 /**
+ * The part of a smooth line along a polyline transition (27q4 §23): the smooth line has every point of the polyline,
+ * in their order.
+ *
+ * @param {Array<number[]>} line Coordinates of the smooth line.
+ * @param {Array<number[]>} path Points of the polyline.
+ * @returns {Array<number[]>|null} Null when the polyline is not on this line.
+ */
+function smoothSection(line, path) {
+  let first = -1;
+  let at = 0;
+  for (const point of path) {
+    at = line.findIndex((item, index) => index >= at && item[0] === point[0] && item[1] === point[1]);
+    if (at < 0) return null;
+    if (first < 0) first = at;
+  }
+  return at > first ? line.slice(first, at + 1) : null;
+}
+
+/**
  * GeoJSON features of one story element: its places by role (`begin`, `transition`, `end`; `place` for the element's
  * own geometry when no place was found), its lines (`role: 'line'`, one LineString each with its `stage`: begin forks
  * 0, main path or pairs 1, end forks 2; plan 27q4 §4, §14) and arrows (`role: 'arrow'`, points with the `bearing` of
  * the last segment) at the final ends for path and arc. A line starts at the centre of a polygon; a polyline
- * transition is part of the path, from its first to its last point (review 8 §16). Every feature has
- * `rec_ID` = `story_ID` = the element.
+ * transition is part of the path, from its first to its last point (review 8 §16); for a smooth path it is drawn smooth
+ * as well, else its corners would be seen beside the line (§23). Every feature has `rec_ID` = `story_ID` = the element.
  *
  * @param {object} element `{id, places: {begin: [geometry], transition, end}, geo: [geometry]}`.
  * @param {{connect?: string|boolean}} [options] One of STORY_CONNECTS (older values converted; `true` = path).
@@ -475,6 +494,13 @@ export function elementFeatures(element, { connect = 'none' } = {}) {
   const type = connectValue(connect) ?? 'none';
   // one feature per line, so each is drawn on its own; `stage` orders the animation (review 6 §14)
   const lines = connectLines(type, anchors.begin, anchors.transition, anchors.end);
+  if (type.startsWith('smooth')) {
+    for (const item of features) {
+      const path = item.properties.role === 'transition' ? pathOf(item.geometry) : null;
+      const section = path && lines.map((line) => smoothSection(line.coordinates, path)).find(Boolean);
+      if (section) item.geometry = { type: 'LineString', coordinates: section };
+    }
+  }
   for (const line of lines) {
     const item = feature({ type: 'LineString', coordinates: line.coordinates }, 'line');
     item.properties.stage = line.stage;

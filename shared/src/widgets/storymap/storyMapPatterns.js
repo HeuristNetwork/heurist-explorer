@@ -1,7 +1,7 @@
 /**
  * @file storyMapPatterns.js
  * @brief Place patterns and animation of a story map (plan 27q4 §4, §5, §14): the lines of one story element
- *        (`map.connect`: path or arc, with or without arrows; forks and pairs by the numbers of places), arrows, a
+ *        (`map.connect`: path, arc or smooth path, with or without arrows; forks and pairs by the numbers of places), arrows, a
  *        point along a line, and the animation steps of a preset (`map.animation`). Pure functions, no DOM: the model,
  *        the binding and the Map module use them.
  *
@@ -20,13 +20,13 @@
  */
 
 /**
- * How the places of one story element are connected (plan 27q4 §4, review 6 §14): straight lines or arcs, with or
- * without arrows. Forks, stars and pairs follow from the numbers of begin, transition and end places (connectLines).
+ * How the places of one story element are connected (plan 27q4 §4, review 6 §14): straight lines, arcs or one
+ * smooth curve through the places (§23), with or without arrows. Forks, stars and pairs follow from the numbers of begin, transition and end places (connectLines).
  */
-export const STORY_CONNECTS = Object.freeze(['none', 'path', 'arc', 'path_noarrow', 'arc_noarrow']);
+export const STORY_CONNECTS = Object.freeze(['none', 'path', 'arc', 'smooth', 'path_noarrow', 'arc_noarrow', 'smooth_noarrow']);
 
 /** Patterns whose lines get an arrow at their final ends. */
-export const ARROW_CONNECTS = Object.freeze(['path', 'arc']);
+export const ARROW_CONNECTS = Object.freeze(['path', 'arc', 'smooth']);
 
 /** Older values of `connect` (before review 6, 2026-12-08) and what they are read as. */
 const OLDER_CONNECTS = Object.freeze({ auto: 'path', star: 'path', pairs: 'path', change: 'none' });
@@ -273,6 +273,48 @@ export function curvePoints(a, b, count = ARC_POINTS) {
   return points;
 }
 
+/** Points of a smooth path: most per segment, and about the most of a whole line (a long digitised route gets fewer). */
+const SMOOTH_POINTS = Object.freeze({ segment: 16, line: 1000 });
+
+/**
+ * One smooth curve through all the points (plan 27q4 §23): a centripetal Catmull-Rom spline, which makes no loops when
+ * the points are at very different distances. The given points stay exactly as they are; two points are a straight line.
+ *
+ * @param {Array<number[]>} points [lng, lat], no point repeated one after another.
+ * @returns {Array<number[]>}
+ */
+export function smoothPoints(points) {
+  const segments = points.length - 1;
+  const count = Math.min(SMOOTH_POINTS.segment, Math.floor(SMOOTH_POINTS.line / segments));
+  if (segments < 2 || count < 2) return points;
+
+  // a point before the first and after the last one, mirrored
+  const mirrored = (end, next) => [2 * end[0] - next[0], 2 * end[1] - next[1]];
+  const all = [mirrored(points[0], points[1]), ...points, mirrored(points[segments], points[segments - 1])];
+  const knot = (a, b) => Math.sqrt(Math.hypot(b[0] - a[0], b[1] - a[1]));
+  const mix = (a, b, ta, tb, t) => [0, 1].map((axis) => (a[axis] * (tb - t) + b[axis] * (t - ta)) / (tb - ta));
+  const result = [points[0]];
+
+  for (let index = 0; index < segments; index += 1) {
+    const [p0, p1, p2, p3] = all.slice(index, index + 4);
+    const t1 = knot(p0, p1);
+    const t2 = t1 + knot(p1, p2);
+    const t3 = t2 + knot(p2, p3);
+
+    for (let step = 1; step < count; step += 1) {
+      const t = t1 + ((t2 - t1) * step) / count;
+      const a1 = mix(p0, p1, 0, t1, t);
+      const a2 = mix(p1, p2, t1, t2, t);
+      const a3 = mix(p2, p3, t2, t3, t);
+      result.push(mix(mix(a1, a2, 0, t2, t), mix(a2, a3, t1, t3, t), t1, t2, t));
+    }
+
+    result.push(p2);
+  }
+
+  return result;
+}
+
 /** Stages of the lines of an element: the begin forks, the main path (or the pairs), the end forks. */
 export const LINE_STAGES = Object.freeze({ begin: 0, main: 1, end: 2 });
 
@@ -358,7 +400,8 @@ function nodeCoordinates(nodes, arc) {
 /**
  * The lines of one story element by its pattern (plan 27q4 §4, review 6 §14). A pattern draws within the element only
  * (§8.1); `arc` and `arc_noarrow` curve each connector between places. A polyline transition is followed as it is
- * (review 8 §16): the line comes to its first point and goes on from its last point.
+ * (review 8 §16): the line comes to its first point and goes on from its last point. `smooth` and `smooth_noarrow`
+ * make one curve through all points of a line, those of a polyline too (§23).
  *
  * @param {string} type One of STORY_CONNECTS (older values are converted).
  * @param {Array<number[]>} begin Begin points ([lng, lat]; a polygon gives its centre).
@@ -370,9 +413,11 @@ export function connectLines(type, begin = [], transition = [], end = []) {
   const pattern = connectValue(type) ?? 'none';
   if (pattern === 'none') return [];
   const arc = pattern.startsWith('arc');
+  const smooth = pattern.startsWith('smooth');
   return placeLines(begin, transition, end)
     .map(({ nodes, stage }) => ({ coordinates: nodeCoordinates(nodes, arc), stage }))
-    .filter((line) => line.coordinates.length > 1);
+    .filter((line) => line.coordinates.length > 1)
+    .map((line) => (smooth ? { ...line, coordinates: smoothPoints(line.coordinates) } : line));
 }
 
 /**

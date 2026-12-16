@@ -30,7 +30,9 @@ const PLACE_ROLES = Object.freeze(['begin', 'transition', 'end']);
 /** Choices of *Connect the places*. */
 export const CONNECT_TERMS = Object.freeze([
   { id: 'none', label: 'No line' }, { id: 'path', label: 'Path' }, { id: 'arc', label: 'Arc' },
-  { id: 'path_noarrow', label: 'Path without arrows' }, { id: 'arc_noarrow', label: 'Arc without arrows' }
+  { id: 'smooth', label: 'Smooth path' },
+  { id: 'path_noarrow', label: 'Path without arrows' }, { id: 'arc_noarrow', label: 'Arc without arrows' },
+  { id: 'smooth_noarrow', label: 'Smooth path without arrows' }
 ]);
 
 /** Choices of *Animation* (the presets, plan 27q4 §8.2). */
@@ -44,7 +46,7 @@ export const STYLES_HELP = Object.freeze({
   begin: 'Geographic fields of the story element or of the records it points to: the place where the element begins, or its only place.',
   transition: 'Places on the way, in their order.',
   end: 'Places where the element ends. Several end places fork from the last transition place (or from the single begin place).',
-  connect: 'How the places of one element are connected: straight lines (Path) or light curves (Arc), with or without arrows at the ends. One begin → transitions → one end is one path. Several begin places are connected with the first transition place (or with the single end place); several end places with the last transition place (or with the single begin place). One begin place with several polyline transitions and as many end places: each polyline is a separate route from the begin place to its own end place. Several begin and end places without transitions are connected in pairs; when their numbers differ there is no line. A polygon is connected at its centre.',
+  connect: 'How the places of one element are connected: straight lines (Path), light curves (Arc) or one smooth curve through all places (Smooth path), with or without arrows at the ends. One begin → transitions → one end is one path. Several begin places are connected with the first transition place (or with the single end place); several end places with the last transition place (or with the single begin place). One begin place with several polyline transitions and as many end places: each polyline is a separate route from the begin place to its own end place. Several begin and end places without transitions are connected in pairs; when their numbers differ there is no line. A polygon is connected at its centre.',
   animation: 'What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. A story element can have its own values in its field Animation and Styles.',
   duration: 'Duration of each part of the animation, in milliseconds: the move of the map to the element, then the drawing of the path, the marker along the path, or the change of the polygon. Before a path or a change the map moves at most 1500. All paths of one element share this time: a short and a long path take the same time. 0 = no animation.',
   beginSymbology: 'Symbol of the begin places (or the only place) of the current element. Empty: the default style of the map. Thematic map: the symbol by the values of fields of the story element.',

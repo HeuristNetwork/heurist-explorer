@@ -59,6 +59,8 @@ test('story map: form values ↔ settings', () => {
 test('element: only what is set; JSON of field 2-1090 and back; the older text is read', () => {
   const own = stylesFromValues({ begin: [], connect: 'arc_noarrow', animation: null, duration: '', endSymbology: JSON.stringify(RED) }, { inherit: true });
   assert.deepEqual(own, { connect: 'arc_noarrow', symbology: { end: RED } });
+  assert.equal(stylesFromValues({ connect: 'smooth' }, { inherit: true }).connect, 'smooth');
+  assert.equal(stylesFromValues({ connect: 'smooth' }).connect, 'smooth');
   const value = elementStylesValue(own);
   assert.deepEqual(elementMapSettings(value), own);
   assert.equal(elementStylesValue(stylesFromValues({}, { inherit: true })), '', 'nothing set: no value');

@@ -646,3 +646,16 @@ element at the same place was not flown to. Now the Map module compares with its
 map size (`LeafletMapAdapter.showsBounds`); the binding does not wait then. A map moved or zoomed by the user goes back to
 the element. A jump (duration 0) has the same padding as a flight, so End does not move the map. `boundsNearlyEqual`
 removed. Map and the story map hosts (explorer, website) must be deployed together.
+
+## 23. Smooth path (Artem 2026-12-16) — implemented, not committed
+
+Curvy corners between the segments of a path. Two new values of *Connect the places*: `smooth` (*Smooth path*) and
+`smooth_noarrow`; Path and Arc do not change.
+
+- `storyMapPatterns.smoothPoints`: one centripetal Catmull-Rom curve exactly through every place; `connectLines` uses it
+  after the rules of §17 / §19. A polyline transition is smoothed too (the drawing only),
+  also where it is drawn as a place (`storyMapModel.smoothSection`): its corners were seen beside the line. 16 points per segment, fewer
+  for a long digitised route (about 1000 in all; more than 500 segments stay as they are).
+- Two places have no corner: a straight line. So forks are straight and join the path with a corner.
+- Arrows, *Draw the path*, *Follow the path* and story elements in map layers need no change.
+- Server `StoryMapSettings::CONNECTS` (repo heurist) must be deployed with the client, else the settings are rejected.
