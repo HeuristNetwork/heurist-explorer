@@ -38,6 +38,9 @@ test('the time of a story element: day, month, year, temporal object, several da
   assert.deepEqual(temporalSpan('{"estMinDate":1347.0601,"estMaxDate":1351}'), { start: '1347-06-01', end: '1351-12-31' });
   assert.deepEqual(temporalSpan('-0044-03-15'), { start: '-0044-03-15', end: '-0044-03-15' });
   assert.equal(temporalSpan('unknown'), null);
+  assert.deepEqual(temporalSpan('{"start":{"earliest":"0689"},"end":{"latest":"0734"}}'), { start: '0689-01-01', end: '0734-12-31' }, 'without estimates');
+  assert.deepEqual(temporalSpan('{"timestamp":{"in":"0732","type":"s"}}'), { start: '0732-01-01', end: '0732-12-31' });
+  assert.equal(temporalSpan('{"comment":"unknown"}'), null);
   const types = new Map([[10, 'date'], [11, 'date'], [1, 'freetext']]);
   const element = storyElement({ rec_ID: 5, rec_Title: 'Reign', details: { 1: ['x'], 10: ['1740-10-20'], 11: ['1780-11-29'] } }, types);
   assert.deepEqual(element.time, { start: '1740-10-20', end: '1780-11-29' });

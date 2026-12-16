@@ -533,7 +533,7 @@ export function storyText(byLanguage, language = 'def', title = '') {
 }
 
 /**
- * A sortable number of a date value: a temporal object (JSON) gives its `estMinDate`, a plain date `YYYY-MM-DD` gives
+ * A sortable number of a date value: a temporal object (JSON) gives its `estMinDate` (or its first date), a plain date `YYYY-MM-DD` gives
  * YYYY.MMDD (the same form), a year gives the year.
  *
  * @param {string|number|object|null} value Stored value of a date field.
@@ -551,8 +551,8 @@ export function temporalSortValue(value) {
     }
   }
   if (parsed && typeof parsed === 'object') {
-    const estimate = Number(parsed.estMinDate);
-    return Number.isFinite(estimate) ? estimate : null;
+    const limit = temporalLimit(parsed, false);
+    return limit != null && typeof limit === 'object' ? null : temporalSortValue(limit);
   }
   const match = /^\s*(-?\d{1,6})(?:-(\d{1,2})(?:-(\d{1,2}))?)?/.exec(String(parsed));
   if (!match) return null;
@@ -603,9 +603,9 @@ export function temporalSpan(value) {
     }
   }
   if (parsed && typeof parsed === 'object') {
-    const start = sortValueDate(Number(parsed.estMinDate), false);
-    const end = sortValueDate(Number(parsed.estMaxDate ?? parsed.estMinDate), true) || start;
-    return start ? { start, end } : null;
+    const [first, last] = [temporalLimit(parsed, false), temporalLimit(parsed, true)]
+      .map((limit) => (limit != null && typeof limit === 'object' ? null : temporalSpan(limit)));
+    return first ? { start: first.start, end: (last || first).end } : null;
   }
   if (typeof parsed === 'number') {
     const start = sortValueDate(parsed, false);
@@ -620,6 +620,24 @@ export function temporalSpan(value) {
     start: isoDate(year, month || 1, day || 1),
     end: isoDate(year, month || 12, day || lastDay(year, month || 12))
   };
+}
+
+/**
+ * The first (or last) date of a temporal object: its estimate as a number YYYY.MMDD, or the date text itself when the
+ * object was stored without `estMinDate` / `estMaxDate` (CSV import before 2026-12-16).
+ *
+ * @param {object} date Temporal object.
+ * @param {boolean} last The last date.
+ * @returns {number|string|null}
+ */
+function temporalLimit(date, last) {
+  const estimate = last ? (date.estMaxDate ?? date.estMinDate) : date.estMinDate;
+  if (estimate != null && estimate !== '' && Number.isFinite(Number(estimate))) return Number(estimate);
+  if (date.timestamp?.in) return date.timestamp.in;
+  const { start, end } = date;
+  const from = [start?.earliest, start?.in, start?.latest];
+  const to = [end?.latest, end?.in, end?.earliest];
+  return (last ? [...to, ...from.reverse()] : [...from, ...to.reverse()]).find(Boolean) ?? null;
 }
 
 /** A sortable number YYYY.MMDD as an ISO-like date; without month / day the first (or last, `end`) day of the year. */

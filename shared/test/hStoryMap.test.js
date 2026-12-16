@@ -304,6 +304,11 @@ test('model helpers: temporal sort values and bounds', () => {
   assert.equal(temporalSortValue('1990'), 1990);
   assert.equal(temporalSortValue(''), null);
   assert.equal(temporalSortValue('{bad'), null);
+  // stored without estMinDate / estMaxDate (CSV import)
+  assert.equal(temporalSortValue('{"timestamp":{"in":"0732","type":"s"},"determination":1}'), 732);
+  assert.equal(temporalSortValue('{"start":{"earliest":"0689"},"end":{"latest":"0734"}}'), 689);
+  assert.equal(temporalSortValue('{"end":{"latest":"0734"}}'), 734);
+  assert.equal(temporalSortValue('{"comment":"unknown"}'), null);
   assert.deepEqual(featureBounds([{ geometry: { type: 'Polygon', coordinates: [[[1, 2], [3, 4], [1, 4]]] } }]), { west: 1, south: 2, east: 3, north: 4 });
   assert.equal(featureBounds([]), null);
 });

@@ -111,6 +111,41 @@ Not in scope: GIATAR (invasive species), Human Lineage age histogram.
 - Browser check: Explorer with Map + Timeline on a result with dates (drag the timeline, the clock button, the option
   off); a website page with Map + Timeline; a story map with a background map document and the option on.
 
+### 4.4 Timeline filter for Graph and Data — idea, not planned (discussed with Artem 2026-12-16)
+
+**Agreed (Artem)**
+- Graph: in Explorer and on websites. Data: on websites only; in Explorer it always shows the whole result.
+- Only records of the current result are checked. In the Graph a linked record is hidden when no visible record leads
+  to it.
+- Filter by record ids given by the timeline, not by dates: records in Data and Graph may have no date fields.
+
+**Proposed (to confirm)**
+- The timeline sends the ids **out of** the range. Records it does not know (no date, or above its limit of 500-5000)
+  stay visible, as on the Map. Sending the ids that fit would hide them.
+- Website: an option per element, off by default, only for a module that shows the same records as the timeline.
+- A clock button shows that the filter is on and can pause it, as on the Map.
+
+**How it could work**
+- Timeline: ids from its loaded items and the filter range (`timelineFilterRange`); a record with several dates is out
+  only when all of them are out. Sent with the event `heurist-timeline-range-changed`, on through `ModuleHandle`,
+  `SyncEngine` / `PageSync`.
+- Graph: `hidden` flag of vis-network on nodes and on their edges. No reload and no new layout. The legend's way
+  (`syncGraph`) runs the layout again, so nodes may move.
+- Data: pages come from the server, so the ids go into the request (`ids:-1,2,3` exists), together with the text
+  search. Sent when dragging stops; the table goes back to page 1. No new endpoint.
+
+**Open**
+- The Map checks dates itself (all date fields of the record), so it can differ from a timeline with chosen or linked
+  time fields. The Map could use the same ids later.
+- Cost of a request with up to 5000 ids: to measure.
+
+**Estimate** (rough, without tests)
+- Common part (ids from the timeline): ~70 lines, low complexity. Graph: ~120 lines, low to medium; the only real logic
+  is which linked records stay, calculated again after an expansion or a change in the legend.
+- Data: ~150 lines, medium: paging, counts, text search and export are affected.
+- Recommendation: the common part and Graph first; Data only when a real website needs it (a Filter widget with a date
+  field covers part of it).
+
 ## 5. Feature table (what is shown with what)
 
 | Feature (plan) | Dataset | Shown how |
