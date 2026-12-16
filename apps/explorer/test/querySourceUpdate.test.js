@@ -103,3 +103,20 @@ test('with the inline editor Save / Update saves directly (canEditSource false)'
   assert.equal(edited.length, 0);
   assert.deepEqual(saved, [7]);
 });
+
+test('another source over a changed draft: asked only with the inline editor, else the changes are dropped', async () => {
+  for (const [inline, dirty, allowDirty, asks] of [[false, true, false, 0], [true, true, false, 1], [true, false, false, 0], [true, true, true, 0]]) {
+    const application = Object.create(ExplorerApplication.prototype);
+    let asked = 0;
+    let opened = 0;
+    application.uiConfigValue = { inlineSourceEditor: inline };
+    application._currentQuerySourcePanel = () => ({
+      isDirty: () => dirty, getDraftDataSource: () => attached, setDataSource: () => { opened += 1; }
+    });
+    application._confirmQuerySourceNavigation = async () => { asked += 1; return false; };
+    // a parameterized source opens its form and needs no modules
+    await application.activateDataSource({ ...detached, request: { q: 't:10 f:1:$X1$' } }, { allowDirty });
+    assert.equal(asked, asks);
+    assert.equal(opened, asks ? 0 : 1, 'the new source is opened unless the question was cancelled');
+  }
+});

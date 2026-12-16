@@ -188,3 +188,7 @@ Tests: `apps/explorer/test/querySourceUpdate.test.js` (new), `querySourceEditorA
   `h-input-change`. `_setFirstValues()` now syncs the footer buttons, so changed values (or a new record's values)
   can be saved at once.
 Tests pass; Explorer deployed, not committed, no browser check.
+
+**Review 2 (Artem, 2026-12-16):** without *Inline Query Source editor* another source replaces the changed draft without
+the question "This Query Source has unsaved changes": the changes are dropped (`ExplorerApplication.activateDataSource`).
+With the inline editor it still asks. Not committed.

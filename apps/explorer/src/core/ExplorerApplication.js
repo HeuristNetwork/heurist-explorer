@@ -916,7 +916,8 @@ export class ExplorerApplication {
     }
 
     const panelBefore = this._currentQuerySourcePanel();
-    if (panelBefore?.isDirty?.() && syncOptions.allowDirty !== true) {
+    // without the inline editor (configuration) the changes of the draft are dropped, no question (2026-12-16)
+    if (this.isInlineSourceEditor() && panelBefore?.isDirty?.() && syncOptions.allowDirty !== true) {
       const draftBefore = panelBefore.getDraftDataSource?.();
       const isSavedSource = draftBefore?.reference?.type === 'source' && Number(draftBefore.reference.id) > 0;
       const hasConfiguredFields = panelBefore.hasConfiguredFields?.() === true;
