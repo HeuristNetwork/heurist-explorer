@@ -4,4 +4,11 @@
 .h-thematic-range-values { display:inline-flex; align-items:center; gap:4px; min-width:240px; }
 .h-thematic-range-values > .h-form-input { min-width:240px; }
 .h-thematic-range-bound { width:110px; }
+.h-thematic-range-values.is-text > .h-thematic-range-bound { width:240px; }
+.h-thematic-range .h-thematic-range-move { display:inline-flex; flex:0 0 auto; align-items:center; justify-content:center; box-sizing:border-box; width:22px; height:22px; padding:0; cursor:grab; opacity:.6; }
+.h-thematic-range:hover > .h-thematic-range-move,
+.h-thematic-range > .h-thematic-range-move:focus-visible { opacity:1; }
+.h-thematic-range.is-dragging { opacity:.5; }
+.h-thematic-range.is-drop-before { box-shadow:0 -2px 0 var(--h-color-primary); }
+.h-thematic-range.is-drop-after { box-shadow:0 2px 0 var(--h-color-primary); }
 .h-thematic-range-separator { color:var(--h-color-text-muted); }

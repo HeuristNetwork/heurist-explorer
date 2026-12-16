@@ -263,6 +263,7 @@
 #Record types in layer#Types de fiche de la couche
 #Remove all ranges#Supprimer toutes les plages
 #Remove range#Supprimer la plage
+#Drag to re-arrange values (or Up / Down keys)#Glisser pour réordonner les valeurs (ou touches Haut / Bas)
 #Renderer#Rendu
 #Reset#Réinitialiser
 #Reset to inherited symbology#Revenir à la symbologie héritée

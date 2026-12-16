@@ -37,7 +37,8 @@ export class HRangeList extends HBaseWidget {
    * @param {object} [options.dbdefs] HDbDefs (the terms).
    * @param {number} [options.vocabulary] Vocabulary of the enum field.
    * @param {(row: HTMLElement, range: object, index: number) => Node[]} [options.extras] More columns of a row.
-   * @param {() => void} [options.onChange] A value changed, or a range was removed.
+   * @param {boolean} [options.sortable] Rows can be dragged by a handle (or moved with the Up / Down keys on it).
+   * @param {() => void} [options.onChange] A value changed, a range was moved or removed.
    * @returns {HRangeList}
    */
   attach(container, options = {}) {
@@ -73,6 +74,23 @@ export class HRangeList extends HBaseWidget {
   setRanges(ranges, field = {}) {
     this.options = { ...this.options, ranges, ...field };
     return this.render();
+  }
+
+  /**
+   * Move a range to another place (2026-12-16); the order is the order of the legend.
+   *
+   * @param {number} from
+   * @param {number} to Its new index.
+   * @returns {boolean} `false` when nothing moved.
+   */
+  moveRange(from, to) {
+    const ranges = this.options.ranges || [];
+    const target = Math.max(0, Math.min(ranges.length - 1, to));
+    if (from < 0 || from >= ranges.length || from === target) return false;
+    ranges.splice(target, 0, ...ranges.splice(from, 1));
+    this.render();
+    this.options.onChange?.();
+    return true;
   }
 
   /** @returns {Promise<void>} */
@@ -114,6 +132,7 @@ export class HRangeList extends HBaseWidget {
       this.inputs.push(input);
     } else if (this.options.textField) {
       // a text field: one exact value, as a category (no list, no interval; 2026-12-08)
+      values.classList.add('is-text');
       const text = textBox(range.text === true ? String(range.value ?? '') : (parsed.kind === 'value' ? parsed.value : String(range.value ?? '')));
       text.addEventListener('input', () => {
         range.value = text.value.trim();
@@ -135,8 +154,70 @@ export class HRangeList extends HBaseWidget {
       separator.textContent = '<>';
       values.append(from, separator, to);
     }
+    if (this.options.sortable && this.options.ranges.length > 1) row.append(this._moveHandle(row, index));
     row.append(remove, values, ...(this.options.extras?.(row, range, index) || []));
     return row;
+  }
+
+  /**
+   * @private The drag handle of a row. The row is draggable only from it, so the text selection in the inputs keeps
+   * working; the Up / Down keys move the range one place.
+   */
+  _moveHandle(row, index) {
+    // not a <button>: Firefox does not start a drag from a button
+    const handle = document.createElement('span');
+    handle.setAttribute('role', 'button');
+    handle.tabIndex = 0;
+    handle.className = 'heurist-icon-button h-thematic-link h-thematic-range-move';
+    handle.title = $HR('Drag to re-arrange values (or Up / Down keys)');
+    handle.setAttribute('aria-label', handle.title);
+    handle.innerHTML = '<span class="fa-solid fa-grip-vertical" aria-hidden="true"></span>';
+    handle.addEventListener('pointerdown', () => { row.draggable = true; });
+    handle.addEventListener('pointerup', () => { row.draggable = false; });
+    handle.addEventListener('keydown', (event) => {
+      const step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+      if (!step) return;
+      event.preventDefault();
+      if (this.moveRange(index, index + step)) {
+        this.container.children[index + step]?.querySelector('.h-thematic-range-move')?.focus();
+      }
+    });
+
+    row.addEventListener('dragstart', (event) => {
+      if (!row.draggable) return;
+      this._dragIndex = index;
+      event.dataTransfer?.setData?.('text/plain', '');
+      if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+      row.classList.add('is-dragging');
+    });
+    row.addEventListener('dragend', () => {
+      row.draggable = false;
+      row.classList.remove('is-dragging');
+      this._dragIndex = null;
+      this._clearDropMarks();
+    });
+    row.addEventListener('dragover', (event) => {
+      if (this._dragIndex == null) return;
+      event.preventDefault();
+      this._clearDropMarks();
+      if (this._dragIndex !== index) row.classList.add(dropAfter(row, event) ? 'is-drop-after' : 'is-drop-before');
+    });
+    row.addEventListener('drop', (event) => {
+      const from = this._dragIndex;
+      if (from == null) return;
+      event.preventDefault();
+      this._dragIndex = null;
+      this._clearDropMarks();
+      if (from === index) return;
+      const to = index + (dropAfter(row, event) ? 1 : 0);
+      this.moveRange(from, from < to ? to - 1 : to);
+    });
+    return handle;
+  }
+
+  /** @private Remove the drop marks of the rows. */
+  _clearDropMarks() {
+    for (const row of this.container.children) row.classList.remove('is-drop-before', 'is-drop-after');
   }
 
   /** @private Remove the term pickers. */
@@ -145,6 +226,12 @@ export class HRangeList extends HBaseWidget {
     this.inputs = [];
     for (const input of inputs) await input.destroy?.();
   }
+}
+
+/** Whether the pointer is in the lower half of the row. */
+function dropAfter(row, event) {
+  const box = row.getBoundingClientRect();
+  return event.clientY > box.top + box.height / 2;
 }
 
 /** A text box of a range bound. */

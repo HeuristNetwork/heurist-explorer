@@ -300,6 +300,31 @@ test('HRangeList (taken out of the thematic map editor): intervals, remove, extr
   await list.destroy();
 });
 
+test('HRangeList sortable (2026-12-16): moveRange and the Up / Down keys of the handle', async () => {
+  const { HRangeList } = await import('../src/widgets/symbology/HRangeList.js');
+  const ranges = [{ value: 'a' }, { value: 'b' }, { value: 'c' }];
+  const order = () => ranges.map((range) => range.value).join('');
+  let changes = 0;
+  const host = document.createElement('div');
+  const list = new HRangeList().attach(host, { ranges, textField: true, sortable: true, onChange: () => { changes++; } }).render();
+  assert.equal(host.querySelectorAll('.h-thematic-range-move').length, 3);
+
+  const key = new Event('keydown');
+  key.key = 'ArrowDown';
+  host.children[0].querySelector('.h-thematic-range-move').dispatchEvent(key);
+  assert.equal(order(), 'bac');
+  assert.equal(host.children[0].querySelector('input').value, 'b', 'the rows follow');
+  assert.equal(list.moveRange(2, 0), true);
+  assert.equal(order(), 'cba');
+  assert.equal(list.moveRange(0, -1), false, 'the first one stays');
+  assert.equal(changes, 2);
+
+  list.options.sortable = false;
+  list.render();
+  assert.equal(host.querySelectorAll('.h-thematic-range-move').length, 0, 'no handles without the option');
+  await list.destroy();
+});
+
 test('widget: the second line — Rows / Columns as text without pivot, selects with pivot', async () => {
   const service = { async count() { return 1; }, async tabulate() { return structuredClone(ANSWER); } };
   const host = document.createElement('div');

@@ -510,7 +510,7 @@ export class HThematicMapEditor extends HBaseWidget {
       row._range = range;
       return [preview, reset, caption];
     };
-    const options = { ranges: field.ranges, enumField, textField, vocabulary, dbdefs: this.options.dbdefs, extras };
+    const options = { ranges: field.ranges, sortable: true, enumField, textField, vocabulary, dbdefs: this.options.dbdefs, extras };
     if (this.rangeRows?.container === this.rangeList) this.rangeRows.setRanges(field.ranges, options);
     else this.rangeRows = new HRangeList().attach(this.rangeList, options).render();
   }

@@ -263,6 +263,7 @@
 #Record types in layer#Record types in layer
 #Remove all ranges#Remove all ranges
 #Remove range#Remove range
+#Drag to re-arrange values (or Up / Down keys)#Drag to re-arrange values (or Up / Down keys)
 #Renderer#Renderer
 #Reset#Reset
 #Reset to inherited symbology#Reset to inherited symbology
