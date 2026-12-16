@@ -230,3 +230,5 @@
 #Central date#Central date
 #Central date — click to show the current range#Central date — click to show the current range
 #Current range — click to show the central date#Current range — click to show the central date
+#Use strict century#Use strict century
+#On: the 20th century is 1901-2000. Off: 1900-1999. The same for millennia; also for the map filter by the timeline.#On: the 20th century is 1901-2000. Off: 1900-1999. The same for millennia; also for the map filter by the timeline.

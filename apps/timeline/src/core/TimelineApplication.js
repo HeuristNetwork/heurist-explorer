@@ -14,6 +14,7 @@
  */
 
 import { TemporalAdapter } from "./TemporalAdapter.js";
+import { timelineFilterRange } from "../ui/timelineDates.js";
 
 /** Coordinates host integration, context loading, selection, and engine rendering for the timeline. */
 export class TimelineApplication extends EventTarget {
@@ -55,7 +56,7 @@ export class TimelineApplication extends EventTarget {
         language: this.config.language || "eng"
       },
       onSelectionChange: (ids) => this._selectionFromEngine(ids),
-      onRangeChange: (range) => this.dispatch("heurist-timeline-range-changed", range),
+      onRangeChange: (range) => this.notifyRange(range),
       // while dragging or zooming too (the date beside the toolbar)
       onRangeMove: (range) => this.dispatch("heurist-timeline-range-moving", range)
     });
@@ -65,6 +66,20 @@ export class TimelineApplication extends EventTarget {
 
     this.dispatch("heurist-timeline-ready", {});
     return this;
+  }
+
+  /**
+   * Tell the host the visible range; `filter` is the range the maps are filtered by: the period of the central date
+   * (its century, decade, year ...) or the visible range.
+   *
+   * @param {{start: Date|string, end: Date|string, byUser?: boolean}} [range] Default: the range of now.
+   * @returns {void}
+   */
+  notifyRange(range = this.engine.getRange()) {
+    this.dispatch("heurist-timeline-range-changed", {
+      ...range,
+      filter: timelineFilterRange(range, this.config.settings, this.config.behaviour?.strictCentury === true)
+    });
   }
 
   /**

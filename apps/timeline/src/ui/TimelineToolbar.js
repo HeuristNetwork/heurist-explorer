@@ -24,13 +24,14 @@ export class TimelineToolbar {
   /**
    * Constructs a toolbar wrapper for the supplied public API.
    *
-   * @param {{ api: object, settings: object, language?: string }} options - API handle, settings object and
-   *        language of the dates (3 letters).
+   * @param {{ api: object, settings: object, language?: string, strictCentury?: Function }} options - API handle,
+   *        settings object, language of the dates (3 letters), whether centuries are strict now.
    */
-  constructor({ api, settings, language = "eng" }) {
+  constructor({ api, settings, language = "eng", strictCentury = () => false }) {
     this.api = api;
     this.settings = settings;
     this.language = language;
+    this.strictCentury = strictCentury;
     this.range = null;
     this.element = null;
   }
@@ -151,7 +152,7 @@ export class TimelineToolbar {
    */
   _showRange(range) {
     this.range = range;
-    const text = timelineRangeText(range, this.dateMode, this.language);
+    const text = timelineRangeText(range, this.dateMode, this.language, this.strictCentury());
     this.dateLabel.textContent = text;
     this.dateLabel.title = text;
   }

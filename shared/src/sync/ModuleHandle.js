@@ -255,15 +255,19 @@ export class ModuleHandle extends EventTarget {
     this.dispatchEvent(new CustomEvent('selectionchange', { detail: { selection: [...this.selection] } }));
   }
 
-  /** The visible range of the timeline changed: sent on as `timerangechange` with ISO dates. */
+  /**
+   * The visible range of the timeline changed: sent on as `timerangechange` with ISO dates. `filter` of the timeline
+   * (the period of its central date, 2026-12-16) is the range for the maps when given.
+   */
   _onTimeRange(event) {
     const detail = event?.detail || {};
     const iso = (value) => {
       const date = value instanceof Date ? value : new Date(value);
       return Number.isNaN(date.getTime()) ? null : date.toISOString();
     };
-    const start = iso(detail.start);
-    const end = iso(detail.end);
+    const range = detail.filter || detail;
+    const start = iso(range.start);
+    const end = iso(range.end);
     if (!start || !end) return;
     this.dispatchEvent(new CustomEvent('timerangechange', { detail: { range: { start, end }, byUser: detail.byUser === true } }));
   }

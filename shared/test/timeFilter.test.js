@@ -20,6 +20,15 @@ test('time spans of map features: overlap with the range, features without a dat
   assert.equal(timeSpansVisible([['?', '?']], range), true);
   assert.equal(timeSpansVisible([['1347', '1351']], null), true);
   assert.equal(normalizeTimeRange({ start: 'x' }), null);
+  // a year or a month of a record is the whole year / month (2026-12-16)
+  const may = normalizeTimeRange({ start: '1350-05-01', end: '1350-05-31' });
+  assert.equal(timeSpansVisible([['1350', '1350']], may), true);
+  assert.equal(timeSpansVisible([['1340', '1350']], may), true);
+  assert.equal(timeSpansVisible([['1350-05', '1350-05']], normalizeTimeRange({ start: '1350-05-20', end: '1350-05-21' })), true);
+  assert.equal(timeSpansVisible([['1350-04', '1350-04']], may), false);
+  assert.equal(timeSpansVisible([['1349', '1349']], may), false);
+  // years over 9999 as ISO text
+  assert.equal(normalizeTimeRange({ start: '+010000-01-01', end: '+010999-12-31' }).start, Date.UTC(10000, 0, 1));
 });
 
 test('the time of a story element: day, month, year, temporal object, several date fields', () => {
@@ -65,6 +74,11 @@ test('ModuleHandle: timeline range event as ISO timerangechange; setTimeRange on
     detail: { start: new Date(Date.UTC(1600, 0, 1)), end: new Date(Date.UTC(1650, 0, 1)), byUser: true }
   }));
   assert.deepEqual(detail, { range: { start: '1600-01-01T00:00:00.000Z', end: '1650-01-01T00:00:00.000Z' }, byUser: true });
+  // the period of the central date is the range for the maps
+  api.dispatchEvent(new CustomEvent('heurist-timeline-range-changed', {
+    detail: { start: '1600-01-01', end: '1650-01-01', filter: { start: '1620-01-01', end: '1629-12-31' } }
+  }));
+  assert.deepEqual(detail.range, { start: '1620-01-01T00:00:00.000Z', end: '1629-12-31T00:00:00.000Z' });
   assert.equal(await timeline.setTimeRange(detail.range), false);
   const map = new ModuleHandle({ type: 'map', api: { setTimeFilter: (range) => (range ? 3 : 0) } });
   assert.equal(await map.setTimeRange(detail.range), 3);

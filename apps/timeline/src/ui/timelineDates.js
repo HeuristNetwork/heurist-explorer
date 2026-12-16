@@ -1,7 +1,7 @@
 /**
  * @file timelineDates.js
  * @brief Text of the central date and of the visible range of the timeline, as exact as the current zoom:
- *        millennium, century, decade, year, month, day or day with time.
+ *        millennium, century, decade, year, month, day or day with time; and the period the maps are filtered by.
  *
  * @project     Heurist academic knowledge management system
  * @package     heurist-timeline
@@ -38,12 +38,13 @@ export function timelineDateUnit(duration) {
  * @param {Date} date Date.
  * @param {string} unit Key of TIMELINE_ZOOM_UNITS.
  * @param {string} [language] Language code (3 letters).
+ * @param {boolean} [strict] Strict centuries and millennia, see periodNumber.
  * @returns {string} Text, e.g. `14th century`, `1350s`, `3 May 1969 14:05`.
  */
-export function formatTimelineDate(date, unit, language = "eng") {
+export function formatTimelineDate(date, unit, language = "eng", strict = false) {
   const year = date.getFullYear();
-  if (unit === "millennia") return periodText(year, 1000, language);
-  if (unit === "centuries") return periodText(year, 100, language);
+  if (unit === "millennia") return periodText(year, 1000, language, strict);
+  if (unit === "centuries") return periodText(year, 100, language, strict);
   if (unit === "decades") return decadeText(year, language);
 
   let text = String(year);
@@ -59,26 +60,108 @@ export function formatTimelineDate(date, unit, language = "eng") {
  * @param {{start: Date|string, end: Date|string}|null} range Visible range.
  * @param {string} [mode] `center` or `range`.
  * @param {string} [language] Language code (3 letters).
+ * @param {boolean} [strict] Strict centuries and millennia, see periodNumber.
  * @returns {string} Text; empty when there is no range.
  */
-export function timelineRangeText(range, mode = "center", language = "eng") {
+export function timelineRangeText(range, mode = "center", language = "eng", strict = false) {
   const start = new Date(range?.start ?? Number.NaN).getTime();
   const end = new Date(range?.end ?? Number.NaN).getTime();
   if (!Number.isFinite(start) || !Number.isFinite(end)) return "";
 
   const unit = timelineDateUnit(end - start);
-  if (mode !== "range") return formatTimelineDate(new Date((start + end) / 2), unit, language);
-  return `${formatTimelineDate(new Date(start), unit, language)} – ${formatTimelineDate(new Date(end), unit, language)}`;
+  const text = (time) => formatTimelineDate(new Date(time), unit, language, strict);
+  return mode === "range" ? `${text(start)} – ${text(end)}` : text((start + end) / 2);
+}
+
+/**
+ * The whole period a date text names: 14th century = 1300-01-01 ... 1399-12-31 (strict: 1301 ... 1400), 1350s = 1350 ... 1359, 1350 = the
+ * year. For hours it is the day: the dates of records have no time here. UTC, as the dates of records.
+ *
+ * @param {Date} date Date.
+ * @param {string} unit Key of TIMELINE_ZOOM_UNITS.
+ * @param {boolean} [strict] Strict centuries and millennia, see periodNumber.
+ * @returns {{start: Date, end: Date}} First and last moment.
+ */
+export function timelineDatePeriod(date, unit, strict = false) {
+  const year = date.getFullYear();
+  const month = date.getMonth();
+  const day = date.getDate();
+  const size = { millennia: 1000, centuries: 100, decades: 10 }[unit];
+  if (size) {
+    // decades are always 1350 ... 1359
+    const shift = strict && unit !== "decades" ? 1 : 0;
+    const first = (periodNumber(year, size, shift === 1) - 1) * size + shift;
+    const last = first + size - 1;
+    // BCE is counted back from the era: 450s BCE = -459 ... -450; year 0 belongs to the first period after it
+    const [from, to] = year < 0 ? [-last, -(first || 1)] : [year === 0 ? 0 : first, last];
+    return { start: utcDate(from, 0, 1), end: lastMoment(to + 1, 0, 1) };
+  }
+  if (unit === "years") return { start: utcDate(year, 0, 1), end: lastMoment(year + 1, 0, 1) };
+  if (unit === "months") return { start: utcDate(year, month, 1), end: lastMoment(year, month + 1, 1) };
+  return { start: utcDate(year, month, day), end: lastMoment(year, month, day + 1) };
+}
+
+/**
+ * The range the maps are filtered by: the period of the central date when it is shown, else the visible range (also
+ * without a toolbar: the visitor does not see the central date).
+ *
+ * @param {{start: Date|string, end: Date|string}} range Visible range.
+ * @param {{dateMode?: string, showToolbar?: boolean}} [settings] Timeline settings.
+ * @param {boolean} [strict] Strict centuries and millennia, see periodNumber.
+ * @returns {{start: Date|string, end: Date|string}}
+ */
+export function timelineFilterRange(range, settings = {}, strict = false) {
+  const start = new Date(range.start).getTime();
+  const end = new Date(range.end).getTime();
+  if (!isCentralDate(settings) || !Number.isFinite(start) || !Number.isFinite(end)) {
+    return { start: range.start, end: range.end };
+  }
+  return timelineDatePeriod(new Date((start + end) / 2), timelineDateUnit(end - start), strict);
+}
+
+/**
+ * Whether the timeline shows the central date (and its line).
+ *
+ * @param {{dateMode?: string, showToolbar?: boolean}} [settings] Timeline settings.
+ * @returns {boolean}
+ */
+export function isCentralDate(settings = {}) {
+  return settings.showToolbar !== false && settings.dateMode !== "range";
+}
+
+/** A UTC date; years 0-99 are not taken as 1900-1999. */
+function utcDate(year, month, day) {
+  const date = new Date(0);
+  date.setUTCFullYear(year, month, day);
+  return date;
+}
+
+/** The last moment before a UTC date. */
+function lastMoment(year, month, day) {
+  return new Date(utcDate(year, month, day).getTime() - 1);
+}
+
+/**
+ * Number of the period (century, millennium, decade) of a year, counted from the era in both directions.
+ *
+ * @param {number} year Year, negative = BCE.
+ * @param {number} size Years in the period.
+ * @param {boolean} strict There was no year 0: the 14th century = 1301-1400 and 1400-1301 BCE
+ *        (`behaviour.strictCentury`); else by the first digits, 1300-1399.
+ * @returns {number}
+ */
+function periodNumber(year, size, strict) {
+  const value = Math.abs(year);
+  return strict ? Math.max(1, Math.ceil(value / size)) : Math.floor(value / size) + 1;
 }
 
 /** A century or a millennium: `14th century`, `2nd millennium BCE`; `XIVe siècle`, `IIe millénaire av. J.-C.`. */
-function periodText(year, size, language) {
-  // the 14th century = 1301-1400; year 0 of the axis is before the 1st century
-  const number = Math.max(1, Math.ceil(Math.abs(year) / size));
+function periodText(year, size, language, strict) {
+  const number = periodNumber(year, size, strict);
   const text = isFrench(language)
     ? `${roman(number)}${number === 1 ? "er" : "e"} ${size === 1000 ? "millénaire" : "siècle"}`
     : `${ordinal(number)} ${size === 1000 ? "millennium" : "century"}`;
-  return year <= 0 ? `${text} ${temporalWords(language).bce}` : text;
+  return year < 0 ? `${text} ${temporalWords(language).bce}` : text;
 }
 
 /** A decade: `1350s`, `350s BCE`; `années 1350`. */

@@ -25,7 +25,7 @@ export function parseTemporalDate(value) {
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
   const text = String(value).trim();
   if (!text) return null;
-  const match = text.match(/^(-?\d{1,6})(?:-(\d{2})(?:-(\d{2}))?)?/);
+  const match = text.match(/^([+-]?\d{1,6})(?:-(\d{2})(?:-(\d{2}))?)?/);
   if (!match) return null;
   const year = Number(match[1]);
   const month = Math.max(1, Math.min(12, Number(match[2] || 1)));
@@ -52,6 +52,22 @@ export function normalizeTimeRange(range) {
 }
 
 /**
+ * The last day of a date: a year (`1350`) ends on 31 December, a month (`1350-05`) on its last day.
+ *
+ * @param {*} value
+ * @returns {Date|null}
+ */
+function spanEnd(value) {
+  const date = parseTemporalDate(value);
+  const partial = /^\s*[+-]?\d{1,6}(-\d{2})?\s*$/.exec(value instanceof Date ? '' : String(value ?? ''));
+  if (!date || !partial) return date;
+  const end = new Date(date);
+  if (partial[1]) end.setUTCMonth(end.getUTCMonth() + 1, 0);
+  else end.setUTCMonth(12, 0);
+  return end;
+}
+
+/**
  * Whether a record with these spans is shown for the range: no range, or no usable span (features without a date are
  * always shown, plan 41 §4.1), or one span overlaps the range.
  *
@@ -65,7 +81,7 @@ export function timeSpansVisible(when, range) {
   for (const span of when) {
     const start = parseTemporalDate(Array.isArray(span) ? span[0] : span)?.getTime();
     if (!Number.isFinite(start)) continue;
-    const end = parseTemporalDate(Array.isArray(span) ? (span[1] ?? span[0]) : span)?.getTime() ?? start;
+    const end = spanEnd(Array.isArray(span) ? (span[1] ?? span[0]) : span)?.getTime() ?? start;
     dated = true;
     if (start <= range.end && end >= range.start) return true;
   }

@@ -73,6 +73,8 @@ export const HEURIST_TIMELINE_OPTIONS_DEFAULTS = Object.freeze({
   behaviour: Object.freeze({
     // fit the items into the view when the timeline starts
     zoomToExtent: true,
+    // centuries and millennia from year 1: the 20th century = 1901-2000; off: 1900-1999 (2026-12-16)
+    strictCentury: false,
   }),
   interaction: Object.freeze({
     // Edit of map documents and layers (as in the other modules, plan 29)

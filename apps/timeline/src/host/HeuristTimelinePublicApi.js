@@ -87,6 +87,8 @@ export class HeuristTimelinePublicApi extends HeuristModulePublicApi {
   applySettings(settings) {
     const value = normalizeTimelineConfigurationSettings(settings);
     const config = this.application.config;
+    const filterChanged = config.settings?.dateMode !== value.options.timeline.dateMode
+      || (config.behaviour?.strictCentury === true) !== value.options.behaviour.strictCentury;
     const limitChanged = config.settings?.maxAllowedFeatures !== value.options.timeline.maxAllowedFeatures;
     this.application.engine.setOptions(value.options.timeline);
     config.settings = value.options.timeline;
@@ -95,6 +97,8 @@ export class HeuristTimelinePublicApi extends HeuristModulePublicApi {
     config.behaviour = value.options.behaviour;
     config.documents = { ...(config.documents || {}), query: value.options.mapDocuments.allowed,
       initiallyActive: value.options.mapDocuments.initiallyActive };
+    // the maps filter by the central date (its century, strict or not) or by the visible range
+    if (filterChanged) this.application.notifyRange?.();
     // the panel is made again: icons, Enable edit
     this.application.controlPanel?.applyOptions(config.ui);
     // the bands are loaded again with the new record limit
@@ -341,7 +345,10 @@ export class HeuristTimelinePublicApi extends HeuristModulePublicApi {
     }
     if ('stack' in options) settings.stack = options.stack !== false;
     this.application.engine.setOptions(settings);
+    const dateModeChanged = this.application.config.settings?.dateMode !== settings.dateMode;
     this.application.config.settings = settings;
+    // the maps filter by the central date or by the visible range
+    if (dateModeChanged) this.application.notifyRange?.();
     const ui = { ...this.application.config.ui };
     for (const key of ['showSourceHeader', 'initiallyExpanded']) if (key in options) ui[key] = options[key] === true;
     if (this.application.config.simplified === true) ui.initiallyExpanded = false;

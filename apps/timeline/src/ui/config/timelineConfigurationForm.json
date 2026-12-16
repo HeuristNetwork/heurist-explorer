@@ -392,6 +392,16 @@
           "default": true,
           "mode": "checkbox",
           "clearable": false
+        },
+        {
+          "name": "options.behaviour.strictCentury",
+          "type": "boolean",
+          "label": "Use strict century",
+          "help": "On: the 20th century is 1901-2000. Off: 1900-1999. The same for millennia; also for the map filter by the timeline.",
+          "req": "optional",
+          "default": false,
+          "mode": "checkbox",
+          "clearable": false
         }
       ]
     },

@@ -94,6 +94,12 @@ Not in scope: GIATAR (invasive species), Human Lineage age histogram.
   gives it to the other modules that take the results (a map registered later gets the current range). Website:
   `PageSync._timeRangeChanged` gives the range of a page timeline to every map of the page, whatever the selection
   group (§4.1.3).
+- **Central date** (2026-12-16): when the timeline toolbar shows the *Central date* (`timeline.dateMode`), the maps are
+  filtered by the period it names, not by the visible range: 20th century = 1900 … 1999 (option *Use strict century*,
+  `behaviour.strictCentury`, advanced: 1901 … 2000), 1350s = 1350 … 1359, 1350 =
+  the year, a month, a day (hours: the day). The event `heurist-timeline-range-changed` has it as `filter`. *Current
+  range* or no toolbar: the visible range. A record is shown when its dates fall in the period or overlap it; a
+  record date `1350` is the whole year, `1350-05` the whole month.
 - **Story map**: `storyElement().time` = first … last date of all date fields of the element (`temporalSpan`: a year =
   the whole year, a month = the whole month, temporal objects `estMinDate` … `estMaxDate`). With *Apply time filter on
   the background map* `HStoryMap._setCurrent` calls `storyMapBinding.setTimeFilter(element.time)` (Start / End: no

@@ -17,6 +17,7 @@ import { Timeline } from "vis-timeline/standalone";
 import { DataSet } from "vis-data";
 import "vis-timeline/styles/vis-timeline-graph2d.min.css";
 import { TIMELINE_ZOOM_UNITS } from "../../ui/config/timelineConfigurationDefaults.js";
+import { isCentralDate } from "../../ui/timelineDates.js";
 
 /** Locales of vis-timeline (and its moment.js) by the Heurist language code; others: English. */
 const VIS_LOCALES = Object.freeze({
@@ -102,8 +103,7 @@ export class VisTimelineEngine {
    * @private
    */
   _syncCenterLine() {
-    const { showToolbar, dateMode } = this.settings;
-    this.container?.classList.toggle("htl-center-line", showToolbar !== false && dateMode !== "range");
+    this.container?.classList.toggle("htl-center-line", isCentralDate(this.settings));
   }
 
   /**

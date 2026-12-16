@@ -55,6 +55,7 @@ export function normalizeTimelineConfigurationSettings(value = {}) {
       },
       behaviour: {
         zoomToExtent: boolean(options.behaviour?.zoomToExtent, defaults.options.behaviour.zoomToExtent),
+        strictCentury: boolean(options.behaviour?.strictCentury, defaults.options.behaviour.strictCentury),
       },
       interaction: {
         editEnabled: boolean(options.interaction?.editEnabled, defaults.options.interaction.editEnabled),

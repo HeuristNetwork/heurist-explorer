@@ -77,7 +77,12 @@ export async function initHeuristTimeline(config) {
     showTimelineMessage(event.detail?.message, { title: 'Timeline' });
   });
 
-  const toolbar = new TimelineToolbar({ api, settings: safeConfig.settings, language: safeConfig.language });
+  const toolbar = new TimelineToolbar({
+    api,
+    settings: safeConfig.settings,
+    language: safeConfig.language,
+    strictCentury: () => application.config.behaviour?.strictCentury === true,
+  });
   toolbar.mount(container);
 
   const { TimelineControlPanel } = await import('./ui/TimelineControlPanel.js');
