@@ -682,3 +682,8 @@ Answers: the header buttons are OK; a query with several parameters counts when 
   types of the result) were disabled. Now a click switches Show for to *Own query* and opens the crosstab
   (`CrosstabsTool._openWithOwnQuery`); the items are muted, with the tip *Shown with its own query (Show for: Own
   query)*. Not checked in a browser; no test (the pane has no tests).
+
+## Change 2026-12-16: order of the own ranges (Artem)
+
+- *Ranges* dialog: the rows have a drag handle (`HRangeList` option `sortable`, plan 17); also the Up / Down keys on it.
+  The server lists the rows / columns in the order of the ranges (`CrossTabulator`), no change there.

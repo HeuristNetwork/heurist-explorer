@@ -301,7 +301,7 @@ enum category; not blocktext, not the record title. *Individual colours* sets fi
 
 ## Change 2026-12-16: order of the ranges, wider text values (Artem)
 
-- `HRangeList` option `sortable` (thematic editor only, not the crosstabs): a drag handle per row, also the Up / Down
+- `HRangeList` option `sortable` (thematic editor and crosstabs): a drag handle per row, also the Up / Down
   keys on it (`moveRange`). The order is stored as the order of `ranges`; the legend shows them in this order.
 - The map takes the **first** range that matches a value, so with ranges that share a bound (1<>10, 10<>20) the order
   also decides the symbol of that bound (as before).

@@ -707,7 +707,7 @@ export class CrosstabsDesigner extends HBaseWidget {
       label.addEventListener('input', () => { range.label = label.value; });
       return [label];
     };
-    const list = new HRangeList().attach(listHost, { ranges, enumField, vocabulary, dbdefs: this.dbdefs, extras }).render();
+    const list = new HRangeList().attach(listHost, { ranges, sortable: true, enumField, vocabulary, dbdefs: this.dbdefs, extras }).render();
     const bar = element('div', 'h-crosstabs-tool-ranges-bar');
     const action = (text, run) => {
       const button = element('button', 'h-btn h-compact');
