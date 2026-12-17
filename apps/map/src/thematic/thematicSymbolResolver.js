@@ -19,6 +19,7 @@ import { getActiveThematicMap } from './thematicAttributes.js';
 import { mergeSymbolImage } from '#shared/symbology/normalizeMapSymbol.js';
 
 const GEO_FIELD_CODE = 'rec_GeoField';
+const RECORD_ID_CODE = 'rec_ID';
 
 /**
  * Resolve the final symbol for one GeoJSON feature.
@@ -100,7 +101,7 @@ export function resolveThematicFieldSymbol(feature, field) {
  * Return all values available to one thematic field without discarding multivalues.
  *
  * @param {object} feature GeoJSON feature.
- * @param {string} code Thematic field code (or {@link GEO_FIELD_CODE}).
+ * @param {string} code Thematic field code (or {@link GEO_FIELD_CODE}, {@link RECORD_ID_CODE}).
  * @returns {Array} Flattened list of raw field values.
  */
 export function getFeatureThematicValues(feature, code) {
@@ -116,6 +117,10 @@ export function getFeatureThematicValues(feature, code) {
       ?? properties.heurist?.detailTypeId
       ?? properties.geoField
     );
+  }
+
+  if (fieldCode === RECORD_ID_CODE) {
+    return flattenValues(properties.heurist?.recordId ?? properties.rec_ID ?? properties.recordId ?? feature?.recordId);
   }
 
   const details = properties.thematic?.[fieldCode];

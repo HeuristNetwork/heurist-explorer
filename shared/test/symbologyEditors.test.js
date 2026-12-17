@@ -205,3 +205,69 @@ test('HSymbolEditor with files: the picker shows the stored file; a chosen file 
   assert.equal(plain.getValue().iconFile, 'oldkey');
   await plain.destroy();
 });
+
+test('HThematicMapEditor: Hide in legend is stored, also with Active by default (2026-12-17)', async () => {
+  const fields = () => [{ code: '10:1109', title: 'Population', ranges: [{ value: '1<>5', symbol: '' }] }];
+  const dbdefs = { fieldGlobal: () => ({ type: 'integer', name: 'Population' }), vocabRoot: () => 0, rectypes: () => [] };
+  const value = { thematic: [{ title: 'A', active: false, fields: fields() }, { title: 'B', active: true, hideInLegend: true, fields: fields() }] };
+  const editor = new HThematicMapEditor().attach(document.createElement('div'), { value, dbdefs });
+  editor.render();
+  await flush();
+  const hidden = () => editor.settings.querySelector('.h-thematic-hide-in-legend');
+  hidden().checked = true;
+  hidden().dispatchEvent(new Event('change'));
+  assert.deepEqual(editor.getValue().thematic.map((item) => item.hideInLegend), [true, true]);
+  const active = editor.settings.querySelectorAll('input').find((node) => node.type === 'checkbox' && node !== hidden());
+  active.checked = true;
+  active.dispatchEvent(new Event('change'));
+  assert.deepEqual([hidden().checked, Boolean(hidden().disabled)], [true, false]);
+  const [first] = editor.getValue().thematic;
+  assert.deepEqual([first.active, first.hideInLegend], [true, true]);
+  await editor.destroy();
+});
+
+test('HThematicMapEditor: ranges by record for pointer fields and the Record ID (2026-12-17)', async () => {
+  const dbdefs = {
+    fieldGlobal: (dty) => (Number(dty) === 134 ? { type: 'resource', name: 'Place', targetTypes: [12] } : null),
+    vocabRoot: () => 0, termLabel: () => 'a term', rectypes: () => [], field: () => null, dbconst: () => 0, localId: () => 0
+  };
+  const titles = { 2: 'Osaka', 96: 'Berlin', 97: '<i>Paris</i>' };
+  const requests = [];
+  const api = {
+    get: async (path, { query }) => {
+      requests.push(query);
+      if (query.field === 'rectype') return { values: [{ value: 48, label: 'Event', count: 3 }] };
+      if (query.field === '134') return { values: [{ value: 96, label: 'Berlin', count: 2 }], total: 1 };
+      return { records: Object.entries(titles).map(([id, title]) => ({ rec_ID: id, rec_Title: title })) };
+    }
+  };
+  const browsed = [];
+  const browseRecords = async (request) => { browsed.push(request); return [96, 97, 2]; };
+  const ranges = [{ value: '96', symbol: { color: '#ff0000', legendLabel: 'Berlin' } }];
+  const value = { thematic: [{ title: 'Places', active: true, fields: [{ code: '48:134', title: 'Place', ranges }, { code: 'rec_ID', title: 'Record', ranges: [{ value: '2', symbol: '' }] }] }] };
+  const editor = new HThematicMapEditor().attach(document.createElement('div'), { value, dbdefs, api, browseRecords, query: [{ t: '48' }, { sortby: 't' }] });
+  editor.render();
+  await flush();
+  const field = editor.renderers[0].fields[0];
+  await editor._addRecords();
+  assert.deepEqual(field.ranges.map((range) => range.value), ['96', '97', '2'], 'one range per record, 96 is used already');
+  assert.deepEqual([browsed[0].selectMode, browsed[0].recordTypes], ['select_multi', [12]]);
+  await flush();
+
+  // Browse of a row adds to its range; the automatic caption is made again
+  await editor.rangeRows._browse(field.ranges[0], editor.rangeRows.inputs[0]);
+  assert.equal(field.ranges[0].value, '96,97,2');
+  const stored = editor.getValue().thematic[0].fields;
+  assert.deepEqual(stored[0].ranges[0], { value: '96,97,2', symbol: { color: '#ff0000', legendLabel: 'Berlin, Paris, Osaka' } });
+
+  editor._selectField(1);
+  await flush();
+  const { source } = editor._recordField(editor.renderers[0].fields[1]);
+  const { items } = await source.load({ text: '' });
+  assert.deepEqual(requests.at(-1).q, [{ t: '48' }, { sortby: 't' }], 'the records of the layer');
+  assert.equal(items.length, 3);
+  // a typed list of ids is one item of the picker
+  editor.rangeRows._setValues(editor.renderers[0].fields[1].ranges[0], editor.rangeRows.inputs[0], [2, '96,97']);
+  assert.equal(editor.renderers[0].fields[1].ranges[0].value, '2,96,97');
+  await editor.destroy();
+});

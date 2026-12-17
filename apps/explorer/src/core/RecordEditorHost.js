@@ -105,6 +105,8 @@ export class RecordEditorHost {
       api: options.apiClient,
       loadDbDefs: () => options.ensureDbDefs(),
       iconUrl: options.rectypeIconUrl || null,
+      // ranges by record of the thematic maps (2026-12-17)
+      browseRecords: (request) => this.browseRecords(request),
       // the Image icon: a registered image file, chosen in the record manager of files (2026-12-10)
       files: {
         database: options.database || '',

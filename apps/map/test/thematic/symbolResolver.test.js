@@ -147,3 +147,11 @@ test('circle thematic iconSize override controls radius while explicit radius wi
   assert.equal(mergeThematicSymbol({ iconType: 'circle', radius: 10 }, { iconSize: [19, 19] }).radius, 9.5);
   assert.equal(mergeThematicSymbol({ iconType: 'circle', radius: 10 }, { iconSize: [19, 19], radius: 4 }).radius, 4);
 });
+
+test('ranges by record (2026-12-17): rec_ID is read from the feature, a pointer value matches a list', () => {
+  const feature = { properties: { rec_ID: '151', thematic: { '48:134': [{ value: '96', rec_ID: '96', rec_Title: 'Berlin' }] } } };
+  const ranges = (value) => [{ value, symbol: { color: 'red' } }];
+  assert.deepEqual(resolveThematicFieldSymbol(feature, { code: 'rec_ID', ranges: ranges('12,151') }), { color: 'red' });
+  assert.equal(resolveThematicFieldSymbol(feature, { code: 'rec_ID', ranges: ranges('12,15') }), null);
+  assert.deepEqual(resolveThematicFieldSymbol(feature, { code: '48:134', ranges: ranges('95,96') }), { color: 'red' });
+});

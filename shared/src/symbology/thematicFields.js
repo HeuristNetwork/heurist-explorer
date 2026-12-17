@@ -27,8 +27,21 @@ import { aggregate } from '../data/aggregate.js';
 /** Link token of a path code → predicate that reaches the far records from the near ones. */
 const REVERSE_LINK = { lt: 'lf', lf: 'lt', rt: 'rf', rf: 'rt', r: 'related' };
 
-/** Field types a thematic field may have (legacy mapThemesEditor tree; freetext since 2026-12-08). */
-export const THEMATIC_FIELD_TYPES = Object.freeze(['enum', 'relationtype', 'freetext', 'year', 'date', 'integer', 'float']);
+/** Field types a thematic field may have (legacy mapThemesEditor tree; freetext since 2026-12-08, resource 2026-12-17). */
+export const THEMATIC_FIELD_TYPES = Object.freeze(['enum', 'relationtype', 'freetext', 'year', 'date', 'integer', 'float', 'resource']);
+
+/** Code of the ID of the records of the layer (2026-12-17). */
+export const RECORD_ID_CODE = 'rec_ID';
+
+/**
+ * Whether the categories of a field type are records: `record` (the records of the layer) or a pointer field.
+ *
+ * @param {string} fieldType Type given by fieldCodeType.
+ * @returns {boolean}
+ */
+export function isRecordType(fieldType) {
+  return fieldType === 'record' || fieldType === 'resource';
+}
 
 /** Most distinct values of a category field (enum, freetext) for which ranges are generated (one per value). */
 export const MAX_CATEGORY_VALUES = 100;
@@ -75,9 +88,10 @@ export function fieldCodeDty(code) {
  *
  * @param {string} code Path code.
  * @param {object} dbdefs HDbDefs.
- * @returns {string} Field type (`enum`, `integer`, ...), `''` when unknown.
+ * @returns {string} Field type (`enum`, `integer`, ...; `record` for `rec_ID`), `''` when unknown.
  */
 export function fieldCodeType(code, dbdefs) {
+  if (code === RECORD_ID_CODE) return 'record';
   const dty = fieldCodeDty(code);
   return dty ? String(dbdefs?.fieldGlobal?.(dty)?.type || '') : '';
 }
@@ -135,6 +149,7 @@ export async function layerRecordTypes(api, layerQuery, { signal } = {}) {
  * @returns {Promise<Array<{value: string, label: string, count: number}>>} Values.
  */
 export async function fieldValues(api, code, layerQuery, { signal, limit = 1000 } = {}) {
+  if (code === RECORD_ID_CODE) return layerRecords(api, layerQuery, { signal, limit });
   const { query, error } = fieldValuesQuery(code, layerQuery);
   if (error) throw new Error(error);
   const payload = await aggregate(api, 'values',
@@ -143,6 +158,30 @@ export async function fieldValues(api, code, layerQuery, { signal, limit = 1000 
     value: String(row.value ?? ''),
     label: row.label != null && row.label !== '' ? String(row.label) : String(row.value ?? ''),
     count: Number(row.count) || 0
+  }));
+}
+
+/**
+ * The layer query as a list of predicates without its order, to add other predicates to it.
+ *
+ * @param {Array|object|string} layerQuery Layer query.
+ * @returns {Array<object>|null} Null for a text query.
+ */
+export function layerQueryPredicates(layerQuery) {
+  const query = normalizeQuery(layerQuery);
+  if (typeof query === 'string') return null;
+  const list = Array.isArray(query) ? query : (query ? [query] : []);
+  return list.filter((item) => !(item && typeof item === 'object' && Object.keys(item).length === 1 && 'sortby' in item));
+}
+
+/** The records of the layer as values, by title (no counts: each is one record). */
+async function layerRecords(api, layerQuery, { signal, limit }) {
+  const predicates = layerQueryPredicates(layerQuery);
+  const payload = await api.get('/records/', {
+    query: { q: predicates ? [...predicates, { sortby: 't' }] : normalizeQuery(layerQuery), limit }, signal
+  });
+  return (Array.isArray(payload?.records) ? payload.records : []).map((row) => ({
+    value: String(row.rec_ID), label: String(row.rec_Title || `#${row.rec_ID}`), count: null
   }));
 }
 

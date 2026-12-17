@@ -300,3 +300,7 @@ test('activateThematicMap selects one theme or restores default symbology', asyn
   assert.deepEqual(normal.thematic.map((item) => item.active), [false, false]);
   assert.throws(() => activateThematicMap(style, 5), RangeError);
 });
+
+test('the Record ID of a thematic map is not requested (2026-12-17)', () => {
+  assert.deepEqual(getThematicFieldCodes({ fields: [{ code: 'rec_ID' }, { code: '48:134' }] }), ['48:134']);
+});

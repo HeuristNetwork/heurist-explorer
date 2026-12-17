@@ -1,6 +1,6 @@
 # Symbology and thematic map editors — development plan
 
-Status: **DONE 2026-10-18.** All phases committed (explorer `9cc140c`, `a1f7037`; heurist `d569e5674`). Leftovers: §Leftovers (@todo) at the end. Change 2026-12-08 (freetext fields, value limit, Individual colours): implemented, deployed, not committed, no browser check. Change 2026-12-10 (image icon from registered files): implemented, not committed, no browser check.
+Status: **DONE 2026-10-18.** All phases committed (explorer `9cc140c`, `a1f7037`; heurist `d569e5674`). Leftovers: §Leftovers (@todo) at the end. Change 2026-12-08 (freetext fields, value limit, Individual colours): implemented, deployed, not committed, no browser check. Change 2026-12-10 (image icon from registered files): implemented, not committed, no browser check. Change 2026-12-17 (Hide in legend, ranges by record): implemented, not committed, no browser check.
 
 Earlier status: **agreed and implemented 2026-10-13 (all phases), not committed, not yet checked in a browser.**
 Tests: `shared/test/symbology.test.js`, `shared/test/symbologyEditors.test.js`, `apps/map/test/host/editIntegration.test.js`.
@@ -306,6 +306,25 @@ enum category; not blocktext, not the record title. *Individual colours* sets fi
 - The map takes the **first** range that matches a value, so with ranges that share a bound (1<>10, 10<>20) the order
   also decides the symbol of that bound (as before).
 - The value box of a freetext field is 240 px wide (was 110); From / To boxes unchanged.
+
+## Change 2026-12-17: Hide in legend, ranges by record (Artem, item 11)
+
+Agreed: the list of a range shows the records used in the layer; Browse works both ways; thematic maps only (not
+crosstabs). No server change. Implemented, not committed, no browser check.
+
+- **Hide in legend** (renderer `hideInLegend: true`; meaning changed by Artem the same day): the symbols of the ranges
+  are not shown in the legend. The radio button stays, so the thematic map can be selected. Independent of
+  *Active by default*.
+- **Fields with records as categories** (`isRecordType`): `rec_ID` (the records of the layer; read from the feature, not
+  requested) and pointer fields (type `resource`). In the field tree (`recordLeaves`): *Record ID*, and *Record: <field>*
+  as the first item of a pointer folder (one field for all its target types). Relationship fields are not included.
+- A range has a list of record ids, `"12,15"`, as a range of terms. Picker: `recordRangeField.js`. *Browse* (record
+  manager, `select_multi`) adds the selected records to the range; *Add records...* makes one range per record and skips
+  the records already used. *Generate ranges* gives one range per record used (limit 100). *Browse* and *Add records...*
+  need the host's record manager (Explorer).
+- With a text (not JSON) layer query the list of *Record ID* has all records of the types of the layer.
+- The legend caption is made of the titles on Save. When other terms / records are chosen, a caption made
+  automatically is made again (before, the old one stayed, also for enum ranges); an own caption is kept.
 
 ## Leftovers (@todo)
 

@@ -299,3 +299,23 @@ test('a time field tree stops at the nearest record type with a date field', () 
   direct._openFirstSelectable(10);
   assert.deepEqual([...direct._openKeys], [], 'a direct field needs no branch opened');
 });
+
+test('recordLeaves (thematic maps, 2026-12-17): Record ID and the pointer fields themselves; off by default', () => {
+  const scope = { selectableTypes: ['date', 'resource'] };
+  const render = (recordLeaves) => {
+    const tree = pathTree(CHAIN_DBDEFS, scope);
+    tree._recordLeaves = recordLeaves;
+    tree._openKeys.add('rty:10');
+    tree._openKeys.add('root:lt:240');
+    tree._renderBody();
+    const found = [];
+    const walk = (node) => { if (node.textContent) found.push(node.textContent); (node.children || []).forEach(walk); };
+    walk(tree._body);
+    return found;
+  };
+  const labels = render(true);
+  assert.ok(labels.includes('Record ID'));
+  assert.ok(labels.includes('Record: Life events'));
+  assert.equal(labels.filter((label) => label === 'Record ID').length, 1, 'only for the main record type');
+  assert.equal(render(false).some((label) => label.startsWith('Record')), false);
+});

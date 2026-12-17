@@ -16,6 +16,9 @@
 
 const GEO_FIELD_CODE = 'rec_GeoField';
 
+/** The ID of the record of a feature: known without a request. */
+const RECORD_ID_CODE = 'rec_ID';
+
 /**
  * Return the single active thematic map from a normalized layer style.
  *
@@ -46,13 +49,13 @@ export function getActiveThematicMap(style) {
  * Return unique field-path codes required by one active thematic map.
  *
  * @param {object} theme Active thematic map.
- * @returns {Array<string>} Unique, non-empty field-path codes (excluding {@link GEO_FIELD_CODE}).
+ * @returns {Array<string>} Unique, non-empty field-path codes (excluding {@link GEO_FIELD_CODE} and {@link RECORD_ID_CODE}).
  */
 export function getThematicFieldCodes(theme) {
   if (!theme || !Array.isArray(theme.fields)) return [];
   return [...new Set(theme.fields
     .map((field) => String(field?.code ?? '').trim())
-    .filter((code) => code && code !== GEO_FIELD_CODE))];
+    .filter((code) => code && code !== GEO_FIELD_CODE && code !== RECORD_ID_CODE))];
 }
 
 /**

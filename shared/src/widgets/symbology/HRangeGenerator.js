@@ -27,7 +27,8 @@ import { HEditForm } from '../edit-form/HEditForm.js';
 import {
   DATE_ROUNDINGS, NUMBER_ROUNDINGS, categoryRanges, formatRange, generateRanges, isIntervalType, isTextType
 } from '../../data/ranges/rangeDefinitions.js';
-import { fieldBounds, fieldCodeDty, fieldCodeType, fieldValues } from '../../symbology/thematicFields.js';
+import { RECORD_ID_CODE, fieldBounds, fieldCodeDty, fieldCodeType, fieldValues, isRecordType } from '../../symbology/thematicFields.js';
+import { stripHtml } from '../../recordview/FieldValueFormatter.js';
 import './HRangeGenerator.css';
 
 /**
@@ -47,6 +48,9 @@ export function openRangeGenerator({ code, api, dbdefs, query }) {
   const date = type === 'date' || type === 'year';
   const terms = type === 'enum' || type === 'relationtype';
   const text = isTextType(type);
+  // pointer fields and the records of the layer (2026-12-17): the titles beside the ids
+  const records = isRecordType(type);
+  const labelled = terms || records;
   const host = document.createElement('div');
   host.className = 'h-range-generator';
   const formHost = document.createElement('div');
@@ -68,9 +72,9 @@ export function openRangeGenerator({ code, api, dbdefs, query }) {
       preview.append(rangeTable(['From', 'To'], items.map((range) => [range.min, range.max]), [true, true]));
       return;
     }
-    const headers = [terms ? 'Term ID' : 'Value', ...(terms ? ['Label'] : []), ...(counts ? ['Records'] : [])];
-    const rows = items.map((range) => [range.value, ...(terms ? [range.label || ''] : []), ...(counts ? [range.count ?? ''] : [])]);
-    preview.append(rangeTable(headers, rows, [terms, false, true]));
+    const headers = [terms ? 'Term ID' : records ? 'ID' : 'Value', ...(labelled ? [records ? 'Title' : 'Label'] : []), ...(counts ? ['Records'] : [])];
+    const rows = items.map((range) => [range.value, ...(labelled ? [range.label || ''] : []), ...(counts ? [range.count ?? ''] : [])]);
+    preview.append(rangeTable(headers, rows, [labelled, false, true]));
   };
 
   // the settings: labels beside the inputs, one per line
@@ -121,9 +125,9 @@ export function openRangeGenerator({ code, api, dbdefs, query }) {
         const byValue = new Map(values.map((item) => [item.value, item]));
         show(categoryRanges(values, { text }).map((range) => {
           const item = byValue.get(String(range.value));
-          const label = terms ? dbdefs?.termLabel?.(range.value) || '' : item?.label || '';
+          const label = terms ? dbdefs?.termLabel?.(range.value) || '' : records ? stripHtml(item?.label || '') : item?.label || '';
           return { ...range, label, count: item?.count ?? null };
-        }), { counts: true });
+        }), { counts: code !== RECORD_ID_CODE });
       } catch (error) {
         status.textContent = error?.message || String(error);
       }

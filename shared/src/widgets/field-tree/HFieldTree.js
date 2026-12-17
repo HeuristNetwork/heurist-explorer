@@ -240,6 +240,8 @@ export class HFieldTree {
     this._relationships = scope?.relationships === true;
     // valuesOnly (report editor): no query-only leaves - "Any field" and "<type> records" (exists)
     this._valuesOnly = scope?.valuesOnly === true;
+    // recordLeaves (thematic maps, 2026-12-17): "Record ID" of the record type, and the pointer fields themselves
+    this._recordLeaves = scope?.recordLeaves === true;
     this._onPick = onPick;
     this._openKeys.clear();
     this._openKeys.add(`rty:${this._rtyId}`);
@@ -663,7 +665,12 @@ export class HFieldTree {
     const fieldNodes = () => this._fieldsWithAny(rtyId, viaChain);
     // without title/metadata (geo and time field editors) a "fields" folder
     // would be the only section: list the fields directly
-    if (!nodes.length) return fieldNodes();
+    if (!nodes.length) {
+      return [
+        ...(this._recordLeaves && !viaChain.length ? [this._headerLeaf({ dty: 'ids', label: 'Record ID', fieldType: 'record' }, [])] : []),
+        ...fieldNodes()
+      ];
+    }
     nodes.push(this._sectionFolder($HR('fields'), `${pathKey(viaChain)}:fields:${rtyId}`, fieldNodes));
     return nodes;
   }
@@ -693,7 +700,7 @@ export class HFieldTree {
       if (visited.has(rty)) continue;
       visited.add(rty);
       const fields = this.dbdefs.fields(rty) || [];
-      if (fields.some((field) => field.type !== 'file' && this._selectableTypes?.has(String(field.type || '').toLowerCase()))) {
+      if (fields.some((field) => field.type !== 'file' && !(this._recordLeaves && field.type === 'resource') && this._selectableTypes?.has(String(field.type || '').toLowerCase()))) {
         for (const key of keys) this._openKeys.add(key);
         return;
       }
@@ -807,7 +814,8 @@ export class HFieldTree {
           via: { link, dty: field.id, targetRty: targets.length === 1 ? targets[0] : '' },
           childRtyId: targets.length === 1 ? targets[0] : null,
           targets,
-          viaChain
+          viaChain,
+          recordField: this._recordLeaves && field.type === 'resource' ? field : null
         }));
       } else if (this._enumOutputs?.length && ['enum', 'relationtype'].includes(field.type)) {
         // one leaf standing for the term label unless "enum fields" is checked
@@ -909,7 +917,7 @@ export class HFieldTree {
    * @param {Array<number>} [options.targets] Candidate target rectypes, when ambiguous.
    * @returns {HTMLElement}
    */
-  _linkFolder({ label, key, via, childRtyId, targets = [], viaChain = [] }) {
+  _linkFolder({ label, key, via, childRtyId, targets = [], viaChain = [], recordField = null }) {
     const wrap = document.createElement('div');
     wrap.className = 'h-fbtree-folder';
 
@@ -925,6 +933,9 @@ export class HFieldTree {
 
     const kids = document.createElement('div');
     kids.className = 'h-fbtree-children';
+
+    // the pointer field itself (its records as values), above the fields of the linked records
+    if (recordField) kids.append(this._leaf({ ...recordField, name: `${$HR('Record')}: ${recordField.name}` }, viaChain));
 
     // a relationship branch starts with the Relationship record's own conditions
     const relation = via.link === 'related';

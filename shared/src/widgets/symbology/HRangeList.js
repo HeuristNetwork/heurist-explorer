@@ -22,6 +22,7 @@
 import { HBaseWidget } from '../HBaseWidget.js';
 import { createHInput } from '../form/inputs/createHInput.js';
 import { $HR } from '../../ui/i18n/HResource.js';
+import { HMsg } from '../../ui/HMsg.js';
 import { TermSource } from '../../data/valueSources/localSources.js';
 import { formatRange, parseRange } from '../../data/ranges/rangeDefinitions.js';
 import './HRangeList.css';
@@ -34,6 +35,9 @@ export class HRangeList extends HBaseWidget {
    * @param {Array<{value: string}>} options.ranges The ranges, changed in place.
    * @param {boolean} [options.enumField] Categories of terms (a term picker), else intervals / values (from <> to).
    * @param {boolean} [options.textField] Categories of a text field: one exact text per range (`text: true`).
+   * @param {{source: object, browse: (() => Promise<number[]>)|null}|null} [options.recordField] Categories of records
+   *        (createRecordRangeField): a picker of records, with Browse when the host has a record manager.
+   * @param {(range: object, previous: string) => void} [options.onValues] Other terms / records were chosen in a range.
    * @param {object} [options.dbdefs] HDbDefs (the terms).
    * @param {number} [options.vocabulary] Vocabulary of the enum field.
    * @param {(row: HTMLElement, range: object, index: number) => Node[]} [options.extras] More columns of a row.
@@ -61,6 +65,7 @@ export class HRangeList extends HBaseWidget {
       this.container.append(note);
     }
     this.state = 'rendered';
+    if (this.options.recordField) void this._loadTitles();
     return this;
   }
 
@@ -117,18 +122,17 @@ export class HRangeList extends HBaseWidget {
     const values = document.createElement('div');
     values.className = 'h-thematic-range-values';
     const parsed = parseRange(range.value);
-    if (vocabulary && this.options.dbdefs) {
+    const recordField = this.options.recordField || null;
+    if (recordField) values.classList.add('is-record');
+    if (recordField || (vocabulary && this.options.dbdefs)) {
       const selected = parsed.kind === 'list' ? parsed.values : (parsed.value ? [parsed.value] : []);
       const input = createHInput('enum', values, {
-        source: new TermSource(this.options.dbdefs, vocabulary),
+        source: recordField ? recordField.source : new TermSource(this.options.dbdefs, vocabulary),
+        ...(recordField?.browse ? { actions: [{ id: 'browse', icon: 'fa-table', title: 'Browse', run: () => void this._browse(range, input) }] } : {}),
         // no clear button: the row has its own remove action
         mode: 'select', multiple: true, suppressLabel: true, clearButton: false, value: selected.map(Number)
       });
-      values.addEventListener('h-input-change', () => {
-        const value = input.getValue();
-        range.value = formatRange(Array.isArray(value) ? value : (value == null ? [] : [value]));
-        this.options.onChange?.();
-      });
+      values.addEventListener('h-input-change', () => this._setValues(range, input, input.getValue()));
       this.inputs.push(input);
     } else if (this.options.textField) {
       // a text field: one exact value, as a category (no list, no interval; 2026-12-08)
@@ -157,6 +161,51 @@ export class HRangeList extends HBaseWidget {
     if (this.options.sortable && this.options.ranges.length > 1) row.append(this._moveHandle(row, index));
     row.append(remove, values, ...(this.options.extras?.(row, range, index) || []));
     return row;
+  }
+
+  /** @private The terms / records chosen in a row. */
+  _setValues(range, input, value) {
+    const previous = range.value;
+    const chosen = Array.isArray(value) ? value : (value == null ? [] : [value]);
+    // a typed list of record ids is one item of the picker: its ids
+    const ids = [...new Set(chosen.flatMap((item) => String(item).split(',')).map((item) => item.trim()).filter(Boolean))];
+    range.value = formatRange(ids);
+    if (ids.length !== chosen.length) {
+      input.setValue(ids.map(Number));
+      if (this.options.recordField) void this._loadTitles();
+    }
+    this.options.onValues?.(range, previous);
+    this.options.onChange?.();
+  }
+
+  /** @private Records selected in the record manager are added to a range. */
+  async _browse(range, input) {
+    let ids;
+    try {
+      ids = await this.options.recordField.browse();
+      if (ids.length) await this.options.recordField.source.fetchLabels(ids);
+    } catch (error) {
+      HMsg.showMsgErr?.(error?.message || String(error));
+      return;
+    }
+    if (!ids.length || !this.inputs.includes(input)) return;
+    const value = [...new Set([...input.getValue().map(Number), ...ids])];
+    input.setValue(value);
+    this._setValues(range, input, value);
+  }
+
+  /** @private The titles of the records of all ranges (one request), then shown in the pickers. */
+  async _loadTitles() {
+    const inputs = this.inputs;
+    const ids = inputs.flatMap((input) => input.getValue() || []).map(Number).filter((id) => id > 0);
+    if (!ids.length) return;
+    try {
+      await this.options.recordField?.source.fetchLabels([...new Set(ids)]);
+    } catch {
+      return; // the ids are shown
+    }
+    if (this.inputs !== inputs) return;
+    for (const input of inputs) input.setValue(input.getValue());
   }
 
   /**

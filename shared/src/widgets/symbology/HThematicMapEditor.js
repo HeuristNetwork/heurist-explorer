@@ -6,7 +6,7 @@
  *        (with the field tree to add one); the ranges/categories of the selected
  *        field on the right.
  *
- * A renderer: `{title, active, symbol, fields: [{code, title, ranges: [{value, symbol}]}]}`.
+ * A renderer: `{title, active, hideInLegend, symbol, fields: [{code, title, ranges: [{value, symbol}]}]}`.
  * Only one renderer is active by default. Symbols inherit: built-in → layer parent →
  * layer symbol → renderer base symbol → range symbol; each is stored sparse. The
  * result is the whole DT_SYMBOLOGY value: the layer symbol unchanged, plus the
@@ -37,11 +37,12 @@ import {
 } from '../../symbology/symbology.js';
 import { renderSymbolPreview } from '../../symbology/symbolPreview.js';
 import {
-  MAX_CATEGORY_VALUES, THEMATIC_FIELD_TYPES, fieldCodeDty, fieldCodeType, fieldValues, layerRecordTypes
+  MAX_CATEGORY_VALUES, THEMATIC_FIELD_TYPES, fieldCodeDty, fieldCodeType, fieldValues, isRecordType, layerRecordTypes
 } from '../../symbology/thematicFields.js';
 import { HSymbolEditor } from './HSymbolEditor.js';
 import { openRangeGenerator } from './HRangeGenerator.js';
 import { HRangeList } from './HRangeList.js';
+import { createRecordRangeField } from './recordRangeField.js';
 import './HThematicMapEditor.css';
 
 /** Editor of the thematic renderers of one map layer. */
@@ -57,6 +58,7 @@ export class HThematicMapEditor extends HBaseWidget {
    * @param {object} [options.parentSymbol] Effective parent of the layer symbol.
    * @param {Function} [options.iconUrl] `(rectypeId) → url` for record type icon previews.
    * @param {object} [options.files] Registered image files of the symbol editor (HSymbolEditor option `files`).
+   * @param {Function} [options.browseRecords] Record manager of the host (ranges by record): `(options) → Promise<number[]|null>`.
    * @returns {Promise<object|null>} The value to store, or null on Cancel.
    */
   static open(value, options = {}) {
@@ -137,10 +139,11 @@ export class HThematicMapEditor extends HBaseWidget {
    * @returns {object} DT_SYMBOLOGY value.
    */
   getValue() {
-    const renderers = this.renderers.map((renderer, index) => ({
+    const renderers = this.renderers.map(({ hideInLegend, ...renderer }, index) => ({
       ...renderer,
       title: String(renderer.title || '').trim() || `${$HR('Renderer')} ${index + 1}`,
       active: renderer.active === true,
+      ...(hideInLegend === true ? { hideInLegend: true } : {}),
       symbol: isFilled(renderer.symbol) ? renderer.symbol : '',
       fields: renderer.fields
         .map((field) => ({ ...field, ranges: this._finalRanges(field) }))
@@ -236,6 +239,14 @@ export class HThematicMapEditor extends HBaseWidget {
       renderer.active = active.checked;
       this._renderRendererList();
     });
+    // the radio button stays in the legend, the symbols of the ranges are not shown (2026-12-17)
+    const hidden = document.createElement('input');
+    hidden.type = 'checkbox';
+    hidden.className = 'h-checkbox h-thematic-hide-in-legend';
+    hidden.checked = renderer.hideInLegend === true;
+    this.listen(hidden, 'change', () => { renderer.hideInLegend = hidden.checked; });
+    const hiddenHelp = element('span', 'h-thematic-help-inline h-muted');
+    hiddenHelp.textContent = $HR('The symbols of this thematic map are not shown in the legend. Users can still select the map.');
     const activeHelp = element('span', 'h-thematic-help-inline h-muted');
     activeHelp.textContent = $HR('Only one renderer can be active by default. If none is active, the layer opens with its default symbology.');
 
@@ -249,6 +260,7 @@ export class HThematicMapEditor extends HBaseWidget {
     this.settings.replaceChildren(
       settingRow('Title', title),
       settingRow('Active by default', active, activeHelp),
+      settingRow('Hide in legend', hidden, hiddenHelp),
       settingRow('Base symbol', preview, reset)
     );
     this.basePreview = preview;
@@ -398,6 +410,8 @@ export class HThematicMapEditor extends HBaseWidget {
       hideUnselectable: true,
       // fields with values only: no "Any field" (a freetext leaf of queries, 2026-12-08)
       valuesOnly: true,
+      // the records themselves as categories: Record ID, and the pointer fields (2026-12-17)
+      recordLeaves: true,
       includeHeaders: false,
       showSort: false,
       maxDepth: 2
@@ -415,7 +429,7 @@ export class HThematicMapEditor extends HBaseWidget {
       return;
     }
     const dty = fieldCodeDty(code);
-    const name = path.at(-1)?.label || this.options.dbdefs?.fieldGlobal?.(dty)?.name || String(dty);
+    const name = path.at(-1)?.label || (dty ? this.options.dbdefs?.fieldGlobal?.(dty)?.name || String(dty) : $HR(fieldCodeLabel(code, this.options.dbdefs)));
     renderer.fields.push({ code, title: name, ranges: [] });
     this.currentField = renderer.fields.length - 1;
     this._renderFields();
@@ -476,6 +490,7 @@ export class HThematicMapEditor extends HBaseWidget {
     const generate = button('Generate ranges...', () => void this._generateRanges());
     toolbar.append(
       button('Add range', () => this._addRange()),
+      ...(this._recordField(field)?.browse ? [button('Add records...', () => void this._addRecords())] : []),
       generate,
       button('Remove all ranges', () => this._removeAllRanges()),
       button('Symbol gradient...', () => void this._applyGradient(), 'h-thematic-gradient'),
@@ -495,7 +510,8 @@ export class HThematicMapEditor extends HBaseWidget {
     if (!field || !this.rangeList) return;
     const type = fieldCodeType(field.code, this.options.dbdefs);
     const textField = isTextType(type);
-    const enumField = !textField && !isIntervalType(type);
+    const recordField = this._recordField(field);
+    const enumField = !textField && !isRecordType(type) && !isIntervalType(type);
     const vocabulary = enumField ? this.options.dbdefs?.vocabRoot?.(fieldCodeDty(field.code)) : 0;
     const extras = (row, range) => {
       const preview = symbolButton($HR('Click to edit symbol'), () => void this._editRangeSymbol(range, preview));
@@ -506,13 +522,74 @@ export class HThematicMapEditor extends HBaseWidget {
       });
       const caption = element('span', 'h-thematic-range-caption h-muted');
       caption.textContent = isFilled(range.symbol) && range.symbol.legendLabel ? range.symbol.legendLabel : '';
+      row._caption = caption;
       row._preview = preview;
       row._range = range;
       return [preview, reset, caption];
     };
-    const options = { ranges: field.ranges, sortable: true, enumField, textField, vocabulary, dbdefs: this.options.dbdefs, extras };
+    const onValues = (range, previous) => this._dropOldCaption(field, range, previous);
+    const options = { ranges: field.ranges, sortable: true, enumField, textField, recordField, vocabulary, dbdefs: this.options.dbdefs, extras, onValues };
     if (this.rangeRows?.container === this.rangeList) this.rangeRows.setRanges(field.ranges, options);
     else this.rangeRows = new HRangeList().attach(this.rangeList, options).render();
+  }
+
+  /**
+   * The records of a field whose categories are records (Record ID, pointer field; 2026-12-17), once per field code.
+   *
+   * @param {object} field Thematic field.
+   * @returns {{source: object, browse: Function|null}|null} Null for other fields and without the API.
+   */
+  _recordField(field) {
+    if (!field || !this.options.api || !isRecordType(fieldCodeType(field.code, this.options.dbdefs))) return null;
+    this.recordFields ??= new Map();
+    if (!this.recordFields.has(field.code)) {
+      this.recordFields.set(field.code, createRecordRangeField({
+        code: field.code, api: this.options.api, dbdefs: this.options.dbdefs, query: this.options.query,
+        layerTypes: async () => (await this._loadRecordTypes()).map((type) => Number(type.id)),
+        browseRecords: this.options.browseRecords || null
+      }));
+    }
+    return this.recordFields.get(field.code);
+  }
+
+  /** One range per record selected in the record manager; a record that is in a range already is skipped. */
+  async _addRecords() {
+    const field = this._field();
+    const records = this._recordField(field);
+    if (!records?.browse) return;
+    let ids;
+    try {
+      ids = await records.browse();
+    } catch (error) {
+      HMsg.showMsgErr?.(error?.message || String(error));
+      return;
+    }
+    const used = new Set(field.ranges.flatMap((range) => rangeIds(range.value)));
+    const added = ids.map(String).filter((id) => !used.has(id));
+    if (!added.length) return;
+    field.ranges.push(...added.map((value) => ({ value, symbol: '' })));
+    if (this._field() === field) this._renderRangeRows();
+  }
+
+  /** The label of a term or record of a field. */
+  _categoryLabel(field, id) {
+    const records = this._recordField(field);
+    if (records) return records.source.labelFor(id);
+    return isRecordType(fieldCodeType(field.code, this.options.dbdefs)) ? '' : this.options.dbdefs?.termLabel?.(id) || '';
+  }
+
+  /** The legend caption made of the chosen terms / records. */
+  _autoCaption(field, value) {
+    return rangeIds(value).map((id) => this._categoryLabel(field, id)).filter(Boolean).join(', ');
+  }
+
+  /** Other terms / records in a range: the caption made of the old ones goes (a new one is made on Save). */
+  _dropOldCaption(field, range, previous) {
+    if (!isFilled(range.symbol) || !range.symbol.legendLabel || range.symbol.legendLabel !== this._autoCaption(field, previous)) return;
+    const { legendLabel, ...symbol } = range.symbol;
+    range.symbol = Object.keys(symbol).length ? symbol : '';
+    const row = [...(this.rangeList?.children || [])].find((item) => item._range === range);
+    if (row?._caption) row._caption.textContent = '';
   }
 
   /** Add an empty range. */
@@ -634,20 +711,18 @@ export class HThematicMapEditor extends HBaseWidget {
     preview?.focus?.();
   }
 
-  /** Ranges to store: with a value; enum categories get a legend caption (term labels). */
+  /** Ranges to store: with a value; categories get a legend caption (term labels, record titles). */
   _finalRanges(field) {
     const type = fieldCodeType(field.code, this.options.dbdefs);
     const textField = isTextType(type);
-    const enumField = !textField && !isIntervalType(type);
+    const categories = !textField && !isIntervalType(type);
     return (field.ranges || [])
       .filter((range) => String(range?.value ?? '').trim() !== '')
       .map((range) => {
         const symbol = isFilled(range.symbol) ? { ...range.symbol } : {};
-        if (enumField && !symbol.legendLabel && this.options.dbdefs?.termLabel) {
-          const parsed = parseRange(range.value);
-          const ids = parsed.kind === 'list' ? parsed.values : [parsed.value];
-          const labels = ids.map((id) => this.options.dbdefs.termLabel(id)).filter(Boolean);
-          if (labels.length) symbol.legendLabel = labels.join(', ');
+        if (categories && !symbol.legendLabel) {
+          const caption = this._autoCaption(field, range.value);
+          if (caption) symbol.legendLabel = caption;
         }
         // a text field: one exact text (not a list or an interval), its own legend label
         return {
@@ -707,6 +782,7 @@ function normalizeRenderer(renderer) {
     ...value,
     title: String(value.title ?? ''),
     active: value.active === true,
+    hideInLegend: value.hideInLegend === true,
     symbol: isFilled(value.symbol) ? value.symbol : (parseObject(value.symbol) || ''),
     fields: (Array.isArray(value.fields) ? value.fields : []).map((field) => ({
       ...field,
@@ -720,6 +796,12 @@ function normalizeRenderer(renderer) {
       }))
     }))
   };
+}
+
+/** The ids of a category range. */
+function rangeIds(value) {
+  const parsed = parseRange(value);
+  return parsed.kind === 'list' ? parsed.values : (parsed.value ? [parsed.value] : []);
 }
 
 /** Whether a symbol is a non-empty object. */

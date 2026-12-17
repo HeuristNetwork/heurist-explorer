@@ -36,7 +36,7 @@ export function createSymbolPreview(symbol = {}) {
  * Create the legend for the currently selected layer symbology.
  *
  * @param {object} layer Normalized runtime layer.
- * @returns {HTMLElement|null} The legend element, or `null` when the layer is not loaded.
+ * @returns {HTMLElement|null} The legend element, or `null` when the layer is not loaded or its active thematic map is hidden in the legend.
  */
 export function createLayerLegend(layer) {
   if (layer?.loadState !== 'loaded') return null;
@@ -44,6 +44,8 @@ export function createLayerLegend(layer) {
   const style = layer?.style || {};
   const thematic = Array.isArray(style.thematic) ? style.thematic : [];
   const activeTheme = thematic.find((theme) => theme?.active === true) || null;
+  // "Hide in legend" (2026-12-17): the thematic map can be selected, its symbols are not listed
+  if (activeTheme?.hideInLegend === true) return null;
   const geometryTypes = normalizeGeometryTypes(layer?.geometryTypes);
 
   const legend = document.createElement('div');

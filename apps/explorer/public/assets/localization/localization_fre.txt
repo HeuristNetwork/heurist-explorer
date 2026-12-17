@@ -451,6 +451,9 @@
 #A renderer may use several fields: for example Country can control colour, Population symbol size and City type the marker icon; these changes are combined.#Un rendu peut utiliser plusieurs champs : par exemple Pays pour la couleur, Population pour la taille du symbole et Type de ville pour l'icône ; ces changements se combinent.
 #A thematic renderer styles layer features according to their attribute values.#Un rendu thématique met en forme les entités de la couche selon les valeurs de leurs attributs.
 #Fields determine how attribute values change the appearance of map features. Define ranges or categories for a field, then the symbol to use for matching values.#Les champs déterminent comment les valeurs des attributs changent l'apparence des entités. Définissez des plages ou des catégories pour un champ, puis le symbole des valeurs correspondantes.
+#Hide in legend#Masquer dans la légende
+#The symbols of this thematic map are not shown in the legend. Users can still select the map.#Les symboles de cette carte thématique ne sont pas affichés dans la légende. La carte reste sélectionnable.
+#Add records...#Ajouter des fiches...
 #Active by default#Actif par défaut
 #Add a thematic renderer#Ajouter un rendu thématique
 #Add fields to this renderer#Ajouter des champs à ce rendu

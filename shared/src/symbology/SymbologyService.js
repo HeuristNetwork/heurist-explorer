@@ -35,8 +35,11 @@ export class SymbologyService {
    * @param {Function} [options.loadEditors] Loads the editors module (tests); default the lazy chunk.
    * @param {object} [options.files] Registered image files of the Image icon (2026-12-10): `database`, `baseUrl`;
    *        optional `browseRecords`, `createRecordBrowser` (the record manager of files). The API client is `api`.
+   * @param {Function} [options.browseRecords] Record manager of the host, for the ranges by record of thematic maps
+   *        (2026-12-17): `(options) → Promise<number[]|null>`.
    */
-  constructor({ api, loadDbDefs = null, iconUrl = null, loadEditors = null, files = null } = {}) {
+  constructor({ api, loadDbDefs = null, iconUrl = null, loadEditors = null, files = null, browseRecords = null } = {}) {
+    this.browseRecords = browseRecords;
     this.api = api;
     this.loadDbDefs = loadDbDefs;
     this.iconUrl = iconUrl;
@@ -64,7 +67,8 @@ export class SymbologyService {
     if (kind === 'thematic') {
       const dbdefs = await this.loadDbDefs?.();
       return editors.editThematicMaps(current, {
-        api: this.api, dbdefs, query, parentSymbol, iconUrl: this.iconUrl, files: await this._files(dbdefs)
+        api: this.api, dbdefs, query, parentSymbol, iconUrl: this.iconUrl, files: await this._files(dbdefs),
+        browseRecords: this.browseRecords
       });
     }
     if (mode === 'draw') return editors.editSymbol(current || {}, { mode: 'draw' });

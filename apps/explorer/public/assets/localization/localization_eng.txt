@@ -451,6 +451,9 @@
 #A renderer may use several fields: for example Country can control colour, Population symbol size and City type the marker icon; these changes are combined.#A renderer may use several fields: for example Country can control colour, Population symbol size and City type the marker icon; these changes are combined.
 #A thematic renderer styles layer features according to their attribute values.#A thematic renderer styles layer features according to their attribute values.
 #Fields determine how attribute values change the appearance of map features. Define ranges or categories for a field, then the symbol to use for matching values.#Fields determine how attribute values change the appearance of map features. Define ranges or categories for a field, then the symbol to use for matching values.
+#Hide in legend#Hide in legend
+#The symbols of this thematic map are not shown in the legend. Users can still select the map.#The symbols of this thematic map are not shown in the legend. Users can still select the map.
+#Add records...#Add records...
 #Active by default#Active by default
 #Add a thematic renderer#Add a thematic renderer
 #Add fields to this renderer#Add fields to this renderer
