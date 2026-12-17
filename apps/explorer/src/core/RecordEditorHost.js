@@ -51,6 +51,7 @@ import { mediaTag } from '#shared/widgets/rich-text/mediaTag.js';
 import { querySourceAction } from '#shared/widgets/edit-form/querySourceChooser.js';
 import { listQueryChoices, queryChoiceDefinition } from '#shared/data/queryChoices.js';
 import { STORY_STYLES_FIELD, storyStylesSpecial } from '../tools/storymap/storyStylesEditors.js';
+import { describeNetwork } from '#shared/widgets/storymap/storyMapStyles.js';
 import { quickEditStructure } from './querySourceRecord.js';
 import { hasField, withTemplateSelector } from './templateField.js';
 
@@ -677,27 +678,42 @@ export class RecordEditorHost {
         }
       };
     }
+    // Animation and Styles (2-1090): of a Query Source it is the network on the map (plan 27q4 §24)
+    const storyStyles = Number(dbdefs?.localId?.('dty', STORY_STYLES_FIELD)) || 0;
     if (geoFields) {
-      // the dialog also sets the output mode (DT_GEO_OUTPUTMODE, hidden in the form); extent loading and
-      // zoom levels stay fields of the form
+      // the dialog also sets the output mode (DT_GEO_OUTPUTMODE) and the network (2-1090), both hidden in the form;
+      // extent loading and zoom levels stay fields of the form
       const features = (context) => outputMode > 0 && Number(context.getValue?.(outputMode)) === yes && yes > 0;
       specials[geoFields] = {
         list: true,
         icon: 'fa-map-location-dot',
         title: 'Fields used by Map to obtain geometry, including linked geographic fields.',
+        describeEmpty: (context) => (storyStyles > 0 && context?.getValue ? describeNetwork(context.getValue(storyStyles), $HR) : ''),
         describe: (value, context) => {
           const text = labels(value);
-          return text && features(context) ? `${text} (${$HR('individual linked map features')})` : text;
+          const network = storyStyles > 0 && context?.getValue ? describeNetwork(context.getValue(storyStyles), $HR) : '';
+          const notes = [text && features(context) ? $HR('individual linked map features') : '', network].filter(Boolean).join(', ');
+          return notes ? `${text} (${notes})` : text;
         },
         edit: async (value, context) => {
-          const editor = new HGeoFieldSelector({ dbdefs, viewportOptions: false });
+          const networkField = storyStyles > 0 && context.hasField?.(storyStyles) === true;
+          const editor = new HGeoFieldSelector({
+            dbdefs, viewportOptions: false, networkAvailable: networkField,
+            editSymbology: (symbology, options) => this.symbology.edit(symbology, options),
+            services: await this.formServices().catch(() => null),
+            query: query ? parseJson(context.getValue(query)) ?? context.getValue(query) ?? null : null
+          });
           editor.setRecordType(recordTypeOf(context));
-          editor.setMapProfile({ geoFields: listValues(value), geoOutputMode: features(context) ? 'features' : 'records' });
+          editor.setMapProfile({
+            geoFields: listValues(value), geoOutputMode: features(context) ? 'features' : 'records',
+            network: networkField ? context.getValue(storyStyles) : null
+          });
           const result = await this._openHelper('Geographic fields', editor, () => editor.getMapProfile());
           if (result == null) return undefined;
           if (outputMode > 0 && yes > 0 && no > 0 && context.hasField?.(outputMode) !== false) {
             context.setValue(outputMode, String(result.geoOutputMode === 'features' ? yes : no));
           }
+          if (networkField) context.setValue(storyStyles, result.network ? JSON.stringify(result.network) : '');
           return (result.geoFields || []).map(String);
         }
       };
@@ -705,13 +721,16 @@ export class RecordEditorHost {
     if (outputMode) specials[outputMode] = { json: false, hidden: true };
     if (symbology) specials[symbology] = this._symbologySpecial(dbdefs);
     // Animation and Styles of a story element (plan 27q4 §11): the popup with the Animation and styles form
-    const storyStyles = Number(dbdefs?.localId?.('dty', STORY_STYLES_FIELD)) || 0;
     if (storyStyles > 0) {
       specials[storyStyles] = storyStylesSpecial({
         dbdefs,
         editSymbology: (value, options) => this.symbology.edit(value, options),
         formServices: () => this.formServices()
       });
+      // of a Query Source: the network, set by the dialog of its geographic fields
+      const querySourceType = id('RT_QUERY_SOURCE');
+      specials[storyStyles].hidden = (context) => querySourceType > 0
+        && Number(context.rectypeId || context.record?.rec_RecTypeID) === querySourceType;
     }
     return specials;
   }

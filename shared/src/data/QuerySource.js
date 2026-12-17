@@ -15,6 +15,8 @@
 
 const AGGREGATIONS = new Set(["count", "sum", "avg", "min", "max"]);
 
+import { normalizeNetwork } from '../widgets/storymap/networkSettings.js';
+
 /** Represents a normalized persisted or transient Query Source definition. */
 export class QuerySource {
   /** @param {object} [definition] Raw Query Source definition; normalized and assigned onto this instance. */
@@ -93,16 +95,19 @@ export function normalizeQuerySource(value = {}) {
  * Normalize a Query Source's `map` presentation profile (geo fields and viewport hints).
  *
  * @param {object} [value] Raw `map` value.
- * @returns {{geoFields: Array<object>, dynamicRequests: boolean, minZoom: number|null, maxZoom: number|null, geoOutputMode:'records'|'features'}}
+ * @returns {{geoFields: Array<object>, dynamicRequests: boolean, minZoom: number|null, maxZoom: number|null, geoOutputMode:'records'|'features', network?: object}}
  */
 function normalizeQuerySourceMap(value) {
   const map = value && typeof value === "object" ? value : {};
+  const network = normalizeNetwork(map.network);
   return {
     geoFields: normalizeQuerySourceFields(map.geoFields),
     dynamicRequests: map.dynamicRequests === true,
     minZoom: finiteNumberOrNull(map.minZoom),
     maxZoom: finiteNumberOrNull(map.maxZoom),
     geoOutputMode: map.geoOutputMode === 'features' ? 'features' : 'records',
+    // network on the map (plan 27q4 §24); no key without one
+    ...(network ? { network } : {}),
   };
 }
 

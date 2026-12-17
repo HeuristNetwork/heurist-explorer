@@ -482,6 +482,7 @@ export class ExplorerApplication {
       openFilterBuilder: (query, filterForm) => this._editQueryWithBuilder(query, filterForm,
         (current) => panel.selectExtent(current)),
       editRules: (rules, options) => this.config.hostBridge?.editRules?.(rules, options),
+      editSymbology: (value, options) => this.recordEditing.symbology.edit(value, options),
       describeRules: (rules) => this.config.hostBridge?.describeRules?.(rules),
       onExecute: (source) => this.activateDataSource(source, {
         origin: 'query-source-editor', allowDirty: true, keepEditorDraft: true

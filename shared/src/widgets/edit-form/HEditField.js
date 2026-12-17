@@ -242,6 +242,19 @@ export class HEditField extends HBaseWidget {
       help.textContent = field.help;
       this.container.append(help);
     }
+    if (typeof field.helpPicture === 'function') {
+      // samples for the chosen value (how places are connected, plan 27q4 §24): shown and hidden with the help text
+      const picture = document.createElement('div');
+      picture.className = 'h-edit-field-help h-edit-field-help-picture';
+      const show = () => {
+        const content = field.helpPicture(this.getValue());
+        picture.replaceChildren(...(content ? [content] : []));
+        picture.hidden = !content;
+      };
+      this.container.append(picture);
+      show();
+      this.listen(this.container, 'h-input-change', show);
+    }
     this.issuesHost = document.createElement('div');
     this.issuesHost.className = 'h-edit-field-issues';
     this.container.append(this.issuesHost);
@@ -771,6 +784,9 @@ export class HEditField extends HBaseWidget {
         text = '';
       }
       if (!text) text = shorten(value);
+    } else {
+      // what other fields add (the network of a Query Source without own geographic fields)
+      text = this.options.special.describeEmpty?.(this.options.context || {}) || '';
     }
     row.summary.textContent = text || $HR('Not defined');
     row.summary.classList.toggle('is-empty', !text);

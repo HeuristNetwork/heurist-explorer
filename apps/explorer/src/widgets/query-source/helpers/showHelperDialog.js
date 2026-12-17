@@ -17,12 +17,13 @@
 
 import { $HR, HMsg } from '#shared/ui';
 import { HFieldSetEditor } from './HFieldSetEditor.js';
+import { HGeoFieldSelector } from './HGeoFieldSelector.js';
 
 /**
  * Show a helper in a dialog with Apply and Cancel.
  *
  * @param {string} title Dialog title (translated here).
- * @param {object} editor Helper widget (attach/render/destroy).
+ * @param {object} editor Helper widget (attach/render/destroy; `headerButtons()`: controls of the dialog header).
  * @param {() => *} getResult Reads the result on Apply.
  * @returns {Promise<*>} The result, or null on Cancel.
  */
@@ -36,7 +37,7 @@ export function showHelperDialog(title, editor, getResult) {
     // own dialog: a message shown meanwhile (e.g. a flash) must not replace the editor
     const dialogId = 'h-qse-editor-dialog';
     const finish = async (value) => {
-      dlg?.classList.remove('h-qse-dialog-wide-shell', 'h-qse-dialog-shell');
+      dlg?.classList.remove('h-qse-dialog-wide-shell', 'h-qse-dialog-shell', 'h-qse-geo-dialog-shell');
       HMsg.closeMsgDlg?.(dialogId);
       await editor.destroy();
       resolve(value);
@@ -45,6 +46,8 @@ export function showHelperDialog(title, editor, getResult) {
       dialogId,
       title: $HR(title),
       preventClose: true,
+      // the helper's own switches (Network on map, hints)
+      headerButtons: editor.headerButtons?.(),
       buttons: [
         { label: $HR('Apply'), class: 'h-btn h-btn-primary', onClick: () => void finish(getResult()) },
         { label: $HR('Cancel'), class: 'h-btn', onClick: () => void finish(null) }
@@ -53,5 +56,6 @@ export function showHelperDialog(title, editor, getResult) {
     dlg?.classList.toggle('h-qse-dialog-wide-shell', wide);
     // geographic and time fields: wider and lower than a message dialog (2026-10-18)
     dlg?.classList.toggle('h-qse-dialog-shell', !wide);
+    dlg?.classList.toggle('h-qse-geo-dialog-shell', editor instanceof HGeoFieldSelector);
   });
 }

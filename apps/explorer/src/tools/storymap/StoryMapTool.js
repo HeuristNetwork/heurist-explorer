@@ -1268,6 +1268,7 @@ export class StoryMapTool extends HBaseWidget {
         },
         edit: (value) => this._editManualOrder(parse(value) || {})
       },
+      symbol: styles.symbol,
       symbology: styles.symbology
     };
   }

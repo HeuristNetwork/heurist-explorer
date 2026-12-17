@@ -1,0 +1,56 @@
+/* Sample pictures under *Connect the places* (plan 27q4 §24). */
+.h-connect-samples {
+  --h-sample-begin: #2e7d32;
+  --h-sample-transition: #f9a825;
+  --h-sample-end: #c62828;
+  --h-sample-line: #1f6fb2;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.h-connect-samples figure {
+  margin: 0;
+  text-align: center;
+}
+
+.h-connect-samples svg {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 160px;
+  margin: 0 auto;
+  border: 1px solid var(--h-color-border);
+  background: #fff;
+}
+
+.h-connect-samples figcaption {
+  font-size: var(--h-font-size-tiny);
+}
+
+.h-connect-samples .is-line { fill: none; stroke: var(--h-sample-line); stroke-width: 1.4; }
+.h-connect-samples .is-arrow { fill: var(--h-sample-line); }
+.h-connect-samples circle.is-begin { fill: var(--h-sample-begin); }
+.h-connect-samples circle.is-transition { fill: var(--h-sample-transition); }
+.h-connect-samples circle.is-end { fill: var(--h-sample-end); }
+
+.h-connect-samples-legend {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 12px;
+  font-size: var(--h-font-size-tiny);
+}
+
+.h-connect-samples-legend > span::before {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--h-sample-begin);
+  content: '';
+}
+
+.h-connect-samples-legend > .is-transition::before { background: var(--h-sample-transition); }
+.h-connect-samples-legend > .is-end::before { background: var(--h-sample-end); }

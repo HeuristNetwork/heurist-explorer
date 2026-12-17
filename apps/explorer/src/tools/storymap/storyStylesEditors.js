@@ -20,11 +20,10 @@ import { $HR, HMsg } from '#shared/ui';
 import { HEditForm } from '#shared/widgets/edit-form/HEditForm.js';
 import { elementMapSettings } from '#shared/widgets/storymap/storyMapPatterns.js';
 import {
-  INHERIT_NOTE, describeElementStyles, elementStylesValue, storyStylesFields, stylesFormValues, stylesFromValues
+  INHERIT_NOTE, describeElementStyles, elementStylesValue, storyAnimationFields, storyStylesFields, stylesFormValues, stylesFromValues
 } from '#shared/widgets/storymap/storyMapStyles.js';
-import { fieldCodeLabel } from '#shared/data/fieldPathCodes.js';
-import { HGeoFieldSelector } from '../../widgets/query-source/helpers/HGeoFieldSelector.js';
-import { showHelperDialog } from '../../widgets/query-source/helpers/showHelperDialog.js';
+import { fieldCodeLabel, fieldPathCode, relationLinkCode } from '#shared/data/fieldPathCodes.js';
+import { HFieldTree } from '#shared/widgets/field-tree/HFieldTree.js';
 import './storyStylesEditors.css';
 
 /** Concept code of the field Animation and Styles of a story element. */
@@ -38,6 +37,70 @@ const LAYER_NOTE = 'Story elements of this layer are drawn with these values; an
 
 /** The hints of the fields shown in the dialog (review 9, 2026-12-12: hidden at first, kept for the page session). */
 let hintsShown = false;
+
+/**
+ * The special editor of a list of geographic fields: a multiselection dropdown, the field tree under the button (27q4
+ * §24). Each click on a field adds or removes it at once; a click outside closes the list.
+ *
+ * @param {object} options
+ * @param {object} options.dbdefs HDbDefs.
+ * @param {() => number} options.rectypeId The record type of the fields now (0: none).
+ * @param {string} [options.noType] Message without a record type.
+ * @returns {object} Special field definition.
+ */
+export function geoFieldsSpecial({ dbdefs, rectypeId, noType = 'Choose the story elements first' }) {
+  const listOf = (value) => [value ?? []].flat().flatMap((item) => String(item).split('\n')).map((item) => item.trim()).filter(Boolean);
+  let tree = null;
+  let anchor = null; // the button of the open list (begin, transition and end share this editor)
+  return {
+    list: true,
+    describe: (value) => listOf(value).map((code) => fieldCodeLabel(code, dbdefs) || code).join(', '),
+    actions: [{
+      label: 'Select',
+      icon: 'fa-caret-down',
+      title: 'Geographic fields of the record or of linked records',
+      primary: true,
+      run: (value, context, button) => {
+        const type = Number(rectypeId?.()) || 0;
+        if (!type) {
+          HMsg.showMsgFlash?.($HR(noType), { showDelay: 2000 });
+          return undefined;
+        }
+        // a second click on the button closes the list
+        const isOpen = Boolean(tree?.element);
+        tree?.close();
+        if (isOpen && anchor === button) return undefined;
+        anchor = button;
+        let codes = listOf(value).map((code) => relationLinkCode(code, dbdefs));
+        const codeOf = (path) => fieldPathCode(path, type);
+        // an own field may be stored without its record type
+        const same = (code, other) => code === other || `${type}:${code}` === other;
+        tree = new HFieldTree({ dbdefs }).open(button, {
+          rtyId: type,
+          selectableTypes: ['geo'],
+          hideUnselectable: true,
+          includeHeaders: false,
+          showSort: false,
+          valuesOnly: true,
+          maxDepth: 3,
+          tall: true,
+          multiSelect: true,
+          openCodes: codes,
+          marks: {
+            has: (path) => codes.some((code) => same(code, codeOf(path))),
+            toggle: (path) => {
+              const code = codeOf(path);
+              if (!code) return;
+              codes = codes.some((item) => same(item, code)) ? codes.filter((item) => !same(item, code)) : [...codes, code];
+              context.setValue?.(context.field?.name, codes);
+            }
+          }
+        }, () => {});
+        return undefined;
+      }
+    }]
+  };
+}
 
 /** A JSON text → object, null when empty or not JSON. */
 function parse(value) {
@@ -68,17 +131,19 @@ export function describeSymbol(symbology) {
 }
 
 /**
- * The special editors of the Animation and styles fields: `geoFields` (HGeoFieldSelector with the field tree of the
- * story element type), `symbol` (the symbol editor of plan 17) and `symbology` (the symbol editor and the thematic
+ * The special editors of the Animation and styles fields: `geoFields` (geoFieldsSpecial: the field tree of the
+ * story element type as a dropdown), `symbol` (the symbol editor of plan 17) and `symbology` (the symbol editor and the thematic
  * maps editor; the renderers use fields of the story element type).
  *
  * @param {object} options
  * @param {object} options.dbdefs HDbDefs.
  * @param {() => number} options.rectypeId The story element type now (0: none chosen yet).
  * @param {function(object|null, object): Promise<object|null>} [options.editSymbology] Symbology editor.
+ * @param {() => *} [options.query] Query of the records of the thematic maps (default: all records of the type).
+ * @param {string} [options.noType] Message without a record type.
  * @returns {{geoFields: object, symbol: object, symbology: object}}
  */
-export function storyStylesSpecials({ dbdefs, rectypeId, editSymbology = null }) {
+export function storyStylesSpecials({ dbdefs, rectypeId, editSymbology = null, query = null, noType = 'Choose the story elements first' }) {
   const store = (result) => (result == null ? undefined : (Object.keys(result).length ? JSON.stringify(result) : ''));
   const style = async (value) => (editSymbology ? store(await editSymbology(parse(value), { complete: true })) : undefined);
   // the renderers read fields of the story elements: the query = all records of the element type
@@ -86,30 +151,13 @@ export function storyStylesSpecials({ dbdefs, rectypeId, editSymbology = null })
     if (!editSymbology) return undefined;
     const type = Number(rectypeId?.()) || 0;
     if (!type) {
-      HMsg.showMsgFlash?.($HR('Choose the story elements first'), { showDelay: 2000 });
+      HMsg.showMsgFlash?.($HR(noType), { showDelay: 2000 });
       return undefined;
     }
-    return store(await editSymbology(parse(value), { kind: 'thematic', query: [{ t: String(type) }] }));
+    return store(await editSymbology(parse(value), { kind: 'thematic', query: query?.() ?? [{ t: String(type) }] }));
   };
   return {
-    geoFields: {
-      list: true,
-      icon: 'fa-map-location-dot',
-      title: 'Geographic fields of the story element or of linked records',
-      describe: (value) => [value ?? []].flat().filter(Boolean).map((code) => fieldCodeLabel(code, dbdefs) || code).join(', '),
-      edit: async (value) => {
-        const type = Number(rectypeId?.()) || 0;
-        if (!type) {
-          HMsg.showMsgFlash?.($HR('Choose the story elements first'), { showDelay: 2000 });
-          return undefined;
-        }
-        const editor = new HGeoFieldSelector({ dbdefs, viewportOptions: false, autoSelect: false, outputMode: false });
-        editor.setRecordType(type);
-        editor.setMapProfile({ geoFields: [value ?? []].flat().filter(Boolean) });
-        const result = await showHelperDialog('Geographic fields', editor, () => editor.getMapProfile());
-        return result == null ? undefined : (result.geoFields || []).map(String);
-      }
-    },
+    geoFields: geoFieldsSpecial({ dbdefs, rectypeId, noType }),
     // the moving symbol (one marker): the symbol editor only
     symbol: {
       json: true,
@@ -145,6 +193,8 @@ export function storyStylesSpecials({ dbdefs, rectypeId, editSymbology = null })
  */
 export async function editStoryElementStyles(value, { dbdefs, rectypeId, editSymbology = null, services = null, layer = false }) {
   const own = elementMapSettings(value);
+  // shown at first when there are own values besides the begin places
+  const optional = Object.keys(own).some((key) => key !== 'places') || Boolean(own.places?.transition.length || own.places?.end.length);
   const host = document.createElement('div');
   host.className = 'h-storymap-styles-dialog';
   const note = document.createElement('div');
@@ -156,15 +206,19 @@ export async function editStoryElementStyles(value, { dbdefs, rectypeId, editSym
   const form = new HEditForm().attach(body, {
     ...(services || {}),
     dbdefs: services?.dbdefs || dbdefs,
-    form: { format: 'heurist-edit-form/1', groups: [{ id: 'styles', type: 'group', children: storyStylesFields({ inherit: true, element: !layer }) }] },
+    form: { format: 'heurist-edit-form/1', groups: [
+      { id: 'styles', type: 'group', children: storyStylesFields({ inherit: true }) },
+      { id: 'animation', type: 'group', inner: true, label: 'Animation', children: storyAnimationFields({ inherit: true, element: !layer }) }
+    ] },
     values: stylesFormValues(own),
+    showOptional: optional,
+    keepOptional: true,
     labelPos: 'inline',
     specialEditors: storyStylesSpecials({ dbdefs, rectypeId: () => rectypeId, editSymbology })
   });
   form.render();
   form.setFieldHelpVisible(hintsShown);
   const result = await new Promise((resolve) => {
-    // own dialog id: the geographic fields helper opens its own dialog over this one
     const dialogId = 'h-storymap-styles-dialog';
     const dialog = HMsg.showMsgDlg(host, {
       dialogId,
@@ -172,6 +226,11 @@ export async function editStoryElementStyles(value, { dbdefs, rectypeId, editSym
       preventClose: true,
       // Help: the hints of the fields
       headerButtons: [{
+        checkbox: true,
+        label: 'Optional properties',
+        checked: optional,
+        onChange: (on) => form.setShowOptional(on)
+      }, {
         icon: 'fa-circle-question',
         title: 'Show or hide the hints',
         pressed: hintsShown,

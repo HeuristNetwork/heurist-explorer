@@ -144,3 +144,51 @@ test('inline features with _symbology get their normalised _style (story map: ke
   const plain = { type: 'FeatureCollection', features: [collection.features[2]] };
   assert.equal(applyFeatureSymbologies(plain), plain);
 });
+
+// --- network of a Query Source (27q4 §24): 2 Persons with their own birth places, both linked to 1 School
+
+const NETWORK = { places: { transition: [], end: ['10:lt5:20:28'] }, connect: 'path', symbology: { end: { color: '#ff0000' }, line: { color: '#0000ff' } } };
+const SCHOOL = point(5, 5);
+const person = (id, x) => ({
+  type: 'Feature', id: String(id), geometry: { type: 'GeometryCollection', geometries: [point(x, 0), SCHOOL] },
+  properties: { rec_ID: String(id), rec_RecTypeID: '10', rec_Title: `Person ${id}`, story: { begin: [point(x, 0)], transition: [], end: [SCHOOL], settings: null } }
+});
+const place = (id, role, geometry, linked = null) => ({
+  type: 'Feature', id: `${id}:${linked || 'own'}:${role}`, geometry,
+  properties: { rec_ID: String(id), rec_RecTypeID: '10', rec_Title: `Person ${id}`, _role: role,
+    ...(linked ? { _geoRecordID: linked, _geoRecordTypeID: '20', _geoFieldID: '28', _path: { id: '1', recordIDs: [String(id), linked] } } : {}) }
+});
+const lines = (result) => result.features.filter((feature) => feature.properties.role === 'line');
+
+test('network, records mode: places and lines belong to the Person', () => {
+  const result = expandStoryFeatures(collection(person(1, 0), person(2, 10)), { network: NETWORK });
+  assert.deepEqual(roles(result), ['begin', 'end', 'line', 'arrow', 'begin', 'end', 'line', 'arrow']);
+  assert.ok(result.features.every((feature) => ['1', '2'].includes(feature.properties.rec_ID) && !feature.properties._path));
+  assert.deepEqual(lines(result).map((line) => line.geometry.coordinates), [[[0, 0], [5, 5]], [[10, 0], [5, 5]]]);
+  assert.equal(resolveFeatureSymbol(result.features[1], {}).color, '#ff0000');
+  assert.equal(result.features[0].properties._style, undefined, 'an empty symbology: the layer style');
+});
+
+test('network, individual features: the School keeps its link path; the same lines, of the Person', () => {
+  const geoJson = collection(place(1, 'begin', point(0, 0)), place(2, 'begin', point(10, 0)), place(1, 'end', SCHOOL, '77'), place(2, 'end', SCHOOL, '77'));
+  const result = expandStoryFeatures(geoJson, { network: NETWORK });
+  assert.deepEqual(roles(result), ['begin', 'end', 'line', 'arrow', 'begin', 'end', 'line', 'arrow']);
+  const schools = result.features.filter((feature) => feature.properties._geoRecordID === '77');
+  assert.deepEqual(schools.map((feature) => feature.properties._path.recordIDs), [['1', '77'], ['2', '77']]);
+  assert.equal(schools[0].id, '1:77:end', 'the feature of the server');
+  assert.equal(resolveFeatureSymbol(schools[0], {}).color, '#ff0000');
+  assert.deepEqual(lines(result).map((line) => line.geometry.coordinates), [[[0, 0], [5, 5]], [[10, 0], [5, 5]]]);
+  assert.deepEqual(lines(result).map((line) => [line.properties.rec_ID, line.properties._path, line.properties._role]), [['1', undefined, undefined], ['2', undefined, undefined]]);
+  assert.equal(new Set(result.features.map((feature) => feature.id)).size, result.features.length);
+});
+
+test('network: over the settings of the layer, under those of a story element; switched off: none', () => {
+  const storyStyles = JSON.stringify({ connect: 'none', symbology: { begin: { color: '#00ff00' }, end: { color: '#00ff00' } } });
+  const result = expandStoryFeatures(collection(person(1, 0)), { network: NETWORK, storyStyles });
+  assert.equal(lines(result).length, 1);
+  assert.deepEqual(result.features.slice(0, 2).map((feature) => resolveFeatureSymbol(feature, {}).color), ['#00ff00', '#ff0000']);
+  const own = person(1, 0);
+  own.properties.story.settings = 'connect: none';
+  assert.equal(lines(expandStoryFeatures(collection(own), { network: NETWORK })).length, 0);
+  assert.equal(lines(expandStoryFeatures(collection(person(1, 0)), { network: { network: false, ...NETWORK } })).length, 0);
+});

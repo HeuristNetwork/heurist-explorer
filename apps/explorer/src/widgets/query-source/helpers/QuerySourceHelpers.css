@@ -31,6 +31,12 @@
 .h-qse-helper-option-row { display:flex; align-items:center; gap:var(--h-spacing-sm,8px); flex-wrap:wrap; }
 .h-qse-helper-option-row[hidden] { display:none; }
 
+/* Geographic fields: a form (plan 27q4 §24) */
+.h-dialog.h-qse-geo-dialog-shell { width:min(680px,calc(100vw - 32px)); max-width:none; }
+.h-qse-geo-form { display:flex; flex-direction:column; gap:var(--h-spacing-sm,8px); min-width:0; }
+.h-qse-geo-note { font-size:var(--h-font-size-small); }
+.h-qse-geo-note[hidden] { display:none; }
+
 /* field tree built in left of the selected fields (2026-10-18) */
 .h-qse-helper-split { flex-direction:row; align-items:stretch; min-width:0; }
 .h-qse-helper-tree { display:flex; flex-direction:column; flex:0 0 400px; height:60vh; min-height:0; border:1px solid var(--h-color-border); border-radius:var(--h-radius); }

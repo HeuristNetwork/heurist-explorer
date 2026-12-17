@@ -347,3 +347,35 @@ test('MapDocument isolates individual layer failures and keeps sibling layers', 
   assert.equal(layers[2].loadState, 'error');
   assert.match(layers[2].error.message, /MapLayer endpoint failed/);
 });
+
+test('network of a Query Source: the places by role are requested, only when it is on (27q4 §24)', async () => {
+  const bodies = [];
+  const answer = { type: 'FeatureCollection', features: [], meta: { total: 0, offset: 0, limit: 1000 } };
+  const provider = new QueryGeoDataProvider({
+    apiClient: {
+      post: async (path, options) => { bodies.push(options.body); return answer; },
+      get: async (path, options) => { bodies.push(options.query); return answer; }
+    }
+  });
+  const network = { places: { transition: ['10:lt2:12:28'], end: [] }, connect: 'arc', symbology: {} };
+  await provider.search({ query: 't:10', network });
+  assert.equal(bodies[0].network, true);
+  assert.deepEqual(bodies[0].transitionfields, ['10:lt2:12:28']);
+  assert.equal('endfields' in bodies[0], false);
+  await provider.search({ query: 't:10', network: { network: false, ...network } });
+  assert.equal('network' in bodies[1], false, 'switched off: the request as before');
+  await provider.getRecord(5, { network });
+  assert.equal(bodies[2].transitionfields, '10:lt2:12:28');
+});
+
+test('a layer with a network is not loaded by the map extent', async () => {
+  const { normalizeMapLayer } = await import('../../src/core/MapLayer.js');
+  const layer = (network) => normalizeMapLayer({
+    source: { type: 'heurist-query', query: 't:10', ...(network ? { network } : {}) }, options: { dynamicRequests: true }
+  });
+  assert.equal(layer(null).options.dynamicRequests, true);
+  const withNetwork = layer({ connect: 'arc' });
+  assert.equal(withNetwork.options.dynamicRequests, false);
+  assert.equal(withNetwork.source.network.connect, 'arc');
+  assert.equal(layer({ network: false, connect: 'arc' }).options.dynamicRequests, true);
+});

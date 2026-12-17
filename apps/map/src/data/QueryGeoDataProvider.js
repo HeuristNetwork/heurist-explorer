@@ -15,6 +15,7 @@
  */
 
 import { HeuristApiError } from '#shared/api';
+import { activeNetwork } from '#shared/widgets/storymap/networkSettings.js';
 
 const DEFAULT_LIMIT = 1000;
 const MAX_LIMIT = 5000;
@@ -33,6 +34,7 @@ export class QueryGeoDataProvider {
    * @param {object} [options] Load options.
    * @param {boolean} [options.simplify=false] Request simplified geometry.
    * @param {Array<string>|null} [options.geoFields] Restrict to specific geo field paths.
+   * @param {object|null} [options.network] Network on the map (networkSettings.js): the places by role of the record.
    * @param {string} [options.geoOutputMode='records'] `'records'` or `'features'` output shape.
    * @param {object|null} [options.extent] Viewport bounds to restrict results to; see `normalizeExtent`.
    * @param {AbortSignal} [options.signal] Abort signal for cancellation.
@@ -45,6 +47,7 @@ export class QueryGeoDataProvider {
   async getRecord(recordId, {
     simplify = false,
     geoFields = null,
+    network = null,
     geoOutputMode = 'records',
     extent = null,
     signal
@@ -58,6 +61,7 @@ export class QueryGeoDataProvider {
         story: true,
         geoOutputMode: normalizeOutputMode(geoOutputMode),
         ...(Array.isArray(geoFields) && geoFields.length ? { geofields: geoFields.join(',') } : {}),
+        ...networkParams(network, true),
         ...(normalizedExtent ? { extent: normalizedExtent } : {})
       },
       signal
@@ -74,6 +78,7 @@ export class QueryGeoDataProvider {
    * @param {number} [options.offset=0] Page offset.
    * @param {boolean} [options.simplify=false] Request simplified geometry.
    * @param {Array<string>|null} [options.geoFields] Restrict to specific geo field paths.
+   * @param {object|null} [options.network] Network on the map (networkSettings.js): the places by role of each record.
    * @param {string} [options.geoOutputMode='records'] `'records'` or `'features'` output shape.
    * @param {object|null} [options.extent] Viewport bounds to restrict results to; see `normalizeExtent`.
    * @param {'auto'|'get'|'post'} [options.method='auto'] `'auto'` posts for object queries, geo-field
@@ -89,6 +94,7 @@ export class QueryGeoDataProvider {
     offset = 0,
     simplify = false,
     geoFields = null,
+    network = null,
     geoOutputMode = 'records',
     extent = null,
     method = 'auto',
@@ -104,7 +110,7 @@ export class QueryGeoDataProvider {
     const normalizedOutputMode = normalizeOutputMode(geoOutputMode);
     const hasGeoFields = Array.isArray(geoFields) && geoFields.length > 0;
     const usePost = method === 'post'
-      || (method === 'auto' && (hasGeoFields || shouldUsePost(query)));
+      || (method === 'auto' && (hasGeoFields || Boolean(activeNetwork(network)) || shouldUsePost(query)));
 
     const response = usePost
       ? await this.apiClient.post('/map', {
@@ -117,7 +123,8 @@ export class QueryGeoDataProvider {
             story: true,
             geoOutputMode: normalizedOutputMode,
             ...(normalizedExtent ? { extent: normalizedExtent } : {}),
-            ...(hasGeoFields ? { geofields: geoFields } : {})
+            ...(hasGeoFields ? { geofields: geoFields } : {}),
+            ...networkParams(network)
           },
           signal
         })
@@ -131,7 +138,8 @@ export class QueryGeoDataProvider {
             story: true,
             geoOutputMode: normalizedOutputMode,
             ...(normalizedExtent ? { extent: normalizedExtent } : {}),
-            ...(hasGeoFields ? { geofields: geoFields } : {})
+            ...(hasGeoFields ? { geofields: geoFields } : {}),
+            ...networkParams(network)
           },
           signal
         });
@@ -153,6 +161,7 @@ export class QueryGeoDataProvider {
     limit = DEFAULT_LIMIT,
     simplify = false,
     geoFields = null,
+    network = null,
     geoOutputMode = 'records',
     extent = null,
     method = 'auto',
@@ -185,6 +194,7 @@ export class QueryGeoDataProvider {
         offset,
         simplify,
         geoFields,
+        network,
         geoOutputMode,
         extent,
         method,
@@ -262,6 +272,26 @@ function validateGeoJsonResponse(value) {
   }
 
   return value;
+}
+
+/**
+ * Request parameters of the network of a Query Source (plan 27q4 §24): the places by role of each record; the begin
+ * places are `geofields`.
+ *
+ * @param {object|null} network Network settings.
+ * @param {boolean} [joined=false] Lists as text (GET).
+ * @returns {object} Empty without an active network.
+ */
+function networkParams(network, joined = false) {
+  const active = activeNetwork(network);
+  if (!active) return {};
+  const list = (codes) => (joined ? codes.join(',') : codes);
+  const { transition, end } = active.places;
+  return {
+    network: true,
+    ...(transition.length ? { transitionfields: list(transition) } : {}),
+    ...(end.length ? { endfields: list(end) } : {})
+  };
 }
 
 /** Whether a query should be sent via POST: object queries, or long query strings. */

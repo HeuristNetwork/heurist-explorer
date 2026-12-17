@@ -149,7 +149,8 @@ export class QuerySourceManager {
           dynamicRequests: querySource.map.dynamicRequests,
           minZoom: querySource.map.minZoom,
           maxZoom: querySource.map.maxZoom,
-          geoOutputMode: querySource.map.geoOutputMode
+          geoOutputMode: querySource.map.geoOutputMode,
+          ...(querySource.map.network ? { network: clone(querySource.map.network) } : {})
         },
         timeline: { fields: querySource.timefields.map((field) => field.field) },
         graph: null,

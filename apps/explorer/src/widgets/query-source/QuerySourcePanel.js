@@ -83,6 +83,7 @@ export class QuerySourcePanel {
       dbdefs: this.options.dbdefs, lang: this.options.lang,
       openFilterBuilder: this.options.openFilterBuilder,
       editRules: this.options.editRules, describeRules: this.options.describeRules,
+      editSymbology: this.options.editSymbology,
       orientation: this.orientation, expanded: this.options.expanded,
       onExpandedChange: this.options.onExpandedChange, onLayoutChange: this.options.onLayoutChange,
       canChangeLayout: this.options.canChangeLayout, onHelp: this.options.onHelp,

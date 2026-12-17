@@ -21,6 +21,7 @@ import queryVocabulary from '../../utils/queryVocabulary.json' with { type: 'jso
 import { queryDescribe } from '../../utils/queryDescribe.js';
 import { HFieldSetEditor } from './helpers/HFieldSetEditor.js';
 import { HGeoFieldSelector } from './helpers/HGeoFieldSelector.js';
+import { describeNetwork } from '#shared/widgets/storymap/storyMapStyles.js';
 import { HTimeFieldSelector } from './helpers/HTimeFieldSelector.js';
 import { HRuleBuilder } from './helpers/HRuleBuilder.js';
 import { inferRecordTypeId, fieldCodeLabel } from './helpers/fieldPathUtils.js';
@@ -36,6 +37,7 @@ export class QuerySourceEditor extends HBaseWidget {
    * @param {string} [options.lang] Vocabulary/description language code.
    * @param {Function} [options.openFilterBuilder] Opens the Filter Builder with the current query, resolving to a new query or null.
    * @param {Function} [options.editRules] Opens the host Rule Builder for expansion rules.
+   * @param {Function} [options.editSymbology] Symbology editor (the network of the geographic fields): `(value, options) → Promise`.
    * @param {Function} [options.describeRules] Resolves expansion rules to human-readable summaries.
    * @param {Function} [options.onExecute] Called with the draft DataSource when the user runs the query.
    * @param {Function} [options.onApply] Called with the draft DataSource when presentation settings change
@@ -63,13 +65,14 @@ export class QuerySourceEditor extends HBaseWidget {
   constructor({ dbdefs, lang = 'eng', openFilterBuilder, editRules, describeRules, onExecute, onApply, onDirtyChange,
     orientation = 'vertical', expanded = false, onExpandedChange, onLayoutChange, canChangeLayout, onHelp,
     simplified = false, onSaveFilterForReuse = null, canSaveFilterForReuse = null,
-    openSearchBuilder = null, onFacetBuilder = null, canFacetBuilder = null, advanced = false } = {}) {
+    openSearchBuilder = null, onFacetBuilder = null, canFacetBuilder = null, advanced = false, editSymbology = null } = {}) {
     super();
     if (!dbdefs) throw new TypeError('QuerySourceEditor requires dbdefs');
     this.dbdefs = dbdefs;
     this.lang = lang;
     this.openFilterBuilder = openFilterBuilder;
     this.editRules = editRules;
+    this.editSymbology = editSymbology;
     this.describeRules = describeRules;
     this.onExecute = onExecute;
     this.onApply = onApply;
@@ -686,11 +689,16 @@ export class QuerySourceEditor extends HBaseWidget {
   /** Open the Map geographic-field and viewport/zoom editor and apply the result to the draft. */
   async openGeoFieldSelector() {
     if (!this.draft || !(await this._ensureRecordTypeConsistency())) return;
-    const editor = new HGeoFieldSelector({ dbdefs: this.dbdefs });
+    const editor = new HGeoFieldSelector({
+      dbdefs: this.dbdefs, editSymbology: this.editSymbology, query: this.draft.request?.q ?? null
+    });
     editor.setRecordType(this._recordTypeId());
     editor.setMapProfile(this.draft.presentation?.map || {});
     const applied = await this._showEditorDialog('Geographic fields', editor, () => editor.getMapProfile());
-    if (!applied || JSON.stringify(applied) === JSON.stringify(this.draft.presentation?.map || {})) return;
+    if (!applied) return;
+    // no network: no key, as in a source made before
+    if (!applied.network) delete applied.network;
+    if (JSON.stringify(applied) === JSON.stringify(this.draft.presentation?.map || {})) return;
     this.draft.presentation.map = applied;
     this._settingsChanged();
   }
@@ -798,6 +806,8 @@ export class QuerySourceEditor extends HBaseWidget {
     const map = this.draft.presentation?.map || {};
     let geo = summarizeFields(map.geoFields, this.dbdefs, 'default');
     if (map.dynamicRequests) geo += ` · ${$HR('load by extent')}`;
+    const network = describeNetwork(map.network, $HR);
+    if (network) geo += ` · ${network}`;
     if (map.geoOutputMode === 'features') geo += ` · ${$HR('individual linked map features')}`;
     if (map.minZoom != null || map.maxZoom != null) geo += ` · zoom ${map.minZoom ?? 0}–${map.maxZoom ?? 22}`;
     setSummary(this.container, 'geo', geo);

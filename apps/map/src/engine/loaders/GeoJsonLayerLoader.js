@@ -59,6 +59,7 @@ export class GeoJsonLayerLoader {
           maxFeatures: source.limit || mapLayer.options?.maxAllowedFeatures || 1000,
           simplify: source.simplify === true,
           geoFields: source.geoFields,
+          network: source.network ?? null,
           geoOutputMode: source.geoOutputMode,
           signal: context.signal
         });
@@ -67,6 +68,7 @@ export class GeoJsonLayerLoader {
         geoJson = await this.queryGeoData.getRecord(source.recordId, {
           simplify: source.simplify === true,
           geoFields: source.geoFields,
+          network: source.network ?? null,
           geoOutputMode: source.geoOutputMode,
           signal: context.signal
         });
@@ -78,9 +80,12 @@ export class GeoJsonLayerLoader {
         throw new Error(`Unsupported GeoJSON source type "${source.type}"`);
     }
 
-    // story elements (`properties.story`, /map story=1): their places, line and styles (plan 27q4 §12)
+    // story elements (`properties.story`, /map story=1) and records with a network: their places, line and styles
+    // (plan 27q4 §12, §24)
     if (source.type !== 'inline-geojson') {
-      geoJson = expandStoryFeatures(geoJson, { storyStyles: mapLayer.storyStyles ?? null, symbol: mapLayer.style?.symbol ?? null });
+      geoJson = expandStoryFeatures(geoJson, {
+        storyStyles: mapLayer.storyStyles ?? null, symbol: mapLayer.style?.symbol ?? null, network: source.network ?? null
+      });
     } else {
       // own styles of inline features: the places a story map keeps (27q4 §15)
       geoJson = applyFeatureSymbologies(geoJson, mapLayer.style?.symbol ?? null);

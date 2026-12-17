@@ -19,7 +19,7 @@
  */
 
 import { STORY_KEEPS, STORY_LIMIT, normalizeStoryMapSettings } from '#shared/widgets/storymap/storyMapModel.js';
-import { storyStylesFields, stylesFormValues, stylesFromValues } from '#shared/widgets/storymap/storyMapStyles.js';
+import { storyAnimationFields, storyStylesFields, stylesFormValues, stylesFromValues } from '#shared/widgets/storymap/storyMapStyles.js';
 
 /** Help texts of the form (Artem's texts, corrected, review 1 2026-11-20). */
 export const HELP = Object.freeze({
@@ -148,7 +148,8 @@ export function storyMapForm({ ids, templates = [], dateFields = [] }) {
           // Animation and styles (plan 27q4 §11): the same fields as the popup of field 2-1090 of a story element
           ...storyStylesFields()
         ]
-      }
+      },
+      { id: 'animation', type: 'group', inner: true, label: 'Animation', children: storyAnimationFields() }
     ]
   };
 }

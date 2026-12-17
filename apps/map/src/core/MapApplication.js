@@ -1,4 +1,5 @@
 import { normalizeRuntimeDataSource, uniqueDataSources, stableHash, dataSourceFromLayerDefinition } from '#shared/data/DocumentDataSources.js';
+import { activeNetwork } from '#shared/widgets/storymap/networkSettings.js';
 /**
  * @file MapApplication.js
  * @brief Engine-neutral map controller coordinating map initialization, MapDocument
@@ -3728,7 +3729,8 @@ function createExplorerDynamicLayers(current, workspace, defaults) {
         type: 'heurist-query',
         query: clonePlain(item.source.request.q),
         geoFields: normalizeGeoPaths(map.geoFields ?? map.geofields),
-        geoOutputMode: map.geoOutputMode || 'records'
+        geoOutputMode: map.geoOutputMode || 'records',
+        ...(activeNetwork(map.network) ? { network: clonePlain(map.network) } : {})
       },
       style: clonePlain(map.style || {}),
       options: {
@@ -3801,6 +3803,8 @@ function isExplorerDynamicLayer(stored) {
  * @returns {boolean} `true` when viewport-driven (dynamic) loading is requested.
  */
 function requestedViewportLoading(map, defaults) {
+  // a network needs every place of a record (plan 27q4 §24)
+  if (activeNetwork(map.network)) return false;
   const value = map.dynamicRequests ?? map.viewportQueries ?? map.useViewportExtentQueries;
   return typeof value === 'boolean' ? value : defaults?.dynamicRequests === true;
 }

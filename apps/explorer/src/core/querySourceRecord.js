@@ -21,6 +21,8 @@
  * @since       8.0
  */
 
+import { normalizeNetwork } from '#shared/widgets/storymap/networkSettings.js';
+
 /** Title of a source saved without one. */
 export const DEFAULT_SOURCE_TITLE = 'New Query Source';
 
@@ -59,6 +61,13 @@ export function querySourceDetails(source, dbdefs) {
 
   const map = presentation.map || {};
   put('DT_GEO_FIELDS', fieldCodes(map.geoFields));
+  // the network on the map (plan 27q4 §24): the field Animation and Styles of the Query Source
+  const network = normalizeNetwork(map.network);
+  const stylesField = id('DT_ANIMATION_STYLES');
+  const fields = dbdefs?.fields?.(id('RT_QUERY_SOURCE'));
+  const hasStyles = stylesField > 0 && (!Array.isArray(fields) || fields.some((field) => Number(field.id) === stylesField));
+  if (network && !hasStyles) throw new Error('The field Animation and Styles (2-1090) is required in the record type Query Data Source to save the network on map');
+  if (hasStyles) put('DT_ANIMATION_STYLES', network ? [json(network)] : []);
   const yes = id('TRM_YES');
   const no = id('TRM_NO');
   if (!(yes > 0) || !(no > 0)) throw new Error('Query Source Yes/No term definitions are not available');
@@ -93,13 +102,13 @@ function zoom(value) {
 /** Fields of the Quick editor of a Query Source, in their order (plan 21a, Artem 2026-11-30). */
 const QUICK_FIELDS = Object.freeze([
   'DT_NAME', 'DT_QUERY_STRING', 'DT_FILTER_FORM', 'DT_EXPANSION_RULES',
-  'DT_GEO_FIELDS', 'DT_GEO_OUTPUTMODE', 'DT_TIMELINE_FIELDS', 'DT_TABLE_FIELDS'
+  'DT_GEO_FIELDS', 'DT_ANIMATION_STYLES', 'DT_GEO_OUTPUTMODE', 'DT_TIMELINE_FIELDS', 'DT_TABLE_FIELDS'
 ]);
 
 /**
  * Edit structure of the Quick editor of a Query Source (plan 21a): one group with the
  * essential fields (name, query, expansion rules, geographic, time and column fields; the
- * filter form and geo output mode are hidden special fields), then the other required
+ * filter form, geo output mode and network (2-1090) are hidden special fields), then the other required
  * fields, so that a new record can be saved. The values of every other field are kept on
  * save (`buildRecordBody`).
  *

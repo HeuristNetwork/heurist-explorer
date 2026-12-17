@@ -22,6 +22,7 @@
  * @since       8.0
  */
 
+import { activeNetwork } from '#shared/widgets/storymap/networkSettings.js';
 import { scopeParams, scopeProblems, scopeRecordType } from '../toolScope.js';
 
 // moved to toolScope.js (plan 33); exported here as before
@@ -213,9 +214,23 @@ export function dataSourceFields(source) {
     .filter(Boolean);
   return {
     columns: Array.isArray(presentation.data?.fields) ? presentation.data.fields : [],
-    geo: codes(presentation.map?.geoFields ?? presentation.map?.geofields),
+    geo: withNetworkPlaces(codes(presentation.map?.geoFields ?? presentation.map?.geofields), presentation.map?.network),
     time: codes(presentation.timeline?.fields ?? presentation.timeline?.timefields)
   };
+}
+
+/**
+ * The geographic fields of a source with those of its network on the map (plan 27q4 §24): the places of all roles, no
+ * lines. Without own begin fields: `all` (every own geo field).
+ *
+ * @param {string[]} geo Begin places.
+ * @param {object|null} network Network settings.
+ * @returns {string[]}
+ */
+function withNetworkPlaces(geo, network) {
+  const places = activeNetwork(network)?.places;
+  const linked = places ? [...places.transition, ...places.end] : [];
+  return linked.length ? [...new Set([...(geo.length ? geo : ['all']), ...linked])] : geo;
 }
 
 /**
@@ -260,7 +275,7 @@ export function recordTypeColumns(state, rtyId, source = null, dbdefs = null) {
   const fromSource = dataSourceFields(source);
   const list = [...presetColumns(state.columnModes?.[rtyId] || 'minimal', rtyId, state.columns?.[rtyId], dbdefs)];
   if (state.useColumnFields) list.push(...columnsForRecordType(fromSource.columns, rtyId, dbdefs));
-  if (state.useGeoFields && format.geo) list.push(...columnsForRecordType(fromSource.geo, rtyId, dbdefs));
+  if (state.useGeoFields && format.geo) list.push(...columnsForRecordType(fromSource.geo.filter((code) => code !== 'all'), rtyId, dbdefs));
   if (state.useTimeFields) list.push(...columnsForRecordType(fromSource.time, rtyId, dbdefs));
   const seen = new Set();
   return list.filter((column) => {

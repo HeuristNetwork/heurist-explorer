@@ -66,7 +66,7 @@ export class HEditForm extends HBaseWidget {
    * @param {boolean} [options.allowHidden=false] The "hidden from the public" switch of values.
    * @param {boolean} [options.readOnly] Display only.
    * @param {Object<string, object>} [options.specialEditors] Special field definitions (HEditField `special`)
-   *        by the field's `special` id, its dty or its name. `hidden: true`: the field is not shown and
+   *        by the field's `special` id, its dty or its name. `hidden: true` (or `hidden(context)`): the field is not shown and
    *        not checked, its value is kept (another field's editor sets it, e.g. the filter form of a query).
    * @param {(field: object) => object} [options.specialContext] More properties of the special
    *        editors' context (the record editor adds the record).
@@ -699,7 +699,8 @@ export class HEditForm extends HBaseWidget {
         context: this._specialContext(field)
       }).render();
       this.fields.set(field.name, widget);
-      if (widget.options.special?.hidden === true) this._managedFields.add(field.name);
+      const managed = widget.options.special?.hidden;
+      if (managed === true || (typeof managed === 'function' && managed(this._specialContext(field)) === true)) this._managedFields.add(field.name);
       if (inline) this._inlineCheckbox(widget);
     }
   }

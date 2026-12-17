@@ -274,7 +274,8 @@ export function cmsFilterRequest(querySource, values = {}) {
         dynamicRequests: querySource.map?.dynamicRequests === true,
         minZoom: querySource.map?.minZoom ?? null,
         maxZoom: querySource.map?.maxZoom ?? null,
-        geoOutputMode: querySource.map?.geoOutputMode || 'records'
+        geoOutputMode: querySource.map?.geoOutputMode || 'records',
+        ...(querySource.map?.network ? { network: clone(querySource.map.network) } : {})
       },
       timeline: { fields: (querySource.timefields || []).map((field) => field.field) },
       graph: null,

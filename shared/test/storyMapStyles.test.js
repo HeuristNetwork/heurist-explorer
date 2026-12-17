@@ -8,8 +8,11 @@ import assert from 'node:assert/strict';
 import { effectiveMap, elementMapSettings, normalizeSymbology } from '../src/widgets/storymap/storyMapPatterns.js';
 import { normalizeStoryMapSettings } from '../src/widgets/storymap/storyMapModel.js';
 import {
-  describeElementStyles, elementStylesValue, storyStylesFields, stylesFormValues, stylesFromValues
+  describeElementStyles, describeNetwork, elementStylesValue, networkFormValues, networkFromValues, storyAnimationFields, storyStylesFields, stylesFormValues, stylesFromValues
 } from '../src/widgets/storymap/storyMapStyles.js';
+import { activeNetwork, normalizeNetwork } from '../src/widgets/storymap/networkSettings.js';
+import { CONNECT_SAMPLES, connectSampleSvg } from '../src/widgets/storymap/connectSamples.js';
+import { STORY_CONNECTS } from '../src/widgets/storymap/storyMapPatterns.js';
 import { DEFAULT_ELEMENT_STYLE, DEFAULT_LINE_STYLE, StoryMapBinding, arrowStyle } from '../src/widgets/storymap/storyMapBinding.js';
 
 const RED = { color: '#ff0000' };
@@ -27,8 +30,10 @@ test('symbology by role; the older element and line symbology are read once', ()
 
 test('form fields: the same fields for the story map and an element; the element ones may be empty', () => {
   const names = (fields) => fields.map((field) => field.name);
-  const expected = ['begin', 'transition', 'end', 'connect', 'animation', 'duration',
-    'beginSymbology', 'transitionSymbology', 'endSymbology', 'moverSymbology', 'lineSymbology'];
+  const expected = ['begin', 'transition', 'end', 'connect',
+    'beginSymbology', 'transitionSymbology', 'endSymbology', 'lineSymbology'];
+  assert.deepEqual(names(storyAnimationFields()), ['animation', 'duration', 'moverSymbology'], 'a section of its own (§24)');
+  assert.deepEqual(storyStylesFields().filter((field) => field.req).map((field) => field.name), ['begin'], 'the others are optional properties');
   assert.deepEqual(names(storyStylesFields()), expected);
   assert.deepEqual(names(storyStylesFields({ inherit: true })), expected);
   const connect = storyStylesFields({ inherit: true }).find((field) => field.name === 'connect');
@@ -135,9 +140,9 @@ test('arrows: the location arrow icon in the colour of the line, turned by the b
 });
 
 test('Clear previous stories on map (review 9): only in the popup of one element, round trip, description', () => {
-  assert.ok(!storyStylesFields({ inherit: true }).some((field) => field.name === 'clearPrevious'), 'not for a Map layer');
-  assert.ok(!storyStylesFields().some((field) => field.name === 'clearPrevious'), 'not for the story map');
-  const field = storyStylesFields({ inherit: true, element: true }).find((item) => item.name === 'clearPrevious');
+  assert.ok(!storyAnimationFields({ inherit: true }).some((field) => field.name === 'clearPrevious'), 'not for a Map layer');
+  assert.ok(!storyAnimationFields().some((field) => field.name === 'clearPrevious'), 'not for the story map');
+  const field = storyAnimationFields({ inherit: true, element: true }).find((item) => item.name === 'clearPrevious');
   assert.equal(field.type, 'boolean');
   const own = stylesFromValues({ clearPrevious: true }, { inherit: true });
   assert.deepEqual(own, { clearPrevious: true });
@@ -147,4 +152,39 @@ test('Clear previous stories on map (review 9): only in the popup of one element
   assert.deepEqual(stylesFromValues({ clearPrevious: false }, { inherit: true }), {});
   assert.equal(describeElementStyles({ clearPrevious: true }), 'clears earlier places');
   assert.equal(effectiveMap({}, { clearPrevious: true }).clearPrevious, undefined, 'not a setting of the map');
+});
+
+test('network of a Query Source (§24): form values ↔ settings, switched off keeps the values', () => {
+  const stored = JSON.stringify({ places: { transition: ['10:lt240:48:lt134:12:28'], end: [] }, connect: 'arc', symbology: { line: RED, mover: BLUE }, duration: 5 });
+  const network = normalizeNetwork(stored);
+  assert.deepEqual(network, { places: { transition: ['10:lt240:48:lt134:12:28'], end: [] }, connect: 'arc', symbology: { line: RED } },
+    'no animation, no moving symbol');
+  assert.deepEqual(normalizeNetwork([stored]), network, 'a list of field values');
+  assert.deepEqual(normalizeNetwork({ places: [], connect: 'path', symbology: [] }), { places: { transition: [], end: [] }, connect: 'path', symbology: {} },
+    'empty objects of PHP');
+  for (const value of [null, '', 'connect: arc', '[]', '{}', []]) assert.equal(normalizeNetwork(value), null);
+  const values = networkFormValues(['10:28'], network);
+  assert.deepEqual([values.begin, values.transition, values.connect, values.lineSymbology], [['10:28'], network.places.transition, 'arc', JSON.stringify(RED)]);
+  assert.deepEqual(networkFromValues(values, true), network);
+  const off = networkFromValues(values, false);
+  assert.equal(off.network, false);
+  assert.equal(activeNetwork(off), null);
+  assert.deepEqual(networkFromValues(networkFormValues(['10:28'], JSON.stringify(off)), true), network, 'on again: the same values');
+  assert.equal(networkFromValues(networkFormValues(['10:28'], null), false), null, 'nothing to keep');
+  assert.equal(networkFromValues(networkFormValues([], null), true).connect, 'path');
+  assert.equal(describeNetwork(network), 'network: Arc');
+  assert.equal(describeNetwork(off), '');
+});
+
+test('samples of the connections: every sample has a line for every connection, arrows as on the map', () => {
+  for (const connect of STORY_CONNECTS.filter((item) => item !== 'none')) {
+    for (const sample of CONNECT_SAMPLES) {
+      const svg = connectSampleSvg(sample, connect);
+      assert.match(svg, /<polyline/, `${connect} ${sample.id}`);
+      assert.equal(/is-arrow/.test(svg), !connect.endsWith('_noarrow'), `${connect} ${sample.id}`);
+      assert.doesNotMatch(svg, /NaN|undefined/);
+    }
+  }
+  const count = (id) => connectSampleSvg(CONNECT_SAMPLES.find((sample) => sample.id === id), 'path').match(/<polyline/g).length;
+  assert.deepEqual([count('path'), count('pairs'), count('routes')], [1, 2, 2]);
 });

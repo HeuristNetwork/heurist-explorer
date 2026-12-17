@@ -302,6 +302,7 @@ select.h-select:not([multiple]):not([size]) {
    `dialog.` wins over the size rules of single dialogs (record editor, record manager) */
 .h-dialog-maximize { font-size:var(--h-font-size-large); }
 .h-dialog-header-button { font-size:var(--h-font-size-large); }
+.h-dialog-header-checkbox { display:inline-flex; align-items:center; gap:4px; margin-right:8px; font-size:var(--h-font-size); white-space:nowrap; }
 .h-dialog-header-button[aria-pressed="true"] { color:var(--h-color-accent, #1f6fb2); }
 dialog.h-dialog.h-dialog-maximized[open] {
   display:flex;

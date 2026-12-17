@@ -27,6 +27,7 @@
  * open after a pick (mount: the Smarty template editor). With `scope.multiSelect`
  * a click marks a leaf instead of picking it; the host reads `getSelectedPaths()`,
  * or, in a popover with `scope.onAddSelected`, gets them from the "Add selected fields" button.
+ * With `scope.marks` the host keeps the marks itself (a multiselection dropdown, plan 27q4 §24).
  *
  * Moved from the Explorer filter builder to shared on 2026-10-05 (plan 12, Phase 5).
  *
@@ -235,6 +236,8 @@ export class HFieldTree {
     this._onSelectionChange = typeof scope?.onSelectionChange === 'function' ? scope.onSelectionChange : null;
     // popover (column fields): an "Add selected fields" button hands the marked leaves over
     this._onAddSelected = this._multiSelect && typeof scope?.onAddSelected === 'function' ? scope.onAddSelected : null;
+    // dropdown of a list of fields: the host keeps the marks, `{has(path), toggle(path)}`; they change at each click
+    this._marks = this._multiSelect && scope?.marks ? scope.marks : null;
     this._selected.clear();
     this._done.clear();
     this._relationships = scope?.relationships === true;
@@ -246,7 +249,9 @@ export class HFieldTree {
     this._openKeys.clear();
     this._openKeys.add(`rty:${this._rtyId}`);
     this._openKeys.add(`root:fields:${this._rtyId}`);
-    if (this._fixedTypes && Number(this._rtyId) > 0) this._openFirstSelectable(this._rtyId);
+    const openCodes = Array.isArray(scope?.openCodes) ? scope.openCodes.filter((code) => String(code).split(':').length > 2) : [];
+    if (openCodes.length) openCodes.forEach((code) => this._openCode(code));
+    else if (this._fixedTypes && Number(this._rtyId) > 0) this._openFirstSelectable(this._rtyId);
 
     const el = document.createElement('div');
     el.className = 'h-fbtree';
@@ -291,7 +296,7 @@ export class HFieldTree {
       this._updateEnumToggle();
     }
     toolbar.append(first, second);
-    if (this._multiSelect) {
+    if (this._multiSelect && !this._marks) {
       const all = this._toggle($HR('Select all visible options'), false, (on) => this.selectVisible(on));
       all.classList.add('h-fbtree-select-all');
       this._selectAllBox = all.querySelector('input');
@@ -431,6 +436,11 @@ export class HFieldTree {
       if (!this._inline) this.close();
       return;
     }
+    if (this._marks) {
+      this._marks.toggle(path);
+      this._markRow(row, path);
+      return;
+    }
     const key = selectionKey(path);
     if (this._selected.has(key)) this._selected.delete(key);
     else this._selected.set(key, path);
@@ -459,7 +469,7 @@ export class HFieldTree {
   /** Show the marked / inserted state of a multiSelect leaf. */
   _markRow(row, path) {
     const key = selectionKey(path);
-    const on = this._selected.has(key);
+    const on = this._marks ? this._marks.has(path) === true : this._selected.has(key);
     row.setAttribute('aria-pressed', on ? 'true' : 'false');
     row.classList.toggle('is-selected', on);
     row.classList.toggle('is-inserted', this._done.has(key));
@@ -722,6 +732,31 @@ export class HFieldTree {
           });
         }
       }
+    }
+  }
+
+  /**
+   * Open the folders that lead to a field code (`10:lt134:12:28`, `scope.openCodes`).
+   *
+   * @private
+   * @param {string} code Field path code.
+   * @returns {void}
+   */
+  _openCode(code) {
+    const tokens = String(code).split(':');
+    const viaChain = [];
+    for (let index = 1; index + 2 < tokens.length; index += 2) {
+      const match = /^([a-z]+)(\d+)$/i.exec(tokens[index]);
+      const target = Number(tokens[index + 1]);
+      if (!match || !(target > 0)) return;
+      const link = match[1].toLowerCase();
+      const dty = Number(match[2]);
+      const key = `${pathKey(viaChain)}:${link}:${dty}`;
+      // a pointer, its record type when it has several, a linked-from type; a key that is not in the tree does no harm
+      for (const item of [key, `${key}>${target}`, `${key}:${target}`, `${link}:${dty}:${target}`]) this._openKeys.add(item);
+      if (index === 1 && link === 'lf' && !(this.dbdefs.parentLinks?.(Number(tokens[0])) || [])
+        .some((parent) => Number(parent.fieldId) === dty)) this._showReverse = true;
+      viaChain.push({ via: { link, dty, targetRty: target } });
     }
   }
 

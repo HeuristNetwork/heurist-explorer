@@ -4,9 +4,14 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-17: `27q4` §24 Network on map for any Query Source** (Artem, item 14): begin / transition / end places, connection
+and symbology by role in the popup *Geographic fields* (2-1161 + 2-1090 of the Query Source), dropdown of geo fields, SVG
+samples of the connections, section *Animation*. Tests pass; not committed (explorer and heurist), not deployed, no browser
+check. To do by Artem: add 2-1090 to the record type Query Data Source (3-1021).
+
 **2026-12-17: Layer behaviour fields** (Artem, item 12; plan 17, Change 2026-12-17): *Visibility in Legend* (disabled /
 hidden out of the zoom range, always hidden; server + map), *Popup template* 2-922 as a template selector in the record
-editor. Tests pass; not committed (explorer and heurist), no browser check; term 2-10647 is not in the databases yet.
+editor. Tests pass; committed (`c189f0e`), no browser check; term 2-10647 is not in the databases yet.
 
 **2026-12-17: Thematic maps** (Artem, item 11; plan 17, Change 2026-12-17): *Hide in legend*; ranges by record for the
 Record ID and pointer fields (picker of the records used, Browse, *Add records...*). Tests pass; committed (`9df92eb`),

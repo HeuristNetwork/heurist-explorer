@@ -1431,8 +1431,6 @@
 #End info#End info
 #Find a link to Place and select its Location field#Find a link to Place and select its Location field
 #Animation duration (ms)#Animation duration (ms)
-#Geographic fields of the story element or of linked records#Geographic fields of the story element or of linked records
-#Geographic fields of the story element or of the records it points to: the place where the element begins, or its only place.#Geographic fields of the story element or of the records it points to: the place where the element begins, or its only place.
 #Highlight#Highlight
 #How the current element is marked in a vertical story.#How the current element is marked in a vertical story.
 #Individual Linked Map Features#Individual Linked Map Features
@@ -1799,7 +1797,7 @@
 #Draw the path#Draw the path
 #Follow the path#Follow the path
 #Change (morph)#Change (morph)
-#How the places of one element are connected: straight lines (Path), light curves (Arc) or one smooth curve through all places (Smooth path), with or without arrows at the ends. One begin → transitions → one end is one path. Several begin places are connected with the first transition place (or with the single end place); several end places with the last transition place (or with the single begin place). One begin place with several polyline transitions and as many end places: each polyline is a separate route from the begin place to its own end place. Several begin and end places without transitions are connected in pairs; when their numbers differ there is no line. A polygon is connected at its centre.#How the places of one element are connected: straight lines (Path), light curves (Arc) or one smooth curve through all places (Smooth path), with or without arrows at the ends. One begin → transitions → one end is one path. Several begin places are connected with the first transition place (or with the single end place); several end places with the last transition place (or with the single begin place). One begin place with several polyline transitions and as many end places: each polyline is a separate route from the begin place to its own end place. Several begin and end places without transitions are connected in pairs; when their numbers differ there is no line. A polygon is connected at its centre.
+#How the places of one record are connected: straight lines (Path), light curves (Arc) or one smooth curve through all places (Smooth path), with or without arrows at the ends. One begin → transitions → one end is one path. Several begin places are connected with the first transition place (or with the single end place); several end places with the last transition place (or with the single begin place). One begin place with several polyline transitions and as many end places: each polyline is a separate route from the begin place to its own end place. Several begin and end places without transitions are connected in pairs; when their numbers differ there is no line. A polygon is connected at its centre.#How the places of one record are connected: straight lines (Path), light curves (Arc) or one smooth curve through all places (Smooth path), with or without arrows at the ends. One begin → transitions → one end is one path. Several begin places are connected with the first transition place (or with the single end place); several end places with the last transition place (or with the single begin place). One begin place with several polyline transitions and as many end places: each polyline is a separate route from the begin place to its own end place. Several begin and end places without transitions are connected in pairs; when their numbers differ there is no line. A polygon is connected at its centre.
 #What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. An element can have its own pattern and animation in its field Animation and Styles, e.g. connect: arc; animation: draw_path.#What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. An element can have its own pattern and animation in its field Animation and Styles, e.g. connect: arc; animation: draw_path.
 #What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. A story element can have its own values in its field Animation and Styles.#What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. A story element can have its own values in its field Animation and Styles.
 #Symbol of the begin places (or the only place) of the current element. Empty: the default style of the map.#Symbol of the begin places (or the only place) of the current element. Empty: the default style of the map.
@@ -1813,10 +1811,6 @@
 #(as the story map)#(as the story map)
 #Animation and styles of the story element#Animation and styles of the story element
 #Empty fields use the values of the story map.#Empty fields use the values of the story map.
-#Symbol of the begin places (or the only place) of the current element. Empty: the default style of the map. Thematic map: the symbol by the values of fields of the story element.#Symbol of the begin places (or the only place) of the current element. Empty: the default style of the map. Thematic map: the symbol by the values of fields of the story element.
-#Symbol of the transition places. Thematic map: the symbol by the values of fields of the story element.#Symbol of the transition places. Thematic map: the symbol by the values of fields of the story element.
-#Symbol of the end places. Thematic map: the symbol by the values of fields of the story element.#Symbol of the end places. Thematic map: the symbol by the values of fields of the story element.
-#Line between the places of the current element. Thematic map: the line by the values of fields of the story element.#Line between the places of the current element. Thematic map: the line by the values of fields of the story element.
 #Thematic map#Thematic map
 #Story elements of this layer: connection and styles#Story elements of this layer: connection and styles
 #Story elements of this layer are drawn with these values; an element with its own values in Animation and Styles uses them. Animation and its duration are used only by story maps.#Story elements of this layer are drawn with these values; an element with its own values in Animation and Styles uses them. Animation and its duration are used only by story maps.
@@ -1925,3 +1919,22 @@
 #Record not found#Record not found
 #Layer is not visible at this zoom#Layer is not visible at this zoom
 #As in map settings#As in map settings
+#Geographic fields of the record (a story element, a record of the query) or of the records it points to: the place where it begins, or its only place.#Geographic fields of the record (a story element, a record of the query) or of the records it points to: the place where it begins, or its only place.
+#Symbol of the begin places (or the only place). Thematic map: the symbol by the values of fields of the record.#Symbol of the begin places (or the only place). Thematic map: the symbol by the values of fields of the record.
+#Symbol of the transition places. Thematic map: the symbol by the values of fields of the record.#Symbol of the transition places. Thematic map: the symbol by the values of fields of the record.
+#Symbol of the end places. Thematic map: the symbol by the values of fields of the record.#Symbol of the end places. Thematic map: the symbol by the values of fields of the record.
+#Line between the places. Thematic map: the line by the values of fields of the record.#Line between the places. Thematic map: the line by the values of fields of the record.
+#Empty symbology fields use the values of the Map layer.#Empty symbology fields use the values of the Map layer.
+#Geographic fields of the record or of linked records#Geographic fields of the record or of linked records
+#Network on map#Network on map
+#Connect the places of each record: transition and end places, lines and arrows#Connect the places of each record: transition and end places, lines and arrows
+#Add the field Animation and Styles (2-1090) to the record type Query Data Source to use the network#Add the field Animation and Styles (2-1090) to the record type Query Data Source to use the network
+#Not used with the network on map: it needs all places of a record#Not used with the network on map: it needs all places of a record
+#A linked place is a feature of its own: its popup shows the path of links, a thematic map can use the fields of the linked record#A linked place is a feature of its own: its popup shows the path of links, a thematic map can use the fields of the linked record
+#network#network
+#One path#One path
+#Several begin places#Several begin places
+#Several end places#Several end places
+#Pairs (as many ends as begins)#Pairs (as many ends as begins)
+#Separate routes (the same numbers)#Separate routes (the same numbers)
+#A drawn route as transition#A drawn route as transition

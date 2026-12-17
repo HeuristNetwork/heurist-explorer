@@ -1,6 +1,6 @@
 # 27q4 Story map: place patterns, animation, test data
 
-**Status: proposal 2026-11-29; open points answered by Artem the same day (§8); phases A-E implemented 2026-11-29 (§9) and committed; review 2 (§10) committed; review 3 *Animation and styles* dialog implemented 2026-11-30 (§11), both repos, not committed, deployed (explorer, map, website), no browser check. Review 4 (§12, 2026-12-05): Thematic map button per role, story elements drawn with their 2-1090 in ordinary map layers, 2-1090 on the Map layer — implemented, deployed, not committed, no browser check. Review 5 (§13, 2026-12-07): current element kept after an edit, role thematic maps all in force, timeline years widen to the records, no flash before the animation — deployed, not committed. Review 6 (§14, 2026-12-08): connection by the numbers of places, five options, forks animated in stages — deployed, not committed, no browser check. Review 7 (§15, 2026-12-08): keep the places up to the current element in their own styles — deployed, not committed, no browser check. Review 8 (§16, 2026-12-09): a polyline transition place is the path — implemented, not committed, not deployed, no browser check. §17 (2026-12-11): route rules of the Slavs dataset (triplets, branches, no line for unequal pairs) — implemented, not committed, no browser check. Review 9 (§18, 2026-12-12): start/end cards at most 30 %, Start shows nothing / End = last element, no Add in the View pane, Play / Stop, Clear previous stories on map, help toggle in the element dialog — implemented, deployed (explorer, map, website), not committed, no browser check. §19 (2026-12-15): one begin with several polyline transitions = separate routes — implemented, deployed (explorer, map, website), not committed, no browser check. §20 (2026-12-15): AbortError of two background activations at the same time — deployed, not committed, no browser check.** Phase F of `27q1 DONE Story-Map-Plan.md`
+**Status: proposal 2026-11-29; open points answered by Artem the same day (§8); phases A-E implemented 2026-11-29 (§9) and committed; review 2 (§10) committed; review 3 *Animation and styles* dialog implemented 2026-11-30 (§11), both repos, not committed, deployed (explorer, map, website), no browser check. Review 4 (§12, 2026-12-05): Thematic map button per role, story elements drawn with their 2-1090 in ordinary map layers, 2-1090 on the Map layer — implemented, deployed, not committed, no browser check. Review 5 (§13, 2026-12-07): current element kept after an edit, role thematic maps all in force, timeline years widen to the records, no flash before the animation — deployed, not committed. Review 6 (§14, 2026-12-08): connection by the numbers of places, five options, forks animated in stages — deployed, not committed, no browser check. Review 7 (§15, 2026-12-08): keep the places up to the current element in their own styles — deployed, not committed, no browser check. Review 8 (§16, 2026-12-09): a polyline transition place is the path — implemented, not committed, not deployed, no browser check. §17 (2026-12-11): route rules of the Slavs dataset (triplets, branches, no line for unequal pairs) — implemented, not committed, no browser check. Review 9 (§18, 2026-12-12): start/end cards at most 30 %, Start shows nothing / End = last element, no Add in the View pane, Play / Stop, Clear previous stories on map, help toggle in the element dialog — implemented, deployed (explorer, map, website), not committed, no browser check. §19 (2026-12-15): one begin with several polyline transitions = separate routes — implemented, deployed (explorer, map, website), not committed, no browser check. §20 (2026-12-15): AbortError of two background activations at the same time — deployed, not committed, no browser check. §24 (2026-12-17): network on map for any Query Source — implemented, both repos, not committed, not deployed, no browser check.** Phase F of `27q1 DONE Story-Map-Plan.md`
 (§6.1 place patterns, §15.7 animation).
 
 ## 1. Context
@@ -659,3 +659,43 @@ Curvy corners between the segments of a path. Two new values of *Connect the pla
 - Two places have no corner: a straight line. So forks are straight and join the path with a corner.
 - Arrows, *Draw the path*, *Follow the path* and story elements in map layers need no change.
 - Server `StoryMapSettings::CONNECTS` (repo heurist) must be deployed with the client, else the settings are rejected.
+
+## 24. Network on map for any Query Source (Artem 2026-12-17, item 14) — implemented, not committed
+
+The places by role, their connection and symbology work for the records of any Query Source, not only for story
+elements. Animation stays a matter of story maps.
+
+### 24.1 Decisions
+
+- **Storage:** 2-1161 keeps the begin / main places, one path per value; the rest is JSON in **2-1090 of the Query
+  Source**: `{places: {transition, end}, connect, symbology}`. `"network": false` = switched off, the values are kept.
+  Old records and the old map viewer are not affected. The field must be added to the type Query Data Source (3-1021).
+- One network per record of the result; no lines between records. Begin empty = the own geo fields of the record, without
+  those used as transition or end.
+- **Independent of *Individual Linked Map Features*.** Off: places, lines and arrows are all of the record. On: a linked
+  place stays the feature of the linked record (link tree, its thematic values), and gets the symbology of its role; the
+  lines are the same and belong to the record. As before, a record linked from two records gives two features.
+- *Load dynamically by map extent* is not used with a network: a missing place would give a wrong path.
+- Symbology and connection: own 2-1090 of a story element, Query Source, 2-1090 of the Map layer, layer symbology.
+- The samples are under *Connect the places*, with the hints, drawn by `connectLines`.
+
+### 24.2 Implementation
+
+- Server: `/map` parameters `network`, `transitionfields`, `endfields` (`MapFeatureService::networkSelections`); records
+  mode = one feature with `properties.story`, features mode = `_role` on each feature. `map.network` of a Query Source,
+  `source.network` of a layer; constant `DT_ANIMATION_STYLES`. `QuerySourcePresentationService` reads all values of 2-1161
+  and of the time fields (it took only the first).
+- Form: `storyStylesFields` (8 fields, all but the begin optional) and `storyAnimationFields` (section *Animation*), used by
+  the story map editor, the popup of 2-1090 (new header checkbox *Optional properties*) and *Geographic fields*
+  (`HGeoFieldSelector`, header checkbox *Network on map*). `connectSamples.js`, `networkSettings.js`.
+- *Select* of the geographic fields is a dropdown: `HFieldTree` with `marks` / `openCodes`, no popup over a popup.
+- Generic additions: `HMsg` `headerButtons` item `{checkbox: true}`, field option `helpPicture`, special `hidden(context)`
+  and `describeEmpty`.
+- Map: `expandStoryFeatures(…, {network})`. Export: the places of all roles, no lines.
+- Fixed on the way: *Moving symbol* of the story map editor had no Edit button (the editor `symbol` was not given).
+
+### 24.3 Browser check (open)
+
+Query source 34240 (persons): *Network on map*, transition = birth/event places, Arc; with *Individual Linked Map Features*
+off and on: click a place and a line. The same source in a Map layer. The popup of 2-1090 and *Mapping* of the story map
+editor: order of the fields, *Animation* section, dropdown, samples.

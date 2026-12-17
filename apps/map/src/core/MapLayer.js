@@ -14,6 +14,7 @@
  * @since       8.0
  */
 
+import { activeNetwork } from '#shared/widgets/storymap/networkSettings.js';
 import { normalizeLayerStyle } from '../utils/normalizeLayerStyle.js';
 import { normalizeMapSymbol } from '../utils/normalizeMapSymbol.js';
 import { normalizeBounds } from '../utils/normalizeBounds.js';
@@ -55,6 +56,11 @@ export function normalizeMapLayer(value = {}, { defaults = {} } = {}) {
 
   const options = normalizeOptions(sourceOptions, defaults);
   const normalizedSource = normalizeSource(source.source);
+  if (normalizedSource.network) {
+    // a network needs every place of a record: not loaded by the map extent (plan 27q4 §24)
+    options.dynamicRequests = false;
+    defaulted.dynamicRequests = false;
+  }
   if (defaulted.sourceLimit && Number(options.maxAllowedFeatures) > 0) {
     normalizedSource.limit = Number(options.maxAllowedFeatures);
   }
@@ -173,6 +179,8 @@ function normalizeSource(value) {
     recordId: positiveIntegerOrNull(source.recordId),
     title: String(source.title || ''),
     geoFields: normalizeGeoFields(source.geoFields),
+    // network on the map of a Query Source (plan 27q4 §24); switched off = none
+    ...(Object.hasOwn(source, 'network') ? { network: activeNetwork(source.network) } : {}),
     bounds: normalizeBounds(source.bounds)
   };
 }

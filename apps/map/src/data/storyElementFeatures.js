@@ -7,6 +7,7 @@
  *        over those of the layer (the layer's own 2-1090, `storyStyles`). The symbology of a role (with its thematic
  *        maps) goes into `properties._style` of the feature (normalised, the layer symbol as default); the resolver
  *        uses it instead of the layer style. Without any settings: the places only, no line.
+ *        The same for any record of a Query Source with a network (`network`, plan 27q4 §24).
  *
  *   const geoJson = expandStoryFeatures(response, { storyStyles: layer.storyStyles, symbol: layer.style.symbol });
  *
@@ -23,6 +24,7 @@
 
 import { elementFeatures } from '#shared/widgets/storymap/storyMapModel.js';
 import { combinedThematicSymbology, effectiveMap, elementMapSettings } from '#shared/widgets/storymap/storyMapPatterns.js';
+import { activeNetwork } from '#shared/widgets/storymap/networkSettings.js';
 import { arrowStyle, turnedArrows } from '#shared/widgets/storymap/storyMapBinding.js';
 import { normalizeLayerStyle } from '../utils/normalizeLayerStyle.js';
 
@@ -32,30 +34,51 @@ const isObject = (value) => value !== null && typeof value === 'object' && !Arra
 /** The symbology role of a feature role: arrows and the line use the line, the element's own geometry the begin. */
 const symbologyRole = (role) => (role === 'arrow' ? 'line' : (role === 'place' ? 'begin' : role));
 
+/** Properties of an individual feature that belong to its place, not to its record. */
+const PLACE_PROPERTIES = Object.freeze(['_role', '_settings', '_geoRecordID', '_geoRecordTypeID', '_geoFieldID', '_path']);
+
 /**
- * Whether a GeoJSON has story element features (`properties.story`).
+ * Whether a GeoJSON has features with places by role: `properties.story`, or `_role` of an individual feature.
  *
  * @param {object} geoJson
  * @returns {boolean}
  */
 export function hasStoryFeatures(geoJson) {
-  return Array.isArray(geoJson?.features) && geoJson.features.some((feature) => isObject(feature?.properties?.story));
+  return Array.isArray(geoJson?.features)
+    && geoJson.features.some((feature) => isObject(feature?.properties?.story) || Boolean(feature?.properties?._role));
 }
+
+/** The element of elementFeatures for the properties of a record and its places by role. */
+const elementOf = (properties, places) => ({
+  id: properties.rec_ID,
+  title: properties.rec_Title,
+  rectype: properties.rec_RecTypeID,
+  places: { begin: places.begin || [], transition: places.transition || [], end: places.end || [] }
+});
 
 /**
  * The features of a GeoJSON with each story element feature replaced by its places by role, its connecting line and
  * arrows. Other features stay as they are. Every new feature keeps the properties of the element (rec_ID, title,
  * `when`), so selection, popup and the time filter act on the element.
  *
+ * With the `network` of a Query Source (27q4 §24) any record is such an element. With *Individual Linked Map Features*
+ * the features of the places come one by one (`_role`): they stay as they are — the linked record, its path in the
+ * popup and its thematic values — and get the symbology of their role; the lines and arrows of the record are added.
+ *
  * @param {object} geoJson FeatureCollection of `/map` (story=1).
  * @param {object} [options]
  * @param {string|object|null} [options.storyStyles] The layer's field Animation and Styles (2-1090): the defaults.
  * @param {object} [options.symbol] Normalised layer symbol: the default of the role symbologies.
+ * @param {object|null} [options.network] Network of the Query Source: over the layer's defaults, under the own settings
+ *        of a story element.
  * @returns {object} The same collection when it has no story elements, else a new one.
  */
-export function expandStoryFeatures(geoJson, { storyStyles = null, symbol = null } = {}) {
+export function expandStoryFeatures(geoJson, { storyStyles = null, symbol = null, network = null } = {}) {
   if (!hasStoryFeatures(geoJson)) return geoJson;
-  const layerMap = elementMapSettings(storyStyles);
+  const active = activeNetwork(network);
+  const layerMap = active
+    ? effectiveMap(elementMapSettings(storyStyles), { connect: active.connect, symbology: active.symbology })
+    : elementMapSettings(storyStyles);
   const defaults = isObject(symbol) ? { symbol } : {};
   // one normalised style per symbology (the same JSON for many elements)
   const styles = new Map();
@@ -69,35 +92,55 @@ export function expandStoryFeatures(geoJson, { storyStyles = null, symbol = null
     }
     return styles.get(key);
   };
+  // the parts of an element (places, lines, arrows), each with its style
+  const partsOf = (element, map) => {
+    const parts = elementFeatures(element, { connect: map.connect || 'none' });
+    const arrows = turnedArrows(parts.filter((part) => part.properties.role === 'arrow'));
+    return parts.map((item) => (item.properties.role === 'arrow' ? arrows.shift() : item))
+      .map((part) => ({ part, role: part.properties.role, style: styleOf(map.symbology?.[symbologyRole(part.properties.role)], part.properties.role) }));
+  };
   const features = [];
+  const individual = new Map(); // record → its features by role, in their order
   for (const feature of geoJson.features) {
     const story = feature?.properties?.story;
+    if (feature?.properties?._role) {
+      const id = feature.properties.rec_ID;
+      if (!individual.has(id)) individual.set(id, { begin: [], transition: [], end: [] });
+      individual.get(id)[feature.properties._role]?.push(feature);
+      continue;
+    }
     if (!isObject(story)) {
       features.push(feature);
       continue;
     }
     const { story: _story, ...properties } = feature.properties;
     const map = effectiveMap(layerMap, elementMapSettings(story.settings));
-    const element = {
-      id: properties.rec_ID,
-      title: properties.rec_Title,
-      rectype: properties.rec_RecTypeID,
-      places: { begin: story.begin || [], transition: story.transition || [], end: story.end || [] }
-    };
-    const parts = elementFeatures(element, { connect: map.connect || 'none' });
-    const arrows = turnedArrows(parts.filter((part) => part.properties.role === 'arrow'));
-    let index = 0;
-    for (const part of parts.map((item) => (item.properties.role === 'arrow' ? arrows.shift() : item))) {
-      const role = part.properties.role;
-      const style = styleOf(map.symbology?.[symbologyRole(role)], role);
-      index += 1;
+    partsOf(elementOf(properties, story), map).forEach(({ part, role, style }, index) => {
       features.push({
         type: 'Feature',
-        id: `${feature.id ?? properties.rec_ID}:${role}:${index}`,
+        id: `${feature.id ?? properties.rec_ID}:${role}:${index + 1}`,
         geometry: part.geometry,
         properties: { ...part.properties, ...properties, ...(style ? { _style: style } : {}) }
       });
-    }
+    });
+  }
+  for (const [id, byRole] of individual) {
+    const places = [...byRole.begin, ...byRole.transition, ...byRole.end];
+    const first = places[0].properties;
+    const record = Object.fromEntries(Object.entries(first).filter(([key]) => !PLACE_PROPERTIES.includes(key)));
+    const map = effectiveMap(layerMap, elementMapSettings(first._settings));
+    const geometries = Object.fromEntries(Object.entries(byRole).map(([role, items]) => [role, items.map((item) => item.geometry)]));
+    // the places come first, in the order of the roles: the same order as `places`
+    partsOf(elementOf(record, geometries), map).forEach(({ part, role, style }, index) => {
+      const place = places[index];
+      const { _role: _roleName, _settings: _own, ...own } = place ? place.properties : record;
+      features.push({
+        type: 'Feature',
+        id: place ? place.id : `${id}:${role}:${index + 1}`,
+        geometry: part.geometry,
+        properties: { ...part.properties, ...own, ...(style ? { _style: style } : {}) }
+      });
+    });
   }
   return { ...geoJson, features };
 }

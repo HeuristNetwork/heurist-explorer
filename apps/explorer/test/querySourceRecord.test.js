@@ -54,6 +54,20 @@ test('fields the editor does not set are cleared; fields it does not own are not
   assert.equal('3' in details, false, 'summary and other record fields are never sent (PATCH keeps them)');
 });
 
+test('the network on map goes to the field Animation and Styles (2-1090) of the Query Source (27q4 §24)', () => {
+  const network = { places: { transition: ['10:lt240:48:lt134:12:28'], end: [] }, connect: 'arc', symbology: {} };
+  const source = { request: { q: [] }, presentation: { map: { geoFields: ['10:28'], network } } };
+  const defs = (fields) => ({
+    dbconst: (name) => ({ ...DBCONST, DT_ANIMATION_STYLES: 1090, RT_QUERY_SOURCE: 29 })[name] ?? null, fields: () => fields
+  });
+  const { details } = querySourceDetails(source, defs([{ id: 1090 }]));
+  assert.deepEqual(JSON.parse(details[1090][0]), network);
+  assert.deepEqual(details[1169], ['10:28'], 'the begin places stay in 2-1161');
+  assert.deepEqual(querySourceDetails({ request: { q: [] } }, defs([{ id: 1090 }])).details[1090], [], 'no network: cleared');
+  assert.throws(() => querySourceDetails(source, defs([{ id: 1 }])), /2-1090/, 'the record type has no such field');
+  assert.equal('1090' in querySourceDetails({ request: { q: [] } }, defs([{ id: 1 }])).details, false);
+});
+
 test('the Yes/No terms are required', () => {
   const missing = { dbconst: (name) => (name.startsWith('TRM_') ? null : DBCONST[name]) };
   assert.throws(() => querySourceDetails({ request: { q: [] } }, missing), /Yes\/No/);

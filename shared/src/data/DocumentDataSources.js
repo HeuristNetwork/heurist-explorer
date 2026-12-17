@@ -98,6 +98,7 @@ export function dataSourceFromLayerDefinition(definition) {
       data: null,
       map: {
         geoFields: clonePlain(definition.source.geoFields || []),
+        ...(definition.source.network ? { network: clonePlain(definition.source.network) } : {}),
         dynamicRequests: definition.options?.dynamicRequests === true,
         minZoom: definition.options?.minZoom ?? null,
         maxZoom: definition.options?.maxZoom ?? null,

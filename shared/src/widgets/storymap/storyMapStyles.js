@@ -4,6 +4,8 @@
  *        role, the pattern, the animation, the flight and the symbology by role (begin, transition, end, moving
  *        symbol, line) — used inline in the Mapping section of the Story map editor (the story map) and in the popup of
  *        the field *Animation and Styles* (2-1090) of one story element (`inherit`: empty = the value of the story map).
+ *        The eight fields of places, connection and symbology are also the network of a Query Source (`network`, §24;
+ *        networkSettings.js); the animation fields are a section of their own (storyAnimationFields).
  *        Pure: the fields, the conversion between the form values and the settings, a short description.
  *
  *   const fields = storyStylesFields({ inherit: true });
@@ -23,6 +25,8 @@
 import {
   ANIMATION_PRESET_NAMES, SYMBOLOGY_ROLES, connectValue, geoPaths, normalizeAnimation
 } from './storyMapPatterns.js';
+import { connectSamples } from './connectSamples.js';
+import { DEFAULT_NETWORK_CONNECT, activeNetwork, normalizeNetwork } from './networkSettings.js';
 
 /** Roles of the places, in the order of the form. */
 const PLACE_ROLES = Object.freeze(['begin', 'transition', 'end']);
@@ -43,22 +47,25 @@ export const ANIMATION_TERMS = Object.freeze([
 
 /** Help texts of the fields. */
 export const STYLES_HELP = Object.freeze({
-  begin: 'Geographic fields of the story element or of the records it points to: the place where the element begins, or its only place.',
+  begin: 'Geographic fields of the record (a story element, a record of the query) or of the records it points to: the place where it begins, or its only place.',
   transition: 'Places on the way, in their order.',
   end: 'Places where the element ends. Several end places fork from the last transition place (or from the single begin place).',
-  connect: 'How the places of one element are connected: straight lines (Path), light curves (Arc) or one smooth curve through all places (Smooth path), with or without arrows at the ends. One begin → transitions → one end is one path. Several begin places are connected with the first transition place (or with the single end place); several end places with the last transition place (or with the single begin place). One begin place with several polyline transitions and as many end places: each polyline is a separate route from the begin place to its own end place. Several begin and end places without transitions are connected in pairs; when their numbers differ there is no line. A polygon is connected at its centre.',
+  connect: 'How the places of one record are connected: straight lines (Path), light curves (Arc) or one smooth curve through all places (Smooth path), with or without arrows at the ends. One begin → transitions → one end is one path. Several begin places are connected with the first transition place (or with the single end place); several end places with the last transition place (or with the single begin place). One begin place with several polyline transitions and as many end places: each polyline is a separate route from the begin place to its own end place. Several begin and end places without transitions are connected in pairs; when their numbers differ there is no line. A polygon is connected at its centre.',
   animation: 'What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. A story element can have its own values in its field Animation and Styles.',
   duration: 'Duration of each part of the animation, in milliseconds: the move of the map to the element, then the drawing of the path, the marker along the path, or the change of the polygon. Before a path or a change the map moves at most 1500. All paths of one element share this time: a short and a long path take the same time. 0 = no animation.',
-  beginSymbology: 'Symbol of the begin places (or the only place) of the current element. Empty: the default style of the map. Thematic map: the symbol by the values of fields of the story element.',
-  transitionSymbology: 'Symbol of the transition places. Thematic map: the symbol by the values of fields of the story element.',
-  endSymbology: 'Symbol of the end places. Thematic map: the symbol by the values of fields of the story element.',
+  beginSymbology: 'Symbol of the begin places (or the only place). Thematic map: the symbol by the values of fields of the record.',
+  transitionSymbology: 'Symbol of the transition places. Thematic map: the symbol by the values of fields of the record.',
+  endSymbology: 'Symbol of the end places. Thematic map: the symbol by the values of fields of the record.',
   moverSymbology: 'Symbol that moves along the line with the animation Follow the path.',
-  lineSymbology: 'Line between the places of the current element. Thematic map: the line by the values of fields of the story element.',
+  lineSymbology: 'Line between the places. Thematic map: the line by the values of fields of the record.',
   clearPrevious: 'This element begins a new part of the story (e.g. a new campaign): the places of the elements before it are hidden on the map. They are shown again when an earlier element becomes current.'
 });
 
 /** The note of the popup of one element (the help texts stay the same: they are translated as they are). */
 export const INHERIT_NOTE = 'Empty fields use the values of the story map.';
+
+/** The note of the network of a Query Source (popup Geographic fields). */
+export const NETWORK_NOTE = 'Empty symbology fields use the values of the Map layer.';
 
 /** Form names of the symbology roles. */
 const symbologyName = (role) => `${role}Symbology`;
@@ -89,36 +96,57 @@ function parseSymbology(value) {
   return isObject(parsed) && Object.keys(parsed).length ? parsed : null;
 }
 
+/** A select of the form: in the popup of one element it may be empty (the value of the story map). */
+function selectField(name, label, terms, inherit) {
+  return {
+    name, type: 'enum', mode: 'select', label, help: STYLES_HELP[name], terms: [...terms],
+    ...(inherit ? { clearable: true, emptyLabel: '(as the story map)' } : { clearable: false })
+  };
+}
+
+/** The symbology field of a role; the moving symbol is one marker: the symbol editor only, the others also a thematic map. */
+const symbologyField = (role) => ({
+  name: symbologyName(role), type: 'special', special: role === 'mover' ? 'symbol' : 'symbology', label: SYMBOLOGY_LABELS[role],
+  help: STYLES_HELP[symbologyName(role)]
+});
+
 /**
- * The fields of the form (HEditForm children).
+ * The places, their connection and the symbology (HEditForm children): the eight fields of a story map, of one story
+ * element and of the network of a Query Source (27q4 §24). All but the begin are optional fields (*Optional
+ * properties*, *Network on map*).
  *
  * @param {object} [options]
  * @param {boolean} [options.inherit=false] The popup of one element: every field may be empty (the story map value).
+ * @returns {Array<object>}
+ */
+export function storyStylesFields({ inherit = false } = {}) {
+  const places = (name, label) => ({ name, type: 'special', special: 'geoFields', max: 0, label, help: STYLES_HELP[name] });
+  return [
+    { ...places('begin', 'Begin or main'), req: 'recommended' },
+    places('transition', 'Transition'),
+    places('end', 'End'),
+    // samples of the rules under the help text, drawn for the chosen connection
+    { ...selectField('connect', 'Connect the places', CONNECT_TERMS, inherit), helpPicture: (value) => connectSamples(value) },
+    ...SYMBOLOGY_ROLES.filter((role) => role !== 'mover').map(symbologyField)
+  ];
+}
+
+/**
+ * The fields of the section *Animation*: the animation, its duration, the moving symbol (only a story map uses them).
+ *
+ * @param {object} [options]
+ * @param {boolean} [options.inherit=false] The popup of one element.
  * @param {boolean} [options.element=false] The popup of one story element: also *Clear previous stories on map*.
  * @returns {Array<object>}
  */
-export function storyStylesFields({ inherit = false, element = false } = {}) {
-  const help = (key) => STYLES_HELP[key];
-  const select = (name, label, terms) => ({
-    name, type: 'enum', mode: 'select', label, help: help(name), terms: [...terms],
-    ...(inherit ? { clearable: true, emptyLabel: '(as the story map)' } : { clearable: false })
-  });
+export function storyAnimationFields({ inherit = false, element = false } = {}) {
   return [
-    { name: 'begin', type: 'special', special: 'geoFields', max: 0, label: 'Begin or main', help: help('begin'), ...(inherit ? {} : { req: 'recommended' }) },
-    { name: 'transition', type: 'special', special: 'geoFields', max: 0, label: 'Transition', help: help('transition') },
-    { name: 'end', type: 'special', special: 'geoFields', max: 0, label: 'End', help: help('end') },
-    select('connect', 'Connect the places', CONNECT_TERMS),
-    select('animation', 'Animation', ANIMATION_TERMS),
-    { name: 'duration', type: 'integer', label: 'Animation duration (ms)', help: help('duration'), minValue: 0, maxValue: 20000, step: 100,
+    selectField('animation', 'Animation', ANIMATION_TERMS, inherit),
+    { name: 'duration', type: 'integer', label: 'Animation duration (ms)', help: STYLES_HELP.duration, minValue: 0, maxValue: 20000, step: 100,
       clearable: inherit },
-    ...SYMBOLOGY_ROLES.map((role) => ({
-      // the moving symbol is one marker: the symbol editor only; the others also a thematic map (2026-12-05)
-      name: symbologyName(role), type: 'special', special: role === 'mover' ? 'symbol' : 'symbology', label: SYMBOLOGY_LABELS[role],
-      help: help(symbologyName(role)),
-      ...(role === 'mover' ? { showWhen: { animation: inherit ? ['follow_path', ''] : 'follow_path' } } : {})
-    })),
+    { ...symbologyField('mover'), showWhen: { animation: inherit ? ['follow_path', ''] : 'follow_path' } },
     ...(element ? [{ name: 'clearPrevious', type: 'boolean', mode: 'checkbox', label: 'Clear previous stories on map',
-      help: help('clearPrevious'), clearable: false, default: false }] : [])
+      help: STYLES_HELP.clearPrevious, clearable: false, default: false }] : [])
   ];
 }
 
@@ -207,4 +235,54 @@ export function describeElementStyles(own, translate = (text) => text) {
   if (styles) parts.push(`${styles} ${translate(styles === 1 ? 'style' : 'styles')}`);
   if (own.clearPrevious) parts.push(translate('clears earlier places'));
   return parts.join(', ');
+}
+
+/**
+ * The form values of the network of a Query Source (storyStylesFields, networkSettings.js).
+ *
+ * @param {string[]} geoFields Begin places (2-1161).
+ * @param {*} network Stored value or settings.
+ * @returns {object}
+ */
+export function networkFormValues(geoFields, network) {
+  const settings = normalizeNetwork(network);
+  return stylesFormValues({
+    places: { begin: geoFields || [], ...(settings?.places || {}) },
+    connect: settings?.connect ?? DEFAULT_NETWORK_CONNECT,
+    symbology: settings?.symbology
+  });
+}
+
+/**
+ * The network settings of a Query Source from the values of the form.
+ *
+ * @param {object} values Form values.
+ * @param {boolean} on *Network on map*.
+ * @returns {object|null} Null when it is switched off and has no values worth keeping.
+ */
+export function networkFromValues(values, on) {
+  const own = stylesFromValues(values, { inherit: true });
+  const { mover: _mover, ...symbology } = own.symbology || {};
+  const settings = {
+    places: { transition: own.places?.transition || [], end: own.places?.end || [] },
+    connect: own.connect ?? DEFAULT_NETWORK_CONNECT,
+    symbology
+  };
+  if (on) return settings;
+  const empty = !settings.places.transition.length && !settings.places.end.length
+    && settings.connect === DEFAULT_NETWORK_CONNECT && !Object.keys(symbology).length;
+  return empty ? null : { network: false, ...settings };
+}
+
+/**
+ * A network in words for the summary of a Query Source ("network: Arc").
+ *
+ * @param {*} value Stored value or settings.
+ * @param {(text: string) => string} [translate]
+ * @returns {string} Empty without an active network.
+ */
+export function describeNetwork(value, translate = (text) => text) {
+  const network = activeNetwork(value);
+  if (!network) return '';
+  return `${translate('network')}: ${translate(CONNECT_TERMS.find((term) => term.id === network.connect)?.label || network.connect)}`;
 }

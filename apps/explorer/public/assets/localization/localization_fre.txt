@@ -1431,8 +1431,6 @@
 #End info#Information de fin
 #Find a link to Place and select its Location field#Trouver un lien vers Lieu et sélectionner son champ Localisation
 #Animation duration (ms)#Durée de l'animation (ms)
-#Geographic fields of the story element or of linked records#Champs géographiques de l'élément du récit ou des enregistrements liés
-#Geographic fields of the story element or of the records it points to: the place where the element begins, or its only place.#Champs géographiques de l'élément du récit ou des enregistrements qu'il pointe : le lieu où l'élément commence, ou son seul lieu.
 #Highlight#Mettre en évidence
 #How the current element is marked in a vertical story.#Comment l'élément courant est marqué dans un récit vertical.
 #Individual Linked Map Features#Entités cartographiques liées individuelles
@@ -1819,7 +1817,7 @@
 #Draw the path#Tracer le chemin
 #Follow the path#Suivre le chemin
 #Change (morph)#Changement (morphose)
-#How the places of one element are connected: straight lines (Path), light curves (Arc) or one smooth curve through all places (Smooth path), with or without arrows at the ends. One begin → transitions → one end is one path. Several begin places are connected with the first transition place (or with the single end place); several end places with the last transition place (or with the single begin place). One begin place with several polyline transitions and as many end places: each polyline is a separate route from the begin place to its own end place. Several begin and end places without transitions are connected in pairs; when their numbers differ there is no line. A polygon is connected at its centre.#Comment les lieux d’un élément sont reliés : des lignes droites (Chemin), des courbes légères (Arc) ou une seule courbe lisse par tous les lieux (Chemin lissé), avec ou sans flèches aux extrémités. Un début → transitions → une fin forment un seul chemin. Plusieurs lieux de début sont reliés au premier lieu de transition (ou au lieu de fin unique) ; plusieurs lieux de fin au dernier lieu de transition (ou au lieu de début unique). Un lieu de début avec plusieurs transitions en polyligne et autant de lieux de fin : chaque polyligne est un itinéraire distinct du lieu de début vers son propre lieu de fin. Plusieurs lieux de début et de fin sans transition sont reliés par paires ; si leurs nombres diffèrent, il n’y a pas de ligne. Un polygone est relié par son centre.
+#How the places of one record are connected: straight lines (Path), light curves (Arc) or one smooth curve through all places (Smooth path), with or without arrows at the ends. One begin → transitions → one end is one path. Several begin places are connected with the first transition place (or with the single end place); several end places with the last transition place (or with the single begin place). One begin place with several polyline transitions and as many end places: each polyline is a separate route from the begin place to its own end place. Several begin and end places without transitions are connected in pairs; when their numbers differ there is no line. A polygon is connected at its centre.#Comment les lieux d’une fiche sont reliés : des lignes droites (Chemin), des courbes légères (Arc) ou une seule courbe lisse par tous les lieux (Chemin lissé), avec ou sans flèches aux extrémités. Un début → transitions → une fin forment un seul chemin. Plusieurs lieux de début sont reliés au premier lieu de transition (ou au lieu de fin unique) ; plusieurs lieux de fin au dernier lieu de transition (ou au lieu de début unique). Un lieu de début avec plusieurs transitions en polyligne et autant de lieux de fin : chaque polyligne est un itinéraire distinct du lieu de début vers son propre lieu de fin. Plusieurs lieux de début et de fin sans transition sont reliés par paires ; si leurs nombres diffèrent, il n’y a pas de ligne. Un polygone est relié par son centre.
 #What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. An element can have its own pattern and animation in its field Animation and Styles, e.g. connect: arc; animation: draw_path.#Ce qui se passe sur la carte quand un élément devient courant : le vol, puis les lieux apparaissent, la ligne est tracée, un marqueur suit le chemin, ou le polygone de début se change en polygone de fin. Un élément peut avoir sa propre forme et sa propre animation dans son champ Animation and Styles, p. ex. connect: arc; animation: draw_path.
 #What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the end polygon. A story element can have its own values in its field Animation and Styles.#Ce qui se passe sur la carte quand un élément devient courant : le vol, puis les lieux apparaissent, la ligne est tracée, un marqueur suit le chemin, ou le polygone de début se change en polygone de fin. Un élément du récit peut avoir ses propres valeurs dans son champ Animation and Styles.
 #Symbol of the begin places (or the only place) of the current element. Empty: the default style of the map.#Symbole des lieux de début (ou du seul lieu) de l'élément courant. Vide : le style par défaut de la carte.
@@ -1833,10 +1831,6 @@
 #(as the story map)#(comme la carte narrative)
 #Animation and styles of the story element#Animation et styles de l'élément du récit
 #Empty fields use the values of the story map.#Les champs vides prennent les valeurs de la carte narrative.
-#Symbol of the begin places (or the only place) of the current element. Empty: the default style of the map. Thematic map: the symbol by the values of fields of the story element.#Symbole des lieux de début (ou du seul lieu) de l'élément courant. Vide : le style par défaut de la carte. Carte thématique : le symbole selon les valeurs des champs de l'élément du récit.
-#Symbol of the transition places. Thematic map: the symbol by the values of fields of the story element.#Symbole des lieux de transition. Carte thématique : le symbole selon les valeurs des champs de l'élément du récit.
-#Symbol of the end places. Thematic map: the symbol by the values of fields of the story element.#Symbole des lieux de fin. Carte thématique : le symbole selon les valeurs des champs de l'élément du récit.
-#Line between the places of the current element. Thematic map: the line by the values of fields of the story element.#Ligne entre les lieux de l'élément courant. Carte thématique : la ligne selon les valeurs des champs de l'élément du récit.
 #Thematic map#Carte thématique
 #Story elements of this layer: connection and styles#Éléments du récit de cette couche : liaison et styles
 #Story elements of this layer are drawn with these values; an element with its own values in Animation and Styles uses them. Animation and its duration are used only by story maps.#Les éléments du récit de cette couche sont dessinés avec ces valeurs ; un élément qui a ses propres valeurs dans Animation and Styles utilise les siennes. L'animation et sa durée ne servent qu'aux cartes narratives.
@@ -1945,3 +1939,22 @@
 #Record not found#Fiche introuvable
 #Layer is not visible at this zoom#La couche n’est pas visible à ce niveau de zoom
 #As in map settings#Comme dans les réglages de la carte
+#Geographic fields of the record (a story element, a record of the query) or of the records it points to: the place where it begins, or its only place.#Champs géographiques de la fiche (un élément du récit, une fiche de la requête) ou des fiches qu’elle pointe : le lieu où elle commence, ou son seul lieu.
+#Symbol of the begin places (or the only place). Thematic map: the symbol by the values of fields of the record.#Symbole des lieux de début (ou du seul lieu). Carte thématique : le symbole selon les valeurs des champs de la fiche.
+#Symbol of the transition places. Thematic map: the symbol by the values of fields of the record.#Symbole des lieux de transition. Carte thématique : le symbole selon les valeurs des champs de la fiche.
+#Symbol of the end places. Thematic map: the symbol by the values of fields of the record.#Symbole des lieux de fin. Carte thématique : le symbole selon les valeurs des champs de la fiche.
+#Line between the places. Thematic map: the line by the values of fields of the record.#Ligne entre les lieux. Carte thématique : la ligne selon les valeurs des champs de la fiche.
+#Empty symbology fields use the values of the Map layer.#Les champs de symbologie vides prennent les valeurs de la couche de carte.
+#Geographic fields of the record or of linked records#Champs géographiques de la fiche ou des fiches liées
+#Network on map#Réseau sur la carte
+#Connect the places of each record: transition and end places, lines and arrows#Relier les lieux de chaque fiche : lieux de transition et de fin, lignes et flèches
+#Add the field Animation and Styles (2-1090) to the record type Query Data Source to use the network#Ajoutez le champ Animation and Styles (2-1090) au type de fiche Query Data Source pour utiliser le réseau
+#Not used with the network on map: it needs all places of a record#Non utilisé avec le réseau sur la carte : il faut tous les lieux d’une fiche
+#A linked place is a feature of its own: its popup shows the path of links, a thematic map can use the fields of the linked record#Un lieu lié est un objet à part entière : sa fenêtre montre le chemin des liens, une carte thématique peut utiliser les champs de la fiche liée
+#network#réseau
+#One path#Un seul chemin
+#Several begin places#Plusieurs lieux de début
+#Several end places#Plusieurs lieux de fin
+#Pairs (as many ends as begins)#Paires (autant de fins que de débuts)
+#Separate routes (the same numbers)#Trajets séparés (mêmes nombres)
+#A drawn route as transition#Un trajet dessiné comme transition

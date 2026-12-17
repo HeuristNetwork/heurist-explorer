@@ -80,6 +80,7 @@ export class HMsg {
    *        whole window and back. The state stays with the dialog id while the dialog is shown again with this option.
    * @param {Array<{icon: string, title: string, pressed?: boolean, onClick: function(HTMLButtonElement): void}>} [options.headerButtons]
    *        Icon buttons in the header before Close (2026-12-12, e.g. a Help toggle); `pressed` makes it a toggle.
+   *        `{checkbox: true, label, title?, checked?, disabled?, onChange(checked)}`: a checkbox with a label.
    * @param {boolean} [options.preventClose] Disallow closing via backdrop click, Escape, or the close button.
    * @param {boolean} [options.closeOnBackdrop] A click outside closes the dialog; the default for a message
    *        (a text, or `message: true`). A form stays open.
@@ -166,6 +167,22 @@ export class HMsg {
     header.querySelectorAll('[data-role="header-button"]').forEach((node) => node.remove());
     const before = header.querySelector('[data-role="maximize"]');
     for (const item of Array.isArray(buttons) ? buttons : []) {
+      if (item.checkbox === true) {
+        const label = document.createElement('label');
+        label.className = 'h-dialog-header-checkbox';
+        label.dataset.role = 'header-button';
+        if (item.title) label.title = $HR(item.title);
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.checked = item.checked === true;
+        input.disabled = item.disabled === true;
+        input.addEventListener('change', () => item.onChange?.(input.checked));
+        const text = document.createElement('span');
+        text.textContent = $HR(item.label || '');
+        label.append(input, text);
+        header.insertBefore(label, before);
+        continue;
+      }
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'h-dialog-close h-dialog-header-button';
