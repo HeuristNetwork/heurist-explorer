@@ -232,3 +232,4 @@
 #Current range — click to show the central date#Période visible — cliquer pour afficher la date centrale
 #Use strict century#Utiliser le siècle strict
 #On: the 20th century is 1901-2000. Off: 1900-1999. The same for millennia; also for the map filter by the timeline.#Activé : le XXe siècle va de 1901 à 2000. Désactivé : de 1900 à 1999. De même pour les millénaires ; s’applique aussi au filtre de la carte par la chronologie.
+#Edit time fields#Modifier les champs temporels

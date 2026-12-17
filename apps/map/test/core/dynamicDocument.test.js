@@ -475,3 +475,15 @@ test('applyConfiguration enforces interaction policy on already loaded layers', 
   assert.equal(application.getLayer('current-results').selectable, false);
   assert.equal(rendered.at(-1).popup.enabled, false);
 });
+
+test('new geographic fields of the current source reach its Workspace layer; its style stays (plan 21a §8)', async () => {
+  const { application } = createApplication({ initiallyActive: true });
+  const workspace = dataSource('source:5', 'Places', 't:12', 3, { geoFields: ['12:28'], style: { symbol: { color: '#123456' } }, opacity: 0.4 });
+  await application.setDynamicDataSources({ workspaceDataSources: [workspace] });
+  await application.setDynamicDataSources({ currentDataSource: dataSource('source:5', 'Places', 't:12', 3, { geoFields: ['12:30'] }) });
+  const layer = application.getLayers().find((item) => item.activeDataSource);
+  assert.notEqual(layer.id, 'current-results');
+  assert.match(JSON.stringify(layer.source.geoFields), /12:30/);
+  assert.equal(layer.style.symbol.color, '#123456');
+  assert.equal(layer.opacity, 0.4);
+});

@@ -402,3 +402,4 @@
 #Expand#Expand
 #Collapse#Collapse
 #Layer is not visible at this zoom#Layer is not visible at this zoom
+#Edit geographic fields#Edit geographic fields

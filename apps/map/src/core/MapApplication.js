@@ -1937,6 +1937,13 @@ export class MapApplication {
       this.activeDataSourceKey = key;
       this.activeDataSourceLayerId = matching?.id || null;
       const previous = workspace ? this.workspaceDataSources[workspaceIndex] : null;
+      if (previous && source?.presentation?.map) {
+        // the geographic fields changed in Explorer; the style, opacity and visibility stay those of the Workspace
+        const { style, opacity, visible } = previous.presentation?.map || {};
+        const map = { ...clonePlain(source.presentation.map), style, opacity, visible };
+        for (const name of ['style', 'opacity', 'visible']) if (map[name] === undefined) delete map[name];
+        previous.presentation = { ...(previous.presentation || {}), map };
+      }
       if (previous && source && !hasQueryParameters(source.request.q)
         && JSON.stringify(previous.request) !== JSON.stringify(source.request)) {
         // a parameterized Workspace source searched with the Filter Form: its layer

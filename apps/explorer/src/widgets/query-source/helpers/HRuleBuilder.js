@@ -15,6 +15,7 @@
  * @since       8.0
  */
 
+import { saveButton } from './saveButton.js';
 import { HBaseWidget } from '#shared/widgets/HBaseWidget.js';
 import { $HR, HMsg } from '#shared/ui';
 import { createHInput } from '#shared/widgets/form/inputs/createHInput.js';
@@ -82,9 +83,10 @@ export class HRuleBuilder extends HBaseWidget {
   /**
    * Open the native rule builder dialog. Resolves to the edited rules, or `null` on Cancel.
    *
-   * @param {{recordTypes?: number[], dataSource?: object, newRule?: boolean}} [options] `recordTypes`: listed first and
+   * @param {{recordTypes?: number[], dataSource?: object, newRule?: boolean, save?: import('./saveButton.js').SaveOption|null}} [options] `recordTypes`: listed first and
    *        the starting type of a new rule (else the type of the data source); `newRule`: without rules, one rule is
-   *        added at once from that type (the story elements of a story map start from its topic type, 27q3 §17.5).
+   *        added at once from that type (the story elements of a story map start from its topic type, 27q3 §17.5);
+   *        `save`: adds the button *Apply and Save*.
    * @returns {Promise<Array<object>|null>}
    */
   async open(options = {}) {
@@ -117,6 +119,7 @@ export class HRuleBuilder extends HBaseWidget {
         preventClose: true,
         buttons: [
           { label: $HR('Apply'), class: 'h-btn h-btn-primary', onClick: () => void finish(true) },
+          ...saveButton(options.save, () => void finish(true)),
           { label: $HR('Cancel'), class: 'h-btn', onClick: () => void finish(false) }
         ]
       });

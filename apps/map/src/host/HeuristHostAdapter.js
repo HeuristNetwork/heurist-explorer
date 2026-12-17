@@ -84,6 +84,13 @@ export class HeuristHostAdapter extends HostAdapter {
   showDatasource(source) { return this.bridge?.showDatasource?.(source); }
 
   /**
+   * Open the Geographic fields of the active datasource in the dialog of Explorer, which applies them (plan 21a §8).
+   *
+   * @returns {*} Result of the host bridge's call, or `undefined` when unsupported.
+   */
+  editSourceFields() { return this.bridge?.editSourceFields?.(); }
+
+  /**
    * Return optional capabilities: preferences/publishing support, and workspace/datasource integration.
    *
    * @returns {object} Capability flags.
@@ -96,7 +103,8 @@ export class HeuristHostAdapter extends HostAdapter {
       // published from heurist-explorer only: its configuration form writes the page (plan 29)
       mapPublishing: typeof this.bridge?.openConfiguration === 'function',
       ...(explorerWorkspace ? { explorerWorkspace: true } : {}),
-      ...(showDatasource ? { showDatasource: true } : {})
+      ...(showDatasource ? { showDatasource: true } : {}),
+      ...(this.bridge?.canEditSourceFields?.() === true ? { sourceFieldsEditing: true } : {})
     };
   }
 

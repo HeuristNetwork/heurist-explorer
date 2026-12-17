@@ -200,6 +200,9 @@ Modules ask their host to edit records through the bridge:
   `{saved, recordId}`. The Data module offers it in its *Selected* menu (*Save selection / collection
   as Query Source*, HRecordList option `selectionSaveEnabled`); without the method the items are hidden.
   It only opens the editor: the user saves there (the datasource persistence methods stay off the bridge).
+- `editSourceFields()` and `canEditSourceFields()` (Explorer only, 2026-12-17): the Map module opens the dialog
+  *Geographic fields*, the Timeline module *Time fields* of the active DataSource (plan 21a §8). Explorer applies and
+  saves the result; the module gets it through `setDynamicDataSources`. Capability `sourceFieldsEditing`.
 
 `HostAdapter.supportsEditing(recordType)` uses `canEditRecordType` when the bridge has it, and
 `canEditRecords` otherwise.

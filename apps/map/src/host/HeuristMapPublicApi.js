@@ -739,6 +739,13 @@ export class HeuristMapPublicApi extends HeuristModulePublicApi {
   removeLayerFromWorkspace(layerId) { return this.application.removeLayerFromWorkspace(layerId); }
 
   /**
+   * Edit the geographic fields of the active data source in the host (Explorer), which applies them.
+   *
+   * @returns {*} Result of the host call.
+   */
+  editSourceFields() { return this.application.host.editSourceFields?.(); }
+
+  /**
    * Show a layer's underlying data source through the host.
    *
    * @param {*} layerId Layer id.

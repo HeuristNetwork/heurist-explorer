@@ -47,10 +47,7 @@ export function querySourceDetails(source, dbdefs) {
   const title = String(source?.title || '').trim() || DEFAULT_SOURCE_TITLE;
   put('DT_NAME', [title]);
   if (request.q != null) put('DT_QUERY_STRING', [json(request.q)]);
-  if (request.rules != null) {
-    const rules = Array.isArray(request.rules) ? request.rules : [request.rules];
-    put('DT_EXPANSION_RULES', rules.length ? [json(rules)] : []);
-  }
+  if (request.rules != null) Object.assign(details, settingsDetails(source, dbdefs, ['rules']));
   if (presentation.filterForm != null) {
     if (!(id('DT_FILTER_FORM') > 0)) throw new Error('DT_FILTER_FORM is required to save the Filter Form layout');
     put('DT_FILTER_FORM', [json(presentation.filterForm)]);
@@ -58,6 +55,37 @@ export function querySourceDetails(source, dbdefs) {
     put('DT_FILTER_FORM', []);
   }
   if (Array.isArray(presentation.data?.fields)) put('DT_TABLE_FIELDS', [json(presentation.data.fields)]);
+  Object.assign(details, settingsDetails(source, dbdefs, ['map', 'timeline']));
+  return { title, details };
+}
+
+/** Settings of a Query Source changed from the modules (Data, Graph: rules; Map; Timeline). */
+export const SETTING_KINDS = Object.freeze(['rules', 'map', 'timeline']);
+
+/**
+ * Fields of a Query Source record for some of its presentation settings; never its name, query or Filter Form
+ * (*Apply and Save* of the modules, plan 21a §8).
+ *
+ * @param {object} source DataSource.
+ * @param {object} dbdefs HDbDefs.
+ * @param {Array<'rules'|'map'|'timeline'>} [kinds] Which settings.
+ * @returns {Object<string, Array>} `details` of the record.
+ * @throws {Error} When a definition the settings need is missing.
+ */
+export function settingsDetails(source, dbdefs, kinds = SETTING_KINDS) {
+  const id = (name) => Number(dbdefs?.dbconst?.(name)) || 0;
+  const details = {};
+  const put = (name, values) => {
+    const fieldId = id(name);
+    if (fieldId > 0) details[String(fieldId)] = values;
+  };
+  const presentation = source?.presentation || {};
+  if (kinds.includes('rules')) {
+    const rules = [source?.request?.rules ?? []].flat();
+    put('DT_EXPANSION_RULES', rules.length ? [json(rules)] : []);
+  }
+  if (kinds.includes('timeline')) put('DT_TIMELINE_FIELDS', fieldCodes(presentation.timeline?.fields));
+  if (!kinds.includes('map')) return details;
 
   const map = presentation.map || {};
   put('DT_GEO_FIELDS', fieldCodes(map.geoFields));
@@ -75,8 +103,7 @@ export function querySourceDetails(source, dbdefs) {
   put('DT_GEO_OUTPUTMODE', [String(map.geoOutputMode === 'features' ? yes : no)]);
   put('DT_MINIMUM_ZOOM_LEVEL', zoom(map.minZoom));
   put('DT_MAXIMUM_ZOOM_LEVEL', zoom(map.maxZoom));
-  put('DT_TIMELINE_FIELDS', fieldCodes(presentation.timeline?.fields));
-  return { title, details };
+  return details;
 }
 
 /** @returns {string} The value as JSON text (strings as given). */
@@ -102,12 +129,14 @@ function zoom(value) {
 /** Fields of the Quick editor of a Query Source, in their order (plan 21a, Artem 2026-11-30). */
 const QUICK_FIELDS = Object.freeze([
   'DT_NAME', 'DT_QUERY_STRING', 'DT_FILTER_FORM', 'DT_EXPANSION_RULES',
-  'DT_GEO_FIELDS', 'DT_ANIMATION_STYLES', 'DT_GEO_OUTPUTMODE', 'DT_TIMELINE_FIELDS', 'DT_TABLE_FIELDS'
+  'DT_GEO_FIELDS', 'DT_ANIMATION_STYLES', 'DT_GEO_OUTPUTMODE', 'DT_IS_LOADED_BY_EXTENT', 'DT_MINIMUM_ZOOM_LEVEL',
+  'DT_MAXIMUM_ZOOM_LEVEL', 'DT_TIMELINE_FIELDS', 'DT_TABLE_FIELDS'
 ]);
 
 /**
  * Edit structure of the Quick editor of a Query Source (plan 21a): one group with the
- * essential fields (name, query, expansion rules, geographic, time and column fields; the
+ * essential fields (name, query, expansion rules, geographic fields with loading by extent and zoom limits, time and
+ * column fields; the
  * filter form, geo output mode and network (2-1090) are hidden special fields), then the other required
  * fields, so that a new record can be saved. The values of every other field are kept on
  * save (`buildRecordBody`).

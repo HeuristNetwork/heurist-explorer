@@ -18,6 +18,7 @@
 import { $HR, HMsg } from '#shared/ui';
 import { HFieldSetEditor } from './HFieldSetEditor.js';
 import { HGeoFieldSelector } from './HGeoFieldSelector.js';
+import { saveButton } from './saveButton.js';
 
 /**
  * Show a helper in a dialog with Apply and Cancel.
@@ -25,9 +26,11 @@ import { HGeoFieldSelector } from './HGeoFieldSelector.js';
  * @param {string} title Dialog title (translated here).
  * @param {object} editor Helper widget (attach/render/destroy; `headerButtons()`: controls of the dialog header).
  * @param {() => *} getResult Reads the result on Apply.
+ * @param {object} [options]
+ * @param {import('./saveButton.js').SaveOption|null} [options.save] Adds the button *Apply and Save*.
  * @returns {Promise<*>} The result, or null on Cancel.
  */
-export function showHelperDialog(title, editor, getResult) {
+export function showHelperDialog(title, editor, getResult, { save = null } = {}) {
   const wide = editor instanceof HFieldSetEditor;
   const host = document.createElement('div');
   host.className = wide ? 'h-qse-dialog-wide' : 'h-qse-dialog';
@@ -50,6 +53,7 @@ export function showHelperDialog(title, editor, getResult) {
       headerButtons: editor.headerButtons?.(),
       buttons: [
         { label: $HR('Apply'), class: 'h-btn h-btn-primary', onClick: () => void finish(getResult()) },
+        ...saveButton(save, () => void finish(getResult())),
         { label: $HR('Cancel'), class: 'h-btn', onClick: () => void finish(null) }
       ]
     });

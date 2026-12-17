@@ -284,6 +284,39 @@ export class QuerySourceEditor extends HBaseWidget {
     return this;
   }
 
+  /**
+   * Replace the Map or Timeline settings of the draft (changed from a module); the draft becomes dirty.
+   *
+   * @param {'map'|'timeline'} kind Presentation profile.
+   * @param {object} value New profile.
+   * @returns {QuerySourceEditor} this, for chaining.
+   */
+  setPresentation(kind, value) {
+    if (!this.draft) return this;
+    this.draft.presentation = { ...(this.draft.presentation || {}), [kind]: clone(value) };
+    this._markDirty();
+    this._renderSummary();
+    return this;
+  }
+
+  /**
+   * Some settings of the draft were saved to the Query Source record: they are no changes any more, other changes
+   * (the query) stay.
+   *
+   * @param {Array<'rules'|'map'|'timeline'>} kinds Saved settings.
+   * @returns {QuerySourceEditor} this, for chaining.
+   */
+  markSettingsSaved(kinds) {
+    if (!this.draft || !this.dataSource) return this;
+    for (const kind of kinds) {
+      if (kind === 'rules') this.dataSource.request = { ...(this.dataSource.request || {}), rules: clone(this.draft.request?.rules) };
+      else this.dataSource.presentation = { ...(this.dataSource.presentation || {}), [kind]: clone(this.draft.presentation?.[kind]) };
+    }
+    this._baseline = editableFingerprint(this.dataSource);
+    this._markDirty();
+    return this;
+  }
+
   /** @returns {object|null} A clone of the current draft DataSource, with the query input committed. */
   getDraftDataSource() {
     this._commitQueryInput();

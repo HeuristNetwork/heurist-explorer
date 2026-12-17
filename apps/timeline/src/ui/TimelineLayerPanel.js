@@ -87,6 +87,11 @@ export class TimelineLayerPanel {
         if (layer.workspaceEntry) actions.append(sourceAction('fa-regular fa-circle-xmark', 'Remove from workspace', () => this.api.removeLayerFromWorkspace(layer.id), report));
         else actions.append(sourceAction('fa-regular fa-object-group', 'Add to workspace', () => this.api.addLayerToWorkspace(layer.id), report));
       }
+      // the current Query Source of Explorer, also an empty band or one with an error (plan 21a §8)
+      if (this.api.getHostCapabilities().sourceFieldsEditing && layer.activeDataSource && layer.options?.dataSource
+        && (layer.id === 'current-results' || layer.workspaceEntry)) {
+        actions.append(sourceAction('fa-solid fa-pencil', 'Edit time fields', () => this.api.editSourceFields(), report));
+      }
       header.append(main, actions);
       row.append(header);
       this.container.append(row);

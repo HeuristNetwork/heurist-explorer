@@ -251,6 +251,7 @@ export class HMsg {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = $HR(config.label || 'OK');
+      if (config.title) button.title = $HR(config.title);
       button.className = HMsg._normalizeButtonClass(config.class);
       button.addEventListener('click', (event) => {
         event.preventDefault();

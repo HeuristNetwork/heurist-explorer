@@ -112,6 +112,17 @@ export class LayerPanelItem {
       actions.append(zoomButton);
       if (!this.isOutOfRange()) actions.append(createOpacityControl(this.api, this.layer, row));
     }
+    // the current Query Source of Explorer, also an empty layer or one with an error (plan 21a §8)
+    if (hostCapabilities.sourceFieldsEditing && hasDataSource && this.layer.activeDataSource === true
+      && (isCurrentResults || isWorkspaceLayer)) {
+      const fields = button(
+        'fa-solid fa-pencil',
+        'Edit geographic fields',
+        () => Promise.resolve(this.api.editSourceFields()).catch((error) => showMapMessage(error, { error: true }))
+      );
+      fields.classList.add('heurist-map-edit-source-fields');
+      actions.append(fields);
+    }
     if (this.layer.loadState === 'loaded') {
       if (!isCurrentResults && Number(this.layer.recordId) > 0 && this.editingEnabled && typeof this.onEditLayer === 'function') {
         actions.append(button(

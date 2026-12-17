@@ -1938,3 +1938,5 @@
 #Pairs (as many ends as begins)#Pairs (as many ends as begins)
 #Separate routes (the same numbers)#Separate routes (the same numbers)
 #A drawn route as transition#A drawn route as transition
+#Apply and Save#Apply and Save
+#Save query source with new presentation settings.#Save query source with new presentation settings.

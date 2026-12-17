@@ -4,9 +4,13 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-17: `21a` §8 Presentation settings from the modules** (Artem, item 15): pen on the current result row of Map
+(*Geographic fields*) and Timeline (*Time fields*); *Apply and Save* in these dialogs and in *Expansion rules* of Data and
+Graph. Tests pass; explorer, map and timeline built, not deployed, not committed, no browser check.
+
 **2026-12-17: `27q4` §24 Network on map for any Query Source** (Artem, item 14): begin / transition / end places, connection
 and symbology by role in the popup *Geographic fields* (2-1161 + 2-1090 of the Query Source), dropdown of geo fields, SVG
-samples of the connections, section *Animation*. Tests pass; not committed (explorer and heurist), not deployed, no browser
+samples of the connections, section *Animation*. Tests pass; committed (`778d193`), no browser
 check. To do by Artem: add 2-1090 to the record type Query Data Source (3-1021).
 
 **2026-12-17: Layer behaviour fields** (Artem, item 12; plan 17, Change 2026-12-17): *Visibility in Legend* (disabled /

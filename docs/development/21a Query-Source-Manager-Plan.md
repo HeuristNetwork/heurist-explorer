@@ -1,6 +1,6 @@
 # 21a Query Source manager and Quick editor
 
-**Status: agreed with Artem 2026-11-30 (§2); phases A-B implemented 2026-11-30 (§6), not committed, explorer, website and reports deployed, no browser check; review 1 (§7, website Filter element) done 2026-11-30, explorer and website deployed; tree presentation deferred (§5).**
+**Status: agreed with Artem 2026-11-30 (§2); phases A-B implemented 2026-11-30 (§6), not committed, explorer, website and reports deployed, no browser check; review 1 (§7, website Filter element) done 2026-11-30, explorer and website deployed; tree presentation deferred (§5); §8 (presentation settings from the modules) implemented 2026-12-17, not committed, no browser check.**
 Roadmap stage A row *Saved filters manager*. Builds on `21 DONE Record-Manager-and-Pointer-Modes-Plan.md` (HRecordManager,
 built-in filter forms) and `14 DONE Record-Editing-Plan.md` (Query Sources in HRecordEditor).
 
@@ -192,3 +192,30 @@ Tests pass; Explorer deployed, not committed, no browser check.
 **Review 2 (Artem, 2026-12-16):** without *Inline Query Source editor* another source replaces the changed draft without
 the question "This Query Source has unsaved changes": the changes are dropped (`ExplorerApplication.activateDataSource`).
 With the inline editor it still asks. Not committed.
+
+## 8. Presentation settings of the current Query Source from the modules (Artem, item 15, 2026-12-17)
+
+The inline Query Source editor is off by default, so the settings are edited where they are used.
+
+- **Buttons.** Data and Graph: the present pen *Edit expansion rules*. Map and Timeline, Workspace document: a new pen on
+  the row of the **current** Query Source (also when it is a Workspace row; also empty or with an error) opens
+  *Geographic fields* / *Time fields*. No pen on a published page.
+- **Apply** changes the active DataSource and the draft of the Query Source editor; only the module of that kind (and
+  Export) gets it: `ExplorerApplication.editSourceFields(kind)`, `applySourceFields`, `SyncEngine.setPresentation`.
+- **Apply and Save** (a saved Query Source, a user who can save; only in the dialogs opened from the modules): PATCH of
+  the record with all settings changed and not saved yet (rules, geographic fields with network, time fields), never
+  name, query or Filter Form (`settingsDetails`, `_saveSettings`). A query changed in the editor stays an unsaved change.
+- **Difference from the plan:** a setting that was not changed since the source was opened is not written. A source
+  opened from the history (also at start) has the settings of that time, which can be older than the record.
+- Rules added by Quick / Smart expansion are changed rules too, so *Apply and Save* writes them.
+- **Save / Update** of the Query Source editor: the Quick editor gets the changed settings (a new source: all settings);
+  it has new fields *loading by extent* and the zoom limits.
+- Corrections: Map takes changed geographic fields of a Workspace source; *Show data* of a module does not bring older
+  settings back; a Filter Form that is open uses the changed settings at its next search.
+
+**Review 1 (Artem, 2026-12-17):** after Save in the Quick editor only a changed query or Filter Form was shown; changed
+expansion rules, geographic, time and column fields were saved but not given to the modules. Now the modules get them
+without a new search (`_adoptSavedSettings`). The pen in the list of Query Sources does the same for the current source (also
+a new search when its query changed), except when the editor has unsaved changes.
+
+Tests: `apps/explorer/test/sourceSettings.test.js`, `sourceFieldsButton.test.js` (map, timeline), `dynamicDocument.test.js`.

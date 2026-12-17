@@ -229,6 +229,12 @@ export class QuerySourcePanel {
       onSubmit: ({ query, values: submitted }) => {
         if (key) this._lastValues.set(key, structuredClone(submitted || {}));
         const runtimeSource = structuredClone(source);
+        // the settings changed since the form was opened (rules, geographic and time fields from a module)
+        const current = this.getDraftDataSource();
+        if (current?.reference?.key === source.reference?.key) {
+          if (current.request?.rules) runtimeSource.request.rules = structuredClone(current.request.rules);
+          runtimeSource.presentation = structuredClone(current.presentation);
+        }
         runtimeSource.request.q = query.q;
         if (query.extent) runtimeSource.request.extent = query.extent;
         // returned: the form recounts its facets when the search is done
@@ -336,6 +342,12 @@ export class QuerySourcePanel {
 
   /** Replace the draft's expansion rules; see QuerySourceEditor#setRules. */
   setRules(rules) { this.editor?.setRules(rules); }
+
+  /** Replace the Map or Timeline settings of the draft; see QuerySourceEditor#setPresentation. */
+  setPresentation(kind, value) { this.editor?.setPresentation(kind, value); }
+
+  /** Settings of the draft were saved to the record; see QuerySourceEditor#markSettingsSaved. */
+  markSettingsSaved(kinds) { this.editor?.markSettingsSaved(kinds); }
 
   /** @returns {object|null} A save-ready draft, e.g. with an auto-generated title when blank. */
   prepareDraftForSave() { return this.editor?.prepareDraftForSave?.() || this.getDraftDataSource(); }

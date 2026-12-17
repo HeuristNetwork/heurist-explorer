@@ -1958,3 +1958,5 @@
 #Pairs (as many ends as begins)#Paires (autant de fins que de débuts)
 #Separate routes (the same numbers)#Trajets séparés (mêmes nombres)
 #A drawn route as transition#Un trajet dessiné comme transition
+#Apply and Save#Appliquer et enregistrer
+#Save query source with new presentation settings.#Enregistrer la source de requête avec les nouveaux réglages de présentation.

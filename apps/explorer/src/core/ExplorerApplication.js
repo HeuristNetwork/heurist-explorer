@@ -30,9 +30,13 @@ import { UserGroupManager, ownerScope } from './UserGroupManager.js';
 import { listQueryChoices, queryChoiceDefinition } from '#shared/data/queryChoices.js';
 import { QuerySourceManager } from './QuerySourceManager.js';
 import { RecordEditorHost } from './RecordEditorHost.js';
-import { querySourceDetails } from './querySourceRecord.js';
+import { querySourceDetails, settingsDetails, SETTING_KINDS } from './querySourceRecord.js';
 import { RecordEditError } from '#shared/data/RecordEditClient.js';
 import { HRuleBuilder, describeExpansionRule } from '../widgets/query-source/helpers/HRuleBuilder.js';
+import { HGeoFieldSelector } from '../widgets/query-source/helpers/HGeoFieldSelector.js';
+import { HTimeFieldSelector } from '../widgets/query-source/helpers/HTimeFieldSelector.js';
+import { showHelperDialog } from '../widgets/query-source/helpers/showHelperDialog.js';
+import { inferRecordTypeId } from '../widgets/query-source/helpers/fieldPathUtils.js';
 import { SyncEngine } from '#shared/sync/SyncEngine.js';
 import { IframeModuleAdapter } from '../modules/IframeModuleAdapter.js';
 import { DirectModuleAdapter } from '../modules/DirectModuleAdapter.js';
@@ -672,6 +676,7 @@ export class ExplorerApplication {
   /** Apply the Query Source draft to synchronized presentations without persisting it. */
   async _applyQuerySourceDraft(source) {
     const dataSource = normalizeDataSource(source);
+    this._noteChangedSettings(this.sync.dataSource, dataSource);
     const dataModule = this.layout?.findCurrentResultDataModule?.();
     await this.sync.setDataSource(dataSource, {
       origin: 'query-source-editor-apply',
@@ -740,6 +745,7 @@ export class ExplorerApplication {
     const resolved = await this.querySources.resolveDataSource(recordId);
     if (resolved) panel?.markCommitted(resolved);
     else panel?.markCommitted();
+    this._changedSettings?.unsaved.clear();
     await this.querySources.load().catch(() => {});
     if (resolved && this.workspace.has(resolved)) this.updateDataSourceInWorkspace(resolved);
     this.controlPanel?.refreshNavigationLists?.();
@@ -749,8 +755,8 @@ export class ExplorerApplication {
   /**
    * Save / Update of the Query Source editor (2026-12-14): the Quick editor (plan 21a) of the attached
    * Query Source with the current filter put in, or of a new one filled in from the editor (name,
-   * filter, Filter Form, expansion rules). When saved, the editor is attached to it; a saved query that
-   * differs from the one shown runs.
+   * filter, Filter Form, presentation settings); the settings changed from the modules (plan 21a §8) are put into
+   * a saved one too. When saved, the editor is attached to it; a saved query that differs from the one shown runs.
    *
    * @param {object} draft Save-ready draft of the editor (`prepareDraftForSave`).
    * @returns {Promise<{saved: boolean, recordId: number|null}>}
@@ -769,26 +775,54 @@ export class ExplorerApplication {
       };
       put('DT_QUERY_STRING');
       put('DT_FILTER_FORM');
-      if (!(sourceId > 0)) {
-        put('DT_NAME');
-        if (Array.isArray(draft.request?.rules) && draft.request.rules.length) put('DT_EXPANSION_RULES');
+      if (!(sourceId > 0)) put('DT_NAME');
+      const kinds = sourceId > 0 ? this._unsavedSettings(draft) : SETTING_KINDS;
+      for (const [field, list] of Object.entries(settingsDetails(draft, dbdefs, kinds))) {
+        // a new source: what is set; a saved one: also what was cleared
+        if (list.length || sourceId > 0) values[field] = list.length > 1 ? list : list[0] ?? '';
       }
       const result = await this.recordEditing.quickEditQuerySource(sourceId, { values });
       const recordId = Number(result?.recordId) || (result?.saved ? sourceId : 0) || null;
       if (result?.saved && recordId > 0) {
         const saved = await this._querySourceSaved(recordId);
         // the record's filter was changed in the Quick editor: show its result
-        const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-        if (saved && (!same(saved.request?.q, draft.request?.q)
-          || !same(saved.presentation?.filterForm || null, draft.presentation?.filterForm || null))) {
+        if (saved && !sameSearch(saved, draft)) {
           await this.activateDataSource(saved);
-        }
+        } else if (saved) await this._adoptSavedSettings(saved, recordId);
       }
       return { saved: result?.saved === true, recordId };
     } catch (error) {
       HMsg.showMsgErr?.(error?.message || String(error));
       return { saved: false, recordId: null };
     }
+  }
+
+  /**
+   * The current Query Source was saved with the same query: the modules get its changed settings (expansion rules,
+   * geographic, time and column fields) without a new search.
+   *
+   * @private
+   * @param {object} saved The saved Query Source as a DataSource.
+   * @param {number} recordId Its record.
+   * @returns {Promise<void>}
+   */
+  async _adoptSavedSettings(saved, recordId) {
+    const current = this.sync?.dataSource;
+    if (!current || this._currentSourceId() !== Number(recordId)) return;
+    const changed = [...SETTING_KINDS, 'data'].filter((kind) => !sameSettings(settingsOf(current, kind), settingsOf(saved, kind)));
+    if (!changed.length) return;
+    // the Workspace copy is sent to Map and Timeline at the same save: one after the other
+    await this._workspaceSync?.catch(() => {});
+    const applying = changed.map((kind) => {
+      const value = structuredClone(settingsOf(saved, kind));
+      this._settingsChanged(kind);
+      this._changedSettings.unsaved.delete(kind);
+      if (kind === 'rules') return this.sync.setRules(value);
+      return this.sync.setPresentation(kind, value, { dataModuleId: this.layout?.findCurrentResultDataModule?.()?.id ?? null });
+    });
+    // the last query is opened from the history at the next start
+    this.history?.add(this.sync.dataSource);
+    await Promise.all(applying);
   }
 
   _currentQuerySourcePanel() {
@@ -945,6 +979,9 @@ export class ExplorerApplication {
     if (!dataModule) {
       dataModule = await this._createDataModule(dataSource, { role: 'current' });
     }
+
+    // changed settings belong to the source they were made in; kept while its draft or its current copy runs
+    if (this._changedSettings?.key !== key || !(syncOptions.keepEditorDraft || syncOptions.keepSettings)) this._changedSettings = null;
 
     // Every module's IframeModuleAdapter.setDataSource() brackets its own
     // call with setLoading(true)/setLoading(false), so every caller here
@@ -1116,7 +1153,16 @@ export class ExplorerApplication {
    */
   async quickEditQuerySource(id = 0) {
     try {
-      await this.recordEditing.quickEditQuerySource(id);
+      const result = await this.recordEditing.quickEditQuerySource(id);
+      const recordId = Number(id) || 0;
+      // the current one: shown with its new query and settings, as after Update of the editor (not over a changed draft)
+      if (result?.saved !== true || !(recordId > 0) || this._currentSourceId() !== recordId
+        || this.querySourcePanel?.isDirty?.()) return;
+      const before = this.querySourcePanel?.getDraftDataSource?.() || this.sync.dataSource;
+      const saved = await this._querySourceSaved(recordId);
+      if (!saved) return;
+      if (sameSearch(saved, before)) await this._adoptSavedSettings(saved, recordId);
+      else await this.activateDataSource(saved);
     } catch (error) {
       HMsg.showMsgErr?.(error?.message || String(error));
     }
@@ -1408,7 +1454,8 @@ export class ExplorerApplication {
     const updated = this.workspace.update(source, source?.presentation);
     if (updated) {
       this.controlPanel?.refreshNavigationLists?.();
-      void this._syncWorkspaceMap();
+      this._workspaceSync = Promise.resolve(this._syncWorkspaceMap());
+      this._workspaceSync.catch(() => {});
     }
     return updated;
   }
@@ -1481,18 +1528,19 @@ export class ExplorerApplication {
    * @returns {Promise<object|null>} Reusable data module, or `null` when unresolved.
    */
   async showDatasource(source, options = {}) {
-    const dataSource = await this._resolveRequestedDataSource(source);
-    if (!dataSource) return null;
+    const requested = await this._resolveRequestedDataSource(source);
+    if (!requested) return null;
+    const dataSource = this._withCurrentSettings(requested);
     // a Workspace layer/band keeps the result of a parameterized source: show its Filter
     // Form filled with the values of that search, with the result, not the resolved query
-    const template = await this._parameterizedTemplate(dataSource);
+    const template = this._withCurrentSettings(await this._parameterizedTemplate(dataSource));
     const values = template ? this.querySourcePanel.lastParameterValues(dataSource.reference.key) : null;
     if (values) {
       this.querySourcePanel.setDataSource(template, { values, keepResults: true });
       this.showQuerySourcePanel();
       return this.activateDataSource(dataSource, { ...options, keepEditorDraft: true });
     }
-    return this.activateDataSource(template || dataSource, options);
+    return this.activateDataSource(template || dataSource, { ...options, keepSettings: true });
   }
 
   /**
@@ -1547,6 +1595,20 @@ export class ExplorerApplication {
     const { details } = querySourceDetails(dataSource, dbdefs);
     const reference = dataSource.reference;
     const recordId = Number(options.id || (reference?.type === 'source' ? reference.id : 0)) || 0;
+    return this._writeQuerySource(recordId, rectypeId, details);
+  }
+
+  /**
+   * Write a Query Source record: PATCH of the given fields, or POST of a new record.
+   *
+   * @private
+   * @param {number} recordId Record, 0 = a new one.
+   * @param {number} rectypeId Record type of a new one.
+   * @param {Object<string, Array>} details Fields.
+   * @returns {Promise<{saved: boolean, recordId: number|null, record: object|null}>}
+   * @throws {Error} When the server refuses (the message lists the invalid fields).
+   */
+  async _writeQuerySource(recordId, rectypeId, details) {
     const client = this.recordEditing.client;
     try {
       const result = recordId > 0
@@ -3125,6 +3187,9 @@ export class ExplorerApplication {
       editRules: () => this.editDataSourceRules(),
       updateRules: (rules) => this.updateDataSourceRules(rules),
       canEditRules: () => this.canEditRules(),
+      // geographic fields (Map) and time fields (Timeline) of the active DataSource (plan 21a §8)
+      editSourceFields: (kind) => this.editSourceFields(kind),
+      canEditSourceFields: () => this.canEditRules(),
       canExpandRules: () => this.canExpandRules(),
       describeRules: (rules) => bridge.describeRules?.(rules),
       editFieldset: (value, options) => bridge.editFieldset?.(value, options),
@@ -3218,9 +3283,188 @@ export class ExplorerApplication {
     const dbdefs = await this._ensureDbDefs();
     const current = source.request?.rules || [];
     const builder = new HRuleBuilder({ dbdefs, lang: this.config.language });
-    const rules = await builder.setRules(current).open({ dataSource: cloneDataSource(source) });
-    if (rules == null || JSON.stringify(rules) === JSON.stringify(current)) return null;
-    return this.updateDataSourceRules(rules);
+    const save = this._settingsSaveOption();
+    const rules = await builder.setRules(current).open({ dataSource: cloneDataSource(source), save });
+    if (rules == null) return null;
+    const applied = JSON.stringify(rules) === JSON.stringify(current) ? null : await this.updateDataSourceRules(rules);
+    if (save?.chosen) await this._saveSettings('rules');
+    return applied;
+  }
+
+  /**
+   * Geographic fields (Map) or Time fields (Timeline) of the active DataSource in the dialog of the Query Source
+   * editor, opened from the module (plan 21a §8). *Apply* changes the active DataSource and the draft of the editor;
+   * *Apply and Save* (a saved Query Source) also writes the changed settings to its record.
+   *
+   * @param {'map'|'timeline'} kind Which settings.
+   * @returns {Promise<boolean>} False when cancelled, or unchanged and not saved.
+   */
+  async editSourceFields(kind) {
+    const source = this.sync?.dataSource;
+    if (!this.canEditRules() || !['map', 'timeline'].includes(kind)) return false;
+    const dbdefs = await this._ensureDbDefs();
+    const save = this._settingsSaveOption();
+    const recordType = inferRecordTypeId(source.request?.q);
+    const profile = structuredClone(source.presentation?.[kind] || {});
+    let value;
+    if (kind === 'map') {
+      const editor = new HGeoFieldSelector({
+        dbdefs, query: source.request?.q ?? null,
+        editSymbology: (symbology, options) => this.recordEditing.symbology.edit(symbology, options)
+      });
+      editor.setRecordType(recordType).setMapProfile(profile);
+      value = await showHelperDialog('Geographic fields', editor, () => editor.getMapProfile(), { save });
+    } else {
+      const editor = new HTimeFieldSelector({ dbdefs });
+      editor.setRecordType(recordType).setValue((profile.fields || []).map((field) => (typeof field === 'object' ? field : { field })));
+      value = await showHelperDialog('Time fields', editor,
+        () => ({ fields: editor.getValue().map((item) => item.field) }), { save });
+    }
+    if (!value) return false;
+
+    const next = { ...profile, ...value };
+    if (kind === 'map' && !next.network) delete next.network;
+    const changed = !sameSettings(next, profile);
+    // the module loads while the record is saved
+    const applying = changed ? this.applySourceFields(kind, next) : null;
+    const saving = save?.chosen ? this._saveSettings(kind, applying) : null;
+    await applying;
+    return (await saving) === true || changed;
+  }
+
+  /**
+   * Change the Map or Timeline settings of the active DataSource and of the draft of the Query Source editor.
+   *
+   * @param {'map'|'timeline'} kind Which settings.
+   * @param {object} value New profile.
+   * @returns {Promise<object|null>} The active DataSource.
+   */
+  applySourceFields(kind, value) {
+    this._settingsChanged(kind);
+    if (this._isDraftOfCurrent()) this.querySourcePanel.setPresentation(kind, value);
+    return this.sync.setPresentation(kind, value);
+  }
+
+  /**
+   * The saved Query Source of the active DataSource: its own, or the one the editor was attached to when its query
+   * was saved.
+   *
+   * @private
+   * @returns {number} Record id, 0 for a query that is not saved.
+   */
+  _currentSourceId() {
+    const source = this.sync?.dataSource;
+    const id = querySourceId(source);
+    if (id || !source) return id;
+    const draft = this.querySourcePanel?.getDraftDataSource?.();
+    return JSON.stringify(draft?.request?.q) === JSON.stringify(source.request?.q) ? querySourceId(draft) : 0;
+  }
+
+  /** @private @returns {boolean} Whether the draft of the editor is of the active DataSource (not cleared or replaced). */
+  _isDraftOfCurrent() {
+    const draft = this.querySourcePanel?.getDraftDataSource?.();
+    return queryDefined(draft?.request?.q) && querySourceId(draft) === this._currentSourceId();
+  }
+
+  /**
+   * The button *Apply and Save* of the dialogs of the modules: for a saved Query Source and a user who can save.
+   *
+   * @private
+   * @returns {import('../widgets/query-source/helpers/saveButton.js').SaveOption|null}
+   */
+  _settingsSaveOption() {
+    const id = this._currentSourceId();
+    if (!id || !this.canSaveSources()) return null;
+    return {
+      title: `${$HR('Update Source')}: ${$HR('Save query source with new presentation settings.')} (${$HR('Query Source')} #${id})`
+    };
+  }
+
+  /** @private Remember that settings of the active DataSource were changed here and are not saved. */
+  _settingsChanged(kind) {
+    const key = this.sync.dataSource?.reference?.key || null;
+    if (this._changedSettings?.key !== key) this._changedSettings = { key, changed: new Set(), unsaved: new Set() };
+    this._changedSettings.changed.add(kind);
+    this._changedSettings.unsaved.add(kind);
+  }
+
+  /** @private Remember the settings changed by the inline Query Source editor. */
+  _noteChangedSettings(before, after) {
+    if (!before || before.reference?.key !== after?.reference?.key) return;
+    for (const kind of SETTING_KINDS) {
+      if (!sameSettings(settingsOf(before, kind), settingsOf(after, kind))) this._settingsChanged(kind);
+    }
+  }
+
+  /**
+   * @private
+   * @param {object} source DataSource.
+   * @returns {string[]} Its settings changed here and not saved.
+   */
+  _unsavedSettings(source) {
+    const key = this._changedSettings?.key;
+    if (!key) return [];
+    // a query saved as a new source meanwhile: the active DataSource still has the key of the query
+    const same = key === source?.reference?.key || (key === this.sync?.dataSource?.reference?.key
+      && querySourceId(source) > 0 && querySourceId(source) === this._currentSourceId());
+    return same ? [...this._changedSettings.unsaved] : [];
+  }
+
+  /**
+   * A copy of the active DataSource given by a module can be older: the settings changed here are put into it.
+   *
+   * @private
+   * @param {object|null} source DataSource.
+   * @returns {object|null}
+   */
+  _withCurrentSettings(source) {
+    const current = this.sync?.dataSource;
+    if (!source || !current || this._changedSettings?.key !== source.reference?.key
+      || current.reference?.key !== source.reference?.key) return source;
+    const result = structuredClone(source);
+    for (const kind of this._changedSettings.changed) {
+      if (kind === 'rules') result.request.rules = structuredClone(current.request?.rules || []);
+      else {
+        const value = { ...(result.presentation?.[kind] || {}), ...structuredClone(current.presentation?.[kind] || {}) };
+        if (!current.presentation?.[kind]?.network) delete value.network;
+        result.presentation = { ...(result.presentation || {}), [kind]: value };
+      }
+    }
+    return result;
+  }
+
+  /**
+   * Write the changed presentation settings of the active DataSource to its Query Source record (PATCH). The query, the
+   * name and the Filter Form are never written; a setting that was not changed here neither (the copy of a source from
+   * the history can be older than its record).
+   *
+   * @private
+   * @param {'rules'|'map'|'timeline'} kind Settings of the dialog, always written.
+   * @param {Promise<*>|null} [applying] The module is loading the new settings: the Workspace is sent after it.
+   * @returns {Promise<boolean>} Whether they were saved (an error is shown).
+   */
+  async _saveSettings(kind, applying = null) {
+    const source = cloneDataSource(this.sync.dataSource);
+    const recordId = this._currentSourceId();
+    if (!(recordId > 0)) return false;
+    const kinds = [...new Set([...this._unsavedSettings(source), kind])];
+    try {
+      const dbdefs = await this._ensureDbDefs();
+      await this._writeQuerySource(recordId, 0, settingsDetails(source, dbdefs, kinds));
+    } catch (error) {
+      HMsg.showMsgErr?.(error?.message || String(error));
+      return false;
+    }
+    for (const saved of kinds) this._changedSettings?.unsaved.delete(saved);
+    if (this._isDraftOfCurrent()) this.querySourcePanel.markSettingsSaved(kinds);
+    // the last query is opened from the history at the next start
+    this.history?.add(source);
+    HMsg.showMsgFlash?.($HR('Saved'), { showDelay: 1000 });
+    await Promise.resolve(applying).catch(() => {});
+    await this.querySources.load().catch(() => {});
+    if (this.workspace?.has({ type: 'source', id: recordId })) await this._syncWorkspaceMap().catch(() => {});
+    this.controlPanel?.refreshNavigationLists?.();
+    return true;
   }
 
   /**
@@ -3255,6 +3499,7 @@ export class ExplorerApplication {
     if (!this.canExpandRules() || !Array.isArray(rules)) return null;
     const dbdefs = await this._ensureDbDefs();
     const described = rules.map((rule) => (rule?.name ? rule : { ...rule, ...describeExpansionRule(rule, dbdefs) }));
+    this._settingsChanged('rules');
     this.querySourcePanel?.setRules(described);
     await this.sync.setRules(described);
     return structuredClone(described);
@@ -3657,4 +3902,32 @@ function writeTracePreference(enabled) {
   } catch {
     // storage blocked: the switch is not remembered
   }
+}
+
+/** @returns {number} Record id of a saved Query Source, 0 for other DataSources. */
+function querySourceId(source) {
+  return source?.reference?.type === 'source' ? Number(source.reference.id) || 0 : 0;
+}
+
+/** @returns {Array|object} Expansion rules or a presentation profile of a DataSource. */
+function settingsOf(source, kind) {
+  return kind === 'rules' ? source.request?.rules || [] : source.presentation?.[kind] || {};
+}
+
+/** Whether two DataSources have the same query and Filter Form (no new search is needed). */
+function sameSearch(a, b) {
+  const same = (x, y) => JSON.stringify(x ?? null) === JSON.stringify(y ?? null);
+  return same(a.request?.q, b.request?.q)
+    && same(a.presentation?.filterForm || null, b.presentation?.filterForm || null);
+}
+
+/** Whether two settings are the same (any order of keys; null, false and empty values are as not set). */
+function sameSettings(a, b) {
+  const plain = (value) => {
+    if (Array.isArray(value)) return value.length ? value.map(plain) : null;
+    if (!value || typeof value !== 'object') return value === false || value === '' ? null : value ?? null;
+    const entries = Object.entries(value).map(([key, item]) => [key, plain(item)]).filter(([, item]) => item !== null);
+    return entries.length ? Object.fromEntries(entries.sort(([x], [y]) => (x < y ? -1 : 1))) : null;
+  };
+  return JSON.stringify(plain(a)) === JSON.stringify(plain(b));
 }

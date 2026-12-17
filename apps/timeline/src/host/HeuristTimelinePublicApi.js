@@ -51,8 +51,11 @@ export class HeuristTimelinePublicApi extends HeuristModulePublicApi {
     // a timeline is published from Explorer only: its form writes the page (plan 29)
     return { mapPreferences: true, mapPublishing: typeof host?.bridge?.openConfiguration === 'function',
       showDatasource: typeof host.bridge?.showDatasource === 'function',
-      explorerWorkspace: typeof host.bridge?.addDataSourceToWorkspace === 'function' };
+      explorerWorkspace: typeof host.bridge?.addDataSourceToWorkspace === 'function',
+      sourceFieldsEditing: host.bridge?.canEditSourceFields?.() === true };
   }
+  // the time fields of the active DataSource in the dialog of Explorer, which applies them (plan 21a §8)
+  editSourceFields() { return this.application.host.bridge?.editSourceFields?.(); }
   addLayerToWorkspace(id) {
     return this.application.host.bridge?.addDataSourceToWorkspace?.(this.getLayers().find((layer) => layer.id === id)?.options?.dataSource);
   }

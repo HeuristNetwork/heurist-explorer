@@ -179,6 +179,25 @@ export class SyncEngine {
     return cloneDataSource(this.dataSource);
   }
 
+  /**
+   * Replace the Map, Timeline or Data settings of the active DataSource (geographic, time, column fields). Only the modules
+   * that show them load again, and the Export tool gets them.
+   *
+   * @param {'map'|'timeline'|'data'} kind Presentation profile, and the type of the modules that get it.
+   * @param {object} value New profile.
+   * @param {{dataModuleId?: string|null}} [options] For `data`: the one data module that shows the active DataSource.
+   * @returns {Promise<object|null>} Cloned active datasource, or `null` when there is none.
+   */
+  async setPresentation(kind, value, { dataModuleId = null } = {}) {
+    if (!this.dataSource) return null;
+    this.dataSource.presentation = { ...(this.dataSource.presentation || {}), [kind]: structuredClone(value ?? null) };
+    await Promise.all([...this.modules.values()]
+      .filter((module) => takesResults(module) && [kind, 'export'].includes(module.type)
+        && (module.type !== 'data' || module.id === dataModuleId) && typeof module.setDataSource === 'function')
+      .map((module) => module.setDataSource(cloneDataSource(this.dataSource), { origin: 'sync' })));
+    return cloneDataSource(this.dataSource);
+  }
+
   /** Synchronize document identity only; band visibility and viewport remain local. */
   async setActiveMapDocument(documentId, { origin = null } = {}) {
     if (documentId == null) return;
