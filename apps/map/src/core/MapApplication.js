@@ -63,6 +63,8 @@ export class MapApplication {
     this.defaultBaseMapId = config.baseMaps?.[0]?.id || null;
     this.mapDocuments = new Map();
     this.activeMapDocumentId = null;
+    // the active document is switched off: it stays loaded, its layers are not shown (map editor)
+    this.mapDocumentHidden = false;
     this.controlPanel = null;
     this.baseMaps = new Map((config.baseMaps || []).map((item) => [String(item.id), clonePlain(item)]));
     const initialBaseMap = findBaseMapByName(this.baseMaps, config.mapDocument?.worldBaseMap?.label)
@@ -235,6 +237,51 @@ export class MapApplication {
   }
 
   /**
+   * Search the configured MapDocument list again and update the entries in place.
+   * The active document is not reloaded and stays listed, even when the search does not return it.
+   *
+   * @param {Object} [options={}] Refresh options.
+   * @param {AbortSignal} [options.signal] Abort signal for the underlying request.
+   * @returns {Promise<Array<Object>>} Resolves with the available MapDocuments in API order.
+   * @throws {Error} When the MapDocument list provider is not configured, or the request fails.
+   */
+  async refreshMapDocuments({ signal } = {}) {
+    this.assertActive();
+    if (!this.providers.mapDocumentList) {
+      throw new Error('MapDocument list provider is not configured');
+    }
+    let result;
+    try {
+      result = await this.providers.mapDocumentList.search(this.config.documents?.query ?? null, { signal });
+    } catch (error) {
+      throw addContext(error, 'Cannot load MapDocument list');
+    }
+    this.assertActive();
+
+    // Existing entry objects are kept: a running activation holds a reference to its entry
+    const previous = new Map(this.mapDocuments);
+    const dynamicEntry = this.getDynamicDocumentEntry();
+    this.mapDocuments.clear();
+    if (dynamicEntry) this.mapDocuments.set(this.dynamicDocumentId, dynamicEntry);
+
+    for (const entry of result.items) {
+      const existing = previous.get(entry.id);
+      this.mapDocuments.set(entry.id, existing
+        ? Object.assign(existing, entry)
+        : { ...entry, kind: 'record', active: false, activating: false, loadState: 'available', error: null });
+    }
+
+    for (const [id, entry] of previous) {
+      if (!this.mapDocuments.has(id) && (id === this.activeMapDocumentId || entry.activating)) {
+        this.mapDocuments.set(id, entry);
+      }
+    }
+
+    this.dispatch('heurist-map-documents-changed', { documents: this.getMapDocuments() });
+    return this.getMapDocuments();
+  }
+
+  /**
    * Return available MapDocuments in API order.
    *
    * @returns {Array<Object>} Public MapDocument list entries.
@@ -270,10 +317,13 @@ export class MapApplication {
     const item = this.mapDocuments.get(id) || this.mapDocuments.get(Number(id));
     if (!item) throw new Error(`MapDocument ${documentId} is not in the available document list`);
     if (!force && this.activeMapDocumentId === id && this.config.mapDocument?.id === id) {
+      await this.setMapDocumentHidden(false);
       return this.config.mapDocument;
     }
 
     const activationSerial = ++this.documentActivationSerial;
+    const wasHidden = this.mapDocumentHidden;
+    this.mapDocumentHidden = false;
     this.cancelPendingRequests('Superseded by a newer MapDocument activation');
     this.cancelPendingLayerLoads('Superseded by a newer MapDocument activation');
 
@@ -336,6 +386,8 @@ export class MapApplication {
         item.activating = false;
         item.loadState = isAbortError(error) ? 'available' : 'error';
         item.error = isAbortError(error) ? null : serializeError(error);
+        // the new document did not open: the one before stays switched off
+        if (wasHidden && this.activeMapDocumentId !== id) this.mapDocumentHidden = true;
         this.dispatch('heurist-map-document-state-changed', { document: clonePlain(item) });
         this.dispatch('heurist-map-documents-changed', { documents: this.getMapDocuments() });
       }
@@ -355,7 +407,10 @@ export class MapApplication {
   async activateDynamicMapDocument({ signal, force = false } = {}) {
     const item = this.getDynamicDocumentEntry();
     if (!item) throw new Error('Dynamic MapDocument is disabled');
-    if (!force && this.activeMapDocumentId === this.dynamicDocumentId) return this.getMapDocument();
+    if (!force && this.activeMapDocumentId === this.dynamicDocumentId) {
+      await this.setMapDocumentHidden(false);
+      return this.getMapDocument();
+    }
 
     // Rebuild definitions from the latest snapshot before rendering the document.
     if (this.host.getHostContext?.()?.name === 'heurist-explorer'
@@ -364,6 +419,7 @@ export class MapApplication {
     }
 
     const activationSerial = ++this.documentActivationSerial;
+    this.mapDocumentHidden = false;
     this.cancelPendingRequests('Superseded by dynamic MapDocument activation');
     this.cancelPendingLayerLoads('Superseded by dynamic MapDocument activation');
     item.activating = true;
@@ -444,6 +500,42 @@ export class MapApplication {
   }
 
   /**
+   * Switch the active MapDocument off or on without unloading it: only its layers are hidden. The layers added
+   * at run time (the places of the story places editor), the drawing, the base map and the view stay.
+   *
+   * @param {boolean} hidden Whether the layers of the active document are hidden.
+   * @returns {Promise<boolean>} Resolves with whether the state was changed.
+   */
+  async setMapDocumentHidden(hidden) {
+    this.assertActive();
+    if (this.mapDocumentHidden === Boolean(hidden)) return false;
+    this.mapDocumentHidden = Boolean(hidden);
+    if (this.selectionLayerId != null && this.isLayerSuppressed(this.selectionLayerId)) await this.clearSelection();
+    this.mapEngine.refreshLayerVisibility?.();
+    this.dispatch('heurist-map-documents-changed', { documents: this.getMapDocuments() });
+    return true;
+  }
+
+  /**
+   * Whether the active MapDocument is switched off.
+   *
+   * @returns {boolean} `true` when its layers are hidden.
+   */
+  isMapDocumentHidden() { return this.mapDocumentHidden; }
+
+  /**
+   * Whether a layer is hidden because its MapDocument is switched off.
+   *
+   * @param {string|number} layerId Runtime layer identifier.
+   * @returns {boolean} `false` for layers added at run time.
+   */
+  isLayerSuppressed(layerId) {
+    if (!this.mapDocumentHidden) return false;
+    const document = this.mapDocuments.get(this.activeMapDocumentId);
+    return !(document && findStoredLayer(document, layerId)?.runtimeAdded === true);
+  }
+
+  /**
    * Reload a persisted MapDocument and keep it active.
    *
    * @param {string|number} [documentId=this.activeMapDocumentId] MapDocument identifier.
@@ -472,6 +564,7 @@ export class MapApplication {
     const item = this.mapDocuments.get(id) || this.mapDocuments.get(Number(id));
     if (item) { item.active = false; item.activating = false; item.loadState = 'available'; item.error = null; }
     this.activeMapDocumentId = null;
+    this.mapDocumentHidden = false;
     this.config.mapDocument = normalizeMapDocument({});
     await this.restoreDefaultBaseMap();
     this.dispatch('heurist-map-document-unloaded', { documentId: id });
@@ -944,7 +1037,8 @@ export class MapApplication {
       .map(normalizeSelectedRecordId).filter((value) => value != null))];
     if (!ids.length) return this.clearSelection();
     const candidates = [...this.layers.values()]
-      .filter((layer) => layer.visible !== false && layer.selectable !== false && layer.loadState === 'loaded');
+      .filter((layer) => layer.visible !== false && layer.selectable !== false && layer.loadState === 'loaded'
+        && !this.isLayerSuppressed(layer.id));
     for (const layer of candidates) {
       const hasMatch = ids.some((id) => this.mapEngine.getFeatureIdsByRecord(layer.id, id).length > 0);
       if (hasMatch) return this.selectRecords(layer.id, ids, { replace: true, zoom });
@@ -2874,6 +2968,8 @@ export class MapApplication {
       // map documents and layers: Explorer's record editor (plan 14) or the legacy host editor
       editing: !this.config.readonly && this.host.supportsEditing('RT_MAP_DOCUMENT'),
       symbologyEditing: this.canEditSymbology(),
+      // the map editor: "Off" in the list of map documents
+      switchOffDocument: this.config.viewerMode === 'draw',
       // the thematic map editor writes the Map Layer: not for session-only symbology, guests
       // (no right to edit map layers) or with editing off (options.interaction.editEnabled)
       thematicEditing: this.canEditSymbology() && !this.isSessionSymbology()
@@ -3418,6 +3514,7 @@ export class MapApplication {
         ? environment.baseMap
         : this.getConfiguredDefaultBaseMap()
     });
+    this.mapEngine.setLayerSuppression?.((layerId) => this.isLayerSuppressed(layerId));
     this.mapEngine.setInteractionHandlers?.({
       onFeatureClick: (detail) => { void this.handleFeatureClick(detail); },
       onMapClick: (detail) => { void this.handleMapClick(detail); },

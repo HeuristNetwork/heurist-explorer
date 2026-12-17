@@ -32,11 +32,15 @@ export class MapDocumentSelector {
    * @param {Array<object>} documents Map documents available to the current map.
    * @param {*} activeId Id of the currently active document.
    * @param {Function} [createActiveContent] Returns extra content to render for the active document.
-   * @param {{editingEnabled?: boolean, onEditDocument?: Function|null, onActivateDocument?: Function|null}} [options]
+   * @param {{editingEnabled?: boolean, onEditDocument?: Function|null, onActivateDocument?: Function|null,
+   *        onSwitchOff?: Function|null}} [options] `onSwitchOff`: the list starts with the choice *Off*.
    * @returns {void}
    */
-  render(documents, activeId, createActiveContent, { editingEnabled = false, onEditDocument = null, onActivateDocument = null } = {}) {
+  render(documents, activeId, createActiveContent, { editingEnabled = false, onEditDocument = null, onActivateDocument = null, onSwitchOff = null } = {}) {
     this.container.replaceChildren();
+    if (onSwitchOff && documents.length) {
+      this.container.append(createOffBlock(!documents.some((item) => String(item.id) === String(activeId)), onSwitchOff));
+    }
     for (const item of documents) {
       const active = String(item.id) === String(activeId);
       const block = document.createElement('div');
@@ -50,6 +54,36 @@ export class MapDocumentSelector {
     }
     if (!documents.length) this.container.append(createEmpty('No map documents'));
   }
+}
+
+/**
+ * Build the choice *Off*: no map document is shown.
+ *
+ * @param {boolean} checked Whether no document of the list is shown now.
+ * @param {Function} onSwitchOff Called when it is selected.
+ * @returns {HTMLElement} The block element.
+ */
+function createOffBlock(checked, onSwitchOff) {
+  const block = document.createElement('div');
+  block.className = 'heurist-map-document-block';
+  const row = document.createElement('div');
+  row.className = 'heurist-map-document-row';
+  const label = document.createElement('label');
+  label.className = 'heurist-map-row-main';
+  label.title = $HR('Hide the map document');
+  const selector = document.createElement('input');
+  selector.type = 'radio';
+  selector.className = 'h-checkbox';
+  selector.name = 'heurist-map-document';
+  selector.checked = checked;
+  selector.addEventListener('change', () => { if (selector.checked) onSwitchOff(); });
+  const title = document.createElement('span');
+  title.className = 'heurist-map-document-title';
+  title.textContent = $HR('Off');
+  label.append(selector, title);
+  row.append(label);
+  block.append(row);
+  return block;
 }
 
 /**

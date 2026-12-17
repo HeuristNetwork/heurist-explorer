@@ -328,6 +328,14 @@ export class HeuristMapPublicApi extends HeuristModulePublicApi {
   }
 
   /**
+   * Update the list of available MapDocuments; the active document is not reloaded or closed.
+   *
+   * @param {object} [options] Refresh options.
+   * @returns {Promise<Array<object>>} Resolves with the available MapDocument entries.
+   */
+  refreshMapDocuments(options = {}) { return this.application.refreshMapDocuments(options); }
+
+  /**
    * Return lightweight available MapDocument entries.
    *
    * @returns {Array<object>} Available MapDocument entries.
@@ -344,6 +352,21 @@ export class HeuristMapPublicApi extends HeuristModulePublicApi {
   activateMapDocument(documentId, options = {}) {
     return this.application.activateMapDocument(documentId, options);
   }
+
+  /**
+   * Switch the active MapDocument off or on: its layers are hidden, it stays loaded.
+   *
+   * @param {boolean} hidden Whether the layers of the active document are hidden.
+   * @returns {Promise<boolean>} Resolves with whether the state was changed.
+   */
+  setMapDocumentHidden(hidden) { return this.application.setMapDocumentHidden(hidden); }
+
+  /**
+   * Whether the active MapDocument is switched off.
+   *
+   * @returns {boolean} `true` when its layers are hidden.
+   */
+  isMapDocumentHidden() { return this.application.isMapDocumentHidden(); }
 
   /**
    * Return the active lightweight MapDocument entry.

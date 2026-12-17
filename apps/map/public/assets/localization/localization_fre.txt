@@ -3,6 +3,9 @@
 #Show or hide panels#Afficher ou masquer les panneaux
 #Help#Aide
 #Create new map document#Créer un document cartographique
+#Refresh list of map documents#Actualiser la liste des documents cartographiques
+#Off#Désactivé
+#Hide the map document#Masquer le document cartographique
 #Zoom to active map document#Zoomer sur le document cartographique actif
 #Map options#Options de la carte
 #Publish map#Publier la carte

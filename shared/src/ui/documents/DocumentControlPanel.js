@@ -104,6 +104,9 @@ export class DocumentControlPanel {
     this.actions.className = 'heurist-module-panel-actions';
     if (this.api.getCapabilities?.().editing === true && this.api.requestAddMapDocument) {
       this.actions.append(this.iconButton('fa-solid fa-circle-plus', 'Create new map document', () => this.api.requestAddMapDocument()));
+      if (this.options.showMapDocuments !== false && this.api.refreshMapDocuments) {
+        this.actions.append(this.iconButton('fa-solid fa-arrow-rotate-right', 'Refresh list of map documents', () => this.api.refreshMapDocuments()));
+      }
     }
     if (this.options.showHomeControl !== false) {
       this.actions.append(this.iconButton('fa-solid fa-house', 'Zoom to active map document', () => this.api.zoomHome()));
@@ -243,7 +246,10 @@ export class DocumentControlPanel {
       if (item.persistent === false) return this.options.showCurrentDocument !== false;
       return this.options.showMapDocuments !== false;
     });
-    this.documentSelector?.render(documents, activeId, () => {
+    // map editor: "Off" hides the layers of the active document, which stays loaded
+    const switchOff = this.api.getCapabilities?.().switchOffDocument === true;
+    const shownId = switchOff && this.api.isMapDocumentHidden?.() ? null : activeId;
+    this.documentSelector?.render(documents, shownId, () => {
       if (this.options.showLayers === false) return null;
       const container = document.createElement('div');
       container.className = 'heurist-map-active-layers';
@@ -258,6 +264,7 @@ export class DocumentControlPanel {
       }).render(this.api.getLayers(), { loading: documentActivating });
       return container;
     }, {
+      onSwitchOff: switchOff ? () => this.api.setMapDocumentHidden(true) : null,
       editingEnabled,
       onEditDocument: (documentId) => this.editMapDocument(documentId),
       onActivateDocument: () => {

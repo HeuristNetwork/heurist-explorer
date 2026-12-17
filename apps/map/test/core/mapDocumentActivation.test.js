@@ -252,3 +252,60 @@ test('the clock button of the time filter is set again on the new map of another
   await application.beginMapEnvironment({ id: 2, title: 'Two', layers: [] }, environment);
   assert.deepEqual(calls, ['destroy', 'initialize', 'clock true']);
 });
+
+test('refresh of the MapDocument list keeps the active document', async () => {
+  const { application } = createApplication();
+  let items = [{ id: 2, title: 'Two renamed' }, { id: 3, title: 'Three' }];
+  application.providers = { mapDocumentList: { search: async () => ({ items }) } };
+  application.loadMapDocument = async () => { throw new Error('must not be reloaded'); };
+  application.mapDocuments.set(1, { id: 1, title: 'One', loadState: 'available', active: false });
+  application.mapDocuments.set(2, { id: 2, title: 'Two', loadState: 'loaded', active: true });
+  application.activeMapDocumentId = 2;
+
+  await application.refreshMapDocuments();
+  assert.deepEqual(application.getMapDocuments().filter((item) => item.persistent !== false).map((item) => item.id), [2, 3]);
+  assert.equal(application.getActiveMapDocument().title, 'Two renamed');
+  assert.equal(application.getActiveMapDocument().loadState, 'loaded');
+
+  items = [{ id: 3, title: 'Three' }];
+  await application.refreshMapDocuments();
+  assert.equal(application.getActiveMapDocument().id, 2);
+});
+
+test('map editor: the active MapDocument is switched off and on without a reload', async () => {
+  const { application } = createApplication();
+  let loads = 0;
+  application.loadMapDocument = async (id, { onEnvironmentReady } = {}) => {
+    loads += 1;
+    const document = { id, title: `Document ${id}`, layers: [], worldBaseMap: null };
+    application.config.mapDocument = document;
+    await onEnvironmentReady?.(document);
+    return document;
+  };
+  for (const id of [1, 2]) application.mapDocuments.set(id, { id, title: String(id), loadState: 'available' });
+  await application.activateMapDocument(1);
+  application.mapDocuments.get(1).layerDefinitions = [
+    { reference: { id: 'own' }, mapLayer: {} },
+    { reference: { id: 'places' }, mapLayer: {}, runtimeAdded: true }
+  ];
+
+  await application.setMapDocumentHidden(true);
+  assert.equal(application.isLayerSuppressed('own'), true);
+  assert.equal(application.isLayerSuppressed('places'), false);
+  assert.equal(application.getActiveMapDocument().id, 1);
+
+  await application.activateMapDocument(1);
+  assert.equal(application.isMapDocumentHidden(), false);
+  assert.equal(loads, 1);
+
+  await application.setMapDocumentHidden(true);
+  await application.activateMapDocument(2);
+  assert.equal(application.isMapDocumentHidden(), false);
+  assert.equal(loads, 2);
+
+  // a document that does not open leaves the one before switched off
+  await application.setMapDocumentHidden(true);
+  application.loadMapDocument = async () => { throw new Error('failed'); };
+  await assert.rejects(application.activateMapDocument(1));
+  assert.equal(application.isMapDocumentHidden(), true);
+});

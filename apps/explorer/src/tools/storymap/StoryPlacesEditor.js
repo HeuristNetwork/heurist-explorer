@@ -799,8 +799,7 @@ export class StoryPlacesEditor {
     this.layers.storyLines = linesLayer;
     this.layers.storyPlaces = placesLayer;
     this.storyPlaces = new Map(places.map((feature) => [feature.id, feature]));
-    // a new layer is on top: the neighbour places and the places of the element go above the story again
-    if (this.layers.neighbours) await this._drawNeighbours();
+    // a new layer is on top: the places of the element go above the story again (the neighbour places are always on top)
     await this._drawElement();
   }
 
@@ -842,13 +841,16 @@ export class StoryPlacesEditor {
     }
   }
 
-  /** @private The layer of the neighbour places read (none: the layer goes). */
+  /**
+   * @private The layer of the neighbour places read (none: the layer goes). It is above all others and the drawing:
+   * a polygon of the element would take their clicks.
+   */
   async _drawNeighbours() {
     const old = this.layers.neighbours;
     this.layers.neighbours = null;
     await this._removeLayer(old);
     const features = [...this.neighbours.values()];
-    if (features.length) this.layers.neighbours = await this._addLayer($HR('Neighbour places'), features, {}, { selectable: true });
+    if (features.length) this.layers.neighbours = await this._addLayer($HR('Neighbour places'), features, {}, { selectable: true, onTop: true });
   }
 
   /** @private The neighbour places as items of their list, by title. */
@@ -932,14 +934,14 @@ export class StoryPlacesEditor {
 
   /**
    * @private Add an inline layer (its features styled by `_symbology`) to the map document shown now; `popup: false`
-   * for no popup, `selectable`: a click selects the record.
+   * for no popup, `selectable`: a click selects the record, `onTop`: above the other layers and the drawing.
    */
-  async _addLayer(title, features, style, { popup = true, selectable = false } = {}) {
+  async _addLayer(title, features, style, { popup = true, selectable = false, onTop = false } = {}) {
     if (!this.map) return null;
     const documentId = this.map.getActiveMapDocument?.()?.id ?? null;
+    const options = { ...(popup ? {} : { popup: { enabled: false } }), ...(onTop ? { aboveDrawing: true } : {}) };
     const layer = await Promise.resolve(this.map.addLayer({
-      title, visible: true, selectable, source: inline(features), style: { ...style },
-      ...(popup ? {} : { options: { popup: { enabled: false } } })
+      title, visible: true, selectable, source: inline(features), style: { ...style }, options
     }, documentId != null ? { documentId } : {})).catch((error) => {
       console.warn('Story places: layer', error);
       return null;

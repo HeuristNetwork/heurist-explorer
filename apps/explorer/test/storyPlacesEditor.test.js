@@ -147,7 +147,7 @@ test('neighbour places: read for the list by title, a picked one is selected on 
   instance._render();
   instance.map = {
     getViewState: () => ({ bounds: { west: 0, south: 0, east: 20, north: 60 } }),
-    addLayer: async (definition) => { selected.push(['layer', definition.selectable]); return { id: 'n1' }; },
+    addLayer: async (definition) => { selected.push(['layer', definition.selectable, definition.options.aboveDrawing]); return { id: 'n1' }; },
     removeLayer: async () => {},
     selectRecord: async (layerId, id) => { selected.push([layerId, id]); }
   };
@@ -157,7 +157,7 @@ test('neighbour places: read for the list by title, a picked one is selected on 
   assert.equal(instance.neighboursList.hidden, false);
   assert.deepEqual(instance.neighboursPicker.getItems().map((item) => item.label), ['Aachen', 'Trier']);
   instance.neighboursPicker.pick(instance.neighboursPicker.getItems()[0]);
-  assert.deepEqual(selected, [['layer', true], ['n1', 6]]);
+  assert.deepEqual(selected, [['layer', true, true], ['n1', 6]]);
   instance._syncNeighbour({ layerId: 'n1', features: [{ featureId: '5', recordId: 5 }] });
   assert.equal(instance.neighboursPicker.getValue(), 5);
   instance._syncNeighbour(null);

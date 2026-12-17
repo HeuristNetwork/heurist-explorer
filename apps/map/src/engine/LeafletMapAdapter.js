@@ -49,6 +49,9 @@ const DRAWING_PANE = 'heurist-map-drawing';
 /** Pane of the image aligned to a drawn rectangle (image mode): above the document, below the shapes. */
 const DRAWING_IMAGE_PANE = 'heurist-map-drawing-image';
 
+/** Parent pane of the layers with the option `aboveDrawing`: above the shapes of a drawing session. */
+const TOP_LAYERS_PANE = 'heurist-map-top-layers';
+
 /**
  * Leaflet implementation hidden behind the engine-neutral adapter contract.
  */
@@ -100,6 +103,8 @@ export class LeafletMapAdapter extends MapEngineAdapter {
     // mode), then the shapes; below the marker pane (600), so the edit handles stay on top and clickable
     this.map.createPane(DRAWING_IMAGE_PANE).style.zIndex = '440';
     this.map.createPane(DRAWING_PANE).style.zIndex = '450';
+    // layers to be clicked while a polygon is drawn over them (neighbour places of the story places editor)
+    this.map.createPane(TOP_LAYERS_PANE).style.zIndex = '460';
 
     this.map.setView(
       [options.center.latitude, options.center.longitude],
@@ -107,7 +112,7 @@ export class LeafletMapAdapter extends MapEngineAdapter {
     );
 
     this.map.on('zoomend', () => {
-      this.refreshZoomRangeVisibility();
+      this.refreshLayerVisibility();
     });
 
     this.map.on('moveend', () => {
@@ -1041,7 +1046,7 @@ export class LeafletMapAdapter extends MapEngineAdapter {
     const effectiveMaxZoom = this.map.getMaxZoom();
     const next = Math.max(effectiveMinZoom, Math.min(effectiveMaxZoom, current));
     if (next !== current) this.map.setZoom(next, { animate: false });
-    this.refreshZoomRangeVisibility();
+    this.refreshLayerVisibility();
   }
 
   /**
@@ -1072,11 +1077,19 @@ export class LeafletMapAdapter extends MapEngineAdapter {
   }
 
   /**
-   * Re-evaluate all operational layers after a zoom change.
+   * Set the test for layers that are not shown whatever their own visibility is (map document switched off).
+   *
+   * @param {?Function} test `(layerId) => boolean`.
+   * @returns {void}
+   */
+  setLayerSuppression(test) { this.layerSuppression = test; }
+
+  /**
+   * Re-evaluate all operational layers after a zoom change or when the map document is switched off / on.
    *
    * @returns {void}
    */
-  refreshZoomRangeVisibility() {
+  refreshLayerVisibility() {
     if (!this.map) return;
     for (const [id, entry] of this.layers) {
       if (id === '__base__') continue;
@@ -1098,7 +1111,9 @@ export class LeafletMapAdapter extends MapEngineAdapter {
     const maxZoom = normalizeZoomLimit(entry.definition?.visibilityMaxZoom);
     const inRange = (minZoom == null || zoom >= minZoom)
       && (maxZoom == null || zoom <= maxZoom);
-    const shouldShow = entry.visible && inRange;
+    const id = entry.definition?.id;
+    const suppressed = id !== '__base__' && this.layerSuppression?.(id) === true;
+    const shouldShow = entry.visible && inRange && !suppressed;
 
     if (shouldShow && !this.map.hasLayer(entry.layer)) entry.layer.addTo(this.map);
     else if (!shouldShow && this.map.hasLayer(entry.layer)) entry.layer.removeFrom(this.map);
@@ -1483,7 +1498,8 @@ export class LeafletMapAdapter extends MapEngineAdapter {
   /**
    * Ensure one stable Leaflet pane exists for an operational MapLayer.
    * All panes are children of one parent stacking context so their local
-   * z-index never competes with Leaflet popups/tooltips/control panes.
+   * z-index never competes with Leaflet popups/tooltips/control panes
+   * (layers with the option `aboveDrawing`: the parent above the drawing).
    *
    * @param {Object} definition Engine-neutral runtime layer definition.
    * @returns {string} The layer's pane name.
@@ -1491,7 +1507,8 @@ export class LeafletMapAdapter extends MapEngineAdapter {
   ensureOperationalLayerPane(definition) {
     const paneName = `heurist-map-layer-${sanitizeClassToken(definition.id)}`;
     if (!this.map.getPane(paneName)) {
-      const container = this.operationalLayersPane || this.map.getPane('overlayPane');
+      const topPane = definition.options?.aboveDrawing === true ? this.map.getPane(TOP_LAYERS_PANE) : null;
+      const container = topPane || this.operationalLayersPane || this.map.getPane('overlayPane');
       const pane = this.map.createPane(paneName, container);
       pane.classList.add('heurist-map-operational-layer-pane');
     }

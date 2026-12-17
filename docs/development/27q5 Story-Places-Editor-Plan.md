@@ -193,3 +193,7 @@ map; large grey territories do not cover the neighbour places.
 
 Review 2 (Artem 2026-12-15): the list of the neighbour places is lower (120px, was 220px); Save / Close stay visible at the
 bottom of the panel, the panel scrolls behind them. CSS only.
+
+Review 3 (Artem 2026-12-17), not committed: the layer *Neighbour places* is always on top. It was below the polygons of the
+element (other places and the selected one, which is the drawing), so its places could not be clicked. New layer option
+`aboveDrawing` of the Map: pane `heurist-map-top-layers` (460), above the drawing (450), below the edit handles (600).
