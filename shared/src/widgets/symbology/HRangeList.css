@@ -2,11 +2,10 @@
 .h-thematic-range-list { display:flex; flex-direction:column; gap:2px; margin-top:6px; }
 .h-thematic-range { display:flex; align-items:center; gap:6px; padding:2px 0; }
 .h-thematic-range-values { display:inline-flex; align-items:center; gap:4px; min-width:240px; }
-.h-thematic-range-values > .h-form-input { min-width:240px; }
+/* the values box of terms / records is the input itself (a centred column): its control fills the box */
+.h-thematic-range-values > .h-form-input-control { align-self:stretch; }
 /* records: titles are longer than terms; the popover is at least as wide as the button */
 .h-thematic-range-values.is-record { width:360px; }
-/* the values box is the input itself (a centred column): its control does not stretch on its own */
-.h-thematic-range-values.is-record > .h-form-input-control { width:100%; }
 .h-thematic-range-bound { width:110px; }
 .h-thematic-range-values.is-text > .h-thematic-range-bound { width:240px; }
 .h-thematic-range .h-thematic-range-move { display:inline-flex; flex:0 0 auto; align-items:center; justify-content:center; box-sizing:border-box; width:22px; height:22px; padding:0; cursor:grab; opacity:.6; }

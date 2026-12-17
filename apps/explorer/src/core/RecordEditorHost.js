@@ -28,6 +28,7 @@
 
 import { HMsg, $HR } from '#shared/ui';
 import { HRecordEditor } from '#shared/widgets/record-editor/HRecordEditor.js';
+import { ReportTemplateProvider } from '#shared/data/ReportTemplateProvider.js';
 import { recordEntityPath } from '#shared/data/recordDomains.js';
 import { RecordEditClient } from '#shared/data/RecordEditClient.js';
 import { RecordStructureProvider } from '#shared/recordview/RecordStructureProvider.js';
@@ -51,6 +52,7 @@ import { querySourceAction } from '#shared/widgets/edit-form/querySourceChooser.
 import { listQueryChoices, queryChoiceDefinition } from '#shared/data/queryChoices.js';
 import { STORY_STYLES_FIELD, storyStylesSpecial } from '../tools/storymap/storyStylesEditors.js';
 import { quickEditStructure } from './querySourceRecord.js';
+import { hasField, withTemplateSelector } from './templateField.js';
 
 /** Id prefix of the record editor dialogs (a numbered id each: a pointed record opens over its editor). */
 const DIALOG_ID = 'h-record-editor-dialog';
@@ -442,6 +444,7 @@ export class RecordEditorHost {
       createRecordBrowser: (options) => this.createRecordBrowser(options),
       addRecord: (rectypeId, context) => this.addRecord(rectypeId, { parentContext: context }),
       specialEditors: this.specialEditors(dbdefs),
+      prepareStructure: (structure, record) => this._templateSelector(structure, record, dbdefs),
       fileUrl: (file) => this._fileUrl(file),
       // Edit button of file fields (plan 20)
       editFile: (id) => this.editFile(id),
@@ -507,6 +510,34 @@ export class RecordEditorHost {
   _result(host, recordId) {
     const saved = savedRecords.get(host) || null;
     return { saved: Boolean(saved), recordId: Number(saved?.rec_ID ?? recordId) || 0, record: saved };
+  }
+
+  /**
+   * The edit structure with the template field (2-922) as a selector of the card reports, in any record type (Artem,
+   * 2026-12-17). The field stays a text input when the reports can not be read.
+   *
+   * @private
+   * @param {object} structure Edit structure.
+   * @param {object|null} record Loaded record (null: new record).
+   * @param {object} dbdefs HDbDefs.
+   * @returns {Promise<object>} The structure, or a changed copy.
+   */
+  async _templateSelector(structure, record, dbdefs) {
+    const id = (code) => Number(dbdefs?.dbconst?.(code)) || 0;
+    const dty = id('DT_SMARTY_TEMPLATE');
+    if (!dty || !this.options.baseUrl || !hasField(structure, dty)) return structure;
+    const provider = new ReportTemplateProvider({ baseUrl: this.options.baseUrl, database: this.options.database || '' });
+    const reports = await provider.list().catch(() => null);
+    if (!reports) return structure;
+    const rectypeId = Number(structure.rty ?? record?.rec_RecTypeID) || 0;
+    return withTemplateSelector(structure, {
+      dty,
+      reports,
+      record,
+      popupModes: rectypeId > 0 && rectypeId === id('RT_MAP_LAYER'),
+      // the legacy website reads the file name from its home record
+      storeFile: rectypeId > 0 && rectypeId === id('RT_CMS_HOME')
+    });
   }
 
   /**

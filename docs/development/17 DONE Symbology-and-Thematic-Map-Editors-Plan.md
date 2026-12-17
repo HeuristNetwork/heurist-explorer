@@ -1,6 +1,6 @@
 # Symbology and thematic map editors — development plan
 
-Status: **DONE 2026-10-18.** All phases committed (explorer `9cc140c`, `a1f7037`; heurist `d569e5674`). Leftovers: §Leftovers (@todo) at the end. Change 2026-12-08 (freetext fields, value limit, Individual colours): implemented, deployed, not committed, no browser check. Change 2026-12-10 (image icon from registered files): implemented, not committed, no browser check. Change 2026-12-17 (Hide in legend, ranges by record): implemented, not committed, no browser check.
+Status: **DONE 2026-10-18.** All phases committed (explorer `9cc140c`, `a1f7037`; heurist `d569e5674`). Leftovers: §Leftovers (@todo) at the end. Change 2026-12-08 (freetext fields, value limit, Individual colours): implemented, deployed, not committed, no browser check. Change 2026-12-10 (image icon from registered files): implemented, not committed, no browser check. Change 2026-12-17 (Hide in legend, ranges by record): committed (`9df92eb`), no browser check. Change 2026-12-17 (layer behaviour fields): implemented, not committed, no browser check.
 
 Earlier status: **agreed and implemented 2026-10-13 (all phases), not committed, not yet checked in a browser.**
 Tests: `shared/test/symbology.test.js`, `shared/test/symbologyEditors.test.js`, `apps/map/test/host/editIntegration.test.js`.
@@ -310,7 +310,7 @@ enum category; not blocktext, not the record title. *Individual colours* sets fi
 ## Change 2026-12-17: Hide in legend, ranges by record (Artem, item 11)
 
 Agreed: the list of a range shows the records used in the layer; Browse works both ways; thematic maps only (not
-crosstabs). No server change. Implemented, not committed, no browser check.
+crosstabs). No server change. Implemented, committed (`9df92eb`), no browser check.
 
 - **Hide in legend** (renderer `hideInLegend: true`; meaning changed by Artem the same day): the symbols of the ranges
   are not shown in the legend. The radio button stays, so the thematic map can be selected. Independent of
@@ -325,6 +325,23 @@ crosstabs). No server change. Implemented, not committed, no browser check.
 - With a text (not JSON) layer query the list of *Record ID* has all records of the types of the layer.
 - The legend caption is made of the titles on Save. When other terms / records are chosen, a caption made
   automatically is made again (before, the old one stayed, also for enum ranges); an own caption is kept.
+
+## Change 2026-12-17: layer behaviour fields (Artem, item 12)
+
+Implemented (client and `heurist/srv`), not committed, no browser check.
+
+- **Visibility in Legend** (3-1087) of a Map Layer: `/map/layer/{id}` gives the option `legendVisibility`. It changes the
+  legend only, not the layer on the map:
+  - 3-5082 `disabled`: out of the zoom range the row has the icon `fa-picture-in-picture` instead of the checkbox, and
+    no thematic maps, symbology or opacity;
+  - 3-5081 `hidden`: no row while out of the zoom range;
+  - 2-10647 `never` (`TRM_LEGEND_ALWAYS_HIDDEN`, only in srv): no row at all. @todo add the term to the databases.
+- The range is checked in `MapApplication` (`isLayerOutOfZoomRange`), because the map engine does not have the layers
+  that are not loaded yet. The legend is refreshed only when a layer crosses its limit (`updateLegendZoomState`).
+- **Popup template** (2-922): the value of a layer wins over the map settings (it did already, test added). In the record
+  editor the field is a selector of the card reports in any record type (`templateField.js`, HRecordEditor option
+  `prepareStructure`); a Map Layer also has the popup modes. Stored: the record id of the report; CMS Home: the file name
+  (`x.tpl`), because the legacy website reads it. A stored name keeps its form until another template is chosen.
 
 ## Leftovers (@todo)
 

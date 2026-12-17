@@ -55,6 +55,7 @@ export class LayerPanelItem {
     row.className = 'heurist-map-layer-row';
     if (this.layer.activeDataSource) row.classList.add('heurist-map-layer-active-datasource');
     if (this.empty) row.classList.add('heurist-map-layer-empty');
+    if (this.isOutOfRange()) row.classList.add('heurist-map-layer-out-of-range');
     row.dataset.layerId = this.layer.id;
 
     const main = document.createElement('div');
@@ -109,7 +110,7 @@ export class LayerPanelItem {
       );
       zoomButton.classList.add('heurist-map-layer-zoom-action');
       actions.append(zoomButton);
-      actions.append(createOpacityControl(this.api, this.layer, row));
+      if (!this.isOutOfRange()) actions.append(createOpacityControl(this.api, this.layer, row));
     }
     if (this.layer.loadState === 'loaded') {
       if (!isCurrentResults && Number(this.layer.recordId) > 0 && this.editingEnabled && typeof this.onEditLayer === 'function') {
@@ -131,7 +132,7 @@ export class LayerPanelItem {
 
     const symbologyActions = this.createSymbologyActions();
     let legend = null;
-    if (!this.empty && this.showLegend && supportsSymbologyLegend(this.layer)) {
+    if (!this.empty && !this.isOutOfRange() && this.showLegend && supportsSymbologyLegend(this.layer)) {
       legend = createLayerLegend(this.layer);
       if (legend) {
         if (symbologyActions) legend.append(symbologyActions);
@@ -147,12 +148,21 @@ export class LayerPanelItem {
   }
 
   /**
+   * Whether the row is shown disabled: the layer is out of its zoom range and its *Visibility in Legend* says so.
+   *
+   * @returns {boolean}
+   */
+  isOutOfRange() {
+    return this.layer?.outOfZoomRange === true && this.layer.options?.legendVisibility === 'disabled';
+  }
+
+  /**
    * Build the symbology/thematic editor action buttons for this layer, when applicable.
    *
    * @returns {HTMLElement|null} The actions container, or `null` when no editors apply.
    */
   createSymbologyActions() {
-    if (this.empty) return null;
+    if (this.empty || this.isOutOfRange()) return null;
     if (!this.symbologyEditingEnabled || !supportsSymbologyLegend(this.layer) || this.layer.loadState !== 'loaded') {
       return null;
     }
@@ -187,7 +197,7 @@ export class LayerPanelItem {
    * @returns {HTMLElement|null} The selector element, or `null` when no themes are configured.
    */
   createThematicSelector() {
-    if (this.empty) return null;
+    if (this.empty || this.isOutOfRange()) return null;
     if (this.layer?.loadState !== 'loaded' || !supportsThematicSelection(this.layer)) return null;
     const thematic = Array.isArray(this.layer?.style?.thematic) ? this.layer.style.thematic : [];
     if (!thematic.length) return null;
@@ -259,6 +269,16 @@ export class LayerPanelItem {
       );
       retry.classList.add('heurist-map-layer-error');
       return retry;
+    }
+
+    if (this.isOutOfRange()) {
+      const status = document.createElement('span');
+      status.className = 'heurist-map-layer-status';
+      status.title = $HR('Layer is not visible at this zoom');
+      status.setAttribute('role', 'img');
+      status.setAttribute('aria-label', status.title);
+      status.innerHTML = '<i class="fa-solid fa-picture-in-picture" aria-hidden="true"></i>';
+      return status;
     }
 
     const checkbox = document.createElement('input');

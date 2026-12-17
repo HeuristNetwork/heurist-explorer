@@ -24,6 +24,9 @@ export const MAP_LAYER_FORMAT = 'heurist-map-layer';
 /** Current MapLayer schema version. */
 export const MAP_LAYER_VERSION = 1;
 
+/** Values of the layer option `legendVisibility` (field *Visibility in Legend*, 3-1087). */
+const LEGEND_VISIBILITIES = Object.freeze(['disabled', 'hidden', 'never']);
+
 /**
  * Normalize a MapLayer, applying configured global fallbacks only when absent.
  *
@@ -240,7 +243,9 @@ function normalizeOptions(value, defaults = {}) {
       ?? 1000,
     dynamicRequests: typeof options.dynamicRequests === 'boolean'
       ? options.dynamicRequests : defaults.dynamicRequests === true,
-    popupTemplate: nullableString(options.popupTemplate) ?? nullableString(defaults.popupTemplate)
+    popupTemplate: nullableString(options.popupTemplate) ?? nullableString(defaults.popupTemplate),
+    // the layer in the legend: greyed / left out while out of its zoom range, or never shown; null: always shown
+    legendVisibility: LEGEND_VISIBILITIES.includes(options.legendVisibility) ? options.legendVisibility : null
   };
 }
 

@@ -107,6 +107,20 @@ export function unpackValue(type, raw) {
 }
 
 /**
+ * Editable entry of one value of a field. A choice from a fixed list (`terms`, e.g. the template selector) may have
+ * text values: unpackValue would lose them as "not a term id".
+ *
+ * @param {object} field Field of the structure.
+ * @param {*} raw Stored value.
+ * @returns {object|null} As unpackValue.
+ */
+function unpackFieldValue(field, raw) {
+  const value = raw && typeof raw === 'object' ? raw.value : raw;
+  const isText = Array.isArray(field.terms) && typeof value === 'string' && value.trim() !== '' && !Number.isFinite(Number(value));
+  return unpackValue(isText ? 'freetext' : field.type, raw);
+}
+
+/**
  * Editable values of every field of the structure.
  *
  * @param {object|null} record Loaded record (null: new record).
@@ -122,7 +136,7 @@ export function recordFieldValues(record, structure) {
     const values = [];
     const translations = [];
     for (const item of Array.isArray(raw) ? raw : [raw]) {
-      const entry = unpackValue(field.type, item);
+      const entry = unpackFieldValue(field, item);
       if (!entry) continue;
       if (field.multilang && typeof entry.value === 'string') {
         const { lang, text } = splitLanguage(entry.value);
@@ -151,7 +165,7 @@ export function defaultFieldValues(structure) {
     if (!field.dty) continue;
     const text = String(field.default ?? '').trim();
     const usable = text !== '' && !/^increment_new_values/i.test(text) && field.type !== 'relmarker';
-    const entry = usable ? unpackValue(field.type, text === 'today' && field.type === 'date' ? today() : text) : null;
+    const entry = usable ? unpackFieldValue(field, text === 'today' && field.type === 'date' ? today() : text) : null;
     result.set(field.dty, { values: entry ? [entry] : [], translations: [] });
   }
   return result;

@@ -401,3 +401,4 @@
 #Zoom to the features the user selects on this map#Zoomer sur les entités que l’utilisateur sélectionne sur cette carte
 #Expand#Déplier
 #Collapse#Replier
+#Layer is not visible at this zoom#La couche n’est pas visible à ce niveau de zoom

@@ -117,7 +117,7 @@
 /* Current-results layer count / partial-load status. */
 .heurist-map-layer-active-datasource{outline:1px dotted var(--h-primary-color, #2675b9);outline-offset:-1px;border-radius:4px}
 
-.heurist-map-layer-empty .heurist-map-layer-title{color:var(--h-color-text-muted)}
+.heurist-map-layer-empty .heurist-map-layer-title,.heurist-map-layer-out-of-range .heurist-map-layer-title{color:var(--h-color-text-muted)}
 
 .heurist-map-layer-title-block{display:flex;flex-direction:column;min-width:0;overflow:hidden}
 

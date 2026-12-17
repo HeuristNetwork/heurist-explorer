@@ -2489,7 +2489,11 @@ export class MapApplication {
   getLayers() {
     return [...this.layers.values()]
       .sort(compareRuntimeLayers)
-      .map((layer) => ({ ...clonePlain(layer), activeDataSource: this.isActiveDataSourceLayer(layer) }));
+      .map((layer) => ({
+        ...clonePlain(layer),
+        activeDataSource: this.isActiveDataSourceLayer(layer),
+        outOfZoomRange: this.isLayerOutOfZoomRange(layer)
+      }));
   }
 
   /**
@@ -2498,7 +2502,53 @@ export class MapApplication {
    */
   getLayer(layerId) {
     const layer = this.layers.get(layerId);
-    return layer ? clonePlain(layer) : null;
+    return layer ? { ...clonePlain(layer), outOfZoomRange: this.isLayerOutOfZoomRange(layer) } : null;
+  }
+
+  /**
+   * Whether the current zoom is outside the zoom range of a layer. Calculated here, not in the map engine: the
+   * engine does not have the layers that are not loaded yet.
+   *
+   * @param {Object} layer Registered layer state.
+   * @returns {boolean} `false` without limits, or while the map has no view.
+   */
+  isLayerOutOfZoomRange(layer) {
+    const minZoom = finiteNumberOrNull(layer?.visibilityMinZoom);
+    const maxZoom = finiteNumberOrNull(layer?.visibilityMaxZoom);
+    if (minZoom == null && maxZoom == null) return false;
+    const zoom = this.currentZoom();
+    if (zoom == null) return false;
+    return (minZoom != null && zoom < minZoom) || (maxZoom != null && zoom > maxZoom);
+  }
+
+  /** @returns {?number} Current native zoom, or `null` while the map has no view. */
+  currentZoom() {
+    try {
+      return finiteNumberOrNull(this.mapEngine?.getViewState?.()?.zoom);
+    } catch {
+      return null; // the map engine is not initialized, or has no view yet
+    }
+  }
+
+  /**
+   * After a change of the view: tell the legend about the layers that came into or went out of their zoom range.
+   * Only layers with *Visibility in Legend* (option `legendVisibility`): the others look the same at any zoom.
+   *
+   * @returns {void}
+   */
+  updateLegendZoomState() {
+    const previous = this.legendZoomState;
+    this.legendZoomState = new Map();
+
+    for (const layer of this.layers.values()) {
+      const visibility = layer.options?.legendVisibility;
+      if (visibility !== 'disabled' && visibility !== 'hidden') continue;
+      const outside = this.isLayerOutOfZoomRange(layer);
+      this.legendZoomState.set(layer.id, outside);
+      if (previous?.get(layer.id) !== outside) {
+        this.dispatch('heurist-map-layer-state-changed', { layer: this.getLayer(layer.id) });
+      }
+    }
   }
 
   /**
@@ -3518,7 +3568,10 @@ export class MapApplication {
     this.mapEngine.setInteractionHandlers?.({
       onFeatureClick: (detail) => { void this.handleFeatureClick(detail); },
       onMapClick: (detail) => { void this.handleMapClick(detail); },
-      onViewChange: (detail) => { this.scheduleDynamicLayerRefresh(detail); }
+      onViewChange: (detail) => {
+        this.updateLegendZoomState();
+        this.scheduleDynamicLayerRefresh(detail);
+      }
     });
     // a new Leaflet map (another map document) has no clock button yet (2026-12-16)
     if (this.timeRange) this.applyTimeFilter();
@@ -3935,6 +3988,8 @@ function createLayerState(definition) {
     recordTypeIds: clonePlain(definition.recordTypeIds ?? null),
     iconContext: clonePlain(definition.iconContext ?? null),
     opacity: normalizeRuntimeOpacity(definition.opacity ?? 1),
+    visibilityMinZoom: finiteNumberOrNull(definition.visibilityMinZoom),
+    visibilityMaxZoom: finiteNumberOrNull(definition.visibilityMaxZoom),
     loadState: 'loading',
     error: null
   };

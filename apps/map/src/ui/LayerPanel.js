@@ -16,6 +16,18 @@
 import { LayerPanelItem } from './LayerPanelItem.js';
 import { $HR } from '#shared/ui';
 
+/**
+ * Whether a layer has no row in the legend: never shown, or hidden while out of its zoom range (field *Visibility
+ * in Legend*).
+ *
+ * @param {object} layer Normalized runtime layer.
+ * @returns {boolean} `true` when the layer is left out.
+ */
+export function isLayerLeftOut(layer) {
+  const visibility = layer?.options?.legendVisibility;
+  return visibility === 'never' || (visibility === 'hidden' && layer.outOfZoomRange === true);
+}
+
 /** Renders the ordered list of layers belonging to the active MapDocument. */
 export class LayerPanel {
   /**
@@ -48,6 +60,7 @@ export class LayerPanel {
   render(layers, { loading = false } = {}) {
     this.container.replaceChildren();
     for (const layer of layers) {
+      if (isLayerLeftOut(layer)) continue;
       this.container.append(new LayerPanelItem({
         api: this.api,
         layer,

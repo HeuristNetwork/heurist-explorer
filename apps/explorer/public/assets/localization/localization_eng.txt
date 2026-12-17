@@ -1923,3 +1923,5 @@
 #The story element could not be read#The story element could not be read
 #The location could not be drawn#The location could not be drawn
 #Record not found#Record not found
+#Layer is not visible at this zoom#Layer is not visible at this zoom
+#As in map settings#As in map settings

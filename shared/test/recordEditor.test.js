@@ -738,3 +738,17 @@ test('Browse / Add of a child field: the record manager request carries the pare
   assert.deepEqual(added, [[5, { recordId: 7, rectypeId: 29, fieldId: 1105, title: 'Main' }], [5, null]]);
   await editor.destroy();
 });
+
+test('prepareStructure (2026-12-17): a text field as a choice keeps a stored text value', async () => {
+  const prepareStructure = async (structure) => ({ ...structure, groups: structure.groups.map((group) => ({
+    ...group,
+    children: group.children.map((field) => (field.dty === 12
+      ? { ...field, type: 'enum', mode: 'select', terms: [{ id: 'card.tpl', label: 'Record card' }, { id: '210056', label: 'Team' }] } : field))
+  })) });
+  const open = (value) => openEditor({ record: { ...RECORD, details: { ...RECORD.details, 12: [value] } }, options: { prepareStructure } });
+  for (const value of ['card.tpl', '210056']) {
+    const { editor } = await open(value);
+    assert.deepEqual(editor.getRecord().details['12'], [value]);
+    await editor.destroy();
+  }
+});

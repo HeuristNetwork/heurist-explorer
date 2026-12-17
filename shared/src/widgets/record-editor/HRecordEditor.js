@@ -116,6 +116,8 @@ export class HRecordEditor extends HBaseWidget {
    * @param {{baseUrl: string, database: string}} [options.fileViewer] File fields: show the file below the input.
    * @param {Object<number, object>} [options.specialEditors] Special fields by field id: `{json, describe, edit}`
    *        (see HEditField); `describe` and `edit` get `{field, record, getValue(dty), setValue(dty, value)}`.
+   * @param {function(object, object|null): Promise<object>} [options.prepareStructure] Changes the edit structure of
+   *        the record before the form is made: `(structure, record)`; returns a copy (the structure is cached).
    * @param {Function} [options.onSaved] Called after a save with `{record, issues, created}`.
    * @param {Function} [options.onClose] Called when the editor asks to close, with `{saved}`.
    * @param {Function} [options.onNew] New button of the footer: `({rectypeId, access, saved})`, called after the
@@ -263,8 +265,11 @@ export class HRecordEditor extends HBaseWidget {
     const groups = reverse || extra
       ? { ...structure, groups: [...structure.groups, ...(reverse ? [reverse] : []), ...(extra ? [extra] : [])] }
       : structure;
+    // the host may change fields: the template field as a selector (2026-12-17)
+    const prepared = typeof this.options.prepareStructure === 'function'
+      ? await this.options.prepareStructure(groups, this.record) : groups;
     // a group with more fields than "Limit fields": the others in collapsed parts (plan 23 §4.2)
-    this.structure = splitLargeGroups(groups, this._limits().fields, (from, to) => `${$HR('Fields')} ${from}-${to}`);
+    this.structure = splitLargeGroups(prepared, this._limits().fields, (from, to) => `${$HR('Fields')} ${from}-${to}`);
     await this._loadParents(signal);
     const relationsMessage = await this._loadRelmarkers(signal);
     await users;

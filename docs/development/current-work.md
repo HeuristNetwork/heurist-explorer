@@ -4,9 +4,13 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-17: Layer behaviour fields** (Artem, item 12; plan 17, Change 2026-12-17): *Visibility in Legend* (disabled /
+hidden out of the zoom range, always hidden; server + map), *Popup template* 2-922 as a template selector in the record
+editor. Tests pass; not committed (explorer and heurist), no browser check; term 2-10647 is not in the databases yet.
+
 **2026-12-17: Thematic maps** (Artem, item 11; plan 17, Change 2026-12-17): *Hide in legend*; ranges by record for the
-Record ID and pointer fields (picker of the records used, Browse, *Add records...*). Tests pass; not committed, no
-browser check.
+Record ID and pointer fields (picker of the records used, Browse, *Add records...*). Tests pass; committed (`9df92eb`),
+no browser check.
 
 **2026-12-15: `27q4` §20** (Artem): AbortError when a story map with a background is opened with the own map on —
 the background is activated once (`StoryMapBinding.showBackground`). Explorer and website deployed, not committed,
