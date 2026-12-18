@@ -83,6 +83,8 @@ export class MapApplication {
     this.dynamicRequestKeys = new Map();
     this.dynamicDocumentId = String(config.dynamicDocument?.id || 'dynamic');
     this.currentDataSource = null;
+    // the query of a restored state with its own view (zoomToResult)
+    this.restoredViewQuery = null;
     this.activeDataSourceKey = null;
     this.activeDataSourceLayerId = null;
     this.dataSourceUpdateQueue = Promise.resolve();
@@ -487,6 +489,8 @@ export class MapApplication {
       item.error = null;
       this.dispatch('heurist-map-document-state-changed', { document: createPublicDocumentEntry(item) });
       this.dispatch('heurist-map-documents-changed', { documents: this.getMapDocuments() });
+      // opened or reloaded: the current result was loaded again
+      await this.zoomToResult().catch((error) => console.warn('The map can not be zoomed to the result', error));
       return document;
     } catch (error) {
       if (activationSerial === this.documentActivationSerial) {
@@ -1226,7 +1230,18 @@ export class MapApplication {
       this.selectionLayerId, [...this.selectedFeatures.keys()]
     );
     if (!bounds) return false;
+    await this.zoomToFeatureBounds(bounds);
+    return true;
+  }
 
+  /**
+   * Fit the map to the bounds of features; a single point is shown with the zoom-to-point width of the map document.
+   *
+   * @param {{west: number, south: number, east: number, north: number}} bounds Bounds of the features.
+   * @param {Object} [options={}] More options of `fitBounds()`.
+   * @returns {Promise<void>} Resolves when the view was changed.
+   */
+  async zoomToFeatureBounds(bounds, options = {}) {
     const isPoint = Number(bounds.west) === Number(bounds.east)
       && Number(bounds.south) === Number(bounds.north);
     const pointKm = Number(this.mapEnvironment?.zoomToPointInKM);
@@ -1235,12 +1250,11 @@ export class MapApplication {
       const zoom = this.mapEngine.distanceKmToZoom?.(pointKm, { latitude: center.latitude });
       if (zoom != null) {
         await this.setView(center, zoom, { animate: false });
-        return true;
+        return;
       }
     }
 
-    await this.fitBounds(bounds, { animate: false });
-    return true;
+    await this.fitBounds(bounds, { animate: false, ...options });
   }
 
   /**
@@ -1884,7 +1898,7 @@ export class MapApplication {
       // This creates the one intrinsic Current-result definition, not an
       // arbitrary query layer. It remains dormant while another MapDocument
       // is active.
-      return this.addLayer({
+      const added = await this.addLayer({
         id: layerId,
         title: options.title || 'Filtered Result',
         visible: true,
@@ -1893,12 +1907,16 @@ export class MapApplication {
         style: {},
         options: { runtimeId: layerId }
       }, { documentId: this.dynamicDocumentId, signal: options.signal });
+      await this.zoomToResult({ query: normalizedQuery });
+      return added;
     }
 
-    return this.setQueryForLayer(layerId, normalizedQuery, {
+    const layer = await this.setQueryForLayer(layerId, normalizedQuery, {
       ...options,
       reload: options.reload !== false
     });
+    await this.zoomToResult({ query: normalizedQuery });
+    return layer;
   }
 
   /**
@@ -1964,7 +1982,57 @@ export class MapApplication {
     }
     await this.reconcileDynamicDataSourceLayers();
     this.controlPanel?.refresh?.();
+    if (Object.hasOwn(value, 'currentDataSource') && this.activeDataSourceKey) {
+      await this.zoomToResult({ query: normalizeRuntimeDataSource(value.currentDataSource)?.request.q });
+    }
     return this.getDynamicDocument();
+  }
+
+  /**
+   * Zoom to the result of the current Query Source after it was loaded, with the option *Zoom to result*
+   * (`interaction.zoomToResult`, 2026-12-18). The other Workspace layers are not taken into account. Nothing happens when
+   * its layer is hidden, empty or failed, or when another map document is shown.
+   *
+   * @param {Object} [options={}]
+   * @param {*} [options.query] The query of the result: the first result with the query of a restored state keeps the
+   *        restored view.
+   * @returns {Promise<boolean>} Whether the map was zoomed.
+   */
+  async zoomToResult({ query } = {}) {
+    const restoredQuery = this.restoredViewQuery;
+    this.restoredViewQuery = null;
+    if (this.config.interaction?.zoomToResult !== true) return false;
+    if (String(this.activeMapDocumentId) !== this.dynamicDocumentId) return false;
+    if (restoredQuery != null && sameJson(restoredQuery, query)) return false;
+
+    const layer = this.activeDataSourceKey
+      ? [...this.layers.values()].find((item) => this.isActiveDataSourceLayer(item))
+      : this.layers.get('current-results');
+    if (!layer || layer.visible === false) return false;
+    const layerId = layer.id;
+
+    // a layer loaded by map extent has only the features of the present view: load it once without the extent
+    const stored = findStoredLayer(this.getDynamicDocumentEntry(), layerId);
+    const byExtent = this.isDynamicQueryLayer(stored?.mapLayer);
+    if (byExtent) await this.refreshDynamicLayer(null, { whole: true });
+
+    const loaded = this.layers.get(layerId);
+    if (loaded?.loadState !== 'loaded' || this.deferredLayers.has(layerId)) return false;
+    const bounds = await this.mapEngine.getLayerBounds?.(layerId);
+    if (!bounds) return false;
+    await this.zoomToFeatureBounds(bounds, { whenShown: true });
+
+    if (byExtent) {
+      if (loaded.resultMeta?.isPartial === true) {
+        this.dynamicRequestKeys.delete(String(layerId));
+        this.scheduleDynamicLayerRefresh();
+      } else {
+        // every feature is loaded: no second request for the new view
+        const viewKey = dynamicViewportKey(this.mapEngine.getViewState?.());
+        if (viewKey) this.dynamicRequestKeys.set(String(layerId), viewKey);
+      }
+    }
+    return true;
   }
 
   /** Build desired layers while retaining the current-result row's live controls. */
@@ -2994,6 +3062,9 @@ export class MapApplication {
 
     if (state.extent) await this.fitBounds(state.extent);
     else if (state.zoom != null && state.center) await this.setView(state.center, state.zoom);
+    else await this.zoomToResult();
+    // the host sends the same result once more after the start: it must not replace the restored view
+    if (state.extent || (state.zoom != null && state.center)) this.restoredViewQuery = state.query ?? null;
 
     if (Array.isArray(state.selection) && state.selection.length && this.getLayer('current-results')) {
       await this.selectRecords('current-results', state.selection, { replace: true, zoom: false });
@@ -3240,10 +3311,12 @@ export class MapApplication {
    *
    * @param {?Object} [view=null] Engine-neutral view state, or `null` to resolve it
    *        from the map engine.
+   * @param {Object} [options={}]
+   * @param {boolean} [options.whole=false] Load the result once without the map extent (*Zoom to result*).
    * @returns {Promise<?Object>} Resolves with the public description of the winning
    *          layer, or `null` when there is no active document/view or no dynamic layer.
    */
-  async refreshDynamicLayer(view = null) {
+  async refreshDynamicLayer(view = null, { whole = false } = {}) {
     const document = this.mapDocuments.get(this.activeMapDocumentId);
     if (!document) return null;
     const currentView = view?.bounds ? view : (this.mapEngine.getViewState?.() || null);
@@ -3272,14 +3345,14 @@ export class MapApplication {
     const requestKey = dynamicViewportKey(currentView);
     const winnerRuntimeKey = this.findRuntimeLayerKey(winnerId);
     const currentState = this.layers.get(winnerRuntimeKey);
-    if (requestKey && this.dynamicRequestKeys.get(winnerId) === requestKey
+    if (!whole && requestKey && this.dynamicRequestKeys.get(winnerId) === requestKey
       && currentState?.loadState === 'loaded' && this.findDeferredLayerKey(winnerId) === null) {
       await this.mapEngine.setLayerVisibility(winnerRuntimeKey, true);
       return this.getLayer(winnerId);
     }
 
     const queryKey = JSON.stringify(winner.mapLayer.source?.query ?? null);
-    if (this.#dynamicLoadingPaused(winnerId, queryKey, currentView.bounds)) {
+    if (!whole && this.#dynamicLoadingPaused(winnerId, queryKey, currentView.bounds)) {
       if (currentState?.loadState === 'loaded') await this.mapEngine.setLayerVisibility(winnerRuntimeKey, true);
       return this.getLayer(winnerId);
     }
@@ -3302,7 +3375,7 @@ export class MapApplication {
     }
 
     try {
-      const runtimeLayer = await this.createRuntimeLayer(winner.mapLayer, winner.reference, controller.signal, { viewport: currentView.bounds });
+      const runtimeLayer = await this.createRuntimeLayer(winner.mapLayer, winner.reference, controller.signal, { viewport: whole ? false : currentView.bounds });
       throwIfAborted(controller.signal);
       if (serial !== this.dynamicRefreshSerial || String(this.activeMapDocumentId) !== String(document.id)) {
         throw new DOMException('Stale dynamic viewport response', 'AbortError');
@@ -3320,7 +3393,7 @@ export class MapApplication {
       runtimeLayer.visible = true;
       await this.renderRuntimeLayer(runtimeLayer);
       if (requestKey) this.dynamicRequestKeys.set(layerId, requestKey);
-      this.#checkDynamicLoad(layerId, queryKey, currentView.bounds, runtimeLayer.resultMeta, Date.now() - started);
+      if (!whole) this.#checkDynamicLoad(layerId, queryKey, currentView.bounds, runtimeLayer.resultMeta, Date.now() - started);
       if (selectedRecordIds.length) {
         try { await this.selectRecords(layerId, selectedRecordIds, { replace: true, zoom: false }); } catch { /* selected records may be outside the new viewport */ }
       }
@@ -3389,19 +3462,19 @@ export class MapApplication {
    * @param {Object} reference MapDocument layer reference.
    * @param {AbortSignal} [signal] Abort signal for the underlying loader request.
    * @param {Object} [options={}] Preparation options.
-   * @param {?Object} [options.viewport=null] Viewport bounds used by viewport-driven loaders;
-   *        resolved from the map engine for dynamic query layers when omitted.
+   * @param {?Object|false} [options.viewport=null] Viewport bounds used by viewport-driven loaders;
+   *        resolved from the map engine for dynamic query layers when omitted; `false`: no bounds.
    * @returns {Promise<Object>} Resolves with the prepared runtime layer definition.
    * @throws {Error} When the MapLayer loader registry is not configured.
    */
   async createRuntimeLayer(mapLayer, reference, signal, { viewport = null } = {}) {
-    if (this.isDynamicQueryLayer(mapLayer) && !viewport) {
+    if (this.isDynamicQueryLayer(mapLayer) && viewport == null) {
       viewport = this.mapEngine.getViewState?.()?.bounds || null;
     }
     if (!this.layerLoaders) {
       throw new Error('MapLayer loader registry is not configured');
     }
-    const runtimeLayer = await this.layerLoaders.load(mapLayer, { reference, signal, application: this, viewport });
+    const runtimeLayer = await this.layerLoaders.load(mapLayer, { reference, signal, application: this, viewport: viewport || null });
     if (this.config.interaction?.selectionEnabled === false) runtimeLayer.selectable = false;
     if (runtimeLayer.popup && this.config.interaction?.popupEnabled === false) {
       runtimeLayer.popup = { ...runtimeLayer.popup, enabled: false };

@@ -70,6 +70,7 @@ export class LeafletMapAdapter extends MapEngineAdapter {
     this.drawSession = null;
     /** Time filter of the features (plan 41 §4), null = all shown. */
     this.timeFilter = null;
+    this.fitWhenShown = null;
   }
 
   /**
@@ -113,6 +114,14 @@ export class LeafletMapAdapter extends MapEngineAdapter {
 
     this.map.on('zoomend', () => {
       this.refreshLayerVisibility();
+    });
+
+    // the map was in a hidden tab when it had to fit the features of a result
+    this.map.on('resize', () => {
+      const size = this.map.getSize();
+      if (!this.fitWhenShown || !size.x || !size.y) return;
+      const { bounds, options } = this.fitWhenShown;
+      void this.fitBounds(bounds, options);
     });
 
     this.map.on('moveend', () => {
@@ -975,6 +984,7 @@ export class LeafletMapAdapter extends MapEngineAdapter {
    */
   async setView(center, zoom, options = {}) {
     const point = normalizeCenter(center);
+    this.fitWhenShown = null;
     this.map.setView([point.latitude, point.longitude], zoom, options);
   }
 
@@ -983,7 +993,8 @@ export class LeafletMapAdapter extends MapEngineAdapter {
    *
    * @param {*} bounds Target bounds, in any shape accepted by {@link normalizeBounds}.
    * @param {Object} [options={}] Leaflet `fitBounds()` options; `fly: true` flies (`flyToBounds`, `duration` in s);
-   *        `skipSame: true` does nothing when the map already shows nearly this view.
+   *        `skipSame: true` does nothing when the map already shows nearly this view;
+   *        `whenShown: true` waits until the map has a size when it is in a hidden tab.
    * @returns {Promise<boolean>} False when skipped.
    * @throws {TypeError} When `bounds` is not valid.
    */
@@ -993,7 +1004,15 @@ export class LeafletMapAdapter extends MapEngineAdapter {
       [normalized.south, normalized.west],
       [normalized.north, normalized.east]
     ];
-    const { fly = false, skipSame = false, ...rest } = options;
+    const { fly = false, skipSame = false, whenShown = false, ...rest } = options;
+    this.fitWhenShown = null;
+    if (whenShown) {
+      const size = this.map.getSize();
+      if (!size.x || !size.y) {
+        this.fitWhenShown = { bounds: normalized, options: rest };
+        return true;
+      }
+    }
     const fit = fly ? { padding: [20, 20], ...rest } : rest;
     if (skipSame && this.showsBounds(target, fit)) return false;
     if (fly && typeof this.map.flyToBounds === 'function') this.map.flyToBounds(target, fit);
@@ -1187,6 +1206,7 @@ export class LeafletMapAdapter extends MapEngineAdapter {
 
     const map = this.map;
     this.map = null;
+    this.fitWhenShown = null;
     this.operationalLayersPane = null;
     this.layers.clear();
 

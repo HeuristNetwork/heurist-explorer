@@ -397,6 +397,8 @@
 #Record types without records are not offered (the chosen ones stay)#Les types d'enregistrement sans enregistrements ne sont pas proposés (ceux choisis restent)
 
 #Zoom to selection#Zoom sur la sélection
+#Zoom to result#Zoom sur le résultat
+#Zoom to the result of the current Query Source each time it is loaded or refreshed. The other layers of the Workspace are not taken into account.#Zoomer sur le résultat de la source de requête courante chaque fois qu’il est chargé ou actualisé. Les autres couches de l’espace de travail ne sont pas prises en compte.
 #Zoom to the records selected in another module#Zoomer sur les fiches sélectionnées dans un autre module
 #Zoom to the features the user selects on this map#Zoomer sur les entités que l’utilisateur sélectionne sur cette carte
 #Expand#Déplier

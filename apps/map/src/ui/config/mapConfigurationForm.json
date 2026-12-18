@@ -712,6 +712,16 @@
           "help": "Zoom to the records selected in another module"
         },
         {
+          "name": "options.interaction.zoomToResult",
+          "type": "boolean",
+          "label": "Zoom to result",
+          "req": "recommended",
+          "default": false,
+          "mode": "checkbox",
+          "clearable": false,
+          "help": "Zoom to the result of the current Query Source each time it is loaded or refreshed. The other layers of the Workspace are not taken into account."
+        },
+        {
           "name": "options.interaction.timeFilter",
           "type": "boolean",
           "label": "Filter by the timeline",

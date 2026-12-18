@@ -56,6 +56,8 @@ export const HEURIST_MAP_OPTIONS_DEFAULTS = Object.freeze({
     zoomOnSelection: false,
     // zoom to records selected in another module (2026-12-05)
     zoomToSelection: false,
+    // zoom to the result of the current Query Source when it is loaded (2026-12-18)
+    zoomToResult: false,
     timeFilter: true
   })
 });

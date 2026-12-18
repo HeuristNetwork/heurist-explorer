@@ -165,7 +165,12 @@ export class DocumentControlPanel {
     this.updateExpandedState();
 
     this.documentSelector = this.documentsContainer
-      ? new MapDocumentSelector({ api: this.api, container: this.documentsContainer })
+      ? new MapDocumentSelector({
+        api: this.api,
+        container: this.documentsContainer,
+        // the Workspace document of a map has no extent of its own (2026-12-18)
+        dynamicExtent: this.moduleName !== 'map'
+      })
       : null;
     this.baseMapSelector = this.baseMapsContainer
       ? new this.BaseMapSelector({ api: this.api, container: this.baseMapsContainer })

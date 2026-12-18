@@ -397,6 +397,8 @@
 #Record types without records are not offered (the chosen ones stay)#Record types without records are not offered (the chosen ones stay)
 
 #Zoom to selection#Zoom to selection
+#Zoom to result#Zoom to result
+#Zoom to the result of the current Query Source each time it is loaded or refreshed. The other layers of the Workspace are not taken into account.#Zoom to the result of the current Query Source each time it is loaded or refreshed. The other layers of the Workspace are not taken into account.
 #Zoom to the records selected in another module#Zoom to the records selected in another module
 #Zoom to the features the user selects on this map#Zoom to the features the user selects on this map
 #Expand#Expand

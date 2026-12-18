@@ -18,10 +18,12 @@ import { $HR } from '#shared/ui';
 /** Renders the list of MapDocuments available to the current map, with selection and edit controls. */
 export class MapDocumentSelector {
   /**
-   * @param {{api: object, container: HTMLElement}} options `api` is the map's public API;
-   *        `container` is the element the document list renders into.
+   * @param {{api: object, container: HTMLElement, dynamicExtent?: boolean}} options `api` is the map's public API;
+   *        `container` is the element the document list renders into; `dynamicExtent` false: no button *Zoom to map
+   *        document extent* for the Workspace (dynamic) document.
    */
-  constructor({ api, container }) {
+  constructor({ api, container, dynamicExtent = true }) {
+    this.dynamicExtent = dynamicExtent;
     this.api = api;
     this.container = container;
   }
@@ -45,7 +47,9 @@ export class MapDocumentSelector {
       const active = String(item.id) === String(activeId);
       const block = document.createElement('div');
       block.className = `heurist-map-document-block${active ? ' active' : ''}`;
-      block.append(createRow(item, active, this.api, { editingEnabled, onEditDocument, onActivateDocument }));
+      block.append(createRow(item, active, this.api, {
+        editingEnabled, onEditDocument, onActivateDocument, zoomable: this.dynamicExtent || item.persistent !== false
+      }));
       if (active && createActiveContent) {
         const content = createActiveContent(item);
         if (content) block.append(content);
@@ -92,10 +96,13 @@ function createOffBlock(checked, onSwitchOff) {
  * @param {object} item MapDocument list entry.
  * @param {boolean} active Whether this document is currently active.
  * @param {object} api Map's public API.
- * @param {{editingEnabled?: boolean, onEditDocument?: Function|null, onActivateDocument?: Function|null}} [options]
+ * @param {{editingEnabled?: boolean, onEditDocument?: Function|null, onActivateDocument?: Function|null,
+ *        zoomable?: boolean}} [options] `zoomable`: with the button *Zoom to map document extent*.
  * @returns {HTMLElement} The row element.
  */
-function createRow(item, active, api, { editingEnabled = false, onEditDocument = null, onActivateDocument = null } = {}) {
+function createRow(item, active, api, {
+  editingEnabled = false, onEditDocument = null, onActivateDocument = null, zoomable = true
+} = {}) {
   const row = document.createElement('div');
   row.className = 'heurist-map-document-row';
 
@@ -133,7 +140,9 @@ function createRow(item, active, api, { editingEnabled = false, onEditDocument =
 
   const actions = document.createElement('span');
   actions.className = 'heurist-map-row-actions';
-  actions.append(iconButton('fa-solid fa-magnifying-glass-plus', 'Zoom to map document extent', () => api.zoomToMapDocument(item.id)));
+  if (zoomable) {
+    actions.append(iconButton('fa-solid fa-magnifying-glass-plus', 'Zoom to map document extent', () => api.zoomToMapDocument(item.id)));
+  }
   if (active) actions.append(iconButton('fa-solid fa-rotate', 'Reload map document', () => api.reloadMapDocument(item.id).catch(() => {})));
   if (editingEnabled && item.persistent !== false && typeof onEditDocument === 'function') {
     actions.append(iconButton('fa-solid fa-pencil', 'Edit map document', () => onEditDocument(item.id)));

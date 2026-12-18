@@ -149,3 +149,20 @@ the view is not read-only and the host can edit records.
   label column from labels measured before the record was on the page (0 px); now it
   keeps the natural label width and aligns on the next frame.
 
+## Zoom to result (Artem, item 16, 2026-12-18)
+
+- **Option *Zoom to result*** (`options.interaction.zoomToResult`, default off) in the Interaction section of the Map:
+  the map zooms to the result of the **current** Query Source (its own Workspace layer, or the current result row) each
+  time the result is loaded: a search, the same search again, changed geographic fields, the Workspace document opened or
+  reloaded. The other Workspace layers are not taken into account (`MapApplication.zoomToResult`). On website pages it
+  works for the records given to the map (`setQuery`).
+- No zoom: the layer is hidden, empty or failed; another map document is shown; only the Workspace list changed.
+- A single point uses the zoom-to-point width, as *Zoom to selection*.
+- A layer **loaded by map extent** has only the features of the present view, so its result is loaded once without the
+  extent (one more request). When the result has more features than the maximum, the zoom is to the loaded part.
+- A published page with a preserved view keeps it at start; the next result is zoomed to.
+- A map in a hidden tab zooms when it is shown (`fitBounds` option `whenShown`).
+- **Button *Zoom to map document extent*** is hidden for the Workspace document of the Map: it has no extent of its own.
+  The Timeline keeps the button (there it shows all bands).
+
+Tests: `apps/map/test/core/zoomToResult.test.js`, `shared/test/mapDocumentSelector.test.js`.
