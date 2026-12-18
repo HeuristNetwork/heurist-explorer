@@ -133,6 +133,9 @@ export class StoryMapBinding {
     this._storyTurn = 0;
     // the activation of the background that runs now: `{api, id, promise}` (27q4 §20)
     this._background = null;
+    // the document of the background shown (undefined: not shown yet); the map whose documents are switched off
+    this._documentId = undefined;
+    this._off = null;
     // keep `past` (27q4 §15): the elements shown in the story layer (null = all)
     this._keptIds = [];
     // the layers hidden by setStoryVisible(false): `{background: layer ids}`, null when shown
@@ -152,20 +155,33 @@ export class StoryMapBinding {
    * waits for it (a second activation would abort the first one); a call replaced by one for another document waits
    * for that one.
    *
-   * @param {{mapDocument: number}|null} background `map.background` of the settings; null keeps the map as it is.
+   * Without a map document, or when it is not found, all map documents are switched off (Artem, 2026-12-18); without a
+   * story they are on again.
+   *
+   * @param {{mapDocument: number|null}|null} background `map.background` of the settings.
+   * @param {{story?: boolean}} [options] `story`: a story is shown (else a map without a background stays as it is).
    * @returns {Promise<void>}
    */
-  async showBackground(background) {
+  async showBackground(background, { story = true } = {}) {
     const id = Number(background?.mapDocument) || 0;
-    if (!id) return;
+    this._documentId = id || null;
     const api = await this._api();
     if (!api || typeof api.activateMapDocument !== 'function') return;
+    if (!id) {
+      // a background that is being activated would switch them on again
+      await this._background?.promise?.catch(() => {});
+      if (this._documentId == null) await this._switchOff(api, story);
+      return;
+    }
     const running = this._background?.api === api ? this._background : null;
     if (running?.id === id) {
       await running.promise;
       return;
     }
-    if (!running && Number(api.getActiveMapDocument?.()?.id) === id) return;
+    if (!running && Number(api.getActiveMapDocument?.()?.id) === id) {
+      await this._switchOff(api, false);
+      return;
+    }
     const own = { api, id, promise: null };
     this._background = own;
     own.promise = this._activateBackground(own, { force: Boolean(running) });
@@ -174,6 +190,25 @@ export class StoryMapBinding {
     } finally {
       if (this._background === own) this._background = null;
     }
+  }
+
+  /**
+   * @private Switch the map documents of the map off (only their layers are hidden; the places of the story stay), or on
+   * again when the story map switched them off.
+   *
+   * @param {object} api
+   * @param {boolean} off
+   */
+  async _switchOff(api, off) {
+    const hidden = this._off;
+    if (hidden && (hidden !== api || !off)) {
+      this._off = null;
+      // the map before may be closed already (own map)
+      await Promise.resolve().then(() => hidden.setMapDocumentHidden?.(false)).catch(() => {});
+    }
+    if (!off || this._off === api) return;
+    this._off = api;
+    await api.setMapDocumentHidden?.(true);
   }
 
   /**
@@ -188,6 +223,7 @@ export class StoryMapBinding {
     if (!listed()) await api.loadMapDocuments?.(null, { activateFirst: false });
     if (!listed()) {
       console.warn(`Story map: map document ${id} is not available`);
+      await this._notFound(own);
       return;
     }
     // the layers of the story stay in the document they were added to
@@ -197,10 +233,22 @@ export class StoryMapBinding {
         await api.activateMapDocument(id, { force });
       } catch (error) {
         // replaced by another activation (a newer background, the user, the map was closed): not an error
-        if (error?.name !== 'AbortError') throw error;
+        if (error?.name !== 'AbortError') {
+          await this._notFound(own);
+          throw error;
+        }
       }
+      // an activation shows the document
+      if (!replaced() && this._documentId === id) await this._switchOff(api, false);
     }
     if (replaced() && this._background?.api === api) await this._background.promise;
+  }
+
+  /** @private The background of `own` can not be shown: no map document (the places go into the active one, hidden). */
+  async _notFound(own) {
+    if (this._background !== own || this._documentId !== own.id) return;
+    this._documentId = null;
+    await this._switchOff(own.api, true);
   }
 
   /**
@@ -387,13 +435,14 @@ export class StoryMapBinding {
     if (this.layers.story && this.keepMode === 'all') await this._animate(api, this.layers.story, { action: 'show' });
   }
 
-  /** Remove every layer of the story map (and its time filter of the background map). */
+  /** Remove every layer of the story map (and its time filter of the background map); the map documents are on again. */
   async clear() {
     this._clears += 1;
     this._animation?.abort();
     const api = await this._api();
     if (!api) return;
     await this._restoreHidden(api);
+    await this._switchOff(api, false);
     if (this._timeFiltered) {
       this._timeFiltered = false;
       api.setTimeFilter?.(null);
@@ -475,7 +524,8 @@ export class StoryMapBinding {
   async _add(api, title, source, style, { startHidden = false } = {}) {
     if (typeof api.addLayer !== 'function') return null;
     // the background map document of the story (review 3, 2026-11-20), else the active one
-    const documentId = Number(this.map.background?.mapDocument) || (api.getActiveMapDocument?.()?.id ?? null);
+    const own = this._documentId === undefined ? this.map.background?.mapDocument : this._documentId;
+    const documentId = Number(own) || (api.getActiveMapDocument?.()?.id ?? null);
     const clears = this._clears;
     const layer = await api.addLayer({ title, visible: true, selectable: true, source, style: { ...style },
       ...(startHidden ? { options: { startHidden: true } } : {}) },

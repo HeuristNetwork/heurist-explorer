@@ -2791,7 +2791,7 @@ export class CmsDesigner {
    * again). A story map list also has the sets without a kind (older ones).
    *
    * @param {'storymap'|'crosstabs'} kind
-   * @returns {Promise<Array<{id: number, title: string, public: boolean, topicType?: number|null, drill?: boolean}>>}
+   * @returns {Promise<Array<{id: number, title: string, public: boolean, topicType?: number|null, single?: boolean, drill?: boolean}>>}
    */
   _presentationPresets(kind) {
     this._presentations ||= {};
@@ -2814,7 +2814,7 @@ export class CmsDesigner {
         })
         .map((record) => ({ id: Number(record.rec_ID), title: String(record.rec_Title || `#${record.rec_ID}`),
           public: !record.rec_NonOwnerVisibility || record.rec_NonOwnerVisibility === 'public',
-          ...(story ? { topicType: presetTopicType(record, story) } : {}),
+          ...(story ? presetTopic(record, story) : {}),
           // Cell click of the crosstabs made before 2026-12-18 (the first value of the element)
           ...(configuration ? { drill: presetDrill(record, configuration) } : {}) }))
         .sort((a, b) => a.title.localeCompare(b.title));
@@ -4360,8 +4360,13 @@ function presetDrill(record, field) {
   return normalizeCrosstabSettings((value && typeof value === 'object' && 'value' in value ? value.value : value) ?? null).visitor.drill;
 }
 
-/** The record type of the story topics of a story map record (its configuration, else its query); null: not known. */
-function presetTopicType(record, ids) {
+/**
+ * The record type of the story topics of a story map record (its configuration, else its query; null: not known), and
+ * whether it is a single story (no topic, item 20, 2026-12-18).
+ *
+ * @returns {{topicType: number|null, single: boolean}}
+ */
+function presetTopic(record, ids) {
   const first = (field) => {
     const value = [record.details?.[field]].flat()[0];
     return value && typeof value === 'object' && 'value' in value ? value.value : value;
@@ -4375,8 +4380,9 @@ function presetTopicType(record, ids) {
     }
   }
   try {
-    return storyTopicType(normalizeStoryMapSettings(configuration || {}), first(ids.query) ?? null);
+    const settings = normalizeStoryMapSettings(configuration || {});
+    return { topicType: storyTopicType(settings, first(ids.query) ?? null), single: settings.story.single === true };
   } catch {
-    return null;
+    return { topicType: null, single: false };
   }
 }

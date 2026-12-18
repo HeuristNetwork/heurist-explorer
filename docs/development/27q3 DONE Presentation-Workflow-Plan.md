@@ -750,3 +750,6 @@ Decisions: **the language of a published page is stored with the page** (2a, opt
    **Close** (fa-xmark, was fa-door-open), Help and Close right aligned. Collapsible: the bar is a container; below
    420px the labels of Check, Open and Close are hidden, below 300px also the label of Styles (it collapses last)
    (designer.css). Test: `cmsDesigner.test.js` (order, icons, primary, icon-only buttons).
+
+**Change 2026-12-18**: a *Single story* (27q1, Change 2026-12-18) has no *Show for* and no topic fields in the publication
+and website forms.

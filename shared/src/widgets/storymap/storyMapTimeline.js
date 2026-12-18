@@ -14,6 +14,9 @@
  * @since       8.0
  */
 
+/** What a timeline shows: the topic and the elements (a new query or rule gives others for the same topic, 2026-12-18). */
+const storyKey = (story, ids) => (story ? `${story.source?.id}:${[...ids].sort((a, b) => a - b).join(',')}` : '');
+
 /**
  * A sync of a story to a timeline.
  *
@@ -23,18 +26,18 @@
  *          sync sends the query again (another map or timeline).
  */
 export function storyTimelineSync(getTimeline) {
-  let shown = 0;
+  let shown = '';
   return {
     reset() {
-      shown = 0;
+      shown = '';
     },
     sync(story, item = null) {
       const timeline = getTimeline();
       if (!timeline) return;
-      const topic = Number(story?.source?.id) || 0;
-      if (topic !== shown) {
-        shown = topic;
-        const ids = (story?.elements || []).map((entry) => Number(entry.id)).filter((id) => id > 0);
+      const ids = (story?.elements || []).map((entry) => Number(entry.id)).filter((id) => id > 0);
+      const key = storyKey(story, ids);
+      if (key !== shown) {
+        shown = key;
         void Promise.resolve(timeline.setQuery?.(ids.length ? [{ ids: ids.join(',') }] : null))
           .catch((error) => console.warn('Story map: timeline', error));
       }
@@ -60,7 +63,7 @@ const STORY_LAYER_ID = 'storymap-story';
  *          removes the band (the own timeline is on, the story is closed).
  */
 export function storyTimelineLayer(getTimeline, getTitle) {
-  let shown = 0;
+  let shown = '';
   let added = null;
   // a reset during a sync: the sync stops (its band would stay after Close and clear, 8a 2026-12-03)
   let serial = 0;
@@ -68,7 +71,7 @@ export function storyTimelineLayer(getTimeline, getTitle) {
     serial += 1;
     const timeline = added;
     added = null;
-    shown = 0;
+    shown = '';
     if (timeline) await Promise.resolve(timeline.removeLayer?.(STORY_LAYER_ID)).catch(() => {});
   };
   return {
@@ -82,10 +85,10 @@ export function storyTimelineLayer(getTimeline, getTitle) {
         return;
       }
       if (added && added !== timeline) await remove();
-      const topic = Number(story?.source?.id) || 0;
-      if (topic !== shown) {
-        shown = topic;
-        const ids = (story?.elements || []).map((entry) => Number(entry.id)).filter((id) => id > 0);
+      const ids = (story?.elements || []).map((entry) => Number(entry.id)).filter((id) => id > 0);
+      const key = storyKey(story, ids);
+      if (key !== shown) {
+        shown = key;
         if (!ids.length) {
           await remove();
         } else {

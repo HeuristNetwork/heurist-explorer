@@ -10,7 +10,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { installFakeDom, flush } from './helpers/fakeDom.js';
-import { featureBounds, normalizeStoryMapSettings, temporalSortValue } from '../src/widgets/storymap/storyMapModel.js';
+import { SINGLE_STORY_ID, featureBounds, normalizeStoryMapSettings, temporalSortValue } from '../src/widgets/storymap/storyMapModel.js';
+import { storyTimelineSync } from '../src/widgets/storymap/storyMapTimeline.js';
 import { StoryMapBinding } from '../src/widgets/storymap/storyMapBinding.js';
 import { StoryMapService, presetFromRecords, storyElement } from '../src/widgets/storymap/storyMapService.js';
 
@@ -459,4 +460,105 @@ test('binding: setStoryVisible hides the visible map layer records and shows onl
   await binding.setStoryVisible(false);
   await binding.clear();
   assert.deepEqual(visibility.at(-1), ['a', true], 'clear shows them again');
+});
+
+test('single story (item 20): shown at once by its query, no introduction, the selection does not change it', async () => {
+  const service = fakeService();
+  const asked = [];
+  const load = service.loadStory;
+  service.loadStory = async (settings, id, options) => {
+    asked.push(options);
+    return { ...(await load.call(service, settings, id)), source: { id, title: options.title } };
+  };
+  const { widget } = await mount({ service, binding: fakeBinding(), settings: { story: { single: true } }, sourceQuery: 't:48', title: 'War' });
+  assert.deepEqual(service.calls.stories, [SINGLE_STORY_ID]);
+  assert.deepEqual(asked[0], { query: 't:48', title: 'War' });
+  assert.equal(widget.message.hidden, true);
+  await widget.setSelection([151]);
+  assert.equal(service.calls.stories.length, 1);
+  await widget.setSettings({ story: { single: true } }, { sourceQuery: 't:48 f:1:a' });
+  assert.equal(asked.at(-1).query, 't:48 f:1:a');
+  await widget.setSettings({ story: { single: true } }, { sourceQuery: null });
+  assert.equal(widget.story, null);
+  assert.equal(widget.message.hidden, true);
+});
+
+test('single story: loadStory runs the query only, no topic record', async () => {
+  const asked = [];
+  const service = new StoryMapService({ apiBaseUrl: '/api', database: 'x', fetchImpl: async (url) => {
+    const params = new URL(url, 'http://localhost').searchParams;
+    asked.push(params.get('q'));
+    const records = params.get('fields') ? [{ rec_ID: 5, rec_Title: 'B', details: {} }, { rec_ID: 4, rec_Title: 'A', details: {} }] : [];
+    return { ok: true, json: async () => ({ records, features: [] }) };
+  } });
+  const story = await service.loadStory(normalizeStoryMapSettings({ story: { single: true, order: { by: 'rule' } } }), SINGLE_STORY_ID,
+    { query: [{ t: '48' }], title: 'War' });
+  assert.deepEqual(story.source, { id: SINGLE_STORY_ID, title: 'War' });
+  assert.deepEqual(story.elements.map((item) => item.id), [5, 4]);
+  assert.deepEqual(asked, ['[{"t":"48"}]', 'ids:5,4']);
+});
+
+test('timeline: other elements of the same story are sent again', () => {
+  const queries = [];
+  const sync = storyTimelineSync(() => ({ setQuery: (query) => queries.push(query), clearSelection() {} }));
+  const story = (...ids) => ({ source: { id: SINGLE_STORY_ID }, elements: ids.map((id) => ({ id })) });
+  sync.sync(story(1, 2));
+  sync.sync(story(2, 1));
+  sync.sync(story(1, 3));
+  assert.deepEqual(queries, [[{ ids: '1,2' }], [{ ids: '1,3' }]]);
+});
+
+test('background of the topic (item 19b): the linked map document, else the common one, before the places', async () => {
+  const service = fakeService();
+  const load = service.loadStory;
+  service.loadStory = async (settings, id) => ({ ...(await load.call(service, settings, id)), mapDocument: id === 153 ? 31 : null });
+  const binding = fakeBinding();
+  const { widget } = await mount({ service, binding, settings: { map: { background: { mapDocument: 25, fromTopic: true } } } });
+  const shown = () => binding.calls.filter((call) => call[0] === 'background').map((call) => call[1]);
+  assert.deepEqual(shown(), [25], 'no topic: the common one');
+  await widget.setSelection([153]);
+  assert.deepEqual(shown(), [25, 31]);
+  const order = binding.calls.map((call) => call[0]);
+  assert.ok(order.lastIndexOf('background') < order.indexOf('element'));
+  await widget.setSelection([151]);
+  assert.deepEqual(shown(), [25, 31, 25]);
+});
+
+test('topicMapDocument: the map documents connected to the topic, the lowest id', async () => {
+  const service = new StoryMapService({ apiBaseUrl: '/api', database: 'x', fetchImpl: async () => ({ ok: true, json: async () => ({ ids: [31, 12] }) }) });
+  let asked = null;
+  const ids = service.queryIds.bind(service);
+  service.queryIds = (query, limit) => { asked = query; return ids(query, limit); };
+  assert.equal(await service.topicMapDocument(153), 12);
+  assert.deepEqual(asked, [{ t: '3-1019' }, { connected: [{ ids: '153' }] }]);
+});
+
+test('binding: no map document, or not found: the map documents are switched off; on again without a story', async () => {
+  let active = 31;
+  let hidden = false;
+  const added = [];
+  const api = {
+    getActiveMapDocument: () => ({ id: active }),
+    getMapDocuments: () => [{ id: 31 }, { id: 32 }],
+    activateMapDocument: async (id) => { active = id; hidden = false; },
+    setMapDocumentHidden: async (value) => { hidden = value; },
+    addLayer: async (definition, options) => { added.push(options.documentId); return { id: 'l' }; },
+    removeLayer: async () => {}
+  };
+  const binding = new StoryMapBinding({ getMap: () => api });
+  await binding.showBackground(null, { story: false });
+  assert.equal(hidden, false, 'no story: the map stays as it is');
+  await binding.showBackground(null);
+  assert.equal(hidden, true);
+  await binding.showBackground({ mapDocument: 31 });
+  assert.equal(hidden, false, 'the active document is on again');
+  await binding.showBackground({ mapDocument: 99 });
+  assert.equal(hidden, true, 'not found');
+  await binding._add(api, 'a', {}, {});
+  assert.deepEqual(added, [31], 'the places go into the active document');
+  await binding.showBackground({ mapDocument: 32 });
+  assert.deepEqual([active, hidden], [32, false]);
+  await binding.showBackground(null);
+  await binding.clear();
+  assert.equal(hidden, false, 'Close and clear');
 });

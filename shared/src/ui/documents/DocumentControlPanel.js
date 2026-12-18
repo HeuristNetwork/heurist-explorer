@@ -253,7 +253,8 @@ export class DocumentControlPanel {
     });
     // map editor: "Off" hides the layers of the active document, which stays loaded
     const switchOff = this.api.getCapabilities?.().switchOffDocument === true;
-    const shownId = switchOff && this.api.isMapDocumentHidden?.() ? null : activeId;
+    // none is selected while they are off (also by a story map without a background): a click switches one on
+    const shownId = this.api.isMapDocumentHidden?.() === true ? null : activeId;
     this.documentSelector?.render(documents, shownId, () => {
       if (this.options.showLayers === false) return null;
       const container = document.createElement('div');

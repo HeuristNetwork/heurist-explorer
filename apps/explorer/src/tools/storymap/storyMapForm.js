@@ -24,6 +24,8 @@ import { storyAnimationFields, storyStylesFields, stylesFormValues, stylesFromVa
 /** Help texts of the form (Artem's texts, corrected, review 1 2026-11-20). */
 export const HELP = Object.freeze({
   topicType: 'Record type of the records whose stories are told, e.g. Person or Expedition. Show for offers the records of this type.',
+  single: 'The story map tells one story: its elements are found by a query. There is no story topic and nothing to choose in Show for.',
+  singleElements: 'The records that tell the story in time and on the map. All story elements must be of one record type.',
   topics: 'Optional: the records whose stories are told, e.g. the persons of a project. Show for offers them as "Story topics"; a website page offers them as its choice.',
   elements: 'Records that tell the story of a topic in time and on the map, e.g. the life events of a person or the campsites of an expedition. They are found by an expansion rule from the topic. All story elements must be of one record type.',
   order: 'Order of the story elements: by the first date of the element, by a date field, as found by the rule, or set by hand for each story.',
@@ -37,13 +39,15 @@ export const HELP = Object.freeze({
   distinct: 'How the current element is marked in a vertical or horizontal story.',
   intro: 'Shown until a story topic is selected.',
   empty: 'Shown when a story topic has no story elements (they may exist but not be public).',
-  background: 'Map document shown under the story, e.g. all places of all topics or a historical base map.',
+  background: 'Map document shown under the story, e.g. all places of all topics or a historical base map. Without it all map documents are switched off while the story is shown.',
+  fromTopic: 'Every story topic has its own background map: the map document linked to the topic record by a pointer field or a relationship. A topic without one is shown on the Background map above.',
   timeFilter: 'Show only the features of the background map whose time overlaps the time of the current element.',
   keep: 'Places of the other elements on the map. Up to the current element: the elements before the current one stay in their own styles (a campaign, the route so far); The whole story: the places of all elements in grey.'
 });
 
 /** Names of the fields whose change needs Apply (a query is run, or a map document loaded). */
-export const MANUAL_APPLY = Object.freeze({ query: 'query', rules: 'rules', background: 'background' });
+export const MANUAL_APPLY = Object.freeze({ query: 'query', rules: 'rules', background: 'background', single: 'single', elements: 'elementsQuery',
+  topicBackground: 'topicBackground' });
 
 /**
  * Texts by language → values of a multilingual field (`["text", "fre:texte"]`).
@@ -90,6 +94,8 @@ export function valueTexts(values) {
 export function storyMapForm({ ids, templates = [], dateFields = [] }) {
   const templateTerms = templates.map((item) => ({ id: String(item.id), label: item.card ? item.title : `${item.title} (not a card)` }));
   const template = (name, label, help) => ({ name, type: 'enum', mode: 'select', label, help, terms: templateTerms, emptyLabel: '(none)' });
+  // fields of a story map with story topics (hidden for a single story)
+  const withTopic = { single: false };
   return {
     format: 'heurist-edit-form/1',
     groups: [
@@ -97,12 +103,18 @@ export function storyMapForm({ ids, templates = [], dateFields = [] }) {
         id: 'source', type: 'accordion', label: 'Source', open: true,
         children: [
           { name: 'title', type: 'freetext', label: 'Name', req: 'required' },
+          // Single story (item 20, 2026-12-18): no topic; the elements by a query instead of a rule from the topic
+          { name: MANUAL_APPLY.single, type: 'boolean', mode: 'checkbox', label: 'Single story', help: HELP.single, clearable: false,
+            req: 'recommended' },
           // the record type of the topics, required; the query is optional (27q3 Story map review, 2026-11-25)
           // the shared record type picker (27q3 §17.4): grouped, hide without records
           { name: 'topicType', type: 'enum', mode: 'select', label: 'Story topic record type', help: HELP.topicType, req: 'required',
-            source: 'rectypes', hideEmpty: true },
-          { name: String(ids.query || MANUAL_APPLY.query), type: 'special', special: 'query', label: 'Story topics', help: HELP.topics },
-          { name: String(ids.rules || MANUAL_APPLY.rules), type: 'special', special: 'rules', label: 'Story elements', help: HELP.elements, req: 'required' },
+            source: 'rectypes', hideEmpty: true, showWhen: withTopic },
+          { name: String(ids.query || MANUAL_APPLY.query), type: 'special', special: 'query', label: 'Story topics', help: HELP.topics, showWhen: withTopic },
+          { name: String(ids.rules || MANUAL_APPLY.rules), type: 'special', special: 'rules', label: 'Story elements', help: HELP.elements, req: 'required',
+            showWhen: withTopic },
+          { name: MANUAL_APPLY.elements, type: 'special', special: 'elementsQuery', label: 'Story elements', help: HELP.singleElements, req: 'required',
+            showWhen: { single: true } },
           { name: 'order', type: 'enum', mode: 'select', label: 'Order', help: HELP.order, clearable: false, terms: orderTerms(dateFields) },
           { name: 'dir', type: 'enum', mode: 'radio', label: 'Direction', clearable: false,
             terms: [{ id: 'asc', label: 'Ascending' }, { id: 'desc', label: 'Descending' }], showWhen: directionShown(dateFields) },
@@ -113,12 +125,12 @@ export function storyMapForm({ ids, templates = [], dateFields = [] }) {
       { id: 'start', type: 'group', inner: true, label: 'Start info', help: HELP.start,
         children: [
           { name: 'startText', type: 'blocktext', label: 'Content', rows: 3, multilang: true },
-          template('startTemplate', 'Template', '')
+          { ...template('startTemplate', 'Template', ''), showWhen: withTopic }
         ] },
       { id: 'end', type: 'group', inner: true, label: 'End info', help: HELP.end,
         children: [
           { name: 'endText', type: 'blocktext', label: 'Content', rows: 3, multilang: true },
-          template('endTemplate', 'Template', '')
+          { ...template('endTemplate', 'Template', ''), showWhen: withTopic }
         ] },
       {
         id: 'presentation', type: 'accordion', label: 'Presentation', open: true,
@@ -132,7 +144,7 @@ export function storyMapForm({ ids, templates = [], dateFields = [] }) {
             terms: [{ id: 'none', label: 'None' }, { id: 'inline', label: 'As the last element' }, { id: 'footer', label: 'Below the story' }] },
           { name: 'distinct', type: 'enum', mode: 'select', label: 'Current element', help: HELP.distinct, clearable: false, showWhen: { layout: ['list', 'horizontal'] },
             terms: [{ id: 'highlight', label: 'Highlight' }, { id: 'veil', label: 'Veil the others' }, { id: 'none', label: 'None' }] },
-          { name: 'intro', type: 'blocktext', label: 'Introduction', help: HELP.intro, rows: 2, multilang: true },
+          { name: 'intro', type: 'blocktext', label: 'Introduction', help: HELP.intro, rows: 2, multilang: true, showWhen: withTopic },
           { name: 'empty', type: 'blocktext', label: 'No story found', help: HELP.empty, rows: 2, multilang: true }
         ]
       },
@@ -141,6 +153,9 @@ export function storyMapForm({ ids, templates = [], dateFields = [] }) {
         children: [
           { name: MANUAL_APPLY.background, type: 'resource', label: 'Background map', help: HELP.background, targetTypes: ids.mapDocument ? [ids.mapDocument] : [],
             pointerMode: 'browseonly' },
+          // a background map per topic (item 19b, 2026-12-18); waits for Apply as the background map
+          { name: MANUAL_APPLY.topicBackground, type: 'boolean', mode: 'checkbox', label: 'Use map document linked to story topic record',
+            help: HELP.fromTopic, clearable: false, req: 'recommended', showWhen: withTopic },
           { name: 'timeFilter', type: 'boolean', mode: 'checkbox', label: 'Apply time filter on the background map', help: HELP.timeFilter },
           // none / the elements before the current one / all (27q4 §15, 2026-12-08)
           { name: 'keep', type: 'enum', mode: 'select', label: 'Keep on the map', help: HELP.keep, clearable: false,
@@ -191,8 +206,11 @@ export function formValues({ title, query, settings }, ids) {
   const json = (value) => (value ? JSON.stringify(value) : '');
   return {
     title,
+    [MANUAL_APPLY.single]: story.single === true,
     topicType: story.topicType ? String(story.topicType) : null,
-    [String(ids.query || MANUAL_APPLY.query)]: query || '',
+    // the query of the record: the story topics, or the elements of a single story
+    [String(ids.query || MANUAL_APPLY.query)]: story.single ? '' : query || '',
+    [MANUAL_APPLY.elements]: story.single ? query || '' : '',
     [String(ids.rules || MANUAL_APPLY.rules)]: story.rule ? JSON.stringify([story.rule]) : '',
     order: story.order.by,
     dir: story.order.dir,
@@ -210,6 +228,7 @@ export function formValues({ title, query, settings }, ids) {
     intro: textValues(presentation.messages.intro),
     empty: textValues(presentation.messages.empty),
     [MANUAL_APPLY.background]: map.background?.mapDocument || null,
+    [MANUAL_APPLY.topicBackground]: map.background?.fromTopic === true,
     timeFilter: map.background?.timeFilter === true,
     keep: map.keep,
     ...stylesFormValues(map)
@@ -236,9 +255,11 @@ export function valuesSettings(values, ids, previous = null) {
   };
   const one = (value) => (Array.isArray(value) ? value[0] : value);
   const rules = parse(one(values[String(ids.rules || MANUAL_APPLY.rules)]));
+  const single = one(values[MANUAL_APPLY.single]) === true;
   const mapDocument = Number(one(values[MANUAL_APPLY.background])) || 0;
   const settings = normalizeStoryMapSettings({
     story: {
+      single,
       topicType: Number(one(values.topicType)) || null,
       rule: Array.isArray(rules) ? rules[0] || null : rules,
       order: { by: one(values.order), dir: one(values.dir), manual: parse(one(values.manual)) || {} },
@@ -253,7 +274,7 @@ export function valuesSettings(values, ids, previous = null) {
       messages: { intro: valueTexts(values.intro), empty: valueTexts(values.empty) }
     },
     map: {
-      background: mapDocument ? { mapDocument, timeFilter: one(values.timeFilter) === true } : null,
+      background: { mapDocument, timeFilter: one(values.timeFilter) === true, fromTopic: one(values[MANUAL_APPLY.topicBackground]) === true },
       // places, pattern, animation (own steps, not offered by the form, stay), flight, symbology by role
       ...stylesFromValues(values, { previous: previous?.map }),
       keep: STORY_KEEPS.includes(one(values.keep)) ? one(values.keep) : 'none'
@@ -262,7 +283,7 @@ export function valuesSettings(values, ids, previous = null) {
   });
   return {
     title: String(one(values.title) ?? '').trim(),
-    query: String(one(values[String(ids.query || MANUAL_APPLY.query)]) ?? '').trim(),
+    query: String(one(values[single ? MANUAL_APPLY.elements : String(ids.query || MANUAL_APPLY.query)]) ?? '').trim(),
     settings
   };
 }

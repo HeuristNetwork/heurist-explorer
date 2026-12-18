@@ -7,7 +7,7 @@ const document = installFakeDom();
 globalThis.Node ??= globalThis.HTMLElement;
 const { StoryMapTool, withType, RANGE_LIMIT } = await import('../src/tools/storymap/StoryMapTool.js');
 const { formValues, storyMapForm, valuesSettings } = await import('../src/tools/storymap/storyMapForm.js');
-const { normalizeStoryMapSettings } = await import('#shared/widgets/storymap/storyMapModel.js');
+const { SINGLE_STORY_ID, normalizeStoryMapSettings } = await import('#shared/widgets/storymap/storyMapModel.js');
 
 const CONSTS = {
   RT_PRESENTATION_SET: 50, DT_NAME: 1, DT_QUERY_STRING: 2, DT_EXPANSION_RULES: 3, DT_CONFIGURATION: 4,
@@ -300,4 +300,88 @@ test('Add story element: lt fills the field of the element, lf appends the eleme
   tool.applied = normalizeStoryMapSettings({ story: { rule: { query: { t: 100, 'rt:5': [] } } } });
   assert.match(tool._addElementReason(), /complex/);
   assert.deepEqual(await tool._addElement(9), { saved: false });
+});
+
+test('single story (item 20): the form hides what belongs to a topic; the query is the one of the elements', () => {
+  const ids = { query: 2, rules: 3, mapDocument: 7 };
+  const fields = storyMapForm({ ids }).groups.flatMap((group) => group.children);
+  const hidden = fields.filter((field) => field.showWhen?.single === false).map((field) => field.name);
+  assert.deepEqual(hidden, ['topicType', '2', '3', 'startTemplate', 'endTemplate', 'intro', 'topicBackground']);
+  assert.deepEqual(fields.find((field) => field.name === 'elementsQuery').showWhen, { single: true });
+  assert.equal(fields[1].name, 'single');
+  assert.equal(fields[1].req, 'recommended', 'shown without Optional properties');
+  const settings = normalizeStoryMapSettings({ story: { single: true } });
+  const values = formValues({ title: 'A', query: 't:48', settings }, ids);
+  assert.equal(values.elementsQuery, 't:48');
+  assert.equal(values['2'], '');
+  const read = valuesSettings({ ...values, 2: 't:10', topicType: '10' }, ids);
+  assert.equal(read.query, 't:48');
+  assert.equal(read.settings.story.topicType, null);
+  assert.equal(valuesSettings({ ...values, 2: 't:10', single: false }, ids).query, 't:10');
+});
+
+test('single story: shown at once without Show for, published without a topic', async () => {
+  PRESETS[3] = { id: 3, title: 'War', query: [{ t: '48' }], configuration: { story: { single: true } } };
+  const { tool, host, calls } = await mountTool();
+  await tool.openPreset(3);
+  await flush();
+  assert.deepEqual(calls.stories, [SINGLE_STORY_ID]);
+  assert.equal(host.querySelector('.h-presentation-scope-select'), null);
+  assert.equal(tool._elementType(), 48);
+  await tool._publish();
+  assert.equal(calls.published[0].single, true);
+  await tool.openPreset(1);
+  await flush();
+  assert.ok(host.querySelector('.h-presentation-scope-select'));
+  assert.equal(tool.story.story, null, 'the single story is gone');
+  await tool.destroy();
+});
+
+test('single story: the editor of the elements query works on its own field and accepts one record type', async () => {
+  const { tool } = await mountTool();
+  const seen = [];
+  let result = '[{"t":"48"}]';
+  const editor = tool._elementsEditor({
+    json: false,
+    edit: async (value, context) => { seen.push(context.getValue(2)); context.setValue(2, 'x'); return result; },
+    actionsFor: () => [{ label: '', run: async () => result }]
+  }, { query: 2 });
+  const written = [];
+  const context = { getValue: () => 'topics', setValue: (name) => written.push(name) };
+  assert.equal(await editor.edit('t:48', context), result);
+  assert.deepEqual(seen, ['t:48']);
+  assert.deepEqual(written, []);
+  const { HMsg } = await import('#shared/ui/HMsg.js');
+  const shown = HMsg.showMsgErr;
+  let errors = 0;
+  HMsg.showMsgErr = () => { errors += 1; };
+  result = '[{"t":"48,12"}]';
+  assert.equal(await editor.edit('t:48', context), undefined);
+  assert.equal(await editor.actionsFor(context)[0].run('t:48', context, null), undefined);
+  HMsg.showMsgErr = shown;
+  assert.equal(errors, 2);
+  await tool.destroy();
+});
+
+test('background map per topic (item 19b): a checkbox below Background map, not for a single story', () => {
+  const ids = { query: 2, rules: 3, mapDocument: 7 };
+  const fields = storyMapForm({ ids }).groups.find((group) => group.id === 'mapping').children;
+  assert.deepEqual(fields.slice(0, 2).map((field) => field.name), ['background', 'topicBackground']);
+  assert.deepEqual(fields[1].showWhen, { single: false });
+  const settings = normalizeStoryMapSettings({ map: { background: { fromTopic: true } } });
+  const values = formValues({ title: 'A', query: '', settings }, ids);
+  assert.equal(values.topicBackground, true);
+  assert.deepEqual(valuesSettings(values, ids).settings.map.background, { mapDocument: null, timeFilter: false, fromTopic: true });
+  assert.equal(valuesSettings({ ...values, topicBackground: false }, ids).settings.map.background, null);
+});
+
+test('a new story map is a single story; an opened one is not changed', async () => {
+  const { tool, host } = await mountTool({ mode: 'editor' });
+  await tool.newStoryMap();
+  assert.equal(tool.form.getValue('single'), true);
+  assert.equal(host.querySelector('.h-presentation-scope-select'), null);
+  assert.equal(tool.hasUnsavedChanges(), false);
+  await tool.openPreset(1);
+  assert.equal(tool.values.settings.story.single, undefined);
+  await tool.destroy();
 });

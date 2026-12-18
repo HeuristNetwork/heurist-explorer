@@ -3064,7 +3064,8 @@ export class ExplorerApplication {
    *
    * @param {object} options
    * @param {number} options.presetId The story map.
-   * @param {number} options.topic The topic chosen in Show for.
+   * @param {number} [options.topic] The topic chosen in Show for.
+   * @param {boolean} [options.single] A single story (item 20, 2026-12-18): no topic, its fields are not shown.
    * @param {Array<{id: number, title: string}>} [options.presets]
    * @param {string} [options.topicTitle] Title of the topic.
    * @param {string} [options.typeName] Name of the topic record type (All <type>).
@@ -3073,7 +3074,7 @@ export class ExplorerApplication {
    * @param {*} [options.query] The query of the current result (range Current result).
    * @returns {Promise<object|null>} The publication, null when cancelled.
    */
-  async publishStoryMap({ presetId, topic, presets = [], topicTitle = '', typeName = '', hasQuery = true, range = 'story', query = null }) {
+  async publishStoryMap({ presetId, topic = 0, single = false, presets = [], topicTitle = '', typeName = '', hasQuery = true, range = 'story', query = null }) {
     try {
       const { storyMapTopicRangeTerms } = await import('#shared/widgets/storymap/storyMapConfiguration.js');
       const ranges = storyMapTopicRangeTerms('publication', { typeName, hasQuery });
@@ -3087,9 +3088,12 @@ export class ExplorerApplication {
           topicRange: ranges.some((term) => term.id === range) ? range : ranges[0].id
         },
         // the story map and the topic are the ones of the pane (shown, not changed here)
-        fields: { preset: { readOnly: true } },
+        fields: {
+          preset: { readOnly: true },
+          ...(single ? Object.fromEntries(['topicSelect', 'topicRange', 'topic'].map((name) => [name, { req: 'forbidden' }])) : {})
+        },
         publication: {
-          presetId: Number(presetId) || 0, topic: id, query: query != null && query !== '' ? query : null,
+          presetId: Number(presetId) || 0, single, topic: id, query: query != null && query !== '' ? query : null,
           // the Map and Timeline elements added beside the story map get their website defaults (27q3 review 7)
           companionDefaults: {
             map: await this._websiteDefaults({ moduleType: 'map' }).catch(() => null),

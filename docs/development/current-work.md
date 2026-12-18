@@ -4,6 +4,15 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-18: Story map, background map per topic** (Artem, item 19b; `27q1`, last Change 2026-12-18): checkbox *Use map
+document linked to story topic record* in *Mapping* (`map.background.fromTopic`). No background map (not specified or not
+found): all map documents off while a story is shown. A new story map is a *Single story*. Tests pass, checked on a real
+map in a test page; explorer, map and website built, not deployed, not committed.
+
+**2026-12-18: Story map, Single story** (Artem, item 20; `27q1`, Change 2026-12-18): checkbox after *Name*; the elements by a
+query, no topic (`story.single`); no *Show for*, no topic fields in Publish and the website element. Tests pass; explorer
+and website built, not deployed, not committed. To do by Artem: check in the editor and in the CMS.
+
 **2026-12-18: Graph, control panel options** (Artem, item 18; plan 29 §20): *Expansion controls*, *Nodes and edges*,
 *Layout selector* (several layouts: selector in the panel); no control panel: all nodes and edges to the deepest level; in
 Explorer the panel is always on. Tests pass; graph, explorer and website built, not deployed, not committed.

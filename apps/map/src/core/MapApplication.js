@@ -532,12 +532,14 @@ export class MapApplication {
    * Whether a layer is hidden because its MapDocument is switched off.
    *
    * @param {string|number} layerId Runtime layer identifier.
-   * @returns {boolean} `false` for layers added at run time.
+   * @returns {boolean} `false` for layers added at run time (the layers of the Workspace belong to it).
    */
   isLayerSuppressed(layerId) {
     if (!this.mapDocumentHidden) return false;
     const document = this.mapDocuments.get(this.activeMapDocumentId);
-    return !(document && findStoredLayer(document, layerId)?.runtimeAdded === true);
+    const stored = document ? findStoredLayer(document, layerId) : null;
+    // the layers of the Workspace are made at run time too, but they are its content (story map without a background, 2026-12-18)
+    return !(stored?.runtimeAdded === true && stored.mapLayer?.options?.explorerWorkspace !== true);
   }
 
   /**

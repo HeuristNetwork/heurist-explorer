@@ -73,7 +73,9 @@ export async function mountStoryMap(host, instance, config, { findModule }) {
     header.className = 'heurist-source-header h-site-storymap-header';
     header.textContent = preset.title || '';
   }
-  const topicHost = settings.topicSelect ? document.createElement('div') : null;
+  // a single story (item 20, 2026-12-18): no topic list, no topic by a selection of the page
+  const single = preset.settings.story.single === true;
+  const topicHost = settings.topicSelect && !single ? document.createElement('div') : null;
   if (topicHost) topicHost.className = 'h-site-storymap-topic';
   const body = document.createElement('div');
   body.className = 'h-site-storymap-body';
@@ -95,6 +97,7 @@ export async function mountStoryMap(host, instance, config, { findModule }) {
     binding,
     settings: preset.configuration,
     sourceQuery: preset.query,
+    title: preset.title,
     language,
     design: Boolean(runtime.design),
     onCurrent: timeline
@@ -110,6 +113,7 @@ export async function mountStoryMap(host, instance, config, { findModule }) {
   const showSelection = widget.setSelection.bind(widget);
   let picker = null;
   widget.setSelection = async (ids) => {
+    if (single) return undefined;
     const list = (Array.isArray(ids) ? ids : []).map(Number).filter((id) => id > 0);
     if (!list.length) return undefined;
     let topics = list;

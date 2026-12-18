@@ -420,3 +420,36 @@ of `.h-presentation-form-switches`:
   element and its link in the record editor.* Also disabled without a topic or a type. After a save the story is read
   again and the new element is current.
 
+## Change 2026-12-18: Single story (Artem, item 20)
+
+Checkbox **Single story** after *Name* (on for a new story map, Artem 2026-12-18; existing ones are unchanged): the story map tells one story, without a story topic.
+
+- **Form**: hidden are *Story topic record type*, *Story topics*, *Story elements* (rule), *Template* of Start and End
+  info, *Introduction*. *Story elements* is a query instead (form field `elementsQuery`): Filter Builder or the query of a
+  query source / filter, both without parameters; it must ask for one record type. The checkbox and the query wait for
+  *Apply*.
+- **Configuration**: `story.single: true`, without `topicType` and `rule` (also without the start / end `template` and
+  `messages.intro`). The query is in 2-12, where the story topics query of the other story maps is. The flag is explicit:
+  an empty new story map also has no topic type and no rule. Manual order: `order.manual.single`. Checked by
+  `StoryMapSettings.php`.
+- **Story**: shown at once, no *Show for*, no introduction; `{title}` is the name of the story map; Explorer's and the
+  page's selection do not change it. Source id in the code: `SINGLE_STORY_ID` (-3), never a record id. *Add story element*
+  makes a record of the type of the query without a link; a message when the query does not find it.
+- **Publish and website element**: *Allow selecting the topic*, *Topics range*, *Selected topic* are hidden, on the
+  website element also *Select the topic by selection in module* and *Module*.
+- Timelines follow the elements, not only the topic (`storyMapTimeline.js`): a new query or rule of the same story is
+  shown there too.
+
+## Change 2026-12-18: background map per story topic (Artem, item 19b)
+
+Checkbox **Use map document linked to story topic record** in *Mapping*, below *Background map* (off by default, not for a
+single story; waits for *Apply*). `map.background: {mapDocument, timeFilter, fromTopic: true}`; with `fromTopic`
+`mapDocument` may be null.
+
+- The map document is found by a query: record type 3-1019 `connected` to the topic (pointer field or relationship, any
+  direction); several: the lowest id. It is read with the story (`StoryMapService.topicMapDocument`).
+- A topic without a map document: the *Background map* of the form; without that too, see the next point.
+- **No background map** (not specified, or not found; also without the checkbox; Artem 2026-12-18): while a story is shown all
+  map documents are switched off (`setMapDocumentHidden` of the Map API: the layers of the active document, also the
+  Workspace, are hidden; the places of the story stay). *Close and clear*, or no story chosen: on again.
+- Same on a website page; only map documents the visitor may see.

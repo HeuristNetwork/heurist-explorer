@@ -175,8 +175,9 @@ function serialize(settings) {
  * choose (with Current result: the query of Explorer's result, `publication.query`), the interface; and the Map and
  * Timeline elements added beside it (`companions`, with the website defaults `publication.companionDefaults[role]`):
  * the server links the story map to them (`settings.map`, `settings.timeline`) and keeps those already on the page.
+ * A single story (`publication.single`, item 20, 2026-12-18) has no topic and no choice of it.
  *
- * @param {{settings?: object, values?: object, publication?: {presetId?: number, topic?: number, query?: *,
+ * @param {{settings?: object, values?: object, publication?: {presetId?: number, single?: boolean, topic?: number, query?: *,
  *   companionDefaults?: Object<string, {settings?: object, state?: object}|null>}|null}} options
  * @returns {{settings: object, state: null, companions: Array<{role: string, type: string, settings: object, state: *}>}}
  */
@@ -184,14 +185,16 @@ function preparePublication({ settings, values = null, publication = null }) {
   const value = normalize({ ...(settings || {}), ...(values || {}) });
   // the topic belongs to the story map it was chosen for: another story map in the form starts without one
   const same = !Number(publication?.presetId) || Number(publication.presetId) === value.preset;
-  const topic = same ? Number(publication?.topic) || 0 : 0;
+  const single = same && publication?.single === true;
+  const topicSelect = value.topicSelect && !single;
+  const topic = same && !single ? Number(publication?.topic) || 0 : 0;
   const range = value.topicRange === 'links' ? 'story' : value.topicRange;
-  const query = value.topicSelect && range === 'current' ? publication?.query ?? null : null;
+  const query = topicSelect && range === 'current' ? publication?.query ?? null : null;
   return {
     settings: {
       preset: value.preset,
       ...(topic > 0 ? { topic } : {}),
-      ...(value.topicSelect ? { topicSelect: true, topicRange: range } : {}),
+      ...(topicSelect ? { topicSelect: true, topicRange: range } : {}),
       ...(query != null && query !== '' ? { query } : {}),
       // the server puts the instances of the companions here
       map: GEO_NONE,

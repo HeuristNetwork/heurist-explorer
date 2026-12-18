@@ -19,7 +19,7 @@
  */
 
 import {
-  PATH_ROLES, STORY_LIMIT, normalizeStoryMapSettings, sortStoryElements, storyQuery, temporalSortValue, temporalSpan
+  PATH_ROLES, SINGLE_STORY_ID, STORY_LIMIT, normalizeStoryMapSettings, sortStoryElements, storyQuery, temporalSortValue, temporalSpan
 } from './storyMapModel.js';
 import { ELEMENT_MAP_FIELD, elementMapSettings } from './storyMapPatterns.js';
 
@@ -27,6 +27,9 @@ import { ELEMENT_MAP_FIELD, elementMapSettings } from './storyMapPatterns.js';
 export const PRESENTATION_FIELDS = Object.freeze({
   name: '2-1', summary: '2-3', query: '2-12', configuration: '2-1187', type: '2-1203'
 });
+
+/** Concept code of the record type Map document. */
+export const MAP_DOCUMENT_TYPE = '3-1019';
 
 /** Concept code of the term StoryMap of Presentation Type. */
 export const STORYMAP_TERM = '2-10644';
@@ -191,30 +194,48 @@ export class StoryMapService {
   /**
    * The story of one topic: its title, the elements in order, and the places of each element by role (the geo field
    * paths of `map.places`, `/map?geofields=…&geoOutputMode=features`, one call per role). Without places the element's
-   * own geometry is read.
+   * own geometry is read. A single story (item 20, 2026-12-18): the elements are the result of its query.
    *
    * @param {object} settings Normalised settings.
-   * @param {number} sourceId
-   * @returns {Promise<{source: {id: number, title: string}, elements: Array<object>,
+   * @param {number} sourceId The story topic; a single story: ignored.
+   * @param {{query?: *, title?: string}} [single] Single story: the query of its elements, the name of the story map.
+   * @returns {Promise<{source: {id: number, title: string}, elements: Array<object>, mapDocument: number|null (linked to
+   *          the topic, only with `map.background.fromTopic`),
    *          fieldId: (code: string|number) => number|null}>}
    */
-  async loadStory(settings, sourceId) {
-    const query = storyQuery(settings, sourceId);
+  async loadStory(settings, sourceId, { query: elementsQuery = null, title = '' } = {}) {
+    const single = settings.story?.single === true;
+    const topicId = single ? SINGLE_STORY_ID : Number(sourceId);
+    const query = single ? (elementsQuery || null) : storyQuery(settings, topicId);
     const limit = Math.min(Number(settings.story?.limit) || STORY_LIMIT.max, STORY_LIMIT.max);
-    const [found, head] = await Promise.all([
+    const fromTopic = !single && settings.map?.background?.fromTopic === true;
+    const [found, head, documentId] = await Promise.all([
       query ? this.get('/records', { q: query, fields: '_all', limit }) : Promise.resolve({ records: [] }),
-      this.get('/records', { q: `ids:${Number(sourceId)}`, fields: 'rec_ID,rec_Title', limit: 1 }).catch(() => null)
+      single ? null : this.get('/records', { q: `ids:${topicId}`, fields: 'rec_ID,rec_Title', limit: 1 }).catch(() => null),
+      fromTopic ? this.topicMapDocument(topicId).catch(() => null) : null
     ]);
     const { byCode, types } = recordFieldIndex(found);
     const fieldId = (code) => (byCode.has(String(code)) ? byCode.get(String(code)) : (Number(code) > 0 ? Number(code) : null));
     const elements = sortStoryElements((found?.records || []).map((record) => storyElement(record, types)), settings.story.order,
-      { fieldId, sourceId });
+      { fieldId, sourceId: topicId });
     // the pattern and the animation of an element from its field Animation and Styles (plan 27q4 §10)
     const mapField = byCode.get(ELEMENT_MAP_FIELD);
     for (const element of elements) element.map = mapField ? elementMapSettings(element.fields[mapField]) : {};
     await this._loadPlaces(elements, settings.map?.places || {});
-    const sourceTitle = String(head?.records?.[0]?.rec_Title ?? '');
-    return { source: { id: Number(sourceId), title: sourceTitle }, elements, fieldId };
+    const sourceTitle = single ? String(title || '') : String(head?.records?.[0]?.rec_Title ?? '');
+    return { source: { id: topicId, title: sourceTitle }, elements, mapDocument: documentId, fieldId };
+  }
+
+  /**
+   * The map document linked to a story topic (item 19b, 2026-12-18): by a pointer field or a relationship, in any
+   * direction; the one with the lowest id when there are several.
+   *
+   * @param {number} topicId
+   * @returns {Promise<number|null>}
+   */
+  async topicMapDocument(topicId) {
+    const ids = await this.queryIds([{ t: MAP_DOCUMENT_TYPE }, { connected: [{ ids: String(topicId) }] }], 100);
+    return ids.length ? Math.min(...ids) : null;
   }
 
   /**

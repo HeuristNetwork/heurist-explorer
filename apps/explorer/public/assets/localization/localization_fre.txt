@@ -1415,6 +1415,8 @@
 #Ascending#Croissant
 #Auto select Place→Location#Sélection auto Lieu→Localisation
 #Background map#Carte de fond
+#Use map document linked to story topic record#Utiliser le document cartographique lié à l'enregistrement du sujet
+#Every story topic has its own background map: the map document linked to the topic record by a pointer field or a relationship. A topic without one is shown on the Background map above.#Chaque sujet a sa propre carte de fond : le document cartographique lié à l'enregistrement du sujet par un champ pointeur ou une relation. Un sujet sans document est affiché sur la Carte de fond ci-dessus.
 #Begin or main#Début ou principal
 #Below the story#Sous le récit
 #Carousel#Carrousel
@@ -1451,7 +1453,7 @@
 #Load dynamically by map extent#Charger dynamiquement selon l'étendue de la carte
 #Manual#Manuel
 #Manual order#Ordre manuel
-#Map document shown under the story, e.g. all places of all topics or a historical base map.#Document cartographique affiché sous le récit, p. ex. tous les lieux de tous les sujets ou une carte historique.
+#Map document shown under the story, e.g. all places of all topics or a historical base map. Without it all map documents are switched off while the story is shown.#Document cartographique affiché sous le récit, p. ex. tous les lieux de tous les sujets ou une carte historique. Sans lui, tous les documents cartographiques sont désactivés pendant l'affichage du récit.
 #Mapping#Cartographie
 #Maximum zoom#Zoom maximal
 #Minimum zoom#Zoom minimal
@@ -1490,6 +1492,11 @@
 #Story has been changed. Save changes?#Le récit a été modifié. Enregistrer les modifications ?
 #Story map#Carte narrative
 #Story topics#Sujets des récits
+#Single story#Récit unique
+#The story map tells one story: its elements are found by a query. There is no story topic and nothing to choose in Show for.#La carte narrative raconte un seul récit : ses éléments sont trouvés par une requête. Il n'y a pas de sujet et rien à choisir dans Afficher pour.
+#The records that tell the story in time and on the map. All story elements must be of one record type.#Les enregistrements qui racontent le récit dans le temps et sur la carte. Tous les éléments du récit doivent être d'un seul type d'enregistrement.
+#All story elements must be of one record type: choose one record type in the query#Tous les éléments du récit doivent être d'un seul type d'enregistrement : choisissez un seul type d'enregistrement dans la requête
+#The record is added, but the query of the story elements does not find it#L'enregistrement est ajouté, mais la requête des éléments du récit ne le trouve pas
 #Symbols of the places of the current element.#Symboles des lieux de l'élément courant.
 #Tabs#Onglets
 #Template of one story element. Without a template the title of the element is shown.#Modèle d'un élément du récit. Sans modèle, le titre de l'élément est affiché.

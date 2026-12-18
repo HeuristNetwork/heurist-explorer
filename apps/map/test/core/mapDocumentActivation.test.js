@@ -286,12 +286,14 @@ test('map editor: the active MapDocument is switched off and on without a reload
   await application.activateMapDocument(1);
   application.mapDocuments.get(1).layerDefinitions = [
     { reference: { id: 'own' }, mapLayer: {} },
-    { reference: { id: 'places' }, mapLayer: {}, runtimeAdded: true }
+    { reference: { id: 'places' }, mapLayer: {}, runtimeAdded: true },
+    { reference: { id: 'result' }, mapLayer: { options: { explorerWorkspace: true } }, runtimeAdded: true }
   ];
 
   await application.setMapDocumentHidden(true);
   assert.equal(application.isLayerSuppressed('own'), true);
   assert.equal(application.isLayerSuppressed('places'), false);
+  assert.equal(application.isLayerSuppressed('result'), true, 'the Workspace is switched off with its layers');
   assert.equal(application.getActiveMapDocument().id, 1);
 
   await application.activateMapDocument(1);

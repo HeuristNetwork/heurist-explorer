@@ -49,6 +49,15 @@ export const STORY_END_MODES = Object.freeze(['inline', 'footer', 'none']);
 /** Orders of the story elements besides a field. */
 export const STORY_ORDERS = Object.freeze(['date', 'rule', 'manual']);
 
+/**
+ * The story source of a single story (item 20, 2026-12-18): the elements come from a query, there is no topic record.
+ * Not zero and not positive: never a record id.
+ */
+export const SINGLE_STORY_ID = -3;
+
+/** The key of the manual order of a single story (`order.manual.single`); other stories: the topic id. */
+export const SINGLE_ORDER_KEY = 'single';
+
 /** Roles of the places of an element, in their order on the line. */
 export const PATH_ROLES = Object.freeze(['begin', 'transition', 'end']);
 
@@ -85,13 +94,14 @@ function texts(value) {
 /** Geo field paths of a role. */
 const paths = geoPaths;
 
-/** The manual orders: topic id → element ids. */
+/** The manual orders: topic id (a single story: `single`) → element ids. */
 function manualOrders(value) {
   if (!isObject(value)) return {};
   const result = {};
   for (const [topic, ids] of Object.entries(value)) {
     const list = (Array.isArray(ids) ? ids : []).map(positiveId).filter(Boolean);
-    if (positiveId(topic) && list.length) result[positiveId(topic)] = list;
+    const key = topic === SINGLE_ORDER_KEY ? topic : positiveId(topic);
+    if (key && list.length) result[key] = list;
   }
   return result;
 }
@@ -111,7 +121,8 @@ function places(map) {
 
 /**
  * The settings of a story map with all defaults (plan 27q1 §15). Unknown values fall back to the default; older
- * settings (`patterns`, `overview`, `messages` at the top, `slideshow`) are converted.
+ * settings (`patterns`, `overview`, `messages` at the top, `slideshow`) are converted. A single story (`story.single`)
+ * has no topic type, rule, templates of the start / end info and introduction.
  *
  * @param {object|string|null} raw Stored configuration (2-1187), as JSON text or object.
  * @returns {object} Normalised settings.
@@ -127,14 +138,15 @@ export function normalizeStoryMapSettings(raw) {
   }
   const settings = isObject(value) ? value : {};
   const story = isObject(settings.story) ? settings.story : {};
-  const rule = isObject(story.rule) && story.rule.query != null && typeof story.rule.query === 'object' ? structuredClone(story.rule) : null;
+  const single = story.single === true;
+  const rule = !single && isObject(story.rule) && story.rule.query != null && typeof story.rule.query === 'object' ? structuredClone(story.rule) : null;
   const order = isObject(story.order) ? story.order : {};
   const by = STORY_ORDERS.includes(order.by) ? order.by : (isField(order.by) ? (positiveId(order.by) ?? order.by) : 'date');
   const limit = Number(story.limit);
   const part = (key, modes, fallback) => {
     const stored = isObject(settings[key]) ? settings[key] : {};
     const mode = stored.mode === 'tab' ? 'inline' : stored.mode;
-    return { mode: oneOf(mode, modes, fallback), template: positiveId(stored.template), text: texts(stored.text) };
+    return { mode: oneOf(mode, modes, fallback), template: single ? null : positiveId(stored.template), text: texts(stored.text) };
   };
   const presentation = isObject(settings.presentation) ? settings.presentation : {};
   const messages = isObject(presentation.messages) ? presentation.messages : (isObject(settings.messages) ? settings.messages : {});
@@ -144,8 +156,10 @@ export function normalizeStoryMapSettings(raw) {
   const duration = Number(map.duration);
   return {
     story: {
+      // Single story (item 20, 2026-12-18): the elements are found by the query of the story map, there is no topic
+      ...(single ? { single: true } : {}),
       // the record type of the story topics (27q3 Story map review, 2026-11-25): the range of Show for
-      topicType: positiveId(story.topicType),
+      topicType: single ? null : positiveId(story.topicType),
       rule,
       order: { by, dir: order.dir === 'desc' ? 'desc' : 'asc', manual: manualOrders(order.manual) },
       limit: Number.isInteger(limit) && limit > 0 ? Math.min(limit, STORY_LIMIT.max) : STORY_LIMIT.default
@@ -156,11 +170,15 @@ export function normalizeStoryMapSettings(raw) {
     presentation: {
       layout: oneOf(layout, STORY_LAYOUTS, 'list'),
       distinct: oneOf(presentation.distinct, STORY_DISTINCT, 'highlight'),
-      messages: { intro: texts(messages.intro), empty: texts(messages.empty) }
+      messages: { intro: single ? {} : texts(messages.intro), empty: texts(messages.empty) }
     },
     map: {
-      background: positiveId(background.mapDocument)
-        ? { mapDocument: positiveId(background.mapDocument), timeFilter: background.timeFilter === true }
+      // fromTopic (item 19b, 2026-12-18): the map document linked to the story topic, else mapDocument (may be null)
+      background: positiveId(background.mapDocument) || (background.fromTopic === true && !single)
+        ? {
+          mapDocument: positiveId(background.mapDocument), timeFilter: background.timeFilter === true,
+          ...(background.fromTopic === true && !single ? { fromTopic: true } : {})
+        }
         : null,
       places: (({ connect, ...roles }) => roles)(places(map)),
       // the pattern of the places of an element and the animation (plan 27q4 §4, §5)
@@ -194,34 +212,41 @@ export function withType(query, type) {
 }
 
 /**
- * The record type of the story topics: the stored one; for an older story map the first type of its query (`t:10`,
- * `{"t":"10"}` or `[{"t":"10,12"}]`).
+ * The record types a query asks for at its top level: `t:10`, `{"t":"10"}` or `[{"t":"10,12"}]`.
  *
- * @param {object} settings Normalised settings.
- * @param {*} [query] The story topics query (DT_QUERY_STRING), text or JSON.
- * @returns {number|null} Record type id.
+ * @param {*} query Text or JSON.
+ * @returns {number[]} Record type ids, empty when the query does not give them.
  */
-export function storyTopicType(settings, query = null) {
-  const stored = positiveId(settings?.story?.topicType);
-  if (stored) return stored;
+export function queryRecordTypes(query) {
+  const list = (value) => String(value ?? '').split(',').map((item) => positiveId(item.trim())).filter(Boolean);
   let value = query;
   if (typeof value === 'string') {
     const text = value.trim();
     try {
       value = JSON.parse(text);
     } catch {
-      const match = /(?:^|\s)t(?:ype)?:\s*"?(\d+)/i.exec(text);
-      return match ? positiveId(match[1]) : null;
+      const match = /(?:^|\s)t(?:ype)?:\s*"?(\d+(?:\s*,\s*\d+)*)/i.exec(text);
+      return match ? list(match[1]) : [];
     }
   }
-  const parts = Array.isArray(value) ? value : [value];
-  for (const part of parts) {
-    if (!isObject(part)) continue;
-    const type = part.t ?? part.type;
-    const first = positiveId(String(type ?? '').split(',')[0]);
-    if (first) return first;
+  for (const part of Array.isArray(value) ? value : [value]) {
+    const types = isObject(part) ? list(part.t ?? part.type) : [];
+    if (types.length) return types;
   }
-  return null;
+  return [];
+}
+
+/**
+ * The record type of the story topics: the stored one; for an older story map the first type of its query
+ * (queryRecordTypes). A single story has none.
+ *
+ * @param {object} settings Normalised settings.
+ * @param {*} [query] The story topics query (DT_QUERY_STRING), text or JSON.
+ * @returns {number|null} Record type id.
+ */
+export function storyTopicType(settings, query = null) {
+  if (settings?.story?.single) return null;
+  return positiveId(settings?.story?.topicType) || queryRecordTypes(query)[0] || null;
 }
 
 /**
@@ -305,7 +330,7 @@ function compareValues(a, b) {
  * - `date`: `element.date` (a sortable value: the start of the first temporal field), then the title;
  * - a field: the first value of `element.fields[field]` (dates as temporalSortValue; `fieldId` resolves a concept code);
  * - `rule`: as found;
- * - `manual`: the ids stored for the topic (`order.manual[sourceId]`), the other elements after them as found.
+ * - `manual`: the ids stored for the topic (`order.manual[sourceId]`, a single story: `order.manual.single`), the other elements after them as found.
  * Empty values go last, also in `desc`.
  *
  * @param {Array<object>} elements `{id, title, date, fields: {fieldId: [values]}}`.
@@ -319,7 +344,7 @@ export function sortStoryElements(elements, order = { by: 'date', dir: 'asc' }, 
   const list = Array.isArray(elements) ? [...elements] : [];
   if (order?.by === 'rule') return list;
   if (order?.by === 'manual') {
-    const ids = order.manual?.[positiveId(sourceId)] || [];
+    const ids = order.manual?.[sourceId === SINGLE_STORY_ID ? SINGLE_ORDER_KEY : positiveId(sourceId)] || [];
     const position = new Map(ids.map((id, index) => [id, index]));
     return list
       .map((element, index) => ({ element, index, at: position.get(positiveId(element?.id)) ?? Infinity }))

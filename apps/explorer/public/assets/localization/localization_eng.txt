@@ -1415,6 +1415,8 @@
 #Ascending#Ascending
 #Auto select Place→Location#Auto select Place→Location
 #Background map#Background map
+#Use map document linked to story topic record#Use map document linked to story topic record
+#Every story topic has its own background map: the map document linked to the topic record by a pointer field or a relationship. A topic without one is shown on the Background map above.#Every story topic has its own background map: the map document linked to the topic record by a pointer field or a relationship. A topic without one is shown on the Background map above.
 #Begin or main#Begin or main
 #Below the story#Below the story
 #Carousel#Carousel
@@ -1451,7 +1453,7 @@
 #Load dynamically by map extent#Load dynamically by map extent
 #Manual#Manual
 #Manual order#Manual order
-#Map document shown under the story, e.g. all places of all topics or a historical base map.#Map document shown under the story, e.g. all places of all topics or a historical base map.
+#Map document shown under the story, e.g. all places of all topics or a historical base map. Without it all map documents are switched off while the story is shown.#Map document shown under the story, e.g. all places of all topics or a historical base map. Without it all map documents are switched off while the story is shown.
 #Mapping#Mapping
 #Maximum zoom#Maximum zoom
 #Minimum zoom#Minimum zoom
@@ -1490,6 +1492,11 @@
 #Story has been changed. Save changes?#Story has been changed. Save changes?
 #Story map#Story map
 #Story topics#Story topics
+#Single story#Single story
+#The story map tells one story: its elements are found by a query. There is no story topic and nothing to choose in Show for.#The story map tells one story: its elements are found by a query. There is no story topic and nothing to choose in Show for.
+#The records that tell the story in time and on the map. All story elements must be of one record type.#The records that tell the story in time and on the map. All story elements must be of one record type.
+#All story elements must be of one record type: choose one record type in the query#All story elements must be of one record type: choose one record type in the query
+#The record is added, but the query of the story elements does not find it#The record is added, but the query of the story elements does not find it
 #Symbols of the places of the current element.#Symbols of the places of the current element.
 #Tabs#Tabs
 #Template of one story element. Without a template the title of the element is shown.#Template of one story element. Without a template the title of the element is shown.

@@ -125,3 +125,11 @@ test('story map element: the topic by the selection of one module or of any (27l
   const { settings } = storyMapConfiguration.preparePublication({ settings: { preset: 5, topicFrom: 'd1' }, values: { preset: ['5'] } });
   assert.equal(settings.topicFrom, undefined);
 });
+
+test('publication of a single story: no topic and no choice of it', () => {
+  const { settings } = storyMapConfiguration.preparePublication({
+    values: { preset: 5, topicSelect: true, topicRange: 'current' }, publication: { presetId: 5, single: true, topic: 7, query: 't:1' }
+  });
+  assert.equal('topic' in settings || 'topicSelect' in settings || 'query' in settings, false);
+  assert.equal(settings.preset, 5);
+});

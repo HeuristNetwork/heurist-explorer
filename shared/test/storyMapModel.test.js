@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   normalizeStoryMapSettings, storyQuery, storySourceId, sortStoryElements, pathGeometry, elementFeatures, storyText,
-  storyElementTypes, storyElementLink, defaultPlaces, isGeoPath, storyTopicType, STORY_LIMIT
+  storyElementTypes, storyElementLink, defaultPlaces, isGeoPath, storyTopicType, STORY_LIMIT, SINGLE_STORY_ID, queryRecordTypes
 } from '../src/widgets/storymap/storyMapModel.js';
 
 test('settings: defaults for empty, invalid and draft configurations', () => {
@@ -229,4 +229,38 @@ test('storyPlaceFields: own geo fields and one pointer to a place are editable, 
   assert.equal(fields.end.fields.length, 1);
   // another element type: nothing of it
   assert.deepEqual(storyPlaceFields({ begin: ['15:28'] }, 16).begin, { complex: false, fields: [] });
+});
+
+test('single story (item 20): no topic type, rule, templates and introduction; the manual order by its own key', () => {
+  const settings = normalizeStoryMapSettings({
+    story: { single: true, topicType: 10, rule: { query: { t: 48, 'lf:240': [] } }, order: { by: 'manual', manual: { single: [3, 1], x: [5] } } },
+    start: { mode: 'inline', template: 7, text: { def: 'Hello' } },
+    presentation: { messages: { intro: { def: 'Pick' }, empty: { def: 'Nothing' } } }
+  });
+  assert.equal(settings.story.single, true);
+  assert.equal(settings.story.topicType, null);
+  assert.equal(settings.story.rule, null);
+  assert.deepEqual(settings.story.order.manual, { single: [3, 1] });
+  assert.equal(settings.start.template, null);
+  assert.deepEqual(settings.start.text, { def: 'Hello' });
+  assert.deepEqual(settings.presentation.messages, { intro: {}, empty: { def: 'Nothing' } });
+  assert.equal(storyTopicType(settings, 't:48'), null);
+  assert.equal('single' in normalizeStoryMapSettings({}).story, false);
+  const sorted = sortStoryElements([{ id: 1 }, { id: 2 }, { id: 3 }], settings.story.order, { sourceId: SINGLE_STORY_ID });
+  assert.deepEqual(sorted.map((item) => item.id), [3, 1, 2]);
+});
+
+test('queryRecordTypes: the types of a text or JSON query', () => {
+  assert.deepEqual(queryRecordTypes('t:48 sortby:t'), [48]);
+  assert.deepEqual(queryRecordTypes('[{"t":"10,12"},{"f:1":"a"}]'), [10, 12]);
+  assert.deepEqual(queryRecordTypes([{ title: 'a' }]), []);
+  assert.deepEqual(queryRecordTypes(null), []);
+});
+
+test('background of the topic (item 19b): without a map document too; not for a single story', () => {
+  const background = (map, story = {}) => normalizeStoryMapSettings({ story, map: { background: map } }).map.background;
+  assert.deepEqual(background({ fromTopic: true }), { mapDocument: null, timeFilter: false, fromTopic: true });
+  assert.deepEqual(background({ mapDocument: 7, fromTopic: false }), { mapDocument: 7, timeFilter: false });
+  assert.equal(background({ fromTopic: true }, { single: true }), null);
+  assert.equal(background({ mapDocument: 0, timeFilter: true, fromTopic: false }), null);
 });

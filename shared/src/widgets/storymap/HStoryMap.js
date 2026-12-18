@@ -26,7 +26,7 @@ import { HBaseWidget } from '../HBaseWidget.js';
 import { $HR } from '../../ui/i18n/HResource.js';
 import { HRecordList } from '../record-list/HRecordList.js';
 import { HValueCombo } from '../picker/HValueCombo.js';
-import { elementFeatures, normalizeStoryMapSettings, storySourceId, storyText } from './storyMapModel.js';
+import { SINGLE_STORY_ID, elementFeatures, normalizeStoryMapSettings, storySourceId, storyText } from './storyMapModel.js';
 import { effectiveMap } from './storyMapPatterns.js';
 import './HStoryMap.css';
 
@@ -46,7 +46,7 @@ const END_ID = -2;
 const PLAY_PAUSE = 1000;
 
 /** Settings whose change needs the story to be read again. */
-const storyKey = (settings) => JSON.stringify([settings.story, settings.map.places]);
+const storyKey = (settings) => JSON.stringify([settings.story, settings.map.places, settings.map.background?.fromTopic === true]);
 
 /** The story map widget. */
 export class HStoryMap extends HBaseWidget {
@@ -56,7 +56,9 @@ export class HStoryMap extends HBaseWidget {
    * @param {import('./storyMapService.js').StoryMapService} options.service Data of the story.
    * @param {import('./storyMapBinding.js').StoryMapBinding|null} [options.binding] The map (none: cards only).
    * @param {object|string} [options.settings] Settings of the Presentation set (normalised here).
-   * @param {*} [options.sourceQuery] Query of the source records: with one result its story is shown at once.
+   * @param {*} [options.sourceQuery] Query of the source records: with one result its story is shown at once. A single
+   *        story (item 20, 2026-12-18): the query of its elements, shown at once.
+   * @param {string} [options.title] Name of the story map: `{title}` of a single story.
    * @param {string} [options.language] Language of the cards and texts.
    * @param {(index: number, item: object) => void} [options.onCurrent] The current element changed.
    * @param {(recordId: number) => Promise<{saved?: boolean}|*>} [options.editRecord] Edit a story element (the Story map
@@ -65,9 +67,10 @@ export class HStoryMap extends HBaseWidget {
    * @param {boolean} [options.toolbar] The bar above the list (the Story map tool of Explorer, 2026-12-10): Play / Stop
    *        (review 9, 2026-12-12), Go to an element at once (no animations of the elements between) and, with
    *        `addElement`, Add story element.
-   * @param {{check: (topicId: number) => string, run: (topicId: number) => Promise<{saved?: boolean, recordId?: number}>}} [options.addElement]
+   * @param {{check: (topicId: number) => string, run: (topicId: number) => Promise<{saved?: boolean, recordId?: number}>, notFound?: () => void}} [options.addElement]
    *        Add a story element of the topic: `check` gives the reason why it can not be added now ('' = it can),
-   *        `run` opens the record editor; after a save the story is read again and the new element is the current one.
+   *        `run` opens the record editor; after a save the story is read again and the new element is the current one
+   *        (`notFound`: the query of a single story does not find it).
    * @param {{run: (elementId: number, story: object) => Promise<{saved?: boolean, elementId?: number}>}} [options.editPlaces]
    *        Edit places (plan 27q5): the story places editor for the current element (`story`: the story shown, its
    *        elements with their places); after a save the story is read again and that element is current.
@@ -115,21 +118,23 @@ export class HStoryMap extends HBaseWidget {
    * @param {object|string} settings
    * @param {object} [options]
    * @param {*} [options.sourceQuery] Query of the source records.
+   * @param {string} [options.title] Name of the story map.
    * @param {boolean} [options.reload] Read the story again in any case.
    * @returns {Promise<void>}
    */
-  async setSettings(settings, { sourceQuery = this.options.sourceQuery, reload = false } = {}) {
+  async setSettings(settings, { sourceQuery = this.options.sourceQuery, title = this.options.title, reload = false } = {}) {
     const previous = this.settings;
     this.settings = normalizeStoryMapSettings(settings);
     const sourceChanged = JSON.stringify(sourceQuery ?? null) !== JSON.stringify(this.options.sourceQuery ?? null);
-    this.options = { ...this.options, settings, sourceQuery };
+    this.options = { ...this.options, settings, sourceQuery, title };
+    if (this._single() && this.story) this.story.source.title = title || '';
     if (this.options.binding) this.options.binding.map = this.settings.map;
     if (sourceChanged) this.sourceIds = [];
     if (reload || sourceChanged || storyKey(previous) !== storyKey(this.settings)) {
       await this._start();
       return;
     }
-    if (JSON.stringify(previous.map.background) !== JSON.stringify(this.settings.map.background)) await this._showBackground();
+    if (JSON.stringify(previous.map.background) !== JSON.stringify(this.settings.map.background)) await this.showBackground();
     if (!this.story) {
       this._showMessage('intro');
       return;
@@ -190,12 +195,13 @@ export class HStoryMap extends HBaseWidget {
     this.options.service?.clearCache?.();
     const id = this.story?.source?.id;
     if (id) await this.showStory(id, { force: true, keepCurrent: true });
+    else if (this._single()) await this._showSource({ force: true });
   }
 
   /**
    * Show the story of a source record.
    *
-   * @param {number} sourceId
+   * @param {number} sourceId Record id (a single story: SINGLE_STORY_ID), 0: no story.
    * @param {{force?: boolean, keepCurrent?: boolean}} [options] `force`: also when it is shown already;
    *        `keepCurrent`: the current element (or start / end) stays current when the story still has it, else the first.
    * @returns {Promise<void>}
@@ -209,12 +215,13 @@ export class HStoryMap extends HBaseWidget {
       await this._clearStory();
       await this.options.binding?.clearStory?.().catch(() => {});
       this._showMessage('intro');
+      if (this._backgroundByStory()) await this.showBackground();
       return;
     }
     this.container.classList.add('h-storymap-loading');
     let story = null;
     try {
-      story = await this.options.service.loadStory(this.settings, id);
+      story = await this.options.service.loadStory(this.settings, id, { query: this.options.sourceQuery, title: this.options.title });
     } catch (error) {
       if (token !== this._token) return;
       this.container.classList.remove('h-storymap-loading');
@@ -226,6 +233,11 @@ export class HStoryMap extends HBaseWidget {
     this.container.classList.remove('h-storymap-loading');
     await this._clearStory();
     this.story = story;
+    if (this._backgroundByStory()) {
+      // before the places: the layers of the story go into the active map document
+      await this.showBackground();
+      if (token !== this._token) return;
+    }
     if (!story.elements.length) {
       await this.options.binding?.clearStory?.().catch(() => {});
       this._showMessage('empty');
@@ -323,21 +335,49 @@ export class HStoryMap extends HBaseWidget {
 
   /** @private The background map and, with one source record, its story. */
   async _start() {
-    await this._showBackground();
-    if (!this.sourceIds.length && this.options.sourceQuery != null && this.options.service) {
+    // the map document of the topic comes with its story (showStory)
+    if (!this._topicBackground()) await this.showBackground();
+    if (!this._single() && !this.sourceIds.length && this.options.sourceQuery != null && this.options.service) {
       this.sourceIds = await this.options.service.queryIds(this.options.sourceQuery, 2).catch(() => []);
     }
     const shown = this.story?.source?.id;
     await this._showSource({ force: Boolean(shown) });
   }
 
-  /** @private The background map document of the settings. */
-  async _showBackground() {
-    await this.options.binding?.showBackground?.(this.settings.map.background).catch((error) => console.warn('Story map: background', error));
+  /** @private @returns {boolean} The background map is the one linked to the story topic (item 19b, 2026-12-18). */
+  _topicBackground() {
+    return this.settings.map.background?.fromTopic === true;
   }
 
-  /** @private The story of the last selected record, or of the only source record. */
+  /** @private @returns {boolean} The background changes with the story: of the topic, or none (map documents off). */
+  _backgroundByStory() {
+    return this._topicBackground() || !this.settings.map.background?.mapDocument;
+  }
+
+  /**
+   * The background map on the map of the story: the map document linked to the story topic (with `fromTopic`), else the
+   * one of the settings; a story without one: all map documents are switched off.
+   *
+   * @returns {Promise<void>}
+   */
+  async showBackground() {
+    const background = this.settings.map.background;
+    const own = this._topicBackground() ? this.story?.mapDocument : null;
+    await this.options.binding?.showBackground?.(own ? { ...background, mapDocument: own } : background, { story: Boolean(this.story) }).catch((error) => console.warn('Story map: background', error));
+  }
+
+  /** @private @returns {boolean} A single story: no topic, the elements are found by the query of the story map. */
+  _single() {
+    return this.settings.story.single === true;
+  }
+
+  /** @private The single story; else the story of the last selected record, or of the only source record. */
   async _showSource({ force = false } = {}) {
+    if (this._single()) {
+      const query = this.options.sourceQuery;
+      await this.showStory(query == null || query === '' ? 0 : SINGLE_STORY_ID, { force });
+      return;
+    }
     await this.showStory(storySourceId(this.selection, this.sourceIds), { force });
   }
 
@@ -363,6 +403,8 @@ export class HStoryMap extends HBaseWidget {
   /** @private The message `intro`, `empty`, `error` (with a text), or none. */
   _showMessage(kind, detail = '') {
     if (!this.message) return;
+    // a single story has no topic to choose: no introduction
+    if (kind === 'intro' && this._single()) kind = null;
     const language = this.options.language || 'def';
     const texts = this.settings.presentation.messages;
     const defaults = {
@@ -371,7 +413,7 @@ export class HStoryMap extends HBaseWidget {
       empty: 'There are no elements to show for "{title}". They may exist but not be public.',
       error: 'The story can not be shown'
     };
-    const title = this.story?.source?.title || (this.story?.source?.id ? `#${this.story.source.id}` : '');
+    const title = this.story?.source?.title || (this.story?.source?.id > 0 ? `#${this.story.source.id}` : '');
     let text = '';
     if (kind === 'intro') text = storyText(texts.intro, language) || $HR(defaults.intro);
     else if (kind === 'empty') text = storyText(texts.empty, language, title) || $HR(defaults.empty).replaceAll('{title}', title);
@@ -484,7 +526,7 @@ export class HStoryMap extends HBaseWidget {
   /** @private Why a story element can not be added now ('' = it can). */
   _addReason() {
     const topic = Number(this.story?.source?.id) || 0;
-    if (!topic) return $HR('Choose a story topic first');
+    if (!topic && !this._single()) return $HR('Choose a story topic first');
     return this.options.addElement?.check?.(topic) || '';
   }
 
@@ -513,7 +555,7 @@ export class HStoryMap extends HBaseWidget {
     const result = await this.options.addElement.run(topic, this.addButton);
     if (!result?.saved) return;
     await this.refresh();
-    if (Number(result.recordId) > 0) this.goTo(Number(result.recordId));
+    if (Number(result.recordId) > 0 && !this.goTo(Number(result.recordId)) && this._single()) this.options.addElement.notFound?.();
   }
 
   /**

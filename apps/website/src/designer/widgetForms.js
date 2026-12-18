@@ -1990,6 +1990,9 @@ function presentationActions(edit, { editLabel, onEdit = null, onRefresh = null 
   }
 }
 
+/** The fields of the story map element about the topic: not shown for a single story. */
+const STORY_TOPIC_FIELDS = Object.freeze(['topicSelect', 'topicRange', 'topic', 'topicBySelection', 'topicFrom']);
+
 /**
  * Settings of the story map element (plan 27q1 §8, 27q3 §13): Source — the story map (a Presentation set), whether
  * visitors choose the topic and from which range, the topic shown first; Behaviour — the map and the timeline (in the
@@ -1998,7 +2001,8 @@ function presentationActions(edit, { editLabel, onEdit = null, onRefresh = null 
  *
  * @param {object} options
  * @param {object} [options.settings] Settings of the element (storyMapConfiguration).
- * @param {Array<{id: number, title: string, public?: boolean}>} options.presets
+ * @param {Array<{id: number, title: string, public?: boolean, topicType?: number, single?: boolean}>} options.presets `single`:
+ *        a single story has no topic, the fields of the topic are not shown (item 20, 2026-12-18).
  * @param {Array<{id: string, label: string}>} options.maps Map instances of the page.
  * @param {Array<{id: string, label: string}>} [options.timelines] Timeline instances of the page.
  * @param {Array<{id: string, label: string}>} [options.modules] The record modules of the page with a selection: the topic
@@ -2015,9 +2019,15 @@ export function openStoryMapForm({ settings = {}, presets = [], maps = [], timel
   services = {}, onEdit = null, onRefresh = null, inline = null } = {}) {
   const value = storyMapConfiguration.normalize(settings);
   // Selected topic: a record of the topic type of the chosen story map (27q3 review 6)
+  let known = presets;
+  const presetOf = (preset) => known.find((item) => item.id === Number([preset].flat()[0]));
   const topicTypes = (preset) => {
-    const type = Number(presets.find((item) => item.id === Number([preset].flat()[0]))?.topicType) || 0;
+    const type = Number(presetOf(preset)?.topicType) || 0;
     return type ? [type] : [];
+  };
+  const syncTopicFields = (edit) => {
+    const shown = presetOf(edit.getValues().preset)?.single !== true;
+    for (const name of STORY_TOPIC_FIELDS) if (edit.getField?.(name)) edit.showField(name, shown);
   };
   // an element of the page that is not there any more stays until another choice
   // None or a Map / Timeline element of the page (27q3 review 7: no own map / timeline in the element)
@@ -2064,11 +2074,26 @@ export function openStoryMapForm({ settings = {}, presets = [], maps = [], timel
     browseRecords: services.browseRecords,
     createRecordBrowser: services.createRecordBrowser,
     onChange: (edit, change) => {
-      if (change?.name === 'preset') void edit.updateField?.('topic', { targetTypes: topicTypes(edit.getValues().preset) });
+      if (change?.name !== 'preset') return;
+      void edit.updateField?.('topic', { targetTypes: topicTypes(edit.getValues().preset) });
+      syncTopicFields(edit);
     },
     onReady: (edit) => {
       addFormHelp(edit, STORYMAP_HELP);
-      presentationActions(edit, { editLabel: 'Edit story map', onEdit, onRefresh });
+      syncTopicFields(edit);
+      presentationActions(edit, {
+        editLabel: 'Edit story map',
+        onEdit,
+        // a story map changed in Explorer may be a single story now
+        onRefresh: onRefresh ? async () => {
+          const found = await onRefresh();
+          if (Array.isArray(found)) {
+            known = found;
+            syncTopicFields(edit);
+          }
+          return found;
+        } : null
+      });
     },
     validate: (values) => (Number([values.preset].flat()[0]) > 0 ? [] : [{ field: 'preset', message: $HR('Choose a story map') }])
   }, (values) => {
@@ -2079,6 +2104,12 @@ export function openStoryMapForm({ settings = {}, presets = [], maps = [], timel
     const bySelection = [values.topicBySelection].flat()[0] === true;
     const topicFrom = !bySelection ? '' : (topicSelector ? [values.topicFrom].flat()[0] || 'any' : topicModules[0]?.id || 'any');
     const { topicBySelection, ...rest } = values;
+    if (presetOf(values.preset)?.single === true) {
+      // no topic: what was chosen for another story map is not kept
+      const { topic, topicRange, topicFrom: from, query, ...other } = { ...settings, ...rest };
+      return storyMapConfiguration.serialize({ ...other, topicSelect: false,
+        ui: { ...settings.ui, showSourceHeader: values.ui?.showSourceHeader === true } });
+    }
     return storyMapConfiguration.serialize({
       ...settings,
       ...rest,

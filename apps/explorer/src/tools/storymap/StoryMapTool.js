@@ -53,7 +53,7 @@ import { StoryMapBinding } from '#shared/widgets/storymap/storyMapBinding.js';
 import { StoryMapService } from '#shared/widgets/storymap/storyMapService.js';
 import { storyTimelineLayer, storyTimelineSync } from '#shared/widgets/storymap/storyMapTimeline.js';
 import {
-  defaultPlaces, normalizeStoryMapSettings, RANGE_LIMIT, storyElementLink, storyElementTypes, storyTopicType, withType
+  defaultPlaces, normalizeStoryMapSettings, queryRecordTypes, RANGE_LIMIT, SINGLE_ORDER_KEY, SINGLE_STORY_ID, storyElementLink, storyElementTypes, storyTopicType, withType
 } from '#shared/widgets/storymap/storyMapModel.js';
 import { RecordEditClient } from '#shared/data/RecordEditClient.js';
 import { storyStylesSpecials } from './storyStylesEditors.js';
@@ -79,6 +79,9 @@ const OWN_MAP_KEY = 'h-storymap-own-map';
 
 /** Delay of the instant apply after a change of the form (ms). */
 const APPLY_DELAY = 300;
+
+/** The elements of a single story must have one record type (order, places, new elements). */
+const QUERY_TYPE_MESSAGE = 'All story elements must be of one record type: choose one record type in the query';
 
 /** Story map tool widget. */
 export class StoryMapTool extends HBaseWidget {
@@ -110,7 +113,8 @@ export class StoryMapTool extends HBaseWidget {
    *        (Close and clear).
    * @param {function({presetId: number}): void} [options.onClose] Editor: closed (unsaved changes asked first).
    * @param {function(object): Promise<*>} [options.publish] Publish the story map with a story topic as a web page:
-   *        `{presetId, title, topic, presets, topicTitle, typeName, hasQuery, range, query}`.
+   *        `{presetId, title, topic, presets, topicTitle, typeName, hasQuery, range, query}`; a single story:
+   *        `{presetId, title, single: true, presets}`.
    * @param {function(HTMLElement): Promise<object>} [options.mountOwnMap] Mount a Map of its own (its public API).
    * @param {function(HTMLElement): Promise<object>} [options.mountOwnTimeline] Mount a Timeline of its own.
    * @param {function(HTMLElement): Promise<object>} [options.mountPlacesMap] Mount the Map of the story places editor
@@ -131,6 +135,8 @@ export class StoryMapTool extends HBaseWidget {
     this.values = this._valuesOf(null);
     // the settings shown by the story (the query, the rule and the background map wait for Apply)
     this.applied = this.values.settings;
+    // the query of the elements of a single story, as shown
+    this.appliedQuery = null;
     this.pending = new Set();
     this._dirty = false;
     // Show for (All <type> first, 27q3 review 7) and the chosen story topic
@@ -226,7 +232,7 @@ export class StoryMapTool extends HBaseWidget {
     }
     this.preset = preset;
     this.values = this._valuesOf(preset);
-    this.applied = this.values.settings;
+    this._takeApplied();
     this.pending.clear();
     this._dirty = false;
     const kept = readSession(`${SCOPE_KEY}-${preset.id}`) || {};
@@ -241,7 +247,7 @@ export class StoryMapTool extends HBaseWidget {
     this._layout();
     // the story of the story map before goes
     await this.story?.clear();
-    await this.story?.setSettings(this.applied, { sourceQuery: null, reload: true });
+    await this._updateStory({ reload: true });
     if (showSource && preset.query != null && this.tool.showRecords) await this.tool.showRecords(preset.query, preset.title);
     await this._refreshRange();
     // opened from the CMS designer: the first story topic is shown
@@ -302,8 +308,10 @@ export class StoryMapTool extends HBaseWidget {
       return;
     }
     this.preset = null;
+    this.values = this._valuesOf(null);
+    this._takeApplied();
     this._renderToolbar();
-    await this.story?.setSettings(this._valuesOf(null).settings, { sourceQuery: null, reload: true });
+    await this._updateStory({ reload: true });
   }
 
   /**
@@ -440,10 +448,28 @@ export class StoryMapTool extends HBaseWidget {
     return { title: preset?.title || '', query, settings };
   }
 
-  /** @private Type of the story elements (the rule's last level), 0 for any or none. */
-  _elementType(settings = this.values.settings) {
-    const types = storyElementTypes(settings.story.rule);
+  /** @private Type of the story elements (the rule's last level; a single story: of its query), 0 for any or none. */
+  _elementType(settings = this.values.settings, query = this.values.query) {
+    const types = settings.story.single ? queryRecordTypes(query) : storyElementTypes(settings.story.rule);
     return types.length === 1 ? types[0] : 0;
+  }
+
+  /** @private @returns {boolean} The story shown is a single story: no topic, no Show for (item 20, 2026-12-18). */
+  _single() {
+    return this.applied?.story?.single === true;
+  }
+
+  /** @private The values are the ones shown: the settings, and the query of the elements of a single story. */
+  _takeApplied() {
+    this.applied = structuredClone(this.values.settings);
+    this.appliedQuery = this.applied.story.single && this._hasQuery() ? parseQuery(this.values.query.trim()) : null;
+  }
+
+  /** @private The story with the applied settings (a single story: its elements by the applied query). */
+  async _updateStory({ reload = false } = {}) {
+    await this.story?.setSettings(this.applied, { sourceQuery: this.appliedQuery, title: this.values.title, reload });
+    // a single story without elements: no current element tells the timeline
+    if (this._single()) this._syncTimeline(this.story?.items?.[this.story.current] || null);
   }
 
   // ------------------------------------------------------------------ save, delete, run
@@ -466,6 +492,14 @@ export class StoryMapTool extends HBaseWidget {
     const title = this.values.title.trim();
     const settings = structuredClone(this.values.settings);
     if (!settings.actions) delete settings.actions;
+    if (settings.story.single) {
+      // what a single story does not have is not written
+      delete settings.story.topicType;
+      delete settings.story.rule;
+      delete settings.start.template;
+      delete settings.end.template;
+      delete settings.presentation.messages.intro;
+    }
     const details = {
       [ids.name]: [title],
       [ids.type]: [ids.storymap],
@@ -500,9 +534,16 @@ export class StoryMapTool extends HBaseWidget {
     if (!this.form) return false;
     const problems = this.form.validate();
     this._readForm();
-    if (!problems.length) return true;
-    HMsg.showMsgFlash?.($HR('Fill in the required fields of the configuration'), { showDelay: 2500 });
-    return false;
+    if (problems.length) {
+      HMsg.showMsgFlash?.($HR('Fill in the required fields of the configuration'), { showDelay: 2500 });
+      return false;
+    }
+    // the raw text of the query is not checked when it is typed
+    if (this.values.settings.story.single && !this._elementType()) {
+      HMsg.showMsgErr?.($HR(QUERY_TYPE_MESSAGE));
+      return false;
+    }
+    return true;
   }
 
   /** @private Unsaved changes: Save | Discard | Cancel (27q3 §3.2). @returns {Promise<boolean>} The caller may go on. */
@@ -581,6 +622,10 @@ export class StoryMapTool extends HBaseWidget {
    * @returns {Promise<void>}
    */
   async _refreshRange() {
+    if (this._single()) {
+      this.rangeIds = null;
+      return;
+    }
     const serial = (this._rangeSerial = (this._rangeSerial || 0) + 1);
     let ids = null;
     if (this.scope !== 'any') {
@@ -633,6 +678,7 @@ export class StoryMapTool extends HBaseWidget {
     this.picker?.destroy?.();
     this.picker = null;
     this.pickerHost.replaceChildren();
+    if (this._single()) return;
     const type = this._topicType();
     if (!this.preset && !this.editing) return;
     if (!type) {
@@ -672,7 +718,7 @@ export class StoryMapTool extends HBaseWidget {
   /** @private Refresh: the story again with fresh cards and places. */
   async _reloadStory() {
     if (this.mode === 'editor') this._readForm();
-    if (this.topicId) await this.story?.refresh();
+    if (this.topicId || this._single()) await this.story?.refresh();
     else await this._refreshRange();
   }
 
@@ -702,8 +748,7 @@ export class StoryMapTool extends HBaseWidget {
     this.ownMapButton?.setAttribute('aria-pressed', String(this.ownMapOn));
     this._layout();
     // the background and the story on the map now used
-    await this.binding?.showBackground?.(this.applied.map.background)
-      .catch((error) => console.warn('Story map: background', error));
+    await this.story?.showBackground();
     if (this.story?.story) await this.story.refresh();
     this._timeline.reset();
     void this._hostTimeline.reset();
@@ -763,6 +808,9 @@ export class StoryMapTool extends HBaseWidget {
 
   /** @private Why a story element can not be added to the topic now ('' = it can): the link of the rule (2026-12-10). */
   _addElementReason() {
+    if (this._single()) {
+      return this._elementType(this.applied, this.appliedQuery) ? '' : $HR(QUERY_TYPE_MESSAGE);
+    }
     const link = storyElementLink(this.applied?.story?.rule);
     if (link.reason === 'none') return $HR('The story map has no rule of the story elements');
     if (link.reason === 'any-type') return $HR('The rule does not give the record type of the story elements');
@@ -773,13 +821,20 @@ export class StoryMapTool extends HBaseWidget {
   /**
    * @private Add story element (2026-12-10): a new record of the element type in the record editor, linked to the
    * topic by the rule — `lt:F` the element points to the topic (F filled in the editor); `lf:F` the topic points to
-   * the element (the new id added to F of the topic after the save).
+   * the element (the new id added to F of the topic after the save). A single story: no link, the query has to find it.
    *
    * @param {number} topicId
    * @param {HTMLElement} [anchor] The button: the menu of the types when the rule has several.
    * @returns {Promise<{saved: boolean, recordId?: number}>}
    */
   async _addElement(topicId, anchor = null) {
+    if (this._single()) {
+      const elementType = this._elementType(this.applied, this.appliedQuery);
+      if (!elementType || !this.tool.addRecord) return { saved: false };
+      const added = await this.tool.addRecord(elementType, {});
+      const addedId = Number(added?.recordId) || 0;
+      return added?.saved && addedId ? { saved: true, recordId: addedId } : { saved: false };
+    }
     const link = storyElementLink(this.applied?.story?.rule);
     if (link.reason || !this.tool.addRecord) return { saved: false };
     const type = link.types.length > 1 ? await this._chooseElementType(link.types, anchor) : link.types[0];
@@ -858,7 +913,8 @@ export class StoryMapTool extends HBaseWidget {
       ...(this.tool.editRecord ? { editRecord: (id) => this.tool.editRecord(id) } : {}),
       // Play, Go to and Add story element above the list (2026-12-10); Add only in the editor (review 9, 2026-12-12)
       toolbar: true,
-      ...(this.tool.addRecord && this.mode === 'editor' ? { addElement: { check: () => this._addElementReason(), run: (topic, anchor) => this._addElement(topic, anchor) } } : {}),
+      ...(this.tool.addRecord && this.mode === 'editor' ? { addElement: { check: () => this._addElementReason(), run: (topic, anchor) => this._addElement(topic, anchor),
+        notFound: () => HMsg.showMsgFlash?.($HR('The record is added, but the query of the story elements does not find it'), { showDelay: 3500 }) } } : {}),
       // Edit places (plan 27q5): in the editor, as Add story element
       ...(this.tool.mountPlacesMap && this.mode === 'editor' ? { editPlaces: { run: (id, story) => this._editPlaces(id, story) } } : {})
     }).render();
@@ -871,6 +927,8 @@ export class StoryMapTool extends HBaseWidget {
    */
   _applyInstant() {
     clearTimeout(this._applyTimer);
+    // Single story switched: everything waits for Apply (other fields, another query)
+    if (this.pending.has(MANUAL_APPLY.single)) return;
     this._applyTimer = setTimeout(() => {
       this._readForm();
       const settings = structuredClone(this.values.settings);
@@ -878,7 +936,7 @@ export class StoryMapTool extends HBaseWidget {
       if (this.pending.has(MANUAL_APPLY.background)) settings.map.background = this.applied.map.background;
       this.applied = settings;
       this._layout();
-      void this.story?.setSettings(settings, { sourceQuery: null });
+      void this._updateStory();
     }, APPLY_DELAY);
   }
 
@@ -886,18 +944,18 @@ export class StoryMapTool extends HBaseWidget {
   async _apply() {
     clearTimeout(this._applyTimer);
     if (!(await this._checkForm())) return;
-    const queries = this.pending.has(MANUAL_APPLY.query) || this.pending.has(MANUAL_APPLY.rules);
+    const queries = [MANUAL_APPLY.query, MANUAL_APPLY.rules, MANUAL_APPLY.single, MANUAL_APPLY.elements].some((name) => this.pending.has(name));
     const map = this.pending.has(MANUAL_APPLY.background);
     if (queries || map) {
       const question = [queries ? 'Apply new queries?' : '', map ? 'Apply new map document?' : ''].filter(Boolean).map((text) => $HR(text)).join(' ');
       if ((await askChoice(question, $HR('Apply'), [['apply', $HR('Apply')]])) !== 'apply') return;
     }
-    const newQuery = this.pending.has(MANUAL_APPLY.query);
+    const newQuery = this.pending.has(MANUAL_APPLY.query) || this.pending.has(MANUAL_APPLY.single);
     this.pending.clear();
     this._syncApply();
-    this.applied = structuredClone(this.values.settings);
+    this._takeApplied();
     this._layout();
-    await this.story?.setSettings(this.applied, { sourceQuery: null, reload: queries });
+    await this._updateStory({ reload: queries });
     // a new query of the story topics: Show for offers it (Run is gone, Story map review 2026-11-25)
     if (newQuery) {
       this._renderToolbar();
@@ -930,7 +988,7 @@ export class StoryMapTool extends HBaseWidget {
       edit: design ? {
         title: 'Open the story map in the editor (full screen)', disabled: !this.preset, run: () => void this._design(this.preset?.id || 0)
       } : null,
-      scope: this.preset ? this._scopeBox() : null,
+      scope: this.preset && !this._single() ? this._scopeBox() : null,
       refresh: { title: 'Reload the story', disabled: !this.preset, run: () => void this._reloadStory() },
       publish: this.tool.publish ? {
         title: 'Publish the story map as a web page, with the story topic chosen in Show for', disabled: !this.preset,
@@ -973,7 +1031,7 @@ export class StoryMapTool extends HBaseWidget {
       save: { title: 'Save the story map', disabled: !active, run: () => void this._save() },
       saveAs: { title: 'Save the changes as a new story map', disabled: !this.preset?.id, run: () => void this._save({ asNew: true }) },
       // Show for and Refresh as in the View (Run is gone, Story map review 2026-11-25)
-      scope: active ? this._scopeBox() : null,
+      scope: active && !this._single() ? this._scopeBox() : null,
       refresh: { title: 'Reload the story', disabled: !active, run: () => void this._reloadStory() },
       // Publish (review 2026-11-25): saved first, the chosen story topic
       publish: this.tool.publish ? {
@@ -1036,7 +1094,7 @@ export class StoryMapTool extends HBaseWidget {
     this.preset = null;
     this.editing = false;
     this.values = this._valuesOf(null);
-    this.applied = this.values.settings;
+    this._takeApplied();
     this.pending.clear();
     this._dirty = false;
     this.scope = 'any';
@@ -1057,7 +1115,7 @@ export class StoryMapTool extends HBaseWidget {
     if (this.ownMapOn) await this._setOwnMap(false);
     this._renderToolbar();
     this._layout();
-    await this.story?.setSettings(this.applied, { sourceQuery: null, reload: true });
+    await this._updateStory({ reload: true });
   }
 
   /**
@@ -1068,6 +1126,12 @@ export class StoryMapTool extends HBaseWidget {
     if (!this.tool.publish) return;
     if (this.mode === 'editor' && (this._dirty || !this.preset?.id) && !(await this._save())) return;
     if (!this.preset?.id) return;
+    if (this._single()) {
+      // a single story: no topic and nothing to choose (item 20, 2026-12-18)
+      await this.tool.publish({ presetId: this.preset.id, title: this.preset.title, single: true, presets: this.presets });
+      if (this._hiddenList) this._listChanges ||= 'pages';
+      return;
+    }
     if (!this.topicId) {
       HMsg.showMsgDlg?.($HR('Choose a story topic in Show for first: the published page shows its story'),
         { title: $HR('Publish story map') });
@@ -1094,7 +1158,9 @@ export class StoryMapTool extends HBaseWidget {
     this.preset = null;
     this.editing = open;
     this.values = this._valuesOf(null);
-    this.applied = this.values.settings;
+    // a new story map is a single story (Artem, 2026-12-18)
+    this.values.settings = normalizeStoryMapSettings({ story: { single: true } });
+    this._takeApplied();
     this.pending.clear();
     this._dirty = false;
     this.scope = 'any';
@@ -1111,7 +1177,7 @@ export class StoryMapTool extends HBaseWidget {
     this._renderToolbar();
     if (open) await this._toggleForm();
     else this._layout();
-    await this.story?.setSettings(this.applied, { sourceQuery: null, reload: true });
+    await this._updateStory({ reload: true });
   }
 
   /** @private Show / hide the form (only for a story map that is open or new). */
@@ -1212,11 +1278,20 @@ export class StoryMapTool extends HBaseWidget {
       this._renderToolbar();
       void this._refreshRange();
     }
+    if (name === MANUAL_APPLY.single) {
+      // the order fields and the places of the element type of the other mode, when it has one
+      this._readForm();
+      const type = this._elementType();
+      if (type && type !== this._formType) void this._typeChanged(type);
+    }
     const ids = this._ids();
     const manual = {
+      [MANUAL_APPLY.single]: MANUAL_APPLY.single,
+      [MANUAL_APPLY.elements]: MANUAL_APPLY.elements,
       [String(ids.query || MANUAL_APPLY.query)]: MANUAL_APPLY.query,
       [String(ids.rules || MANUAL_APPLY.rules)]: MANUAL_APPLY.rules,
-      [MANUAL_APPLY.background]: MANUAL_APPLY.background
+      [MANUAL_APPLY.background]: MANUAL_APPLY.background,
+      [MANUAL_APPLY.topicBackground]: MANUAL_APPLY.background
     }[String(name)];
     if (manual) {
       this.pending.add(manual);
@@ -1256,6 +1331,7 @@ export class StoryMapTool extends HBaseWidget {
     });
     return {
       query: record[ids.query] || null,
+      elementsQuery: this._elementsEditor(record[ids.query], ids),
       rules: rules ? { ...rules, edit: (value, context) => this._editRule(rules, value, context) } : null,
       geoFields: styles.geoFields,
       manualOrder: {
@@ -1298,15 +1374,66 @@ export class StoryMapTool extends HBaseWidget {
       HMsg.showMsgErr?.($HR('All story elements must be of one record type: choose one type in the last step of the rule'));
       return undefined;
     }
+    if (!(await this._acceptType(types[0] || 0))) return undefined;
+    return rule ? JSON.stringify([rule]) : '';
+  }
+
+  /**
+   * @private The editor of the elements query of a single story (item 20, 2026-12-18): the one of the record editor
+   * (Filter Builder and the list of query sources, both without parameters) on this field; the query must ask for one
+   * record type.
+   *
+   * @param {object|undefined} base The special editor of the query field (RecordEditorHost.specialEditors).
+   * @param {{query: number}} ids
+   * @returns {object|null}
+   */
+  _elementsEditor(base, ids) {
+    if (!base) return null;
+    const { edit, actionsFor, ...rest } = base;
+    // the editor reads and writes the query field: here it is this field
+    const own = (context, value) => ({
+      ...context,
+      getValue: (name) => (Number(name) === ids.query ? value : context.getValue?.(name)),
+      setValue: (name, next) => { if (Number(name) !== ids.query) context.setValue?.(name, next); }
+    });
+    const accept = async (result) => {
+      if (result === undefined) return undefined;
+      const text = String(result ?? '').trim();
+      if (!text || text === '[]') return '';
+      const types = queryRecordTypes(text);
+      if (types.length !== 1) {
+        HMsg.showMsgErr?.($HR(QUERY_TYPE_MESSAGE));
+        return undefined;
+      }
+      return (await this._acceptType(types[0])) ? text : undefined;
+    };
+    return {
+      ...rest,
+      ...(edit ? { edit: async (value, context) => accept(await edit(value, own(context, value))) } : {}),
+      ...(actionsFor ? {
+        actionsFor: (context) => actionsFor(context).map((action) => ({
+          ...action, run: async (value, current, anchor) => accept(await action.run(value, own(current || context, value), anchor))
+        }))
+      } : {})
+    };
+  }
+
+  /**
+   * @private The record type of the elements of a new rule or query: another type asks first, then the order and the
+   * places of that type are set.
+   *
+   * @param {number} after Record type, 0: none.
+   * @returns {Promise<boolean>} False when the user does not continue.
+   */
+  async _acceptType(after) {
     const before = this._formType;
-    const after = types[0] || 0;
     if (before && after && before !== after) {
       const ok = await askChoice('Changing the record type of the story elements will distort the presentation configuration. Continue?',
         $HR('Story elements'), [['yes', $HR('Continue')]]);
-      if (ok !== 'yes') return undefined;
+      if (ok !== 'yes') return false;
     }
     if (after && after !== before) void this._typeChanged(after);
-    return rule ? JSON.stringify([rule]) : '';
+    return true;
   }
 
   /**
@@ -1349,7 +1476,7 @@ export class StoryMapTool extends HBaseWidget {
       HMsg.showMsgFlash?.($HR('Select a story topic with story elements first'), { showDelay: 2000 });
       return undefined;
     }
-    const topic = story.source.id;
+    const topic = story.source.id === SINGLE_STORY_ID ? SINGLE_ORDER_KEY : story.source.id;
     let items = story.elements.map((item) => ({ id: item.id, label: item.title || `#${item.id}`, icon: 'fa-solid fa-grip-vertical', draggable: true }));
     const stored = manual[topic] || [];
     items.sort((a, b) => {
