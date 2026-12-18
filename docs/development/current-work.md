@@ -4,6 +4,11 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-18: Data module, selection menu, collection and column fields** (Artem, item 21; `21a` §8): *Show selected* is off
+for a new result and follows a selection made in another module; *Show collection* has a check mark and returns to the
+dataset (also *Clear collection*); Table view: button *Column fields* with *Apply and Save*. Tests pass, checked in a test
+page with made-up records; not checked in Explorer itself. Data, explorer and website built, not deployed, not committed.
+
 **2026-12-18: Moving symbol of Follow the path** (Artem, item 20j; `27q4` §29): image, icon font, record type icon and the fill
 of a circle are drawn. Tests pass, checked on a real map in a test page; explorer, map and website built, not deployed, not
 committed.

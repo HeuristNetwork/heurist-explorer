@@ -218,4 +218,10 @@ expansion rules, geographic, time and column fields were saved but not given to 
 without a new search (`_adoptSavedSettings`). The pen in the list of Query Sources does the same for the current source (also
 a new search when its query changed), except when the editor has unsaved changes.
 
+**Review 2 (Artem, item 21e, 2026-12-18):** the Table view of the Data module has the button *Column fields* after the View
+selector: the same dialog as in the Query Source editor, *Apply* and *Apply and Save* as above
+(`editSourceFields('data')`). `data` is now one of `SETTING_KINDS`, so changed columns not saved yet are also written by
+*Apply and Save* of the other dialogs and given to the Quick editor. Of several Data modules only the one that shows the
+active DataSource has the button (`canEditSourceFields(kind, moduleId)`).
+
 Tests: `apps/explorer/test/sourceSettings.test.js`, `sourceFieldsButton.test.js` (map, timeline), `dynamicDocument.test.js`.

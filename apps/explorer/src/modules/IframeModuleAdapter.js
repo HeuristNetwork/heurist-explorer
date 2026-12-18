@@ -136,9 +136,9 @@ export class IframeModuleAdapter extends ExplorerModule {
       editRules: (value, options) => outer.editRules?.(value, options),
       updateRules: (rules) => outer.updateRules?.(rules),
       canEditRules: () => outer.canEditRules?.() === true,
-      // geographic fields (map) or time fields (timeline) of the active DataSource, in Explorer's dialog (plan 21a §8)
+      // column fields (data), geographic fields (map) or time fields (timeline) of the active DataSource, in Explorer's dialog (plan 21a §8)
       editSourceFields: () => outer.editSourceFields?.(this.type),
-      canEditSourceFields: () => outer.canEditSourceFields?.() === true,
+      canEditSourceFields: () => outer.canEditSourceFields?.(this.type, this.id) === true,
       canExpandRules: () => outer.canExpandRules?.() === true,
       describeRules: (rules) => outer.describeRules?.(rules),
       editFieldset: (value, options) => outer.editFieldset?.(value, options),

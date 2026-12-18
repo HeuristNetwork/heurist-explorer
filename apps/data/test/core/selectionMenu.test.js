@@ -26,8 +26,8 @@ test("Show selected has a check mark while on; Select none switches it off; noth
 
 test("Show collection shows the collection size and does nothing for an empty collection", () => {
   assert.match(html, /data-role="collection-count"/);
-  assert.match(list, /else if \(action === "show" && this\.collected\.size\)/);
-  assert.match(table, /else if \(name === "show" && this\.collected\.size\)/);
+  assert.match(list, /else if \(action === "show" && \(this\.collected\.size \|\| this\.collectionShown\)\)/);
+  assert.match(table, /else if \(name === "show" && \(this\.collected\.size \|\| this\.collectionShown\)\)/);
   assert.match(table, /this\.collectionCount\.textContent = `\(\$\{this\.collected\?\.size \|\| 0\}\)`/);
 });
 

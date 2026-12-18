@@ -73,6 +73,8 @@ export class DataApplication extends EventTarget {
     this.recordsTotal = null;
     this.collection = [];
     this.unsubscribeCollection = null;
+    // "Show collection": the dataset to return to ({load, dataSource, title, currentResultsSource, fields, key})
+    this.collectionView = null;
     this.currentResultsSource = config.source?.query
       ? { query: config.source.query, fields: config.source.fields || [] }
       : null;
@@ -159,6 +161,7 @@ export class DataApplication extends EventTarget {
       onCollectionAction: (action, ids) =>
         this.applyCollectionAction(action, ids),
       onSaveSelection: (kind, ids) => this.requestSaveSelection(kind, ids),
+      onEditFields: () => this.editSourceFields(),
       onRecordContentRequest: (request) => this.requestRecordContent(request),
       onDataRequest: (request) => this._loadPage(request),
       onViewModeChange: (mode) => this.requestViewMode(mode),
@@ -268,6 +271,7 @@ export class DataApplication extends EventTarget {
 
   /** Load and activate a persisted Query Source by ID (internal; not exposed on the public API). */
   async setQuerySource(querySourceId, options = {}) {
+    this._setCollectionView(null);
     this.dataSource = cloneValue(options.dataSource);
     this.sourceTitle = text(options.title ?? this.dataSource?.title);
     this._resetActiveLoad({ type: "source", querySourceId, options });
@@ -298,6 +302,7 @@ export class DataApplication extends EventTarget {
     ) {
       return this.getState();
     }
+    this._setCollectionView(null);
     this._resetActiveLoad({ type: "query", query, options });
     const result = await this._loadOrEmpty("query", {
       limit: this.config.engineOptions?.pageLength,
@@ -332,7 +337,7 @@ export class DataApplication extends EventTarget {
     if (this.expansion) {
       // another Query Source / Saved Filter, another record type, or the rules
       // removed (QSE Clear) reset and hide expansion; a Filter Form submit keeps it
-      const same = sameExpansionContext(this.dataSource, dataSource);
+      const same = sameExpansionContext(this.collectionView?.dataSource ?? this.dataSource, dataSource);
       if (!same && this.expansion.active) await this.expansion.setActive(false);
       await this.expansion.setRules(request.rules, { reset: !same, reload: false });
       // the control panel closes its expansion section too
@@ -450,9 +455,11 @@ export class DataApplication extends EventTarget {
    * @returns {Promise<void>}
    */
   async setDataSourceRules(rules) {
-    if (this.dataSource) {
-      this.dataSource.request ||= {};
-      this.dataSource.request.rules = cloneValue(Array.isArray(rules) ? rules : []);
+    // also the dataset behind a shown collection
+    for (const source of [this.dataSource, this.collectionView?.dataSource]) {
+      if (!source) continue;
+      source.request ||= {};
+      source.request.rules = cloneValue(Array.isArray(rules) ? rules : []);
     }
     await this.expansion?.setRules(rules);
   }
@@ -471,6 +478,17 @@ export class DataApplication extends EventTarget {
   async editRules() {
     if (!this.canEditRules()) return null;
     return (await this.host.editRules()) ?? null;
+  }
+
+  /**
+   * Open the host's Column fields dialog for the current DataSource (Table view, plan 21a §8); the host applies the
+   * new columns through `setDataSource`.
+   *
+   * @returns {Promise<boolean>} Whether something was changed or saved.
+   */
+  async editSourceFields() {
+    if (!this.host.supportsSourceFieldsEditing?.()) return false;
+    return this.host.editSourceFields();
   }
 
   /** Whether the host lets this view grow the rules (Quick and Smart expansion; also on a published page). */
@@ -603,6 +621,7 @@ export class DataApplication extends EventTarget {
   async clearData() {
     this.requestGeneration += 1;
     this.abortController?.abort(abortError("Data cleared"));
+    this._setCollectionView(null);
     this.querySource = null;
     this.activeLoad = null;
     this.dataSource = null;
@@ -701,10 +720,9 @@ export class DataApplication extends EventTarget {
     if (!this.host.supportsCollection?.())
       throw new Error("Persistent collection is unavailable from this host");
     // The host returns its canonical validated collection. Do not re-scan it.
-    this.collection = await (collected
+    await this._applyCollection(await (collected
       ? this.host.addToCollection(id)
-      : this.host.removeFromCollection(id));
-    await this.engine.setCollection?.(this.collection);
+      : this.host.removeFromCollection(id)));
     return true;
   }
 
@@ -732,7 +750,8 @@ export class DataApplication extends EventTarget {
   }
 
   /**
-   * Apply a bulk action to the host's persistent collection.
+   * Apply a bulk action to the host's persistent collection. `show` shows the collection instead of the current
+   * dataset; again, or when the collection gets empty: the current dataset (2026-12-18).
    *
    * @param {'add'|'remove'|'clear'|'show'} action Action to perform.
    * @param {Array<number|string>} [recordIds] Record IDs the action applies to; ignored by `clear` and `show`.
@@ -746,26 +765,86 @@ export class DataApplication extends EventTarget {
       return false;
     const ids = normalizeIds(recordIds);
     if (action === "add")
-      this.collection = await this.host.addToCollection(ids);
+      await this._applyCollection(await this.host.addToCollection(ids));
     else if (action === "remove")
-      this.collection = await this.host.removeFromCollection(ids);
+      await this._applyCollection(await this.host.removeFromCollection(ids));
     else if (action === "clear")
-      this.collection = await this.host.removeFromCollection(this.collection);
+      await this._applyCollection(await this.host.removeFromCollection(this.collection));
     else if (action === "show") {
+      if (this.collectionView) return this._restoreDataset();
       // nothing to show in an empty collection: the current result stays
       if (!this.collection.length) return false;
-      return this.setQuery(
-        { ids: [...this.collection] },
-        {
-          fields:
-            this.querySource?.fields || this.currentResultsSource?.fields || [],
-          activateCurrentResults: true,
-          rememberCurrentResults: true,
-        },
-      );
+      return this._showCollection({
+        load: this.activeLoad,
+        dataSource: this.dataSource,
+        title: this.sourceTitle,
+        currentResultsSource: this.currentResultsSource,
+        fields: this.querySource?.fields || this.currentResultsSource?.fields || [],
+      });
     } else return false;
-    await this.engine.setCollection?.(this.collection);
     return true;
+  }
+
+  /**
+   * Load the collection instead of the dataset.
+   *
+   * @private
+   * @param {object} view The dataset to return to, see `collectionView`.
+   * @returns {Promise<object>} State of the module.
+   */
+  _showCollection(view) {
+    const loading = this.setQuery(
+      { ids: [...this.collection] },
+      { fields: view.fields, activateCurrentResults: true, rememberCurrentResults: true },
+    );
+    // setQuery (any new result) ends the mode: set after it has started
+    this._setCollectionView({ ...view, key: collectionKey(this.collection) });
+    return loading;
+  }
+
+  /**
+   * Show the dataset that was shown before "Show collection".
+   *
+   * @private
+   * @returns {Promise<object>} State of the module.
+   */
+  _restoreDataset() {
+    const { load, dataSource, title, currentResultsSource } = this.collectionView;
+    if (!load) return this.clearData();
+    const options = { ...load.options, dataSource, title };
+    const loading = load.type === "source"
+      ? this.setQuerySource(load.querySourceId, options)
+      : this.setQuery(load.query, { ...options, activateCurrentResults: true });
+    this.currentResultsSource = currentResultsSource;
+    return loading;
+  }
+
+  /** @private Set or end (null) the "Show collection" mode and its check mark in the engine. */
+  _setCollectionView(view) {
+    if (!view && !this.collectionView) return;
+    this.collectionView = view;
+    this.engine.setCollectionShown?.(Boolean(view));
+  }
+
+  /**
+   * Take the host's changed collection. While it is shown: load it again, or return to the dataset when it is empty.
+   *
+   * @private
+   * @param {Array<number>} ids The collection.
+   * @returns {Promise<void>}
+   */
+  async _applyCollection(ids) {
+    this.collection = ids;
+    await this.engine.setCollection?.(ids);
+    const view = this.collectionView;
+    // our own change comes twice (also from the subscription): the second time nothing differs
+    if (!view || view.key === collectionKey(this.collection)) return;
+    try {
+      await (this.collection.length ? this._showCollection(view) : this._restoreDataset());
+    } catch (error) {
+      // reported by _load; superseded by a newer change or result
+      if (error?.name !== "AbortError") throw error;
+    }
   }
 
   /**
@@ -910,7 +989,9 @@ export class DataApplication extends EventTarget {
           this.host.isDataSourceInWorkspace?.(this.dataSource),
         ).catch(() => false)
       : false;
-    await this.engine.setDataSourceActions?.({ enabled, inWorkspace });
+    // the host says itself whether this module shows its current DataSource
+    const fieldsEditable = Boolean(this.dataSource) && this.host.supportsSourceFieldsEditing?.() === true;
+    await this.engine.setDataSourceActions?.({ enabled, inWorkspace, fieldsEditable });
   }
 
   /**
@@ -1015,6 +1096,7 @@ export class DataApplication extends EventTarget {
     this.engine = await this.engineFactory(this.config.engine);
     this.engineName = this.config.engine;
     await this.engine.initialize(this._engineContext());
+    this.engine.setCollectionShown?.(Boolean(this.collectionView));
     await this._configureCollection();
     await this.engine.setData({
       querySource: this.querySource,
@@ -1049,16 +1131,13 @@ export class DataApplication extends EventTarget {
     this.unsubscribeCollection?.();
     this.unsubscribeCollection = null;
     if (!enabled || !this.host.supportsCollection?.()) {
-      this.collection = [];
-      await this.engine.setCollection?.([]);
+      await this._applyCollection([]);
       return;
     }
-    this.collection = await this.host.getCollection();
-    await this.engine.setCollection?.(this.collection);
+    await this._applyCollection(await this.host.getCollection());
     this.unsubscribeCollection =
       this.host.subscribeCollection?.((ids) => {
-        this.collection = ids;
-        void this.engine.setCollection?.(this.collection);
+        this._applyCollection(ids).catch(() => {});
       }) || null;
   }
 
@@ -1159,4 +1238,9 @@ function filterKey(filter) {
 function initialPageOptions(pagination) {
   const offset = Math.max(0, Number(pagination?.offset) || 0);
   return offset ? { offset } : {};
+}
+
+/** @returns {string} The collection as one value, to see whether it changed. */
+function collectionKey(ids) {
+  return (ids || []).join(",");
 }

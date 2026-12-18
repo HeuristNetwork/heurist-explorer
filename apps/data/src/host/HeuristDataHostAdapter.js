@@ -291,6 +291,23 @@ export class HeuristDataHostAdapter extends HostAdapter {
     return (await this.bridge?.editRules?.()) ?? null;
   }
 
+  /** Whether the host has the Column fields dialog for the current DataSource (Explorer, plan 21a §8). */
+  supportsSourceFieldsEditing() {
+    return (
+      typeof this.bridge?.editSourceFields === "function" &&
+      this.bridge?.canEditSourceFields?.() === true
+    );
+  }
+
+  /**
+   * Open the host's Column fields dialog; the host applies the result back through `setDataSource`.
+   *
+   * @returns {Promise<boolean>} Whether something was changed or saved.
+   */
+  async editSourceFields() {
+    return (await this.bridge?.editSourceFields?.()) === true;
+  }
+
   /**
    * Write rules into the host's DataSource without a dialog (quick expansion).
    *

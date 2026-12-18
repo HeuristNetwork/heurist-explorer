@@ -34,6 +34,7 @@ import { querySourceDetails, settingsDetails, SETTING_KINDS } from './querySourc
 import { RecordEditError } from '#shared/data/RecordEditClient.js';
 import { HRuleBuilder, describeExpansionRule } from '../widgets/query-source/helpers/HRuleBuilder.js';
 import { HGeoFieldSelector } from '../widgets/query-source/helpers/HGeoFieldSelector.js';
+import { HFieldSetEditor } from '../widgets/query-source/helpers/HFieldSetEditor.js';
 import { HTimeFieldSelector } from '../widgets/query-source/helpers/HTimeFieldSelector.js';
 import { showHelperDialog } from '../widgets/query-source/helpers/showHelperDialog.js';
 import { inferRecordTypeId } from '../widgets/query-source/helpers/fieldPathUtils.js';
@@ -809,7 +810,7 @@ export class ExplorerApplication {
   async _adoptSavedSettings(saved, recordId) {
     const current = this.sync?.dataSource;
     if (!current || this._currentSourceId() !== Number(recordId)) return;
-    const changed = [...SETTING_KINDS, 'data'].filter((kind) => !sameSettings(settingsOf(current, kind), settingsOf(saved, kind)));
+    const changed = SETTING_KINDS.filter((kind) => !sameSettings(settingsOf(current, kind), settingsOf(saved, kind)));
     if (!changed.length) return;
     // the Workspace copy is sent to Map and Timeline at the same save: one after the other
     await this._workspaceSync?.catch(() => {});
@@ -3198,7 +3199,7 @@ export class ExplorerApplication {
       canEditRules: () => this.canEditRules(),
       // geographic fields (Map) and time fields (Timeline) of the active DataSource (plan 21a §8)
       editSourceFields: (kind) => this.editSourceFields(kind),
-      canEditSourceFields: () => this.canEditRules(),
+      canEditSourceFields: (kind, moduleId) => this.canEditSourceFields(kind, moduleId),
       canExpandRules: () => this.canExpandRules(),
       describeRules: (rules) => bridge.describeRules?.(rules),
       editFieldset: (value, options) => bridge.editFieldset?.(value, options),
@@ -3301,16 +3302,29 @@ export class ExplorerApplication {
   }
 
   /**
-   * Geographic fields (Map) or Time fields (Timeline) of the active DataSource in the dialog of the Query Source
+   * Whether a module can edit its fields of the active DataSource; of several Data modules only the one that shows it.
+   *
+   * @param {'data'|'map'|'timeline'} [kind] Type of the module.
+   * @param {string|null} [moduleId] The module.
+   * @returns {boolean}
+   */
+  canEditSourceFields(kind, moduleId = null) {
+    if (!this.canEditRules()) return false;
+    const current = kind === 'data' ? this.layout?.findCurrentResultDataModule?.() : null;
+    return !current || moduleId == null || String(current.id) === String(moduleId);
+  }
+
+  /**
+   * Column fields (Data, Table view), Geographic fields (Map) or Time fields (Timeline) of the active DataSource in the dialog of the Query Source
    * editor, opened from the module (plan 21a §8). *Apply* changes the active DataSource and the draft of the editor;
    * *Apply and Save* (a saved Query Source) also writes the changed settings to its record.
    *
-   * @param {'map'|'timeline'} kind Which settings.
+   * @param {'data'|'map'|'timeline'} kind Which settings.
    * @returns {Promise<boolean>} False when cancelled, or unchanged and not saved.
    */
   async editSourceFields(kind) {
     const source = this.sync?.dataSource;
-    if (!this.canEditRules() || !['map', 'timeline'].includes(kind)) return false;
+    if (!this.canEditRules() || !['data', 'map', 'timeline'].includes(kind)) return false;
     const dbdefs = await this._ensureDbDefs();
     const save = this._settingsSaveOption();
     const recordType = inferRecordTypeId(source.request?.q);
@@ -3323,6 +3337,13 @@ export class ExplorerApplication {
       });
       editor.setRecordType(recordType).setMapProfile(profile);
       value = await showHelperDialog('Geographic fields', editor, () => editor.getMapProfile(), { save });
+    } else if (kind === 'data') {
+      const editor = new HFieldSetEditor({ dbdefs });
+      editor.setRecordType(recordType).setValue(profile.fields || []);
+      const before = editor.getValue();
+      value = await showHelperDialog('Column fields', editor, () => ({ fields: editor.getValue() }), { save });
+      // the editor completes the stored columns (header): that is no change
+      if (value && sameSettings(value.fields, before)) value = { fields: profile.fields };
     } else {
       const editor = new HTimeFieldSelector({ dbdefs });
       editor.setRecordType(recordType).setValue((profile.fields || []).map((field) => (typeof field === 'object' ? field : { field })));
@@ -3342,16 +3363,16 @@ export class ExplorerApplication {
   }
 
   /**
-   * Change the Map or Timeline settings of the active DataSource and of the draft of the Query Source editor.
+   * Change the Data, Map or Timeline settings of the active DataSource and of the draft of the Query Source editor.
    *
-   * @param {'map'|'timeline'} kind Which settings.
+   * @param {'data'|'map'|'timeline'} kind Which settings.
    * @param {object} value New profile.
    * @returns {Promise<object|null>} The active DataSource.
    */
   applySourceFields(kind, value) {
     this._settingsChanged(kind);
     if (this._isDraftOfCurrent()) this.querySourcePanel.setPresentation(kind, value);
-    return this.sync.setPresentation(kind, value);
+    return this.sync.setPresentation(kind, value, { dataModuleId: this.layout?.findCurrentResultDataModule?.()?.id ?? null });
   }
 
   /**
@@ -3448,7 +3469,7 @@ export class ExplorerApplication {
    * the history can be older than its record).
    *
    * @private
-   * @param {'rules'|'map'|'timeline'} kind Settings of the dialog, always written.
+   * @param {'rules'|'data'|'map'|'timeline'} kind Settings of the dialog, always written.
    * @param {Promise<*>|null} [applying] The module is loading the new settings: the Workspace is sent after it.
    * @returns {Promise<boolean>} Whether they were saved (an error is shown).
    */

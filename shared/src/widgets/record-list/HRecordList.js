@@ -354,6 +354,8 @@ export class HRecordList extends HBaseWidget {
     this.offset = Number(pagination.offset) || 0;
     this.total = Number(pagination.total) || records.length;
     this.filteredTotal = this.total;
+    // a new result: all its records are shown (2026-12-18)
+    this.showSelectionOnly = false;
     // new data: the first record is the current one
     this.currentIndex = 0;
     this.currentId = null;
@@ -1064,7 +1066,7 @@ export class HRecordList extends HBaseWidget {
       await this.onCollectionAction?.("remove", selected);
     else if (action === "clear") await this.onCollectionAction?.("clear", []);
     // nothing to show in an empty collection
-    else if (action === "show" && this.collected.size) await this.onCollectionAction?.("show", []);
+    else if (action === "show" && (this.collected.size || this.collectionShown)) await this.onCollectionAction?.("show", []);
   }
   /**
    * Apply the current record selection to the rendered items and scroll the first into view.
@@ -1075,8 +1077,14 @@ export class HRecordList extends HBaseWidget {
   async setSelection(ids) {
     const list = (ids || []).map(Number);
     // single selection keeps the last id
+    const before = this.selected;
     this.selected = new Set(this._isSingleSelection() ? list.slice(-1) : list);
-    this._applySelection();
+    // "Show selected" follows a selection made outside the list; nothing selected: all records again (2026-12-18)
+    const changed = before?.size !== this.selected.size || [...this.selected].some((id) => !before.has(id));
+    if (this.showSelectionOnly && changed) {
+      if (!this.selected.size) this.showSelectionOnly = false;
+      this._render();
+    } else this._applySelection();
     this._scrollSelectedIntoView();
   }
 
@@ -1088,6 +1096,17 @@ export class HRecordList extends HBaseWidget {
     if (!item) return;
     item.scrollIntoView({ block: "nearest", inline: "nearest" });
     this._setScrollTarget(item);
+  }
+
+  /**
+   * Check mark of "Show collection": the host shows the collection instead of its dataset.
+   *
+   * @param {boolean} shown Whether the collection is shown.
+   * @returns {void}
+   */
+  setCollectionShown(shown) {
+    this.collectionShown = shown === true;
+    this._updateSelectionButton();
   }
 
   /**
@@ -1143,6 +1162,11 @@ export class HRecordList extends HBaseWidget {
     if (show) {
       show.classList.toggle("is-checked", this.showSelectionOnly === true);
       show.setAttribute("aria-pressed", String(this.showSelectionOnly === true));
+    }
+    const collection = this.$('[data-collection-action-name="show"]');
+    if (collection) {
+      collection.classList.toggle("is-checked", this.collectionShown === true);
+      collection.setAttribute("aria-pressed", String(this.collectionShown === true));
     }
     const count = this.$('[data-role="collection-count"]');
     if (count) count.textContent = `(${this.collected?.size || 0})`;

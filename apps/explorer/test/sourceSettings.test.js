@@ -17,7 +17,7 @@ const { IframeModuleAdapter } = await import('../src/modules/IframeModuleAdapter
 const FIELDS = {
   DT_NAME: 1, DT_QUERY_STRING: 12, DT_EXPANSION_RULES: 1172, DT_FILTER_FORM: 1174, DT_GEO_FIELDS: 1169,
   DT_IS_LOADED_BY_EXTENT: 1164, DT_GEO_OUTPUTMODE: 1171, DT_MINIMUM_ZOOM_LEVEL: 32, DT_MAXIMUM_ZOOM_LEVEL: 33,
-  DT_TIMELINE_FIELDS: 1105, TRM_YES: 5444, TRM_NO: 5442
+  DT_TIMELINE_FIELDS: 1105, DT_TABLE_FIELDS: 1170, TRM_YES: 5444, TRM_NO: 5442
 };
 const dbdefs = {
   fields: () => [], fieldGlobal: (id) => ({ name: `F${id}`, type: 'geo' }), dbconst: (name) => FIELDS[name] || 0,
@@ -158,6 +158,37 @@ test('the rules dialog has Apply and Save too', async () => {
   await application.editDataSourceRules();
   assert.equal(buttons[1].label, 'Apply and Save');
   assert.deepEqual(calls.patch, [[7, { 1172: [] }]]);
+});
+
+test('column fields of the Table view: the main Data module only; Apply and Save writes them (2026-12-18)', async () => {
+  const fields = [{ field: '10:1', title: 'Name' }];
+  const { application, calls, panel } = await app(saved({ presentation: { data: { fields } } }));
+  application.layout = { findCurrentResultDataModule: () => ({ id: 'data' }) };
+  const other = Object.assign(new EventTarget(), { id: 'data2', type: 'data', setDataSource: async () => assert.fail('another Data module') });
+  application.sync.register(other);
+
+  press('Cancel');
+  assert.equal(await application.editSourceFields('data'), false);
+  press('Apply');
+  assert.equal(await application.editSourceFields('data'), false, 'unchanged');
+  assert.equal(calls.modules.length, 0);
+
+  await application.applySourceFields('data', { fields: [{ field: '10:9' }] });
+  assert.deepEqual(calls.modules.map(([type]) => type), ['data']);
+  assert.deepEqual(calls.modules[0][1].presentation.data.fields, [{ field: '10:9' }]);
+  assert.deepEqual(panel.getDraftDataSource().presentation.data.fields.map((item) => item.field), ['10:9']);
+  assert.equal(calls.patch.length, 0);
+
+  press('Apply and Save');
+  assert.equal(await application.editSourceFields('data'), true);
+  assert.deepEqual(Object.keys(calls.patch[0][1]), ['1170']);
+  assert.equal(JSON.parse(calls.patch[0][1][1170][0])[0].field, '10:9');
+  assert.equal(panel.isDirty(), false);
+
+  application.canEditRules = () => true;
+  assert.equal(application.canEditSourceFields('data', 'data'), true);
+  assert.equal(application.canEditSourceFields('data', 'data2'), false);
+  assert.equal(application.canEditSourceFields('map', 'map'), true);
 });
 
 test('the bridge of a module edits the settings of its own type', () => {

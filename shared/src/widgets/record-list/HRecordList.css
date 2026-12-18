@@ -131,7 +131,7 @@
 .h-recordlist-content { user-select:none; -webkit-user-select:none; }
 /* "Show selected" is a toggle: a check mark while it is on */
 [data-selection-action="show"] { display:flex; align-items:center; gap:8px; }
-.h-recordlist-menu-check { margin-left:auto; visibility:hidden; }
+.h-recordlist-menu-check { margin-left:6px; visibility:hidden; }
 .is-checked > .h-recordlist-menu-check { visibility:visible; }
 .h-recordlist-collection-count { color:var(--h-color-text-muted); }
 

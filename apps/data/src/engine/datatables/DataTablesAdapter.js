@@ -50,6 +50,7 @@ export class DataTablesAdapter extends DataEngineAdapter {
    * @param {Function} context.onDataSourceAction Called with a datasource action id (workspace/save-filter/save-source).
    * @param {Function} [context.onSaveSelection] Called with `('selection'|'collection', recordIds)`: Save selection /
    *        collection as Query Source (option `selectionSaveEnabled`, 2026-12-14).
+   * @param {Function} [context.onEditFields] Opens the host's Column fields dialog (2026-12-18).
    * @returns {Promise<void>}
    */
   async initialize({
@@ -64,6 +65,7 @@ export class DataTablesAdapter extends DataEngineAdapter {
     onViewModeChange,
     onDataSourceAction,
     onSaveSelection,
+    onEditFields,
     getListSort,
     onListSortChange,
     onOwnersToggle,
@@ -80,6 +82,7 @@ export class DataTablesAdapter extends DataEngineAdapter {
     this.onViewModeChange = onViewModeChange;
     this.onDataSourceAction = onDataSourceAction;
     this.onSaveSelection = onSaveSelection;
+    this.onEditFields = onEditFields;
     this.pendingRequestKey = null;
     this.pendingRequest = null;
     this.selected = new Set();
@@ -206,7 +209,11 @@ export class DataTablesAdapter extends DataEngineAdapter {
           // "Show collection (N)"
           this.collectionCount = document.createElement("span");
           this.collectionCount.className = "h-recordlist-collection-count";
-          button.append(" ", this.collectionCount);
+          const check = document.createElement("i");
+          check.className = "fa-solid fa-check heurist-data-menu-check";
+          check.setAttribute("aria-hidden", "true");
+          button.append(" ", this.collectionCount, check);
+          this.showCollectionButton = button;
         }
         li.append(button);
       }
@@ -260,7 +267,14 @@ export class DataTablesAdapter extends DataEngineAdapter {
         .catch(() => {});
     });
 
-    bar.append(searchLabel, viewLabel, actions, this.sourceActions);
+    // Column fields of the current Query Source, in the host's dialog (plan 21a §8, 2026-12-18)
+    this.fieldsButton = sourceActionButton("fields", "fa-solid fa-table-columns", "Column fields");
+    this.fieldsButton.hidden = true;
+    this.fieldsButton.addEventListener("click", () => {
+      Promise.resolve(this.onEditFields?.()).catch(() => {});
+    });
+
+    bar.append(searchLabel, viewLabel, this.fieldsButton, actions, this.sourceActions);
     // the list's Sort and See/hide owners, as in the record list: the simplified interface,
     // or nativeControls.sort / showOwner (plan 29)
     const listControls = this.options.controls || {};
@@ -318,10 +332,12 @@ export class DataTablesAdapter extends DataEngineAdapter {
   /**
    * Show/hide the source-actions toolbar group and reflect workspace membership on its button.
    *
-   * @param {{enabled?: boolean, inWorkspace?: boolean}} [options] Visibility and workspace-membership state.
+   * @param {{enabled?: boolean, inWorkspace?: boolean, fieldsEditable?: boolean}} [options] Visibility and
+   *        workspace-membership state; whether the host can edit the column fields.
    * @returns {Promise<void>}
    */
-  async setDataSourceActions({ enabled = false, inWorkspace = false } = {}) {
+  async setDataSourceActions({ enabled = false, inWorkspace = false, fieldsEditable = false } = {}) {
+    if (this.fieldsButton) this.fieldsButton.hidden = !fieldsEditable;
     if (this.sourceActions) this.sourceActions.hidden = !enabled;
     if (this.workspaceButton) {
       this.workspaceButton.classList.toggle("active", inWorkspace);
@@ -377,14 +393,27 @@ export class DataTablesAdapter extends DataEngineAdapter {
       await this.onCollectionAction?.("remove", selected);
     else if (name === "clear") await this.onCollectionAction?.("clear", []);
     // nothing to show in an empty collection
-    else if (name === "show" && this.collected.size) await this.onCollectionAction?.("show", []);
+    else if (name === "show" && (this.collected.size || this.collectionShown)) await this.onCollectionAction?.("show", []);
   }
 
-  /** Refresh the selection-count toolbar button's label and the collection count. */
+  /**
+   * Check mark of "Show collection": the collection is shown instead of the dataset.
+   *
+   * @param {boolean} shown Whether the collection is shown.
+   * @returns {void}
+   */
+  setCollectionShown(shown) {
+    this.collectionShown = shown === true;
+    this._updateSelectionButton();
+  }
+
+  /** Refresh the selection-count toolbar button's label, the collection count and its check mark. */
   _updateSelectionButton() {
     if (this.selectionButton)
       this.selectionButton.textContent = `${$HR("Selected")}: ${this.selected.size}`;
     if (this.collectionCount) this.collectionCount.textContent = `(${this.collected?.size || 0})`;
+    this.showCollectionButton?.classList.toggle("is-checked", this.collectionShown === true);
+    this.showCollectionButton?.setAttribute("aria-pressed", String(this.collectionShown === true));
   }
 
   /** Move the toolbar to sit between the source header and the DataTables container. */

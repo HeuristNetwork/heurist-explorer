@@ -77,6 +77,8 @@
 .heurist-data-toolbar-button[hidden] { display:none !important; }
 .heurist-data-source-actions { display:inline-flex; align-items:center; gap:3px; }
 .heurist-data-source-actions[hidden] { display:none !important; }
+.h-menu-item > .heurist-data-menu-check { margin-left:6px; visibility:hidden; }
+.h-menu-item.is-checked > .heurist-data-menu-check { visibility:visible; }
 .heurist-data-source-action.active { color:var(--h-color-primary); border-color:var(--h-color-primary); }
 .heurist-data-root.heurist-data-has-toolbar { display:flex; flex-direction:column; }
 .heurist-data-root.heurist-data-has-toolbar > .heurist-data-toolbar { flex:0 0 auto; }

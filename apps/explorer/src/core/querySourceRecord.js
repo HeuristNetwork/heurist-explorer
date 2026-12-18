@@ -59,8 +59,8 @@ export function querySourceDetails(source, dbdefs) {
   return { title, details };
 }
 
-/** Settings of a Query Source changed from the modules (Data, Graph: rules; Map; Timeline). */
-export const SETTING_KINDS = Object.freeze(['rules', 'map', 'timeline']);
+/** Settings of a Query Source changed from the modules (Data, Graph: rules; Data: column fields; Map; Timeline). */
+export const SETTING_KINDS = Object.freeze(['rules', 'data', 'map', 'timeline']);
 
 /**
  * Fields of a Query Source record for some of its presentation settings; never its name, query or Filter Form
@@ -68,7 +68,7 @@ export const SETTING_KINDS = Object.freeze(['rules', 'map', 'timeline']);
  *
  * @param {object} source DataSource.
  * @param {object} dbdefs HDbDefs.
- * @param {Array<'rules'|'map'|'timeline'>} [kinds] Which settings.
+ * @param {Array<'rules'|'data'|'map'|'timeline'>} [kinds] Which settings.
  * @returns {Object<string, Array>} `details` of the record.
  * @throws {Error} When a definition the settings need is missing.
  */
@@ -83,6 +83,10 @@ export function settingsDetails(source, dbdefs, kinds = SETTING_KINDS) {
   if (kinds.includes('rules')) {
     const rules = [source?.request?.rules ?? []].flat();
     put('DT_EXPANSION_RULES', rules.length ? [json(rules)] : []);
+  }
+  if (kinds.includes('data')) {
+    const fields = presentation.data?.fields || [];
+    put('DT_TABLE_FIELDS', fields.length ? [json(fields)] : []);
   }
   if (kinds.includes('timeline')) put('DT_TIMELINE_FIELDS', fieldCodes(presentation.timeline?.fields));
   if (!kinds.includes('map')) return details;

@@ -132,6 +132,7 @@
 #Add selected to collection#Add selected to collection
 #Add page to collection#Add page to collection
 #Remove selected from collection#Remove selected from collection
+#Column fields#Column fields
 #Clear collection#Clear collection
 #Show collection#Show collection
 #Card and row template#Card and row template

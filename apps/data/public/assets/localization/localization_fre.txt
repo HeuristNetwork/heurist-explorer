@@ -132,6 +132,7 @@
 #Add selected to collection#Ajouter la sélection à la collection
 #Add page to collection#Ajouter la page à la collection
 #Remove selected from collection#Retirer la sélection de la collection
+#Column fields#Champs des colonnes
 #Clear collection#Vider la collection
 #Show collection#Afficher la collection
 #Card and row template#Modèle de carte et de ligne
