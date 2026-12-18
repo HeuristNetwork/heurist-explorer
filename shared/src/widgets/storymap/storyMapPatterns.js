@@ -51,11 +51,12 @@ export const ANIMATION_ACTIONS = Object.freeze(['fly', 'fade_in', 'fade_out', 's
 export const ANIMATION_SCOPES = Object.freeze(['begin', 'transition', 'end', 'line', 'all']);
 
 /** Actions that make their scope appear: the scope is hidden until its step runs. */
-export const APPEARING_ACTIONS = Object.freeze(['fade_in', 'draw_line']);
+export const APPEARING_ACTIONS = Object.freeze(['fade_in', 'fade_in_out', 'draw_line']);
 
 /**
  * The animation presets (plan 27q4 §5.1, presets only, §8.2). The steps without a duration (the flight, draw the path,
- * follow the path, morph) take the animation duration `map.duration` each (§21); the short fades are not longer than it.
+ * follow the path, morph, one place of fade in and out) take the animation duration `map.duration` each (§21); the short
+ * fades are not longer than it. elementSteps adapts them to the places of an element.
  */
 export const ANIMATION_PRESETS = Object.freeze({
   none: Object.freeze([{ action: 'fly', duration: 0 }]),
@@ -65,6 +66,12 @@ export const ANIMATION_PRESETS = Object.freeze({
     { action: 'fade_in', scope: 'begin', duration: 600 },
     { action: 'fade_in', scope: 'transition', duration: 600 },
     { action: 'fade_in', scope: 'line', duration: 600 },
+    { action: 'fade_in', scope: 'end', duration: 600 }
+  ]),
+  fade_in_out: Object.freeze([
+    { action: 'fly' },
+    { action: 'fade_in_out', scope: 'begin' },
+    { action: 'fade_in_out', scope: 'transition', sequence: true },
     { action: 'fade_in', scope: 'end', duration: 600 }
   ]),
   draw_path: Object.freeze([
@@ -216,7 +223,9 @@ export function normalizeAnimation(value) {
  */
 export function animationSteps(animation, duration = null) {
   const custom = animation?.preset === 'custom' && Array.isArray(animation.steps);
-  const steps = custom ? animation.steps : (ANIMATION_PRESETS[animation?.preset] || ANIMATION_PRESETS.fly);
+  // no animation: places that fade out again would never be seen
+  const preset = duration === 0 && animation?.preset === 'fade_in_out' ? 'none' : animation?.preset;
+  const steps = custom ? animation.steps : (ANIMATION_PRESETS[preset] || ANIMATION_PRESETS.fly);
   // the path or morph step, which takes the animation duration
   const main = steps.some((step) => step.action !== 'fly' && step.duration == null);
   return steps.map((step) => {
@@ -224,6 +233,28 @@ export function animationSteps(animation, duration = null) {
     const own = step.duration ?? (step.action === 'fly' && main && !custom ? FLIGHT_MAX : duration);
     return { ...step, duration: custom ? own : Math.min(own, duration) };
   });
+}
+
+/**
+ * The steps of a preset for the places of one element (27q4 §28): *Fly and fade in* without a line shows the transition
+ * places one after another (with a line: all at once, as the line joins them); *Fly, fade in and out* keeps the last
+ * places the element has (the end places, else the last transition, else the begin places).
+ *
+ * @param {{preset: string}} animation normalizeAnimation.
+ * @param {Array<object>} steps animationSteps.
+ * @param {Array<object>} features elementFeatures of the element.
+ * @returns {Array<object>}
+ */
+export function elementSteps(animation, steps, features) {
+  const has = (...roles) => (features || []).some((feature) => roles.includes(feature.properties?.role || 'place'));
+  if (animation?.preset === 'fly_fade' && !has('line')) {
+    return steps.map((step) => (step.scope === 'transition' ? { ...step, sequence: true } : step));
+  }
+  if (animation?.preset === 'fade_in_out' && !has('end')) {
+    const last = has('transition') ? 'transition' : 'begin';
+    return steps.map((step) => (step.action === 'fade_in_out' && step.scope === last ? { ...step, keepLast: true } : step));
+  }
+  return steps;
 }
 
 /**

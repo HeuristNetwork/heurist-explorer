@@ -30,6 +30,7 @@ import { activateThematicMap } from '../thematic/thematicAttributes.js';
 import { normalizePopupMode, buildMinimalPopup } from '../data/PopupProvider.js';
 import { MapPopupController } from '../ui/popup/MapPopupController.js';
 import { DEFAULT_MAP_SYMBOL, normalizeMapSymbol } from '../utils/normalizeMapSymbol.js';
+import { normalizeLayerStyle } from '../utils/normalizeLayerStyle.js';
 
 /**
  * Engine-neutral application controller.
@@ -781,7 +782,7 @@ export class MapApplication {
   }
 
   /**
-   * One animation step on a layer (story map, plan 27q4 §5.2): `hide`, `show`, `fade_in`, `fade_out`, `style`,
+   * One animation step on a layer (story map, plan 27q4 §5.2): `hide`, `show`, `fade_in`, `fade_in_out`, `fade_out`, `style`,
    * `draw_line`, `follow_path`, `morph` (with `target`, a polygon geometry, or `targets`, several: split / merge).
    * Runtime only: nothing is stored.
    *
@@ -794,7 +795,11 @@ export class MapApplication {
   async animateLayer(layerId, step, options = {}) {
     this.assertActive();
     if (!this.layers.has(layerId) || this.deferredLayers.has(layerId)) return false;
-    return this.mapEngine.animateLayer(layerId, step, options);
+    // the moving symbol is stored sparse (only what differs from the default symbol), as the style of a layer
+    const run = step?.action === 'follow_path' && step.style
+      ? { ...step, style: normalizeLayerStyle(step.style, { symbol: this.config?.defaults?.symbology ?? null }).symbol }
+      : step;
+    return this.mapEngine.animateLayer(layerId, run, options);
   }
 
   /**

@@ -563,7 +563,7 @@ export class HeuristMapPublicApi extends HeuristModulePublicApi {
    *
    * @param {string|number} layerId Layer id (from addLayer).
    * @param {{action: string, scope?: string, duration?: number, style?: object, target?: object, targets?: object[]}} step `hide`, `show`,
-   *        `fade_in`, `fade_out`, `style`, `draw_line`, `follow_path`, `morph` (`target`: the polygon geometry,
+   *        `fade_in`, `fade_in_out` (both with `sequence`: one feature after another; `keepLast`), `fade_out`, `style`, `draw_line`, `follow_path`, `morph` (`target`: the polygon geometry,
    *        or `targets`: several, the polygons of the layer split or merge).
    * @param {{signal?: AbortSignal|null}} [options] An abort jumps to the end state.
    * @returns {Promise<boolean>} Resolves when the step has run.

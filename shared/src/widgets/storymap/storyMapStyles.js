@@ -42,6 +42,7 @@ export const CONNECT_TERMS = Object.freeze([
 /** Choices of *Animation* (the presets, plan 27q4 §8.2). */
 export const ANIMATION_TERMS = Object.freeze([
   { id: 'none', label: 'None (jump)' }, { id: 'fly', label: 'Fly' }, { id: 'fly_fade', label: 'Fly and fade in' },
+  { id: 'fade_in_out', label: 'Fly, fade in and out' },
   { id: 'draw_path', label: 'Draw the path' }, { id: 'follow_path', label: 'Follow the path' }, { id: 'morph', label: 'Change (morph)' }
 ]);
 
@@ -51,8 +52,8 @@ export const STYLES_HELP = Object.freeze({
   transition: 'Places on the way, in their order.',
   end: 'Places where the element ends. Several end places fork from the last transition place (or from the single begin place).',
   connect: 'How the places of one record are connected: straight lines (Path), light curves (Arc) or one smooth curve through all places (Smooth path), with or without arrows at the ends. One begin → transitions → one end is one path. Several begin places are connected with the first transition place (or with the single end place); several end places with the last transition place (or with the single begin place). One begin place with several polyline transitions and as many end places: each polyline is a separate route from the begin place to its own end place. Several begin and end places without transitions are connected in pairs; when their numbers differ there is no line. A polygon is connected at its centre.',
-  animation: 'What happens on the map when an element becomes current: the flight, then the places appear, the line is drawn, a marker follows the path, or the begin polygon changes into the transition polygons one after another and into the end polygon (several begin polygons merge into one, one polygon splits into several end polygons, several into several change in pairs). A story element can have its own values in its field Animation and Styles.',
-  duration: 'Duration of each part of the animation, in milliseconds: the move of the map to the element, then the drawing of the path, the marker along the path, or each change of the polygon. Before a path or a change the map moves at most 1500. All paths of one element share this time: a short and a long path take the same time. 0 = no animation.',
+  animation: 'What happens on the map when an element becomes current: the flight, then the places appear (without a line the transition places one after another), the places appear and disappear one after another and the end places stay, the line is drawn, a marker follows the path, or the begin polygon changes into the transition polygons one after another and into the end polygon (several begin polygons merge into one, one polygon splits into several end polygons, several into several change in pairs). A story element can have its own values in its field Animation and Styles.',
+  duration: 'Duration of each part of the animation, in milliseconds: the move of the map to the element, then the drawing of the path, the marker along the path, each change of the polygon, or each place that fades in and out. Before a path or a change the map moves at most 1500. All paths of one element share this time: a short and a long path take the same time. 0 = no animation.',
   beginSymbology: 'Symbol of the begin places (or the only place). Thematic map: the symbol by the values of fields of the record.',
   transitionSymbology: 'Symbol of the transition places. Thematic map: the symbol by the values of fields of the record.',
   endSymbology: 'Symbol of the end places. Thematic map: the symbol by the values of fields of the record.',

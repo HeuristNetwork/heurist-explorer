@@ -934,7 +934,11 @@ export class LeafletMapAdapter extends MapEngineAdapter {
   async animateLayer(layerId, step, options = {}) {
     const entry = this.layers.get(layerId);
     if (!entry || !this.map) return false;
-    return animateLeafletLayer(entry, step, options);
+    // the moving symbol of follow_path: a normalised symbol, drawn as the points of a layer
+    const createMarker = step?.action === 'follow_path' && step.style
+      ? createPointLayerFactory(() => step.style, { iconContext: entry.definition?.iconContext, paneName: entry.paneName })
+      : null;
+    return animateLeafletLayer(entry, step, { ...options, createMarker });
   }
 
   /**

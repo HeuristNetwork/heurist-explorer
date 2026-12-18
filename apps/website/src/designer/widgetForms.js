@@ -14,6 +14,7 @@
  * @since       8.0
  */
 
+import { TOPIC_FILTER_THRESHOLD } from '#shared/widgets/storymap/storyTopicInput.js';
 import { $HR, HMsg } from '#shared/ui';
 import { hasQueryParameters } from '#shared/data/queryParameters.js';
 import { temporalToHuman } from '#shared/utils/temporal.js';
@@ -2043,6 +2044,7 @@ export function openStoryMapForm({ settings = {}, presets = [], maps = [], timel
     ...storyMapFormFields('website', { storyMapPresets: storyMapTerms(presets, settings.preset), topicRanges: storyMapTopicRangeTerms('website') })
       .map((field) => (field.name === 'preset' && !presets.length ? { ...field, help: 'Make a story map in Explorer first (tool Story map)' } : field)),
     { name: 'topic', type: 'resource', label: 'Selected topic', max: 1, targetTypes: topicTypes(value.preset), pointerMode: 'dropdown', showAdd: false,
+      filterThreshold: TOPIC_FILTER_THRESHOLD,
       help: 'The story shown first (else the selected record of the chosen module, or the only record of the range)' },
     ...(topicChoice ? [{ name: 'topicBySelection', type: 'boolean', label: 'Select the topic by selection in module', mode: 'checkbox',
       max: 1, help: 'The story of the record the visitor selects in the module (records of the topic type only)' }] : []),

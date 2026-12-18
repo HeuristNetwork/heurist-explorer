@@ -737,3 +737,22 @@ its bounds), *No line* connects nothing. In the stored direction of the polyline
   changes as a whole.
 - `polygonParts.planMorph` / `morphShapes` (flubber `separate`, `combine`), `LeafletLayerAnimation.morph`,
   `storyMapBinding.morphTargets`; tests `polygonParts.test.js`, `storyMapPatterns.test.js`.
+
+## 28. Fade in one by one, fade in and out (Artem 2026-12-18, second item f) — implemented, not committed
+
+- *Fly and fade in*, element **without a line** (*No line*): the begin places at once, the transition places **one after
+  another** in their order, the end places at once. With a line as before.
+- New preset **Fly, fade in and out** (`fade_in_out`): the begin places appear and disappear together, then each transition
+  place, then the end places appear and stay. Each takes the *Animation duration* (30% in, 40% shown, 30% out). Without end
+  places the last transition stays, without transitions the begin places. With *Animation duration* 0 all are shown at once.
+  It is for *No line*; with a connection the line is visible all the time.
+- `elementSteps` in `storyMapPatterns.js`; `animateLayer`: `fade_in` with `sequence`, new `fade_in_out` (`sequence`,
+  `keepLast`). Server: the preset is allowed in `StoryMapSettings::ANIMATION_PRESETS` (heurist repo).
+
+## 29. Moving symbol as any point symbol (Artem 2026-12-18, item 20j) — implemented, not committed
+
+The moving symbol of *Follow the path* was always a circle, and a value equal to the default symbol (e.g. the fill color
+`#ff0000`) was taken from the stroke color: the editor stores only the values that differ from the default symbol. Now
+`MapApplication.animateLayer` completes the symbol (as the style of a layer) and the adapter draws it with the same code as
+the points of a layer: image (file or URL), icon font, record type icon (of the story element) or circle with fill, stroke
+and opacities. No moving symbol set: the white circle with the colour of the line, as before.

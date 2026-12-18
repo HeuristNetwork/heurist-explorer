@@ -54,7 +54,8 @@ export class HInputResource extends HInput {
    *        bootstrap), `pointerMode` (one of POINTER_MODES,
    *        default `dropdown`), `browseFilter` (`rst_PointerBrowseFilter`, extra query of the
    *        record manager), `showBrowse` (default false; edit forms set it, plan 21 §9.3),
-   *        `showAdd` (default true), `editReadOnly` (Edit of the chosen record also while read
+   *        `showAdd` (default true), `filterThreshold` (the filter and Browse / Add of the picker only for a longer
+   *        list; default: always there), `editReadOnly` (Edit of the chosen record also while read
    *        only), `dbdefs` (record type names), and the host actions
    *        `editRecord(id)` (may resolve with `{saved, record}`, the new title is then shown),
    *        `viewRecord(id)`, `browseRecords(options) → Promise<number[]|null>`,
@@ -194,6 +195,8 @@ export class HInputResource extends HInput {
       // record titles may have a few formatting tags (as h-recordlist-title)
       htmlLabels: true,
       actions,
+      // a short list: no filter and no Browse / Add
+      ...(this.options.filterThreshold ? { filterThreshold: this.options.filterThreshold, actionsWithFilter: true } : {}),
       onChange: (value) => {
         this.value = value ?? null;
         this._syncActions();

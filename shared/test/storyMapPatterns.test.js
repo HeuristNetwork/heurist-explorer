@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  combinedThematicSymbology, animationSteps, arrowPoints, connectGeometry, connectLines, connectValue, curvePoints, elementMapSettings, finalLines,
+  combinedThematicSymbology, animationSteps, elementSteps, arrowPoints, connectGeometry, connectLines, connectValue, curvePoints, elementMapSettings, finalLines,
   hiddenScopes, normalizeAnimation, normalizeConnect, pointAlong
 } from '../src/widgets/storymap/storyMapPatterns.js';
 import { elementFeatures } from '../src/widgets/storymap/storyMapModel.js';
@@ -250,6 +250,23 @@ test('binding: one layer per role, hidden scopes, the steps in order by animateL
   // several end polygons are the targets of the last change together (split, §27)
   assert.deepEqual(await run([...route, feature('end', square(6))]), ['hide', 'fly', 'morph', 'morph', 'morph', 'show', 'hide']);
   assert.deepEqual(targets, ['2', '3', '4+6']);
+});
+
+test('fade in one by one without a line; fade in and out keeps the last places (27q4 §28)', () => {
+  const feature = (role) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: A }, properties: { role } });
+  const of = (preset, duration, ...roles) => elementSteps({ preset }, animationSteps({ preset }, duration), roles.map(feature));
+  const flag = (steps, name) => steps.filter((step) => step[name]).map((step) => step.scope);
+  assert.deepEqual(flag(of('fly_fade', 1500, 'begin', 'transition', 'transition', 'end'), 'sequence'), ['transition']);
+  assert.deepEqual(flag(of('fly_fade', 1500, 'begin', 'transition', 'end', 'line'), 'sequence'), [], 'with a line: all at once');
+  const steps = of('fade_in_out', 3000, 'begin', 'transition', 'end');
+  assert.deepEqual(steps.map((step) => [step.action, step.scope, step.duration]), [['fly', undefined, 1500],
+    ['fade_in_out', 'begin', 3000], ['fade_in_out', 'transition', 3000], ['fade_in', 'end', 600]]);
+  assert.deepEqual(flag(steps, 'sequence'), ['transition']);
+  assert.deepEqual(flag(steps, 'keepLast'), []);
+  assert.deepEqual([...hiddenScopes(steps)].sort(), ['begin', 'end', 'transition']);
+  assert.deepEqual(flag(of('fade_in_out', 3000, 'begin', 'transition'), 'keepLast'), ['transition']);
+  assert.deepEqual(flag(of('fade_in_out', 3000, 'place'), 'keepLast'), ['begin']);
+  assert.deepEqual(of('fade_in_out', 0, 'begin', 'end'), [{ action: 'fly', duration: 0 }], 'no animation: all shown');
 });
 
 test('binding: no wait when the map already shows the place (the Map module says false)', async () => {

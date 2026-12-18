@@ -1,6 +1,6 @@
 /**
  * @file LeafletLayerAnimation.js
- * @brief One animation step on a rendered Leaflet layer (story map, plan 27q4 §5.2): hide / show, fade in / out, style,
+ * @brief One animation step on a rendered Leaflet layer (story map, plan 27q4 §5.2): hide / show, fade in / out (also one feature after another), style,
  *        draw the line (SVG stroke dash), follow the path (a marker moved along the line) and morph (the polygons take
  *        the shape of the target polygons with flubber, loaded on the first morph; split and merge). A step resolves when it has run; an
  *        aborted step jumps to its end state.
@@ -21,6 +21,9 @@ import { morphShapes, planMorph, polygonParts } from './polygonParts.js';
 
 /** Duration of a step without one (ms). */
 const DEFAULT_DURATION = 600;
+
+/** The parts of the time of *fade in and out*: in, and out at the end; between them the place is fully shown. */
+const FADE_PART = 0.3;
 
 /** The opacity a child had before the animation (its style): fades go up to it again. */
 const baseOpacity = new WeakMap();
@@ -128,6 +131,32 @@ function setVisibility(children, factor) {
   }
 }
 
+/**
+ * @private The leaf layers of each feature of a layer, in the order of the features (a multi-point or a geometry
+ * collection has several).
+ */
+function featureChildren(layer) {
+  if (typeof layer?.eachLayer !== 'function') return [leafLayers(layer)];
+  const result = [];
+  layer.eachLayer((child) => result.push(leafLayers(child)));
+  return result.filter((children) => children.length);
+}
+
+/**
+ * @private Fade in, or fade in and out (story map, plan 27q4 §28): all children at once, or with `sequence` one feature
+ * after another, each in the duration of the step. `keepLast`: the last one (without `sequence` all) does not fade out.
+ */
+async function fade(entry, children, { out = false, sequence = false, keepLast = false, duration, signal }) {
+  const groups = sequence ? featureChildren(entry?.layer) : [children];
+  for (const [index, group] of groups.entries()) {
+    const stays = !out || (keepLast && index === groups.length - 1);
+    await tween(duration, (t) => {
+      const rise = out ? Math.min(1, t / FADE_PART) : t;
+      setVisibility(group, stays ? rise : Math.min(rise, (1 - t) / FADE_PART));
+    }, signal);
+  }
+}
+
 /** @private The [lng, lat] lines of a polyline (a multi-line gives each part). */
 function linesOf(polyline) {
   const latlngs = polyline.getLatLngs();
@@ -199,46 +228,38 @@ async function drawLine(children, duration, signal) {
   setVisibility(heads, 1);
 }
 
-/**
- * @private The options of the moving circle marker: the symbology of the step (the moving symbol of the story map,
- * plan 27q4 §11; a symbology `{symbol}` or a symbol), else white with the colour of the line.
- */
-function moverOptions(own, lineStyle) {
-  const symbol = own?.symbol && typeof own.symbol === 'object' ? own.symbol : (own || {});
-  const number = (value, fallback) => (Number.isFinite(Number(value)) && value !== '' && value != null ? Number(value) : fallback);
-  const size = number(symbol.iconSize ?? symbol.radius * 2, 14);
-  return {
-    radius: Math.max(2, size / 2),
-    color: symbol.color || '#ffffff',
-    weight: number(symbol.weight, 2),
-    opacity: number(symbol.opacity, 1),
-    fillColor: symbol.fillColor || symbol.color || lineStyle.color || '#d7301f',
-    fillOpacity: number(symbol.fillOpacity, 1)
-  };
+/** @private The moving marker without a symbology of its own: a white circle filled with the colour of the line. */
+function defaultMover(latlng, line, paneName) {
+  return L.circleMarker(latlng, {
+    radius: 7, color: '#ffffff', weight: 2, opacity: 1, fillColor: line?.options?.color || '#d7301f', fillOpacity: 1,
+    pane: paneName || undefined
+  });
 }
 
 /**
  * @private Markers move along the lines of the layer: one per line, the stages of a story map one after the other
  * (plan 27q4 §14: the begin forks meet at the first transition, one marker goes along the main path, then one per end
  * fork). The markers of a stage are removed when the next one starts; the last ones stay at their ends (removed with
- * the layer).
+ * the layer). With a symbology (the moving symbol, §11) the marker is drawn as any point of the map: image, icon font,
+ * record type icon (of the record of the line) or circle (`createMarker`, item 20j).
  */
-async function followPath(entry, children, duration, signal, style = null) {
+async function followPath(entry, children, duration, signal, createMarker = null) {
   const group = typeof entry.layer.addLayer === 'function' ? entry.layer : null;
   let markers = [];
   // an abort: each remaining stage jumps to its end (tween)
   for (const stage of lineStages(children, duration)) {
-    const lines = stage.lines.flatMap(linesOf).filter((line) => line.length > 1);
-    if (!lines.length) continue;
+    const routes = stage.lines.flatMap((source) => linesOf(source).map((line) => ({ source, line }))).filter(({ line }) => line.length > 1);
+    if (!routes.length) continue;
     for (const marker of markers) group?.removeLayer(marker);
-    markers = lines.map((line) => {
-      const marker = L.circleMarker([line[0][1], line[0][0]], {
-        ...moverOptions(style, stage.lines[0]?.options || {}), pane: entry.paneName || undefined, interactive: false
-      });
+    markers = routes.map(({ source, line }) => {
+      const latlng = L.latLng(line[0][1], line[0][0]);
+      const marker = createMarker?.(source.feature, latlng) || defaultMover(latlng, source, entry.paneName);
+      // above the line of the same pane; no click and no keyboard focus
+      Object.assign(marker.options, { interactive: false, keyboard: false, zIndexOffset: 100000 });
       group?.addLayer(marker);
       return marker;
     });
-    await tween(stage.duration, (t) => lines.forEach((line, index) => {
+    await tween(stage.duration, (t) => routes.forEach(({ line }, index) => {
       const point = pointAlong(line, t);
       if (point) markers[index].setLatLng([point[1], point[0]]);
     }), signal);
@@ -295,13 +316,16 @@ async function morph(entry, children, targets, duration, signal) {
  * One animation step on a registered layer entry of LeafletMapAdapter.
  *
  * @param {object} entry The layer entry (`layer`, `paneName`).
- * @param {{action: string, duration?: number, style?: object, target?: object, targets?: object[], ids?: number[]}} step `hide`, `show`,
- *        `fade_in`, `fade_out`, `style`, `draw_line`, `follow_path`, `morph` (`target`, or
+ * @param {{action: string, duration?: number, style?: object, target?: object, targets?: object[], ids?: number[], sequence?: boolean,
+ *        keepLast?: boolean}} step `hide`, `show`,
+ *        `fade_in` (`sequence`: one feature after another), `fade_in_out` (also `keepLast`: the last one stays),
+ *        `fade_out`, `style`, `draw_line`, `follow_path`, `morph` (`target`, or
  *        `targets`: polygon geometries), `filter` (`ids`: the story elements whose features stay).
- * @param {{signal?: AbortSignal|null}} [options]
+ * @param {{signal?: AbortSignal|null, createMarker?: Function|null}} [options] `createMarker(feature, latlng)`: a marker
+ *        in the symbol of the step (`follow_path` with `style`).
  * @returns {Promise<boolean>} False for an unknown action.
  */
-export async function animateLeafletLayer(entry, step, { signal = null } = {}) {
+export async function animateLeafletLayer(entry, step, { signal = null, createMarker = null } = {}) {
   const children = leafLayers(entry?.layer);
   const duration = step?.duration ?? DEFAULT_DURATION;
   switch (step?.action) {
@@ -312,7 +336,10 @@ export async function animateLeafletLayer(entry, step, { signal = null } = {}) {
       setVisibility(children, 1);
       return true;
     case 'fade_in':
-      await tween(duration, (t) => setVisibility(children, t), signal);
+      await fade(entry, children, { sequence: step.sequence === true, duration, signal });
+      return true;
+    case 'fade_in_out':
+      await fade(entry, children, { out: true, sequence: step.sequence === true, keepLast: step.keepLast === true, duration, signal });
       return true;
     case 'fade_out':
       await tween(duration, (t) => setVisibility(children, 1 - t), signal);
@@ -324,7 +351,7 @@ export async function animateLeafletLayer(entry, step, { signal = null } = {}) {
       await drawLine(children, duration, signal);
       return true;
     case 'follow_path':
-      await followPath(entry, children, duration, signal, step.style || null);
+      await followPath(entry, children, duration, signal, step.style ? createMarker : null);
       return true;
     case 'morph':
       await morph(entry, children, step.targets || [step.target], duration, signal);

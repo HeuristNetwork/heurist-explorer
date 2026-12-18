@@ -4,6 +4,18 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-18: Moving symbol of Follow the path** (Artem, item 20j; `27q4` §29): image, icon font, record type icon and the fill
+of a circle are drawn. Tests pass, checked on a real map in a test page; explorer, map and website built, not deployed, not
+committed.
+
+**2026-12-18: Story map, fade in one by one, fade in and out** (Artem; `27q4` §28): new animation *Fly, fade in and out*; *Fly
+and fade in* without a line shows the transition places one after another. Also `StoryMapSettings.php` (heurist repo). Tests
+pass, checked on a real map in a test page; explorer, map and website built, not deployed, not committed.
+
+**2026-12-18: Choice of the story topic** (Artem, items 20f-20h; `27q1`, last Change 2026-12-18): *Show for* = *Story topics* by
+default with a query; no filter and *Browse* up to 10 topics; *Go to story element* with the name of the new story. Tests
+pass, no browser check; explorer and website built, not deployed, not committed.
+
 **2026-12-18: Morph through transition polygons, split and merge** (Artem, items 20d, 20e; `27q4` §26, §27): begin →
 polygon transitions → end; several begin polygons merge, several end polygons split,
 several into several change in pairs. Tests pass, checked on a real map in a

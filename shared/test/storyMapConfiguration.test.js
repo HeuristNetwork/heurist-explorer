@@ -111,6 +111,7 @@ test('story topic picker: one form, the range as query and Browse filter (27q3 r
   assert.equal(ranged.pointerMode, 'dropdown');
   assert.deepEqual(ranged.targetTypes, [10]);
   assert.equal(ranged.showBrowse, true);
+  assert.equal(ranged.filterThreshold, 10);
   assert.deepEqual(ranged.browseFilter, [{ ids: '1,2' }]);
   assert.equal(ranged.value, 2);
   const all = storyTopicInputOptions({ apiClient: { get: () => null }, type: 10 });

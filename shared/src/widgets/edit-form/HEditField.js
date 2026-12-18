@@ -884,6 +884,7 @@ export class HEditField extends HBaseWidget {
           browseFilter: field.browseFilter || '',
           showBrowse: true,
           showAdd: field.showAdd !== false,
+          ...(field.filterThreshold ? { filterThreshold: Number(field.filterThreshold) } : {}),
           browseRecords: typeof this.options.browseRecords === 'function'
             ? (request) => this._browsePointer(entry, request) : undefined,
           addRecord: typeof this.options.addRecord === 'function'

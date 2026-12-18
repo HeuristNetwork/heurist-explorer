@@ -20,7 +20,7 @@
 
 import { $HR } from '../../ui/i18n/HResource.js';
 import { featureBounds } from './storyMapModel.js';
-import { combinedThematicSymbology, animationSteps, hiddenScopes, normalizeSymbology } from './storyMapPatterns.js';
+import { combinedThematicSymbology, animationSteps, elementSteps, hiddenScopes, normalizeSymbology } from './storyMapPatterns.js';
 
 /** The layers of the current element: one per role (`place` = the element's own geometry, part of the begin scope). */
 const ELEMENT_LAYERS = Object.freeze(['line', 'arrow', 'begin', 'transition', 'end', 'place']);
@@ -374,7 +374,8 @@ export class StoryMapBinding {
     const animated = typeof api.animateLayer === 'function';
     const map = elementMap || this.map;
     const symbology = map.symbology || normalizeSymbology(map);
-    const steps = animationSteps(own || map.animation, duration ?? map.duration ?? 1500);
+    const chosen = own || map.animation;
+    const steps = elementSteps(chosen, animationSteps(chosen, duration ?? map.duration ?? 1500), features);
     // the polygon transitions of a morph are shapes of the begin polygon on its way: not drawn as places (27q4 §26)
     const shapes = new Set(animated && steps.some((step) => step.action === 'morph') ? morphTargets(features).flat() : []);
     const byRole = (role) => (features || []).filter((feature) => (feature.properties?.role || 'place') === role

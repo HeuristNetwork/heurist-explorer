@@ -139,7 +139,7 @@ export class StoryMapTool extends HBaseWidget {
     this.appliedQuery = null;
     this.pending = new Set();
     this._dirty = false;
-    // Show for (All <type> first, 27q3 review 7) and the chosen story topic
+    // Show for (Story topics first when the story map has their query, else All <type>) and the chosen story topic
     this.scope = 'any';
     this.topicId = 0;
     this.rangeIds = null;
@@ -588,9 +588,11 @@ export class StoryMapTool extends HBaseWidget {
 
   /** @private A Show for choice that is offered now (Story topics only with a query). */
   _validScope(scope) {
-    // All <type> by default (27q3 review 7): the current result often has no topic of the type
-    if (scope === 'own' && !this._hasQuery()) return 'any';
-    return SHOW_FOR.includes(scope) ? scope : 'any';
+    // Story topics by default when there is a query of them (item 20f, 2026-12-18), else All <type> (27q3 review 7):
+    // the current result often has no topic of the type
+    const first = this._hasQuery() ? 'own' : 'any';
+    if (scope === 'own') return first;
+    return SHOW_FOR.includes(scope) ? scope : first;
   }
 
   /** @private Keep Show for and the topic of this story map in the session. */
@@ -958,6 +960,11 @@ export class StoryMapTool extends HBaseWidget {
     await this._updateStory({ reload: queries });
     // a new query of the story topics: Show for offers it (Run is gone, Story map review 2026-11-25)
     if (newQuery) {
+      // the topics of the new query are the ones to choose from (item 20f, 2026-12-18)
+      if (!this._single() && this._hasQuery()) {
+        this.scope = 'own';
+        this._keepScope();
+      }
       this._renderToolbar();
       await this._refreshRange();
     }

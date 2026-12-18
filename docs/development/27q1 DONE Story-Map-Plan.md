@@ -453,3 +453,12 @@ single story; waits for *Apply*). `map.background: {mapDocument, timeFilter, fro
   map documents are switched off (`setMapDocumentHidden` of the Map API: the layers of the active document, also the
   Workspace, are hidden; the places of the story stay). *Close and clear*, or no story chosen: on again.
 - Same on a website page; only map documents the visitor may see.
+
+## Change 2026-12-18: choice of the story topic (Artem, items 20f-20h)
+
+- **Show for**: *Story topics* by default when the story map has a query of them (before: *Any <type>*), also after *Apply*
+  of a new query. A choice made in this session is kept.
+- **Story topic picker** (Explorer, website, CMS form): up to 10 topics (`TOPIC_FILTER_THRESHOLD`) there is no filter and no
+  *Browse*. `HValuePicker` option `actionsWithFilter`; `HInputResource` / form field `filterThreshold`.
+- **Go to story element** showed the start info of the story before: the label came from the old list (`HValuePicker.labelFor`
+  of a stale list now asks the source first).

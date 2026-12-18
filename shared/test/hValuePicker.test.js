@@ -45,6 +45,31 @@ test('the filter row appears only above the threshold, and filters locally', asy
   assert.equal(statusText(long), 'Nothing matches the filter');
 });
 
+test('actionsWithFilter: a short list has no filter and no actions, a longer one has both (story topics)', async () => {
+  const actions = [{ id: 'browse', title: 'Browse', run: () => {} }];
+  const always = mount({ source: many(3), actions });
+  await always.open();
+  assert.equal(always.filterRow.hidden, false);
+  const short = mount({ source: many(10), actions, filterThreshold: 10, actionsWithFilter: true });
+  await short.open();
+  assert.equal(short.filterRow.hidden, true);
+  const long = mount({ source: many(11), actions, filterThreshold: 10, actionsWithFilter: true });
+  await long.open();
+  assert.equal(long.filterRow.hidden, false);
+});
+
+test('a stale list does not give the label of a value (Go to of another story)', async () => {
+  let label = 'First story';
+  const source = { load: async () => ({ items: [{ value: -1, label }], total: 1, complete: true }), labelFor: () => label };
+  const combo = new HValueCombo().attach(document.createElement('div'), { source, value: -1 }).render();
+  await combo.picker.open();
+  label = 'Second story';
+  await combo.markStale();
+  combo.setValue(-1);
+  assert.equal(combo.buttonText.textContent, 'Second story');
+  await combo.destroy();
+});
+
 test('long lists render a limited number of rows with an "x of y" row', async () => {
   const picker = mount({ source: many(250), maxRows: 200 });
   await picker.open();

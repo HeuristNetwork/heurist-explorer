@@ -16,6 +16,9 @@
 
 import { RecordTitleSource } from '../../data/valueSources/FieldValueSource.js';
 
+/** Up to this number of topics the picker has no filter and no Browse: all are visible (item 20g, 2026-12-18). */
+export const TOPIC_FILTER_THRESHOLD = 10;
+
 /**
  * The query of a range of topics: the ids of the range, `null` for all records of the type.
  *
@@ -53,6 +56,7 @@ export function storyTopicInputOptions({ apiClient, dbdefs = null, type, ids = n
     pointerMode: 'dropdown',
     showBrowse: typeof browseRecords === 'function',
     showAdd: false,
+    filterThreshold: TOPIC_FILTER_THRESHOLD,
     // Browse: the records of the range only (all: all of the type)
     browseFilter: Array.isArray(ids) ? query : null,
     ...(typeof browseRecords === 'function' ? { browseRecords } : {}),

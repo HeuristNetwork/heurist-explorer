@@ -69,6 +69,8 @@ export class HValuePicker extends HBaseWidget {
    *        buttons after the filter input (Browse / Add of a pointer field, plan 21); with
    *        actions the filter row is always shown. A click dispatches `h-value-picker-action`
    *        (the combo closes) and runs the action with the filter text: `run(text)`.
+   * @param {boolean} [options.actionsWithFilter=false] The actions do not keep the filter row: a short list
+   *        (`filterThreshold`) has neither the filter nor the actions (story topics, 2026-12-18).
    * @param {Function} [options.onPick] Called with the picked item.
    * @param {Function} [options.onChange] Called with the new value.
    * @returns {HValuePicker} This picker.
@@ -302,7 +304,9 @@ export class HValuePicker extends HBaseWidget {
    */
   labelFor(value) {
     const item = this._items.find((candidate) => String(candidate.value) === String(value));
-    return item?.label || this.source.labelFor?.(value) || String(value ?? '');
+    // a stale list (markStale): the source first, the same value may have another label now (start of another story)
+    const known = this._loaded ? item?.label : '';
+    return known || this.source.labelFor?.(value) || item?.label || String(value ?? '');
   }
 
   /**
@@ -429,7 +433,7 @@ export class HValuePicker extends HBaseWidget {
     const threshold = Number(this.options.filterThreshold) || FILTER_ROW_THRESHOLD;
     // with actions or switches (record types) the filter row is always there
     this.filterRow.hidden = Boolean(this.options.controlled)
-      || !this.actions?.length && !this.hasToggles
+      || !(this.actions?.length && !this.options.actionsWithFilter) && !this.hasToggles
         && !(this._loaded && needsFilterRow({ complete: this._complete, total: this._total }, threshold))
         && !this._text;
     const { rows, shown, total } = limitRows(visible, Number(this.options.maxRows) || MAX_RENDERED_ROWS);

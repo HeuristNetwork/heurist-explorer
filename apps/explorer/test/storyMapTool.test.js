@@ -80,9 +80,9 @@ test('Show for: Story topics only for a story map with a query; Current result t
   await flush();
   const values = () => [...(host.querySelector('.h-presentation-scope-select')?.children || [])].map((option) => option.value);
   assert.deepEqual(values(), ['current', 'own', 'any']);
-  // All <type> by default (27q3 review 7)
-  assert.equal(tool.scope, 'any');
-  assert.equal(tool.rangeIds, null);
+  // Story topics by default when there is a query (item 20f)
+  assert.equal(tool.scope, 'own');
+  assert.deepEqual(tool.rangeIds, [101, 102]);
   tool.scope = 'current';
   await tool._refreshRange();
   assert.deepEqual(calls.queries.at(-1), { query: 't:10,12 t:10', limit: RANGE_LIMIT });
@@ -90,6 +90,7 @@ test('Show for: Story topics only for a story map with a query; Current result t
   await tool.openPreset(2);
   await flush();
   assert.deepEqual(values(), ['current', 'any']);
+  assert.equal(tool.scope, 'any');
   await tool.destroy();
 });
 
