@@ -21,7 +21,7 @@
 
 import { modeFormFields } from '../../data/moduleConfigurationForm.js';
 import { PUBLICATION_LANGUAGE_TERMS } from '../presentation/presentationKinds.js';
-import { CROSSTAB_LEVELS } from './crosstabModel.js';
+import { CROSSTAB_CELL_CLICKS, crosstabCellClick, CROSSTAB_LEVELS } from './crosstabModel.js';
 
 /** What visitors may change (the element can only lower the level of the crosstab). */
 export const CROSSTABS_LEVEL_TERMS = Object.freeze([
@@ -73,7 +73,11 @@ const form = Object.freeze({
       label: 'Visitors',
       children: [
         { name: 'level', req: 'recommended', type: 'enum', label: 'Visitors can', mode: 'select', max: 1, emptyLabel: 'As in the crosstab',
-          terms: CROSSTABS_LEVEL_TERMS, help: 'Lowers what the crosstab allows' }
+          terms: CROSSTABS_LEVEL_TERMS, help: 'Lowers what the crosstab allows' },
+        // a published page has only the crosstab: no other module to act on (2026-12-18)
+        { name: 'cellClick', req: 'recommended', type: 'enum', label: 'Cell click', mode: 'select', clearable: false,
+          terms: CROSSTAB_CELL_CLICKS, default: 'none', modes: ['website'],
+          help: 'A click on a count. Selection: its records are selected, for the modules that share the selection or have an action on the selection of the crosstab. Show data: its records are shown in the modules that take their records from the crosstab.' }
       ]
     },
     {
@@ -149,6 +153,8 @@ function normalize(value) {
     records: records === 'own' ? 'own' : 'current',
     source: source === 'own' ? 'own' : 'current'
   };
+  const cellClick = crosstabCellClick(one(input.cellClick), null);
+  if (cellClick) settings.cellClick = cellClick;
   if (Array.isArray(input.from)) settings.from = [...new Set(input.from.filter((token) => typeof token === 'string' && token))];
   if (input.query != null && input.query !== '') settings.query = input.query;
   const ui = {};
@@ -173,6 +179,7 @@ function serialize(settings) {
     preset: value.preset,
     ...(value.from ? { from: value.from } : {}),
     ...(value.level ? { level: value.level } : {}),
+    ...(value.cellClick ? { cellClick: value.cellClick } : {}),
     ...(value.query != null ? { query: value.query } : {}),
     // the header; the language of a published page (not Automatic, review 7)
     ...(value.ui?.showSourceHeader || (value.ui?.language && value.ui.language !== 'auto') ? {
@@ -207,6 +214,7 @@ function preparePublication({ settings, values = null, publication = null }) {
       preset: value.preset,
       from: ['own'],
       ...(value.level ? { level: value.level } : {}),
+      cellClick: 'none',
       ...(query != null && query !== '' ? { query } : {}),
       ui
     },

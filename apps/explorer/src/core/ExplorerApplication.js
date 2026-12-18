@@ -2942,6 +2942,11 @@ export class ExplorerApplication {
       getSelection: () => [...(this.sync?.selection || [])],
       // a published Explorer (a website page): the viewer only (review 2026-11-23)
       openDesigner: this.config.published ? null : (presetId) => this.openCrosstabsDesigner(presetId),
+      // Cell click of the pane (2026-12-18); `keepOut`: the crosstab does not get its own cell back
+      selectRecords: this.config.published ? null : (ids, { keepOut = false } = {}) =>
+        this.sync?.setSelection(ids, { origin: keepOut ? module?.id ?? null : null }),
+      showRecords: this.config.published ? null : (query, title, { keepOut = false } = {}) =>
+        this.showDatasource({ reference: { type: 'query' }, title, request: { q: query } }, { origin: keepOut ? module?.id ?? null : null }),
       publish: this.config.published ? null : (options) => this.publishCrosstab(options),
       // the List of the crosstabs (plan 27q3 §2.1): Properties, and Edit of a page that shows a crosstab
       editRecord: this.config.published ? null : (id) => this.editRecord(id),

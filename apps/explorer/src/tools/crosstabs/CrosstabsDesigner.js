@@ -480,7 +480,8 @@ export class CrosstabsDesigner extends HBaseWidget {
   /** @private The values of the form into `this.values`. */
   _readForm() {
     if (!this.form) return;
-    this.values = valuesSettings(this.form.getValues(), this._ids());
+    // `visitor.drill` has no field any more (Cell click of the website element, 2026-12-18): kept for the older pages
+    this.values = valuesSettings({ ...this.form.getValues(), drill: this.values?.settings?.visitor?.drill === true }, this._ids());
   }
 
   /** @private A value changed: the preview at once (after a short delay). */

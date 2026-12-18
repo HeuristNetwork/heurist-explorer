@@ -44,11 +44,16 @@ export function crosstabSubColumns(display, percents = true) {
  * @param {string} options.valueCaption Caption of the value (Count, Sum of …).
  * @param {(text: string) => string} [options.translate]
  * @param {string} [options.language]
- * @param {(cell: {row: number|null, column: number|null}) => void} [options.onCell] A click on a count (drill-down).
+ * @param {(cell: {row: number|null, column: number|null}) => void} [options.onCell] A click on a count (Cell click).
+ * @param {(cell: {row: number|null, column: number|null}) => boolean} [options.canCell] Whether the records of a cell can
+ *        be searched; the others are not clickable.
  * @returns {HTMLTableElement}
  */
 export function renderCrosstabTable(table, tables, { display, rowCaption = '', columnCaption = '', valueCaption = '',
-  translate = (text) => text, language = '', onCell = null }) {
+  translate = (text) => text, language = '', onCell = null, canCell = () => true }) {
+  const click = (cell, target) => {
+    if (onCell && canCell(target)) clickable(cell, () => onCell(target));
+  };
   const op = tables.measure?.op || 'count';
   const parts = crosstabSubColumns(display, op === 'count' || op === 'sum');
   const captions = { value: valueCaption || translate('Value'), percentRow: translate('Row %'), percentColumn: translate('Column %') };
@@ -84,14 +89,12 @@ export function renderCrosstabTable(table, tables, { display, rowCaption = '', c
     const label = document.createElement('th');
     label.scope = 'row';
     label.textContent = row.label;
-    if (onCell) clickable(label, () => onCell({ row: row.index, column: null }));
+    click(label, { row: row.index, column: null });
     line.append(label);
     row.cells.forEach((cell, index) => {
       for (const part of parts) {
         const td = valueCell(cell, part, display, language);
-        if (onCell && part === 'value' && cell.records > 0) {
-          clickable(td, () => onCell({ row: row.index, column: tables.hasColumns ? columns[index].index : null }));
-        }
+        if (part === 'value' && cell.records > 0) click(td, { row: row.index, column: tables.hasColumns ? columns[index].index : null });
         line.append(td);
       }
     });
@@ -116,7 +119,7 @@ export function renderCrosstabTable(table, tables, { display, rowCaption = '', c
         const value = part === 'percentColumn' ? 100 : (part === 'percentRow' ? column.total?.percentRow : null);
         const td = part === 'value' ? valueCell(column.total || {}, 'value', display, language)
           : numberCell(value, formatPercent(value, language));
-        if (onCell && tables.hasColumns && part === 'value') clickable(td, () => onCell({ row: null, column: column.index }));
+        if (tables.hasColumns && part === 'value') click(td, { row: null, column: column.index });
         line.append(td);
       }
     }

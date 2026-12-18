@@ -687,3 +687,27 @@ Answers: the header buttons are OK; a query with several parameters counts when 
 
 - *Ranges* dialog: the rows have a drag handle (`HRangeList` option `sortable`, plan 17); also the Up / Down keys on it.
   The server lists the rows / columns in the order of the ranges (`CrossTabulator`), no change there.
+
+## Change 2026-12-18: Cell click (Artem, item 17)
+
+Replaces decision 8 (no drill-down in Explorer) and the checkbox *A click shows the records* (`visitor.drill`).
+
+- **Option *Cell click***: None (default) / Selection / Show data (`CROSSTAB_CELL_CLICKS`). Table and chart. Cells whose
+  records can not be searched (other values, relationship markers, header fields, a text query) are not clickable.
+- **Explorer**: a selector on the toolbar of the pane next to *Swap rows and columns*, kept in the browser per database;
+  not in the designer and not in a published Explorer. *Selection* selects the records in all modules, *Show data* makes
+  them the current result.
+- **No circular reference in Explorer**: with *Current result* the crosstab does not take the cell it sent. It keeps its
+  records (also with Refresh and Publish) until another result comes. With an own query that uses `$SELECTED$` its own
+  selection is not counted.
+- **Website**: `settings.cellClick` of the element, section *Visitors*, form mode `website` only. *Show data*: the modules
+  with the crosstab as the source of records (`PageSync.showData`); *Selection*: the modules that share the selection and
+  those with an action on the selection of the crosstab (`PageSync.selectRecords`; the crosstab is offered in *Selection in
+  a module*). What they find is not sent back to the crosstab.
+- **Publish**: no field; the page always gets `cellClick: 'none'` (it has no other module).
+- **Limit**: 1,000 records for *Selection* (a list of ids), a message above it; *Show data* sends the query, no limit.
+- **Older crosstabs** with `visitor.drill`: a website element without its own *Cell click* works as *Show data*. The
+  designer keeps the value but does not show it; no server change.
+
+Tests: `shared/test/crosstabs.test.js`, `apps/website/test/crosstabsElement.test.js`,
+`apps/explorer/test/crosstabsCellClick.test.js`.

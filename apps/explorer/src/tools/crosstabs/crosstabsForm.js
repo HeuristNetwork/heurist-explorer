@@ -32,8 +32,7 @@ export const HELP = Object.freeze({
   showBlanks: 'Show the rows and columns without records, the records without a value and the other values.',
   title: 'Title above the table and of the exports.',
   level: 'What a visitor of a website page can change. View: Table / Chart and export. Display: also values, totals, percentages and chart type. Pivot: also the fields of rows, columns, pages and the measure, from the lists below.',
-  visitorFields: 'Fields a visitor may choose for rows, columns and pages (level Pivot).',
-  drill: 'A click on a count shows its records in the modules of the page that take their records from the crosstab.'
+  visitorFields: 'Fields a visitor may choose for rows, columns and pages (level Pivot).'
 });
 
 const DIMENSION_LABELS = Object.freeze({ rows: 'Rows', columns: 'Columns', pages: 'Pages' });
@@ -161,8 +160,7 @@ export function crosstabsForm({ ids = {}, rectypes = null, numericFields = [], f
           { name: 'visitorMeasures', type: 'enum', mode: 'checkbox', max: 0, label: 'Measures to choose', req: 'recommended', showWhen: { level: 'pivot' },
             terms: MEASURE_TERMS.filter((term) => term.id !== 'count') },
           { name: 'export', type: 'enum', mode: 'checkbox', max: 0, label: 'Export', req: 'recommended',
-            terms: CROSSTAB_EXPORTS.map((id) => ({ id, label: { csv: 'CSV', xlsx: 'Excel', pdf: 'PDF', png: 'Chart image (PNG)', print: 'Print' }[id] })) },
-          { name: 'drill', type: 'boolean', mode: 'checkbox', label: 'A click shows the records', help: HELP.drill }
+            terms: CROSSTAB_EXPORTS.map((id) => ({ id, label: { csv: 'CSV', xlsx: 'Excel', pdf: 'PDF', png: 'Chart image (PNG)', print: 'Print' }[id] })) }
         ]
       }
     ]

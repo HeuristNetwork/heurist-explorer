@@ -23,10 +23,10 @@
 import { $HR, extendLocale, getActiveLanguage, getAssetBaseUrl } from '#shared/ui';
 import { HeuristApiClient } from '#shared/api';
 import { HDbDefs } from '#shared/data/HDbDefs.js';
-import { normalizeDataSource } from '#shared/data/DataSource.js';
 import { fieldCodeLabel } from '#shared/data/fieldPathCodes.js';
 import { HCrosstab } from '#shared/widgets/crosstabs/HCrosstab.js';
 import { CrosstabService } from '#shared/widgets/crosstabs/crosstabService.js';
+import { crosstabCellClick } from '#shared/widgets/crosstabs/crosstabModel.js';
 import { cmsInstanceRecords } from '#shared/site/cmsRecords.js';
 import { CMS_FILTER_LIMITS, normalizeCmsFilterValues } from '#shared/site/cmsSavedFilter.js';
 import { askedParameters, CrosstabParams, ownCount } from '#shared/widgets/crosstabs/crosstabParams.js';
@@ -42,15 +42,16 @@ const DEFINITIONS = new Map();
  * Mount crosstabs.
  *
  * @param {HTMLElement} host Host of the instance.
- * @param {object} instance Instance configuration (`settings.preset`, `settings.from`, `settings.level`, `settings.query`).
+ * @param {object} instance Instance configuration (`settings.preset`, `settings.from`, `settings.level`,
+ *        `settings.cellClick`, `settings.query`).
  * @param {object} config The configuration block of the page.
  * @param {object} options
- * @param {string} options.id Instance id.
- * @param {(request: object, origin: string) => void} [options.sendRecords] Send a search on (PageSync.setRequest).
+ * @param {(source: object) => *} [options.sendRecords] Cell click *Show data*: send a DataSource on (PageSync.showData).
+ * @param {(ids: number[]) => *} [options.sendSelection] Cell click *Selection*: select records (PageSync.selectRecords).
  * @returns {Promise<{widget: HCrosstab, api: object}|null>} null when the crosstab can not be read; `api`: the member of
  *          PageSync (`setQuery`, `applyPageRequest`) and `destroy`.
  */
-export async function mountCrosstabs(host, instance, config, { id, sendRecords = null } = {}) {
+export async function mountCrosstabs(host, instance, config, { sendRecords = null, sendSelection = null } = {}) {
   const runtime = config.runtime || {};
   const settings = instance.settings || {};
   host.classList.add('h-site-crosstabs');
@@ -97,11 +98,10 @@ export async function mountCrosstabs(host, instance, config, { id, sendRecords =
       userGroupName: (group) => dbdefs?.userGroupName?.(group) || ''
     },
     fieldLabel: (code) => (/^\d+$/.test(String(code)) ? dbdefs?.fieldGlobal?.(Number(code))?.name : fieldCodeLabel(code, dbdefs)) || String(code),
-    onCellQuery: sendRecords ? (query, title) => sendRecords({
-      dataSource: normalizeDataSource({ reference: { type: 'query' }, title: title || preset.title, request: { q: query } }),
-      values: {},
-      missing: []
-    }, `module:${id}`) : null,
+    // Cell click of the element; before 2026-12-18 it was the setting `drill` of the crosstab
+    cellClick: crosstabCellClick(settings.cellClick, preset.settings.visitor.drill ? 'data' : 'none'),
+    onCellSelect: sendSelection,
+    onCellQuery: sendRecords ? (query, title) => sendRecords({ reference: { type: 'query' }, title: title || preset.title, request: { q: query } }) : null,
     emptyText: runtime.design ? 'The crosstab counts the records of the page' : 'No records'
   }).render();
   // the source whose Filter Form is shown: its Filter counts it again (some values are enough, review 6)

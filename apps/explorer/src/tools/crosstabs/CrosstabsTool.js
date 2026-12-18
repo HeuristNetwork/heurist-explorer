@@ -60,6 +60,10 @@ export class CrosstabsTool extends HBaseWidget {
    * @param {function(string): void} [options.openManual] Explorer manual at a section (Help: `crosstabs`).
    * @param {Function} [options.selectExtent] Map extent picker of geo parameters of the Filter Form.
    * @param {HTMLElement|null} [options.headerActions] The buttons on the header of the pane (Publish | Help | List).
+   * @param {function(number[], {keepOut: boolean}): Promise<*>} [options.selectRecords] *Cell click* Selection: select
+   *        the records of a cell; `keepOut`: not given back to this tool. Without both the pane has no *Cell click*.
+   * @param {function(*, string, {keepOut: boolean}): Promise<*>} [options.showRecords] *Cell click* Show data: the query
+   *        of a cell is the current result.
    * @param {object} options.runtime `{apiBaseUrl, database, requestHeaders, accessToken, language}`.
    */
   constructor(options) {
@@ -114,7 +118,13 @@ export class CrosstabsTool extends HBaseWidget {
       database: this.tool.runtime?.database || '',
       labels: crosstabLabels(this.dbdefs),
       fieldLabel: (code) => crosstabFieldLabel(this.dbdefs, code),
-      emptyText: 'Choose a crosstab'
+      emptyText: 'Choose a crosstab',
+      ...(this.tool.selectRecords && this.tool.showRecords ? {
+        cellClick: this._kept().cellClick,
+        onCellClickChange: (value) => this._keep({ cellClick: value }),
+        onCellSelect: (ids) => this._selectCell(ids),
+        onCellQuery: (query, title) => this._showCell(query, title)
+      } : {})
     }).render();
     this.presets = await loadCrosstabPresets(this.tool.apiClient, this.dbdefs);
     this._renderToolbar();
@@ -141,6 +151,8 @@ export class CrosstabsTool extends HBaseWidget {
     }
     this.preset = preset;
     this.values = {};
+    // the selection of now (a selection made here was not given to the crosstab shown before)
+    this.selection = null;
     this._keep({ preset: preset.id, ...(preset.settings.fields.rectype ? { [`rt${preset.settings.fields.rectype}`]: preset.id } : {}) });
     this._renderToolbar();
     await this.crosstab?.setSettings(preset.settings, { reload: false });
@@ -150,6 +162,9 @@ export class CrosstabsTool extends HBaseWidget {
 
   /** Explorer's result changed. */
   async setDataSource(source) {
+    // the records of a cell shown as the result are not counted (2026-12-18): the crosstab keeps its table
+    if (this._sentQuery && JSON.stringify(source?.request?.q ?? null) === this._sentQuery) return;
+    this._sentQuery = null;
     this.source = source;
     // the same query as counted (new rules, another title): nothing to count again
     if (this.sourceMode !== 'current' || (this.preset && JSON.stringify(this._currentQuery() ?? null) === this._countedKey)) return;
@@ -263,6 +278,29 @@ export class CrosstabsTool extends HBaseWidget {
   }
 
   // ------------------------------------------------------------------ records
+
+  /**
+   * @private *Cell click* Selection: the records of a cell are selected in Explorer. An own query that uses the selection
+   * is not counted again with it.
+   */
+  async _selectCell(ids) {
+    const keepOut = this.sourceMode === 'own' && this._usesSelection();
+    if (keepOut) this.selection ??= [...(this.tool.getSelection?.() || [])];
+    await this.tool.selectRecords(ids, { keepOut });
+  }
+
+  /**
+   * @private *Cell click* Show data: the records of a cell are the current result of Explorer. A crosstab of the current
+   * result goes on counting the records it has (also with Refresh) until another result comes from elsewhere.
+   */
+  async _showCell(query, title) {
+    const keepOut = this.sourceMode === 'current';
+    if (keepOut) {
+      this.source ??= this.tool.getDataSource?.() ?? null;
+      this._sentQuery = JSON.stringify(query);
+    }
+    await this.tool.showRecords(query, title || this.preset?.title || '', { keepOut });
+  }
 
   /** @private The query of Explorer's current result. */
   _currentQuery() {

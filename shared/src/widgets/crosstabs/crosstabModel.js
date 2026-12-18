@@ -320,6 +320,27 @@ export function crosstabChartData(table, tables, valueLabel = '') {
   };
 }
 
+/** What a click on a cell does (*Cell click*, plan 27q2, 2026-12-18): nothing, its records are selected, or shown as a result. */
+export const CROSSTAB_CELL_CLICKS = Object.freeze([
+  Object.freeze({ id: 'none', label: 'None' }),
+  Object.freeze({ id: 'selection', label: 'Selection' }),
+  Object.freeze({ id: 'data', label: 'Show data' })
+]);
+
+/** Most records of a cell that can be selected (a selection is a list of ids). */
+export const CROSSTAB_SELECTION_LIMIT = 1000;
+
+/**
+ * A valid *Cell click*.
+ *
+ * @param {*} value
+ * @param {string|null} [fallback='none'] For another value.
+ * @returns {string|null}
+ */
+export function crosstabCellClick(value, fallback = 'none') {
+  return CROSSTAB_CELL_CLICKS.some((item) => item.id === value) ? value : fallback;
+}
+
 /**
  * The query of a cell (or of a row / column header: pass null for the other): the base query AND the conditions of the
  * buckets, so it finds the counted records. Terms are exact (`=id`: the crosstab counts the stored term, plan 27q2 §15).

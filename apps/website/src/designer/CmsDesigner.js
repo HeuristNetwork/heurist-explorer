@@ -26,6 +26,7 @@ import { $HR, HMsg, InlineHelp } from '#shared/ui';
 import { HCardinalLayout } from '#shared/widgets/layout/HCardinalLayout.js';
 import { HTree } from '#shared/widgets/tree/HTree.js';
 import { normalizeStoryMapSettings, storyTopicType } from '#shared/widgets/storymap/storyMapModel.js';
+import { normalizeCrosstabSettings } from '#shared/widgets/crosstabs/crosstabModel.js';
 import { createTabSet } from '#shared/widgets/layout/tabs.js';
 import { presentationButton } from '#shared/widgets/presentation/presentationShell.js';
 import { CMS_CONTROLS, CMS_ELEMENTS, CMS_PAGE_PRESETS, CMS_TEAM_TEMPLATE, cmsPageStarter, typeNameOf } from '#shared/site/cmsEdit.js';
@@ -2790,7 +2791,7 @@ export class CmsDesigner {
    * again). A story map list also has the sets without a kind (older ones).
    *
    * @param {'storymap'|'crosstabs'} kind
-   * @returns {Promise<Array<{id: number, title: string, public: boolean, topicType?: number|null}>>}
+   * @returns {Promise<Array<{id: number, title: string, public: boolean, topicType?: number|null, drill?: boolean}>>}
    */
   _presentationPresets(kind) {
     this._presentations ||= {};
@@ -2801,7 +2802,8 @@ export class CmsDesigner {
       const term = id(kind === 'crosstabs' ? 'TRM_PRESENTATION_CROSSTABS' : 'TRM_PRESENTATION_STORYMAP');
       const story = kind === 'storymap' ? { configuration: id('DT_CONFIGURATION'), query: id('DT_QUERY_STRING') } : null;
       if (!rectype) return [];
-      const fields = ['rec_ID', 'rec_Title', 'rec_NonOwnerVisibility', typeField, story?.configuration, story?.query];
+      const configuration = kind === 'crosstabs' ? id('DT_CONFIGURATION') : null;
+      const fields = ['rec_ID', 'rec_Title', 'rec_NonOwnerVisibility', typeField, story?.configuration, story?.query, configuration];
       const answer = await this.apiClient.get('/records', {
         query: { q: JSON.stringify([{ t: String(rectype) }]), fields: fields.filter(Boolean).join(','), limit: 1000 }
       });
@@ -2812,7 +2814,9 @@ export class CmsDesigner {
         })
         .map((record) => ({ id: Number(record.rec_ID), title: String(record.rec_Title || `#${record.rec_ID}`),
           public: !record.rec_NonOwnerVisibility || record.rec_NonOwnerVisibility === 'public',
-          ...(story ? { topicType: presetTopicType(record, story) } : {}) }))
+          ...(story ? { topicType: presetTopicType(record, story) } : {}),
+          // Cell click of the crosstabs made before 2026-12-18 (the first value of the element)
+          ...(configuration ? { drill: presetDrill(record, configuration) } : {}) }))
         .sort((a, b) => a.title.localeCompare(b.title));
     })().catch((error) => {
       this._presentations[kind] = null;
@@ -3624,7 +3628,7 @@ export class CmsDesigner {
    * The instances of the page shown now (its own and those of the website parts) and the sources of records a module of
    * it may take (plan 27l §12): Saved filter links, each Filter widget, each story map (its source records, plan 27q1),
    * each other module (not Explorer, not Record View: what it shows and its Show data, plan 27l1 §3.3). `selections`:
-   * the selection of each of those modules (`select:<id>`, plan 27l1 §3.5; the record modules only).
+   * the selection of each of those modules (`select:<id>`, plan 27l1 §3.5; the record modules and Crosstabs).
    *
    * @param {string} instanceId The module of the form (not a source of itself).
    * @returns {{instances: object, sources: Array<{id: string, label: string}>, selections: Array<{id: string, label: string}>}}
@@ -3653,6 +3657,8 @@ export class CmsDesigner {
               } else if (instance.kind === 'widget' && instance.type === 'crosstabs' && item.instance !== instanceId) {
                 // the records of a clicked count (plan 27q2 §9)
                 sources.push({ id: `module:${item.instance}`, label: `${$HR('Crosstabs')}: ${name}` });
+                // Cell click: Selection (2026-12-18)
+                selections.push({ id: `select:${item.instance}`, label: `${$HR('Crosstabs')}: ${name}` });
               } else if (instance.kind === 'module' && item.instance !== instanceId && !['explorer', 'recordview'].includes(instance.type)) {
                 // what it shows and what its visitor sends with Show data (plan 27l1 §3.3); its selection (§3.5)
                 sources.push({ id: `module:${item.instance}`, label: `${$HR('Module')}: ${name}` });
@@ -4340,6 +4346,18 @@ function barButton(icon, title, run, label = '') {
   if (label) button.append(document.createTextNode(` ${$HR(label)}`));
   button.addEventListener('click', () => void run());
   return button;
+}
+
+/**
+ * The earlier option *A click shows the records* of a crosstab (`visitor.drill`).
+ *
+ * @param {object} record Presentation set record.
+ * @param {number} field Id of the Configuration field.
+ * @returns {boolean}
+ */
+function presetDrill(record, field) {
+  const value = [record.details?.[field]].flat()[0];
+  return normalizeCrosstabSettings((value && typeof value === 'object' && 'value' in value ? value.value : value) ?? null).visitor.drill;
 }
 
 /** The record type of the story topics of a story map record (its configuration, else its query); null: not known. */

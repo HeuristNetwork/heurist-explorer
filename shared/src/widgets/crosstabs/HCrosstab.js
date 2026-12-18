@@ -26,9 +26,11 @@
 
 import { HBaseWidget } from '../HBaseWidget.js';
 import { $HR } from '../../ui/i18n/HResource.js';
+import { HMsg } from '../../ui/HMsg.js';
 import { recordTypeQuery } from '../../data/presentationSource.js';
 import {
-  CROSSTAB_AUTO_LIMIT, CROSSTAB_CHARTS, CROSSTAB_LEVELS, CROSSTAB_MEASURES, crosstabCellQuery, crosstabChartData,
+  CROSSTAB_AUTO_LIMIT, CROSSTAB_CELL_CLICKS, CROSSTAB_CHARTS, CROSSTAB_LEVELS, CROSSTAB_MEASURES, CROSSTAB_SELECTION_LIMIT,
+  crosstabCellClick, crosstabCellQuery, crosstabChartData,
   crosstabRequest, crosstabTables, normalizeCrosstabSettings
 } from './crosstabModel.js';
 import { enhanceCrosstabTable, renderCrosstabTable } from './crosstabTable.js';
@@ -57,7 +59,11 @@ export class HCrosstab extends HBaseWidget {
    * @param {string} [options.level] Highest level for this place (the settings may lower it): view | display | pivot.
    * @param {{termLabel?: Function, rectypeName?: Function, userGroupName?: Function}} [options.labels] Bucket labels.
    * @param {(code: string) => string} [options.fieldLabel] Caption of a field path code.
-   * @param {(query: Array, title: string) => void} [options.onCellQuery] A click on a count: its records (drill-down).
+   * @param {string} [options.cellClick='none'] What a click on a count does: none | selection | data.
+   * @param {(value: string) => void} [options.onCellClickChange] With it the toolbar has the selector *Cell click*
+   *        (Explorer's pane only).
+   * @param {(ids: number[]) => void} [options.onCellSelect] Cell click *Selection*: the records of the cell.
+   * @param {(query: Array, title: string) => void} [options.onCellQuery] Cell click *Show data*: the query of the cell.
    * @param {number|string} [options.autoLimit] Records counted without Update (0 / `manual`: never, Infinity / `always`).
    * @param {string} [options.language]
    * @param {string} [options.database] For the export header.
@@ -68,6 +74,7 @@ export class HCrosstab extends HBaseWidget {
     super.attach(container, options);
     this.settings = normalizeCrosstabSettings(options.settings || null);
     this.query = options.query ?? null;
+    this.cellClick = crosstabCellClick(options.cellClick);
     this._reset();
     return this;
   }
@@ -313,6 +320,15 @@ export class HCrosstab extends HBaseWidget {
         bar.append(swap);
       }
     }
+    if (typeof this.options.onCellClickChange === 'function') {
+      const click = select('Cell click', CROSSTAB_CELL_CLICKS.map((item) => [item.id, item.label]), this.cellClick, (value) => {
+        this.cellClick = crosstabCellClick(value);
+        this.options.onCellClickChange(this.cellClick);
+        this._renderResult();
+      });
+      click.title = $HR('What a click on a count does: its records are selected, or shown as the current result');
+      bar.append(click);
+    }
     this._renderPivot(level >= 2);
   }
 
@@ -447,8 +463,6 @@ export class HCrosstab extends HBaseWidget {
       this.tableHost.textContent = $HR('No values');
       return;
     }
-    const drill = typeof this.options.onCellQuery === 'function' && this.settings.visitor.drill !== false
-      ? (cell) => this._drill(cell, table) : null;
     const element$ = renderCrosstabTable(table, this.tables, {
       display: this.display,
       rowCaption: this._caption('rows'),
@@ -456,7 +470,8 @@ export class HCrosstab extends HBaseWidget {
       valueCaption: this._valueCaption(),
       translate: $HR,
       language: this.options.language,
-      onCell: drill
+      onCell: this._cellAction() ? (cell) => void this._clickCell(cell, table) : null,
+      canCell: (cell) => Boolean(this._cellQuery(cell, table))
     });
     this.tableHost.append(element$);
     if (this.options.enhance === false) return;
@@ -485,11 +500,11 @@ export class HCrosstab extends HBaseWidget {
       totals: table.rows.map((row) => row.total.value),
       totalsLabel: this._valueCaption(),
       colors: chartColors(this.container),
-      onClick: typeof this.options.onCellQuery === 'function' && this.settings.visitor.drill !== false
+      onClick: this._cellAction()
         ? (index, datasetIndex) => {
           const row = table.rows[index];
           const column = this.tables.hasColumns && !['pie', 'doughnut'].includes(this.chartType) ? table.columns[datasetIndex] : null;
-          if (row) this._drill({ row: row.index, column: column ? column.index : null }, table);
+          if (row) void this._clickCell({ row: row.index, column: column ? column.index : null }, table);
         } : null
     });
     const draw = async () => {
@@ -511,15 +526,44 @@ export class HCrosstab extends HBaseWidget {
     });
   }
 
-  /** @private A click on a count: the query of the cell to the host. */
-  _drill({ row = null, column = null }, table) {
+  /** @private The host action of *Cell click*, null with None. */
+  _cellAction() {
+    const action = { selection: this.options.onCellSelect, data: this.options.onCellQuery }[this.cellClick];
+    return typeof action === 'function' ? action : null;
+  }
+
+  /** @private The query of the records of a cell, null when they can not be searched. */
+  _cellQuery({ row = null, column = null }, table) {
     const merged = this.pageIndex === ALL_PAGES;
     const page = this.answer?.pages && !merged ? table.page.index : null;
-    const query = crosstabCellQuery(this.countedQuery(), merged ? this._merged : this.answer, { row, column, page });
+    return crosstabCellQuery(this.countedQuery(), merged ? this._merged : this.answer, { row, column, page });
+  }
+
+  /** @private A click on a count: the records of the cell are selected, or its query goes to the host. */
+  async _clickCell({ row = null, column = null }, table) {
+    const serial = (this._clickSerial = (this._clickSerial || 0) + 1);
+    const action = this._cellAction();
+    const query = action ? this._cellQuery({ row, column }, table) : null;
     if (!query) return;
+    if (this.cellClick === 'selection') {
+      try {
+        const ids = await this.options.service.recordIds(query, CROSSTAB_SELECTION_LIMIT + 1);
+        // a newer click, or the crosstab was closed
+        if (serial !== this._clickSerial || !this.container) return;
+        if (ids.length > CROSSTAB_SELECTION_LIMIT) {
+          HMsg.showMsgFlash($HR('Too many records to select (the limit is 1,000)'), { showDelay: 2500 });
+        } else if (ids.length) {
+          await action(ids);
+        }
+      } catch (error) {
+        console.warn('Crosstab: the records of the cell can not be selected', error);
+        HMsg.showMsgFlash(error?.message || String(error), { showDelay: 2500 });
+      }
+      return;
+    }
     const label = (name, index) => (index == null ? '' : this.tables?.[name]?.find((item) => item.index === index)?.label || '');
     const title = [label('rows', row), label('columns', column), table.page.label].filter(Boolean).join(' × ');
-    this.options.onCellQuery(query, title);
+    await action(query, title);
   }
 
   /** @private Database, date, number of records, query, measure (legacy export header). */

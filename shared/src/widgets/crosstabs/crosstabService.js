@@ -115,6 +115,18 @@ export class CrosstabService {
   }
 
   /**
+   * The first record ids of a query (the selection of a cell).
+   *
+   * @param {*} query
+   * @param {number} limit
+   * @returns {Promise<number[]>}
+   */
+  async recordIds(query, limit) {
+    const answer = await this.request('/records', { q: query, detail: 'ids', limit });
+    return (answer?.ids || []).map(Number).filter((id) => id > 0);
+  }
+
+  /**
    * The crosstab of a query.
    *
    * @param {*} query

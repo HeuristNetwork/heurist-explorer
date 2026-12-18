@@ -248,6 +248,71 @@ test('widget: counts, shows the table, Update above the limit, level controls', 
   await widget.destroy();
 });
 
+test('Cell click: Selection up to the limit, Show data, None; the selector only with onCellClickChange', async () => {
+  let found = [4, 7];
+  const service = {
+    async count() { return 10; }, async tabulate() { return structuredClone(ANSWER); },
+    async recordIds(query, limit) { assert.equal(limit, 1001); return found; }
+  };
+  const selected = [];
+  const shown = [];
+  const kept = [];
+  const options = { service, labels, enhance: false, level: 'display', settings: { rows: { code: '12:133' }, columns: { code: '12:lt5:7:26' } },
+    onCellSelect: (ids) => selected.push(ids), onCellQuery: (query) => shown.push(query) };
+  const chooser = (host) => [...host.querySelectorAll('.h-crosstab-control')].find((node) => node.textContent.startsWith('Cell click'));
+  const host = document.createElement('div');
+  document.body.append(host);
+  const widget = new HCrosstab().attach(host, { ...options, onCellClickChange: (value) => kept.push(value) }).render();
+  await widget.setQuery([{ t: '12' }]);
+  assert.equal(host.querySelector('.h-crosstab-clickable'), null, 'None by default');
+  const choose = (value) => {
+    const input = chooser(host).querySelector('select');
+    input.value = value;
+    input.dispatchEvent(new Event('change'));
+  };
+  const click = async () => {
+    host.querySelector('.h-crosstab-clickable').dispatchEvent(new Event('click'));
+    await flush();
+  };
+  choose('selection');
+  await click();
+  assert.deepEqual(selected, [[4, 7]]);
+  found = Array.from({ length: 1001 }, (_, index) => index + 1);
+  const { HMsg } = await import('../src/ui/HMsg.js');
+  const flash = HMsg.showMsgFlash;
+  const messages = [];
+  HMsg.showMsgFlash = (text) => messages.push(text);
+  await click();
+  HMsg.showMsgFlash = flash;
+  assert.equal(messages.length, 1);
+  assert.equal(selected.length, 1, 'too many records: nothing is selected');
+  choose('data');
+  await click();
+  assert.deepEqual(shown, [crosstabCellQuery([{ t: '12' }], ANSWER, { row: 0 })]);
+  assert.deepEqual(kept, ['selection', 'data']);
+  // a text query can not be searched by cell: not clickable
+  await widget.setQuery('t:12');
+  assert.equal(host.querySelector('.h-crosstab-clickable'), null);
+  await widget.destroy();
+
+  const host2 = document.createElement('div');
+  document.body.append(host2);
+  const site = new HCrosstab().attach(host2, { ...options, cellClick: 'data' }).render();
+  await site.setQuery([{ t: '12' }]);
+  assert.equal(chooser(host2), undefined, 'no selector on a website');
+  assert.ok(host2.querySelector('.h-crosstab-clickable'));
+  await site.destroy();
+});
+
+test('Cell click of the configuration: the website mode only, None on a published page', async () => {
+  const { crosstabsConfiguration, crosstabsFormFields } = await import('../src/widgets/crosstabs/crosstabsConfiguration.js');
+  const has = (mode) => crosstabsFormFields(mode).some((field) => field.name === 'cellClick');
+  assert.deepEqual(['website', 'publication', 'configuration'].map(has), [true, false, false]);
+  assert.equal(crosstabsConfiguration.serialize({ preset: 5, cellClick: 'selection' }).cellClick, 'selection');
+  assert.equal(Object.hasOwn(crosstabsConfiguration.serialize({ preset: 5, cellClick: 'other' }), 'cellClick'), false);
+  assert.equal(crosstabsConfiguration.preparePublication({ settings: { preset: 5, cellClick: 'data' } }).settings.cellClick, 'none');
+});
+
 test('widget: the visitor level is the lower of the place and the settings; pivot changes the request', async () => {
   const requests = [];
   const service = { async count() { return 1; }, async tabulate(query, crosstab) { requests.push(crosstab); return structuredClone(ANSWER); } };
@@ -347,7 +412,7 @@ test('widget: the second line — Rows / Columns as text without pivot, selects 
 test('configuration: modes of the form, stored settings, publication', async () => {
   const { crosstabsConfiguration, crosstabsFormFields, crosstabsAutoLimit } = await import('../src/widgets/crosstabs/crosstabsConfiguration.js');
   const names = (mode) => crosstabsFormFields(mode, { crosstabPresets: [{ id: '5', label: 'A' }] }).map((field) => field.name);
-  assert.deepEqual(names('website'), ['preset', 'from', 'level', 'ui.showSourceHeader', 'config.defaults.maxAutoReload']);
+  assert.deepEqual(names('website'), ['preset', 'from', 'level', 'cellClick', 'ui.showSourceHeader', 'config.defaults.maxAutoReload']);
   assert.deepEqual(names('publication'), ['preset', 'records', 'level', 'ui.showSourceHeader', 'ui.language']);
   assert.deepEqual(names('configuration'), ['source', 'level']);
   assert.deepEqual(crosstabsFormFields('website', { crosstabPresets: [{ id: '5', label: 'A' }] })[0].terms, [{ id: '5', label: 'A' }]);
@@ -369,13 +434,13 @@ test('configuration: modes of the form, stored settings, publication', async () 
   assert.equal(crosstabsAutoLimit({ config: { defaults: { maxAutoReload: '100000' } } }), 100000);
   assert.equal(crosstabsAutoLimit({}), undefined);
   assert.deepEqual(preparePublication({ settings: { preset: 7, records: 'current', level: 'view' }, publication: { query: [{ t: '10' }] } }),
-    { settings: { preset: 7, from: ['own'], level: 'view', query: [{ t: '10' }], ui: { language: 'auto' } }, state: null });
+    { settings: { preset: 7, from: ['own'], level: 'view', cellClick: 'none', query: [{ t: '10' }], ui: { language: 'auto' } }, state: null });
   assert.deepEqual(preparePublication({ settings: { preset: 7, records: 'own' }, publication: { query: [{ t: '10' }] } }).settings,
-    { preset: 7, from: ['own'], ui: { language: 'auto' } });
+    { preset: 7, from: ['own'], cellClick: 'none', ui: { language: 'auto' } });
   // as Explorer publishes (review 5): the serialized settings lose `records`, the form values keep it
   const values = normalize({ preset: 7, records: 'own', ui: { showSourceHeader: true, language: 'fre' } });
   assert.deepEqual(preparePublication({ settings: serialize(values), values, publication: { query: [{ t: '10' }] } }).settings,
-    { preset: 7, from: ['own'], ui: { showSourceHeader: true, language: 'fre' } });
+    { preset: 7, from: ['own'], cellClick: 'none', ui: { showSourceHeader: true, language: 'fre' } });
 });
 
 test('configuration: every field of a mode is shown without Advanced (review 6)', async () => {

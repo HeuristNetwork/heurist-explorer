@@ -1077,8 +1077,9 @@ export async function mountInstance(host, id, config, loaders) {
       const { mountCrosstabs } = await import('./siteCrosstabs.js');
       const sync = pageSyncOf(config);
       const mounted = await mountCrosstabs(host, instance, config, {
-        id,
-        sendRecords: sync ? (request, origin) => void sync.setRequest(request, { origin }) : null
+        // Cell click: Show data and Selection, as those of the modules
+        sendRecords: sync ? (source) => sync.showData(id, source) : null,
+        sendSelection: sync ? (ids) => sync.selectRecords(id, ids) : null
       });
       if (!mounted) return null;
       // a target of a Saved filter (review 2026-11-23): the query of the link of a page without other modules

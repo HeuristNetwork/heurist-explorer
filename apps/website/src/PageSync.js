@@ -144,6 +144,22 @@ export class PageSync extends EventTarget {
   }
 
   /**
+   * The records of a clicked count of Crosstabs (*Cell click* Selection, 2026-12-18): the modules that share the
+   * selection get them, and the modules with an action on the selection of the crosstab (or of one of those modules) run
+   * their query. The crosstab is not given back what they show.
+   *
+   * @param {string} instanceId The crosstab.
+   * @param {number[]} ids
+   * @returns {Promise<void>}
+   */
+  async selectRecords(instanceId, ids) {
+    const selection = Array.isArray(ids) ? ids : [];
+    if (!selection.length) return;
+    this._selectionChanged(instanceId, selection, { shared: true });
+    await this.engine.setSelection(selection, { origin: instanceId });
+  }
+
+  /**
    * Register a mounted module (again: the old registration is replaced).
    *
    * @param {string} instanceId
@@ -234,8 +250,10 @@ export class PageSync extends EventTarget {
    * @private
    * @param {string} sourceId
    * @param {number[]} ids
+   * @param {{shared?: boolean}} [options] `shared`: a source outside of the group gives its selection to the group
+   *        (Crosstabs); the records found from it are not sent back to the source.
    */
-  _selectionChanged(sourceId, ids) {
+  _selectionChanged(sourceId, ids, { shared = false } = {}) {
     const selection = Array.isArray(ids) ? ids : [];
     if (!selection.length) return;
     // a story map with this module as its topic source (27l1 §11): only a selection made in that module
@@ -244,7 +262,7 @@ export class PageSync extends EventTarget {
       if (member.type === 'storymap' && member.topicFrom === sourceId) void member.setSelection(selection);
     }
     const sources = new Set([sourceId]);
-    if (this._members.get(sourceId)?.selection) {
+    if (shared || this._members.get(sourceId)?.selection) {
       for (const member of this._members.values()) if (member.selection) sources.add(member.id);
     }
     for (const id of sources) this._selections.set(id, selection);
@@ -252,7 +270,7 @@ export class PageSync extends EventTarget {
       // a target that shares the selection with its source: its own selection does not run its rule (27l1 §10)
       if (target.id === sourceId) continue;
       const sourceIdOfTarget = Object.keys(target.select || {}).find((id) => id !== target.id && sources.has(id));
-      if (sourceIdOfTarget) this._scheduleSelect(target, sourceIdOfTarget, selection);
+      if (sourceIdOfTarget) this._scheduleSelect(target, sourceIdOfTarget, selection, shared ? [sourceId] : []);
     }
   }
 
@@ -260,12 +278,13 @@ export class PageSync extends EventTarget {
    * Run the action of a target on a selection after the delay; a newer selection replaces a waiting one.
    *
    * @private
+   * @param {string[]} [path] Instance ids the found records are not sent to (besides the source).
    */
-  _scheduleSelect(target, sourceId, ids) {
+  _scheduleSelect(target, sourceId, ids, path = []) {
     clearTimeout(this._selectTimers.get(target.id));
     const run = () => {
       this._selectTimers.delete(target.id);
-      if (this._members.get(target.id) === target) void this._runSelect(target, sourceId, ids);
+      if (this._members.get(target.id) === target) void this._runSelect(target, sourceId, ids, path);
     };
     if (this.selectDelay > 0) this._selectTimers.set(target.id, setTimeout(run, this.selectDelay));
     else run();
@@ -278,7 +297,7 @@ export class PageSync extends EventTarget {
    * @private
    * @returns {Promise<boolean>} False when the query could not be built.
    */
-  async _runSelect(target, sourceId, ids) {
+  async _runSelect(target, sourceId, ids, path = []) {
     const q = cmsSelectQuery(target.select?.[sourceId], ids);
     if (q == null) return false;
     let dataSource = null;
@@ -288,7 +307,7 @@ export class PageSync extends EventTarget {
       console.warn(`On selection: no query for ${target.id}`, error);
       return false;
     }
-    await this._deliver(target, { dataSource, values: {}, missing: [] }, [sourceId]);
+    await this._deliver(target, { dataSource, values: {}, missing: [] }, [...path, sourceId]);
     return true;
   }
 
@@ -475,8 +494,8 @@ class StoryMapMember extends EventTarget {
 }
 
 /**
- * Crosstabs on the page (plan 27q2 §10): count the records of their sources; no selection. What they show is not sent on
- * (a clicked count is sent by the widget itself as `module:<id>`).
+ * Crosstabs on the page (plan 27q2 §10): count the records of their sources; they take no selection. What they show is not
+ * sent on (a clicked count is sent by the widget itself: PageSync#showData or PageSync#selectRecords).
  */
 class CrosstabsMember extends EventTarget {
   constructor(id, widget, from) {

@@ -27,6 +27,7 @@ import { multilangFieldIds } from '#shared/data/writableRecordTypes.js';
 import { RecordStructureProvider } from '#shared/recordview/RecordStructureProvider.js';
 import { HEditForm } from '#shared/widgets/edit-form/HEditForm.js';
 import { crosstabsConfiguration, crosstabsFormFields } from '#shared/widgets/crosstabs/crosstabsConfiguration.js';
+import { crosstabCellClick } from '#shared/widgets/crosstabs/crosstabModel.js';
 import { storyMapConfiguration, storyMapFormFields, storyMapTopicRangeTerms } from '#shared/widgets/storymap/storyMapConfiguration.js';
 import { querySourceAction } from '#shared/widgets/edit-form/querySourceChooser.js';
 import { QUERY_CHOICE_FILTER_THRESHOLD, queryChoiceTerms } from '#shared/data/queryChoices.js';
@@ -2101,7 +2102,7 @@ export const CROSSTABS_HELP = 'A crosstab is made in Explorer (tool Crosstabs): 
  * the query of the records shown there in `settings.query` (presentation-sources.md §6): it is the own query then.
  *
  * @param {object} options
- * @param {object} [options.settings] `{preset, from, level, query, ui, config}`.
+ * @param {object} [options.settings] `{preset, from, level, cellClick, query, ui, config}`.
  * @param {Array<{id: number, title: string, public?: boolean}>} options.presets
  * @param {Array<{id: string, label: string}>} options.sources The sources of the page (links, Filter widgets, modules).
  * @param {(presetId: number) => void} [options.onEdit] Open the crosstab in Explorer.
@@ -2115,6 +2116,8 @@ export function openCrosstabsForm({ settings = {}, presets = [], sources = [], o
   const publishedQuery = settings.query != null && settings.query !== '';
   const terms = [{ id: 'own', label: publishedQuery ? 'Query published from Explorer' : 'Own query of the crosstab' }, ...sources,
     ...(stored || []).filter((token) => !known.has(token)).map((token) => ({ id: token, label: token }))];
+  // Cell click of the crosstabs made before 2026-12-18 was a setting of the crosstab
+  const drillOf = (id) => presets.some((item) => item.id === Number(id) && item.drill === true);
   const fallback = ['own', ...sources.filter((item) => item.id === 'links' || item.id.startsWith('filter:')).map((item) => item.id)];
   // the fields of the website mode of the crosstabs configuration (one form for the CMS, Explorer's publication and test)
   const children = crosstabsFormFields('website', { crosstabPresets: storyMapTerms(presets, settings.preset), pageSources: terms })
@@ -2126,6 +2129,7 @@ export function openCrosstabsForm({ settings = {}, presets = [], sources = [], o
       preset: Number(settings.preset) > 0 ? String(settings.preset) : null,
       from: stored || fallback,
       level: settings.level || null,
+      cellClick: crosstabCellClick(settings.cellClick, drillOf(settings.preset) ? 'data' : 'none'),
       // review 5: the header (name of the crosstab) and the records counted without Update
       ui: { showSourceHeader: settings.ui?.showSourceHeader === true },
       config: { defaults: { maxAutoReload: String(settings.config?.defaults?.maxAutoReload || '50000') } }
@@ -2140,13 +2144,16 @@ export function openCrosstabsForm({ settings = {}, presets = [], sources = [], o
     const from = [...new Set([values.from].flat().filter((token) => typeof token === 'string' && token))];
     const same = from.length === fallback.length && fallback.every((token) => from.includes(token));
     const level = [values.level].flat()[0];
+    const preset = Number([values.preset].flat()[0]);
+    const cellClick = crosstabCellClick([values.cellClick].flat()[0]);
     // the header and the limit as the configuration stores them (no defaults kept)
     const { ui, config } = crosstabsConfiguration.serialize({ ui: values.ui, config: values.config });
     return {
-      preset: Number([values.preset].flat()[0]), ...(same ? {} : { from }), ...(level ? { level: String(level) } : {}),
+      preset, ...(same ? {} : { from }), ...(level ? { level: String(level) } : {}),
+      ...(cellClick !== 'none' || drillOf(preset) ? { cellClick } : {}),
       ...(publishedQuery ? { query: settings.query } : {}),
       ...(ui ? { ui: { ...settings.ui, ...ui } } : settings.ui?.language ? { ui: { language: settings.ui.language } } : {}),
       ...(config ? { config } : {})
     };
-  }, { inline, sections: { source: ['preset', 'from'], behaviour: ['level'] } });
+  }, { inline, sections: { source: ['preset', 'from'], behaviour: ['level', 'cellClick'] } });
 }

@@ -4,6 +4,10 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-18: Crosstabs, Cell click** (Artem, item 17; `27q2`, Change 2026-12-18): None / Selection / Show data — selector
+on the toolbar of the Explorer pane, option of the website element (*Visitors*), off on published pages; no circular
+reference. Tests pass; explorer and website built, not deployed, not committed, no browser check.
+
 **2026-12-18: Map, zoom to result** (Artem, item 16; `map-popups-and-configuration.md`, *Zoom to result*): option *Zoom to
 result* in Interaction (default off) for the current Query Source only; no *Zoom to map document extent* button for the
 Workspace document of the Map. Tests pass; map, explorer and website built, not deployed, not committed, no browser check

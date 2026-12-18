@@ -58,3 +58,30 @@ test('crosstabs member: a page request goes to applyPageRequest (the Filter Form
   await member.setDataSource(request.dataSource, request);
   assert.equal(requests[0], request);
 });
+
+test('Cell click: the crosstab never gets its own cell back; Selection goes to the shared group and to the targets', async () => {
+  const sync = new PageSync({ selectDelay: 0 });
+  const counted = [];
+  const calls = [];
+  sync.register('x1', 'crosstabs', { setQuery: async (query) => { counted.push(query); } }, { from: ['module:d1', 'module:g1'] });
+  const api = (name) => ({
+    setDataSource: async (source) => { calls.push([name, 'records', source.request.q]); return true; },
+    setSelection: async (ids) => { calls.push([name, 'selection', ids]); }
+  });
+  // d1 takes the records of the crosstab and the crosstab those of d1
+  sync.register('d1', 'data', api('d1'), { from: ['module:x1'], selection: false });
+  await sync.showData('x1', { reference: { type: 'query' }, title: 'City', request: { q: [{ t: '10' }] } });
+  assert.deepEqual(calls, [['d1', 'records', [{ t: '10' }]]]);
+  assert.deepEqual(counted, []);
+
+  calls.length = 0;
+  sync.register('d2', 'data', api('d2'), { from: [], selection: true });
+  sync.register('g1', 'graph', api('g1'), { from: ['select:d2'], selection: false, select: { d2: { query: [{ ids: '$SELECTED$' }] } } });
+  sync.register('g2', 'graph', api('g2'), { from: ['select:x1'], selection: false, select: { x1: { query: [{ ids: '$SELECTED$' }] } } });
+  await sync.selectRecords('x1', [4, 7]);
+  await new Promise((resolve) => { setTimeout(resolve, 5); });
+  assert.deepEqual(calls.filter(([, kind]) => kind === 'selection'), [['d2', 'selection', [4, 7]]]);
+  assert.deepEqual(calls.filter(([, kind]) => kind === 'records').map(([name]) => name).sort(), ['g1', 'g2']);
+  assert.deepEqual(counted, [], 'the records g1 found are not sent back to the crosstab');
+  sync.destroy();
+});
