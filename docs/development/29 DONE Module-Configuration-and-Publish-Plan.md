@@ -233,7 +233,7 @@ Files: `apps/graph/src/ui/config/graphConfigurationDefaults.js`, `graphConfigura
 | — | Interface | group | | | x | x | x | | |
 | options.ui.showSourceHeader | Show header | boolean | | | false | x | x | | |
 | options.ui.initiallyExpanded | Initially expanded | boolean | | | false | x | x | | |
-| options.ui.showExpand | Expand graph | boolean | | | true | x | x | Expand, prune and level controls | |
+| options.ui.showExpand | Expand graph | boolean | | | true | x | x | Expand, prune and level controls | changed 2026-12-18, §20 |
 | — | Native controls | group | | | x | x | x | | sub-section of Interface |
 | options.nativeControls.zoom | Zoom | boolean | | | true | x | x | | |
 | options.nativeControls.pan | Pan | boolean | | | true | x | x | | |
@@ -830,3 +830,32 @@ All in one run, at Artem's request.
 **Note 2026-11-23 (plan 27q2 review 4):** the widget / tool Crosstabs has a configuration entry too
 (`shared/src/widgets/crosstabs/crosstabsConfiguration.js`, in `MODULE_CONFIGURATIONS`): flat settings of the website
 element instead of the `{options, config}` envelope; publication through `openModuleConfiguration` like the modules.
+
+## 20. Graph, control panel options (2026-12-18, Artem, item 18; implemented, not committed)
+
+| system name | caption | configuration | website, publication |
+|---|---|---|---|
+| options.ui.enabled | Show control panel | shown disabled, always on | x |
+| options.ui.showNodesEdges (new) | Nodes and edges | hidden, always on | x; off: no sections *Nodes* and *Edges* |
+| options.ui.showExpand | Expansion controls (was *Expand graph*) | hidden, always on | x; off: no section *Expansion Rules* (rules and level) |
+| config.defaults.layoutMode | Layout selector (was *Layout* in Default settings) | x | x |
+
+- The last three are shown when *Show control panel* is on. In Explorer (runtime `main`) the panel and its sections are
+  on whatever the stored settings say (`graphUiOptions`).
+- **Layout selector** is a list, default `["forceAtlas2"]` (was `automatic`, the id of *Gravity (Barnes-Hut)*; the label *Automatic (ForceAtlas2)* is now
+  *ForceAtlas2*); a name stored before is read as a
+  list of one. One layout: it is used, nothing in the panel. More: a *Layout* selector after *Expansion Rules*; the graph
+  opens with the first one in the order of the form. The choice in the panel is not saved; a publication keeps it
+  (`state.layout`) when it is one of the selected layouts.
+- **No control panel:** all nodes and edges, every rule on to the deepest level, also for records that come later (page
+  sync). The warnings about growth and time do not stop it; the limits of source records, nodes and edges stay. A level
+  that fails leaves the levels above it, with a message.
+  - Publication: *Preserve current state* on keeps the saved level and hidden types. Off: the page keeps the query and its rules,
+    with or without the panel, without the panel also the current layout (`preparePublication`). Data keeps its query
+    too (Map did already); before, such pages were empty.
+  - Website: the first layout of *Layout selector* (the setting is hidden then, ForceAtlas2 unless it was changed).
+- Form rule `forcedShown: true` (HEditForm): a field with a `forced` value in the mode is shown disabled with this value.
+- Checked in a browser with a test page (`osmak_mapping`): panel sections, layout selector, no panel; not in Explorer / CMS.
+- The first fit of the graph is kept when expansions arrive before the layout has settled (`NetworkMovement`).
+- Files: `apps/graph/src/core/graphLayouts.js`, `GraphApplication` (`setLayout`, `getLayoutState`, `#expandWhole`),
+  `GraphControlPanel`. Tests: `apps/graph/test/panelOptions.test.js`, `shared/test/hEditFormConfigRules.test.js`.

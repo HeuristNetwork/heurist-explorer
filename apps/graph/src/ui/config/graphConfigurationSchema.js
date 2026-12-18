@@ -12,6 +12,7 @@
  * @license     https://www.gnu.org/licenses/gpl-3.0.txt GNU License 3.0
  * @since       8.0
  */
+import { normalizeLayouts } from "../../core/graphLayouts.js";
 import { createGraphConfigurationDefaults } from "./graphConfigurationDefaults.js";
 import {
   CONFIGURATION_MODES,
@@ -88,6 +89,7 @@ function normalizeOptions(source, defaults) {
       showOptions: boolean(ui.showOptions, defaults.ui.showOptions),
       showPublish: boolean(ui.showPublish, defaults.ui.showPublish),
       showHelp: boolean(ui.showHelp, defaults.ui.showHelp),
+      showNodesEdges: boolean(ui.showNodesEdges, defaults.ui.showNodesEdges),
       showExpand: boolean(ui.showExpand, defaults.ui.showExpand),
       language: enumValue(
         ui.language,
@@ -146,7 +148,8 @@ function normalizeConfig(source, defaults) {
         ["loose", "normal", "tight"],
         defaults.defaults.gravity,
       ),
-      layoutMode: enumValue(configured.layoutMode, ["automatic", "hierarchical-ud", "hierarchical-lr", "forceAtlas2", "record-types", "grid"], defaults.defaults.layoutMode),
+      // a list; one name in the settings stored before 2026-12-18
+      layoutMode: normalizeLayouts(configured.layoutMode, defaults.defaults.layoutMode),
       movement: enumValue(configured.movement, ["continuous", "once"], configured.gravity === "off" ? "once" : defaults.defaults.movement),
       scaling: boolean(configured.scaling, defaults.defaults.scaling),
       showNodeLabels: boolean(configured.showNodeLabels, defaults.defaults.showNodeLabels),

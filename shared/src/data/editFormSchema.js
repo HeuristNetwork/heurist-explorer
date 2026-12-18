@@ -28,6 +28,7 @@
  *   `req: 'forbidden'` is never shown, its value is kept in the values.
  * - `modes: ['configuration', 'website', 'publication']`: the modes the item is shown in.
  * - `forced: {mode: value}`: in that mode the field is not shown and has this value.
+ *   With `forcedShown: true` it is shown disabled instead.
  * - `simplified: {hidden: true, value}`: the simplified interface hides the item, or
  *   gives the field this value (and hides it).
  * - `termsSource`: the name of a list of terms loaded by the owner before the form is
@@ -192,6 +193,7 @@ function normalizeField(item, warnings, where) {
     special: item.special ?? null,
     modes: modesOf(item.modes),
     forced: item.forced && typeof item.forced === 'object' && !Array.isArray(item.forced) ? { ...item.forced } : null,
+    forcedShown: item.forcedShown === true,
     simplified: simplifiedOf(item.simplified),
     termsSource: item.termsSource ? String(item.termsSource) : null
   };
@@ -222,7 +224,7 @@ export function ruleHides(item, context = {}) {
   if (item.req === 'forbidden') return true;
   if (item.req === 'optional' && context.showOptional === false) return true;
   if (context.mode && item.modes && !item.modes.includes(context.mode)) return true;
-  if (context.mode && item.forced && Object.prototype.hasOwnProperty.call(item.forced, context.mode)) return true;
+  if (context.mode && item.forced && item.forcedShown !== true && Object.prototype.hasOwnProperty.call(item.forced, context.mode)) return true;
   return context.simplified === true && item.simplified?.hidden === true;
 }
 

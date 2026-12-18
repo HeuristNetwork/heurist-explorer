@@ -1167,20 +1167,24 @@
 #hidden#masqués
 #Click to show all#Cliquer pour tout afficher
 #Preserve current state#Conserver l’état actuel
-#The page opens as the module is now (query, selection, view); otherwise with its settings only#La page s’ouvre comme le module est maintenant (requête, sélection, vue) ; sinon avec ses paramètres seulement
+#The page opens as the module is now (selection, view); otherwise it shows the same query with its settings#La page s’ouvre comme le module est maintenant (sélection, vue) ; sinon elle affiche la même requête avec ses paramètres
 #Show only active document#Afficher uniquement le document actif
 #The page shows only the map document that is active now#La page montre seulement le document cartographique actif maintenant
 #Map options#Options de la carte
 #Publish map#Publier la carte
-#Expand graph#Développer le graphe
-#Expand, prune and level controls#Commandes Développer, Élaguer et Niveaux
+#Expansion controls#Commandes d’expansion
+#The list of expansion rules and the level control#La liste des règles d’expansion et le choix du niveau
+#Nodes and edges#Nœuds et liens
+#The lists of nodes and edges with their visibility#Les listes des nœuds et des liens, avec leur visibilité
+#Layout selector#Choix de la disposition
+#The graph opens with the first selected layout. More than one: the control panel has a layout selector#Le graphe s’ouvre avec la première disposition choisie. S’il y en a plusieurs, le panneau de contrôle permet d’en changer
 #Native controls#Contrôles natifs
 #Pan#Déplacer
 #Rearrange#Réorganiser
 #Nodes limit#Limite des nœuds
 #Edges limit#Limite des liens
 #Layout#Disposition
-#Automatic (ForceAtlas2)#Automatique (ForceAtlas2)
+#ForceAtlas2#ForceAtlas2
 #Gravity (Barnes-Hut)#Gravité (Barnes-Hut)
 #Hierarchical (top down)#Hiérarchique (de haut en bas)
 #Hierarchical (left to right)#Hiérarchique (de gauche à droite)

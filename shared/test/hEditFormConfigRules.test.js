@@ -196,3 +196,23 @@ test('nullWhenEmpty: no value of a list field is null ("all"), not an empty list
   ] }] } }).render();
   assert.deepEqual(form.getValues(), { all: null, none: [] });
 });
+
+test('forcedShown: shown disabled with the forced value, the other fields follow it (graph, 2026-12-18)', async () => {
+  const { default: graphForm } = await import('../../apps/graph/src/ui/config/graphConfigurationForm.json', { with: { type: 'json' } });
+  const values = { options: { ui: { enabled: false } }, config: { defaults: { layoutMode: ['forceAtlas2', 'grid'] } } };
+  const form = makeForm({ form: graphForm, mode: 'configuration', values });
+  assert.equal(hidden(form, 'options.ui.enabled'), false);
+  assert.equal(form.getFieldWidget('options.ui.enabled').container.querySelector('input').disabled, true);
+  assert.equal(form.getValues().options.ui.enabled, true);
+  assert.equal(hidden(form, 'config.defaults.layoutMode'), false, 'showWhen: the panel is on');
+  assert.deepEqual(form.getValues().config.defaults.layoutMode, ['forceAtlas2', 'grid']);
+  assert.equal(form.isDirty(), false);
+  assert.equal(hidden(form, 'options.ui.showExpand'), true);
+
+  const website = makeForm({ form: graphForm, mode: 'website', values });
+  assert.equal(website.getFieldWidget('options.ui.enabled').container.querySelector('input').disabled, false);
+  assert.equal(website.getValues().options.ui.enabled, false);
+  for (const name of ['options.ui.showExpand', 'options.ui.showNodesEdges', 'config.defaults.layoutMode']) {
+    assert.equal(hidden(website, name), true, `${name} without the panel`);
+  }
+});

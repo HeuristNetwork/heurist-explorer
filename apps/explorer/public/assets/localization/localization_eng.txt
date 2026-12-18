@@ -1167,20 +1167,24 @@
 #hidden#hidden
 #Click to show all#Click to show all
 #Preserve current state#Preserve current state
-#The page opens as the module is now (query, selection, view); otherwise with its settings only#The page opens as the module is now (query, selection, view); otherwise with its settings only
+#The page opens as the module is now (selection, view); otherwise it shows the same query with its settings#The page opens as the module is now (selection, view); otherwise it shows the same query with its settings
 #Show only active document#Show only active document
 #The page shows only the map document that is active now#The page shows only the map document that is active now
 #Map options#Map options
 #Publish map#Publish map
-#Expand graph#Expand graph
-#Expand, prune and level controls#Expand, prune and level controls
+#Expansion controls#Expansion controls
+#The list of expansion rules and the level control#The list of expansion rules and the level control
+#Nodes and edges#Nodes and edges
+#The lists of nodes and edges with their visibility#The lists of nodes and edges with their visibility
+#Layout selector#Layout selector
+#The graph opens with the first selected layout. More than one: the control panel has a layout selector#The graph opens with the first selected layout. More than one: the control panel has a layout selector
 #Native controls#Native controls
 #Pan#Pan
 #Rearrange#Rearrange
 #Nodes limit#Nodes limit
 #Edges limit#Edges limit
 #Layout#Layout
-#Automatic (ForceAtlas2)#Automatic (ForceAtlas2)
+#ForceAtlas2#ForceAtlas2
 #Gravity (Barnes-Hut)#Gravity (Barnes-Hut)
 #Hierarchical (top down)#Hierarchical (top down)
 #Hierarchical (left to right)#Hierarchical (left to right)

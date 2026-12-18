@@ -38,6 +38,9 @@
 .heurist-module-panel-body > .heurist-graph-panel-top { flex:none; }
 .heurist-module-panel-body > .heurist-graph-legend-scroll { flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; }
 .heurist-module-panel-body > .heurist-graph-rules-footer { flex:none; border-top:1px solid var(--h-color-border); padding-bottom:2px; }
+.heurist-module-panel-body > .heurist-graph-layout-footer { flex:none; border-top:1px solid var(--h-color-border); padding-bottom:4px; }
+.heurist-graph-layout-footer > select { width:100%; }
+.heurist-module-panel-body > .heurist-graph-legend[hidden] { display:none; }
 .heurist-graph-rules-list { max-height:8.5em; overflow:auto; }
 .heurist-module-control-panel h3 { margin: 0 0 5px; font-size: var(--h-font-size); color: var(--h-color-primary); }
 

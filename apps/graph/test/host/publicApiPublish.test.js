@@ -88,11 +88,11 @@ test("publication state keeps the original query, expansions and hidden groups b
   assert.ok(!("limits" in state), "limits is not published");
 });
 
-test("Preserve current state off: the page has no state (preparePublication)", async () => {
+test("Preserve current state off: the page keeps the query (preparePublication)", async () => {
   const { graphConfiguration } = await import("../../src/configuration.js");
   const settings = { options: {}, config: {} };
   assert.deepEqual(graphConfiguration.preparePublication({ settings, state: { query: "x" }, publish: { preserveState: false } }),
-    { settings, state: {} });
+    { settings, state: { query: "x", querySourceId: null, querySourceTitle: null } });
   assert.deepEqual(graphConfiguration.preparePublication({ settings, state: { query: "x" }, publish: {} }).state, { query: "x" });
 });
 

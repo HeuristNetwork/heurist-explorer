@@ -140,7 +140,7 @@
 
 #Rearrange#Rearrange
 
-#Automatic (ForceAtlas2)#Automatic (ForceAtlas2)
+#ForceAtlas2#ForceAtlas2
 
 #Gravity (Barnes–Hut)#Gravity (Barnes–Hut)
 
@@ -224,7 +224,12 @@
 #in search#in search
 #Parent record#Parent record
 #Expand graph#Expand graph
-#Expand, prune and level controls#Expand, prune and level controls
+#Expansion controls#Expansion controls
+#The list of expansion rules and the level control#The list of expansion rules and the level control
+#Nodes and edges#Nodes and edges
+#The lists of nodes and edges with their visibility#The lists of nodes and edges with their visibility
+#Layout selector#Layout selector
+#The graph opens with the first selected layout. More than one: the control panel has a layout selector#The graph opens with the first selected layout. More than one: the control panel has a layout selector
 #Language of the published page; Automatic follows the browser of the visitor#Language of the published page; Automatic follows the browser of the visitor
 #Automatic#Automatic
 #Zoom#Zoom
@@ -243,7 +248,7 @@
 #Label length#Label length
 #Popup delay (seconds)#Popup delay (seconds)
 #Edit of the records#Edit of the records
-#The page opens as the module is now (query, selection, view); otherwise with its settings only#The page opens as the module is now (query, selection, view); otherwise with its settings only
+#The page opens as the module is now (selection, view); otherwise it shows the same query with its settings#The page opens as the module is now (selection, view); otherwise it shows the same query with its settings
 #Advanced settings#Advanced settings
 #Reset#Reset
 #Confirm#Confirm

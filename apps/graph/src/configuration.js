@@ -25,7 +25,7 @@ import {
 /**
  * The configuration of heurist-graph: form JSON, defaults, normalizer, serializer and the
  * publication option *Preserve current state* (`preparePublication`, run by heurist-explorer's
- * publication form: without it the page has no state).
+ * publication form: without it the page keeps only the query and its rules, `pageState`).
  */
 export const graphConfiguration = Object.freeze({
   type: "graph",
@@ -35,6 +35,26 @@ export const graphConfiguration = Object.freeze({
   serialize: serializeGraphConfigurationSettings,
   preparePublication: ({ settings, state = null, publish = {} }) => ({
     settings,
-    state: publish?.preserveState === false ? {} : state,
+    state: publish?.preserveState === false ? pageState(settings, state) : state,
   }),
 });
+
+/**
+ * The state of a page published without *Preserve current state*: the source and its rules (2026-12-18). Without the
+ * control panel also the current layout; such a page shows all nodes and edges to the deepest level (no saved level,
+ * GraphApplication).
+ *
+ * @param {object} settings Settings of the page.
+ * @param {object|null} state Publication state of the graph.
+ * @returns {object} State of the page.
+ */
+function pageState(settings, state) {
+  if (!state) return {};
+  const { query = null, querySourceId = null, querySourceTitle = null, layout = null } = state;
+  const rules = state.expansions?.rules;
+  return {
+    query, querySourceId, querySourceTitle,
+    ...(settings?.options?.ui?.enabled === false ? { layout } : {}),
+    ...(rules?.length ? { expansions: { rules } } : {}),
+  };
+}

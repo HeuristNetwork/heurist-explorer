@@ -20,6 +20,7 @@ import {
 import { resolveModuleBootstrap } from "#shared/config";
 import { normalizeRecordLimits } from "#shared/recordview/recordLimits.js";
 import { normalizeBaseStyle } from "#shared/ui/baseStyle.js";
+import { graphUiOptions, startLayout } from "./core/graphLayouts.js";
 import { normalizeGraphConfigurationSettings } from "./ui/config/graphConfigurationSchema.js";
 
 /**
@@ -106,7 +107,8 @@ export function createHeuristGraphConfig(bootstrap, { bridge = null, containerId
     engineOptions: {
       ...settings.engineOptions,
       gravity: persistedSettings.config.defaults.gravity,
-      layoutMode: persistedSettings.config.defaults.layoutMode,
+      // a published page: the layout it was published with (`state.layout`)
+      layoutMode: startLayout(persistedSettings, source.layout),
       movement: persistedSettings.config.defaults.movement,
       scaling: persistedSettings.config.defaults.scaling,
       showNodeLabels: persistedSettings.config.defaults.showNodeLabels,
@@ -119,7 +121,7 @@ export function createHeuristGraphConfig(bootstrap, { bridge = null, containerId
       nativeControls: persistedSettings.options.nativeControls,
     },
     persistedSettings,
-    ui: persistedSettings.options.ui,
+    ui: graphUiOptions(persistedSettings.options.ui, runtimeMode),
     loadPreferencesOnInit:
       !hasPersistedSettings &&
       !["website", "publish", "published"].includes(runtimeMode),

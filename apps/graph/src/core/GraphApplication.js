@@ -13,6 +13,7 @@
  * @since       8.0
  */
 
+import { graphUiOptions, isGraphLayout, normalizeLayouts, startLayout } from "./graphLayouts.js";
 import { GraphDocument } from "./GraphDocument.js";
 import { buildGexf } from "./gexfWriter.js";
 import { GraphExpansions } from './GraphExpansions.js';
@@ -121,7 +122,9 @@ export class GraphApplication extends EventTarget {
       onPopupContentRequest: (request) => this.requestPopupContent(request),
       onPopupContent: (request) => this.createPopupContent(request),
     });
-    await this.#restoreInitialView();
+    this.restoring = true;
+    try { await this.#restoreInitialView(); }
+    finally { this.restoring = false; }
     return this;
   }
 
@@ -152,6 +155,8 @@ export class GraphApplication extends EventTarget {
       return;
     }
     await this.#restoreExpansions(this.config.initialExpansions);
+    // no saved level (a website page, a page without its current state)
+    if (!Array.isArray(this.config.initialExpansions?.enabled)) await this.#expandWhole();
     await this.#restoreHiddenGroups(this.config.initialHidden);
   }
 
@@ -172,6 +177,31 @@ export class GraphApplication extends EventTarget {
     const depth = Math.max(0, Number(saved.depth) || 0);
     if (depth > 0) await this.setExpansionDepth(depth);
     else if (wrapped.some((rule) => rule.enabled)) await this.renderExpansions();
+  }
+
+  /**
+   * A graph without the control panel (2026-12-18): the visitor can not expand it, so it shows every rule to the
+   * deepest level. A level that can not be loaded (too many source records) leaves the levels above it.
+   */
+  async #expandWhole() {
+    const state = this.expansions;
+    if (this.config.ui?.enabled !== false || !state?.rules.length) return;
+    for (const rule of state.rules) rule.enabled = true;
+    let problem = null;
+    for (let depth = this.getExpansionState().maxDepth; depth > 0; depth -= 1) {
+      // the growth / time warnings do not stop it: nobody can click Expand again
+      this.expansionGuardHit = true;
+      try {
+        await this.setExpansionDepth(depth);
+        // the whole graph in view once the new nodes have settled
+        if (state === this.expansions) this.engine.rearrange?.(() => this.engine.fit());
+        break;
+      } catch (error) {
+        if (error?.name === "AbortError" || state !== this.expansions) return;
+        problem ||= error;
+      }
+    }
+    if (problem) this.dispatch("heurist-graph-warning", { message: problem.message });
   }
 
   /** Restore hidden record types / link groups after the graph is on screen. */
@@ -207,7 +237,7 @@ export class GraphApplication extends EventTarget {
       if (!saved) return;
       const normalized = normalizeGraphConfigurationSettings(saved);
       this.config.persistedSettings = normalized;
-      this.config.ui = normalized.options.ui;
+      this.config.ui = graphUiOptions(normalized.options.ui, this.config.runtimeMode);
       this.config.limits = {
         ...this.config.limits,
         maxNodes:
@@ -220,7 +250,7 @@ export class GraphApplication extends EventTarget {
       this.config.engineOptions = {
         ...this.config.engineOptions,
         gravity: normalized.config.defaults.gravity,
-        layoutMode: normalized.config.defaults.layoutMode,
+        layoutMode: startLayout(normalized),
         movement: normalized.config.defaults.movement,
         scaling: normalized.config.defaults.scaling,
         showNodeLabels: normalized.config.defaults.showNodeLabels,
@@ -305,7 +335,10 @@ export class GraphApplication extends EventTarget {
     // the main result: a rotating indicator in the main area instead of "No records"
     if (!merge) this.#setMainLoading(true);
     try {
-      return await this.#loadResult({ normalizedQuery, links, merge, generation });
+      const state = await this.#loadResult({ normalizedQuery, links, merge, generation });
+      if (merge || this.restoring || generation !== this.generation) return state;
+      await this.#expandWhole();
+      return this.getState();
     } finally {
       if (!merge && generation === this.generation) this.#setMainLoading(false);
     }
@@ -631,7 +664,7 @@ export class GraphApplication extends EventTarget {
     const normalized = normalizeGraphConfigurationSettings(value);
     const defaults = normalized.config.defaults;
     this.config.persistedSettings = normalized;
-    this.config.ui = normalized.options.ui;
+    this.config.ui = graphUiOptions(normalized.options.ui, this.config.runtimeMode);
     this.config.limits = {
       ...this.config.limits,
       maxNodes: Number(defaults.maxNodes) || this.config.limits.maxNodes,
@@ -640,7 +673,8 @@ export class GraphApplication extends EventTarget {
     this.config.engineOptions = {
       ...this.config.engineOptions,
       gravity: defaults.gravity,
-      layoutMode: defaults.layoutMode,
+      // the current layout stays when it is one of the selected ones
+      layoutMode: startLayout(normalized, this.config.engineOptions?.layoutMode),
       movement: defaults.movement,
       scaling: defaults.scaling,
       showNodeLabels: defaults.showNodeLabels,
@@ -659,10 +693,34 @@ export class GraphApplication extends EventTarget {
     // waiting for the next load().
     await this.#renderVisible();
     this.dispatch("heurist-graph-configuration-changed", {
-      options: normalized.options,
+      options: { ...normalized.options, ui: this.config.ui },
       config: normalized.config,
     });
     return this.getState();
+  }
+
+  /**
+   * The layouts to choose from (setting *Layout selector*) and the current one.
+   *
+   * @returns {{layout: string, layouts: string[]}}
+   */
+  getLayoutState() {
+    const layouts = normalizeLayouts(this.config.persistedSettings?.config?.defaults?.layoutMode);
+    return { layout: this.config.engineOptions?.layoutMode || layouts[0], layouts };
+  }
+
+  /**
+   * Arrange the graph with another layout (not saved).
+   *
+   * @param {string} layout Layout id (`GRAPH_LAYOUTS`).
+   * @returns {Promise<string>} The current layout.
+   */
+  async setLayout(layout) {
+    if (!isGraphLayout(layout)) return this.getLayoutState().layout;
+    this.config.engineOptions = { ...this.config.engineOptions, layoutMode: layout };
+    await this.engine.applyConfiguration?.(this.config.engineOptions, { fit: true });
+    this.dispatch("heurist-graph-layout-changed", { layout });
+    return layout;
   }
 
   /**
@@ -824,6 +882,7 @@ export class GraphApplication extends EventTarget {
     if (this.expansions) {
       this.expansions.setRules(this.getExpansionRules());
       await this.renderExpansions();
+      await this.#expandWhole();
     }
     return this.getState();
   }
@@ -1283,6 +1342,7 @@ export class GraphApplication extends EventTarget {
       selection: [...this.selection],
       recordIds: this.graph?.recordIds || [],
       limits: this.graph?.limits || null,
+      layout: this.getLayoutState().layout,
       expansions: this.#expansionState(),
       hidden: {
         recordTypes: [...this.hiddenRecordTypes],

@@ -272,14 +272,20 @@ export class VisNetworkAdapter extends GraphEngineAdapter {
     return fieldId ? String(fieldId) : undefined;
   }
 
-  /** Push updated options (gravity, scaling, labels, interaction, ...) to the live network. */
-  async applyConfiguration(options = {}) {
+  /**
+   * Push updated options (gravity, scaling, labels, interaction, ...) to the live network.
+   *
+   * @param {object} [options] Engine options.
+   * @param {{fit?: boolean}} [behaviour] `fit`: reframe the viewport once the layout has settled (another layout).
+   * @returns {Promise<void>}
+   */
+  async applyConfiguration(options = {}, { fit = false } = {}) {
     this.options = { ...this.options, ...options };
     this.network?.setOptions(networkOptions(this.options));
     this.nodeGroupStyles?.clear();
     this.syncNodeGroups(this.nodes?.get() || []);
     this.navControls?.setVisibility(this.options.nativeControls);
-    this.rearrange();
+    this.rearrange(fit ? () => this.fit() : undefined);
   }
 
   /**

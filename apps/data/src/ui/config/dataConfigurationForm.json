@@ -556,7 +556,7 @@
           "default": true,
           "mode": "checkbox",
           "clearable": false,
-          "help": "The page opens as the module is now (query, selection, view); otherwise with its settings only"
+          "help": "The page opens as the module is now (selection, view); otherwise it shows the same query with its settings"
         }
       ]
     }

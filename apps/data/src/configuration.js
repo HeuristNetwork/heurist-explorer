@@ -25,7 +25,7 @@ import {
 /**
  * The configuration of heurist-data: form JSON, defaults, normalizer, serializer and the
  * publication option *Preserve current state* (`preparePublication`, run by heurist-explorer's
- * publication form: without it the page has no state).
+ * publication form: without it the page keeps only the query, 2026-12-18).
  */
 export const dataConfiguration = Object.freeze({
   type: "data",
@@ -35,6 +35,18 @@ export const dataConfiguration = Object.freeze({
   serialize: serializeDataConfigurationSettings,
   preparePublication: ({ settings, state = null, publish = {} }) => ({
     settings,
-    state: publish?.preserveState === false ? {} : state,
+    state: publish?.preserveState === false ? pageState(state) : state,
   }),
 });
+
+/**
+ * The state of a page published without *Preserve current state*: the source only (no selection, page or view mode).
+ *
+ * @param {object|null} state State of the data module.
+ * @returns {object} State of the page.
+ */
+function pageState(state) {
+  if (!state) return {};
+  const { querySourceId = null, query = null, dataSource = null, title = null } = state;
+  return { querySourceId, query, dataSource, title };
+}

@@ -107,13 +107,16 @@ export class NetworkMovement {
    * A bounded ('once') stabilization settles asynchronously - fitting the
    * viewport before it completes would frame the pre-stabilization positions,
    * not the final layout. Pass `onSettle` to run once physics actually
-   * freezes (or immediately, when there is nothing to stabilize).
+   * freezes (or immediately, when there is nothing to stabilize). An arrangement
+   * that interrupts an unsettled one (expansions right after the load) keeps its
+   * `onSettle`, so the new graph is still framed.
    *
    * @param {object} options Graph engine options; see `layoutOptions`.
    * @param {Function} [onSettle] Called once the layout has settled.
    * @returns {void}
    */
   arrange(options, onSettle) {
+    onSettle ??= (this.pending && this.onSettleOnce) || undefined;
     this.pending = false;
     this.onSettleOnce = null;
     const physics = layoutOptions(options).physics;

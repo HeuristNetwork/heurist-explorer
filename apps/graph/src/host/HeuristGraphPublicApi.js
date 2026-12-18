@@ -168,6 +168,21 @@ export class HeuristGraphPublicApi extends HeuristModulePublicApi {
   }
 
   /**
+   * The layouts to choose from and the current one.
+   *
+   * @returns {{layout: string, layouts: string[]}}
+   */
+  getLayoutState() { return this.application.getLayoutState(); }
+
+  /**
+   * Arrange the graph with another layout (not saved).
+   *
+   * @param {string} layout Layout id.
+   * @returns {Promise<string>} The current layout.
+   */
+  setLayout(layout) { return this.application.setLayout(layout); }
+
+  /**
    * Serialize and download the current graph as Gephi-compatible JSON.
    *
    * @returns {*} Result of the application's export call.
@@ -396,7 +411,7 @@ export class HeuristGraphPublicApi extends HeuristModulePublicApi {
 /**
  * Reduce the live application state to what reproduces the published view:
  * the source (Query Source id or the original query - never the expanded id list),
- * the selection, the active base-scope expansions, and hidden legend groups.
+ * the selection, the current layout, the active base-scope expansions, and hidden legend groups.
  * `recordIds`/`limits` are dropped - the graph is rebuilt on open by re-running
  * the source and re-applying the expansions.
  */
@@ -406,6 +421,7 @@ function publicationState(state) {
     querySourceId: state.querySourceId ?? null,
     querySourceTitle: state.querySourceTitle ?? null,
     selection: Array.isArray(state.selection) ? state.selection : [],
+    layout: state.layout ?? null,
   };
   const expansions = state.expansions;
   if (expansions && Array.isArray(expansions.rules) && expansions.rules.length) {

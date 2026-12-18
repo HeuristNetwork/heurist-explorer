@@ -381,7 +381,7 @@
 #None checked: all base maps#None checked: all base maps
 #Enable edit#Enable edit
 #Edit of map documents, layers and records#Edit of map documents, layers and records
-#The page opens as the module is now (query, selection, view); otherwise with its settings only#The page opens as the module is now (query, selection, view); otherwise with its settings only
+#The page opens as the module is now (selection, view); otherwise it shows the same query with its settings#The page opens as the module is now (selection, view); otherwise it shows the same query with its settings
 #The page shows only the map document that is active now#The page shows only the map document that is active now
 #Confirm#Confirm
 #Discard#Discard

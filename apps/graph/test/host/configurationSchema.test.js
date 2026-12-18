@@ -35,7 +35,7 @@ test("graph configuration defaults expose the requested controls", () => {
   assert.equal(value.options.nativeControls.rearrange, true);
   assert.equal(value.config.defaults.maxNodes, 5000);
   assert.equal(value.config.defaults.maxEdges, 10000);
-  assert.equal(value.config.defaults.layoutMode, "automatic");
+  assert.deepEqual(value.config.defaults.layoutMode, ["forceAtlas2"]);
   assert.equal(value.config.defaults.popupTemplate, null);
 });
 

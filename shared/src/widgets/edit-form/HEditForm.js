@@ -142,6 +142,10 @@ export class HEditForm extends HBaseWidget {
     this.container.classList.add('h-widget', 'h-edit-form');
     applyFormLayout(this.container, { labelPos: this.options.labelPos || 'auto', inputPos: this.options.inputPos || 'stack' });
     const states = this.options.states instanceof Map ? this.options.states : formStates(this.form, this.options.values || null);
+    // a forced value shown disabled (forcedShown): the other fields follow it (showWhen)
+    for (const field of formFields(this.form)) {
+      if (this._isForcedShown(field)) states.set(field.name, valueToState(field, forcedValue(field, this._ruleContext()).value));
+    }
     this._groups = new Map(); // id -> {group, element, tab, select}
     this._slots = new Map();
     this._reveal = new Map(); // name -> show its tab
@@ -408,6 +412,11 @@ export class HEditForm extends HBaseWidget {
   setShowOptional(shown) {
     this.options.showOptional = shown === true;
     this._applyVisibility();
+  }
+
+  /** @returns {boolean} Whether a field is shown disabled with the forced value of the mode (`forcedShown`). */
+  _isForcedShown(field) {
+    return field.forcedShown === true && forcedValue(field, this._ruleContext()) !== null;
   }
 
   /** @returns {{mode: string|null, showOptional: boolean, simplified: boolean}} The options of the JSON rules (ruleHides). */
@@ -693,7 +702,7 @@ export class HEditForm extends HBaseWidget {
         editFile: this.options.editFile,
         fileViewer: this.options.fileViewer,
         allowHidden: this.options.allowHidden === true,
-        readOnly: this.options.readOnly,
+        readOnly: this.options.readOnly || this._isForcedShown(field),
         valueLimit: this.options.valueLimit,
         special: this._special(field),
         context: this._specialContext(field)

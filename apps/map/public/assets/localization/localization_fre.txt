@@ -381,7 +381,7 @@
 #None checked: all base maps#Aucune cochée : tous les fonds de carte
 #Enable edit#Activer la modification
 #Edit of map documents, layers and records#Modification des documents cartographiques, des couches et des enregistrements
-#The page opens as the module is now (query, selection, view); otherwise with its settings only#La page s’ouvre comme le module est maintenant (requête, sélection, vue) ; sinon avec ses paramètres seulement
+#The page opens as the module is now (selection, view); otherwise it shows the same query with its settings#La page s’ouvre comme le module est maintenant (sélection, vue) ; sinon elle affiche la même requête avec ses paramètres
 #The page shows only the map document that is active now#La page montre seulement le document cartographique actif maintenant
 #Confirm#Confirmer
 #Discard#Abandonner

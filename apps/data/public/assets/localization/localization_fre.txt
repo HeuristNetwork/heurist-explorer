@@ -244,7 +244,7 @@
 #Edit icon of the records in the list#Icône de modification des enregistrements de la liste
 #The selection is kept when the result changes#La sélection est conservée quand le résultat change
 #Show the owner and access of the records in the list#Afficher le propriétaire et l’accès des enregistrements dans la liste
-#The page opens as the module is now (query, selection, view); otherwise with its settings only#La page s’ouvre comme le module est maintenant (requête, sélection, vue) ; sinon avec ses paramètres seulement
+#The page opens as the module is now (selection, view); otherwise it shows the same query with its settings#La page s’ouvre comme le module est maintenant (sélection, vue) ; sinon elle affiche la même requête avec ses paramètres
 #Advanced settings#Paramètres avancés
 #Reset#Réinitialiser
 #Confirm#Confirmer

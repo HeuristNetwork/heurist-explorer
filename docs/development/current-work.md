@@ -4,6 +4,10 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-18: Graph, control panel options** (Artem, item 18; plan 29 §20): *Expansion controls*, *Nodes and edges*,
+*Layout selector* (several layouts: selector in the panel); no control panel: all nodes and edges to the deepest level; in
+Explorer the panel is always on. Tests pass; graph, explorer and website built, not deployed, not committed.
+
 **2026-12-18: Crosstabs, Cell click** (Artem, item 17; `27q2`, Change 2026-12-18): None / Selection / Show data — selector
 on the toolbar of the Explorer pane, option of the website element (*Visitors*), off on published pages; no circular
 reference. Tests pass; explorer and website built, not deployed, not committed, no browser check.

@@ -13,7 +13,11 @@
           "req": "recommended",
           "default": true,
           "mode": "checkbox",
-          "clearable": false
+          "clearable": false,
+          "forced": {
+            "configuration": true
+          },
+          "forcedShown": true
         },
         {
           "name": "options.ui.showSourceHeader",
@@ -37,9 +41,9 @@
           }
         },
         {
-          "name": "options.ui.showExpand",
+          "name": "options.ui.showNodesEdges",
           "type": "boolean",
-          "label": "Expand graph",
+          "label": "Nodes and edges",
           "req": "recommended",
           "default": true,
           "mode": "checkbox",
@@ -47,7 +51,67 @@
           "showWhen": {
             "options.ui.enabled": true
           },
-          "help": "Expand, prune and level controls"
+          "help": "The lists of nodes and edges with their visibility",
+          "forced": {
+            "configuration": true
+          }
+        },
+        {
+          "name": "options.ui.showExpand",
+          "type": "boolean",
+          "label": "Expansion controls",
+          "req": "recommended",
+          "default": true,
+          "mode": "checkbox",
+          "clearable": false,
+          "showWhen": {
+            "options.ui.enabled": true
+          },
+          "help": "The list of expansion rules and the level control",
+          "forced": {
+            "configuration": true
+          }
+        },
+        {
+          "name": "config.defaults.layoutMode",
+          "type": "enum",
+          "label": "Layout selector",
+          "req": "recommended",
+          "max": 0,
+          "terms": [
+            {
+              "id": "forceAtlas2",
+              "label": "ForceAtlas2"
+            },
+            {
+              "id": "automatic",
+              "label": "Gravity (Barnes-Hut)"
+            },
+            {
+              "id": "hierarchical-ud",
+              "label": "Hierarchical (top down)"
+            },
+            {
+              "id": "hierarchical-lr",
+              "label": "Hierarchical (left to right)"
+            },
+            {
+              "id": "record-types",
+              "label": "By record types"
+            },
+            {
+              "id": "grid",
+              "label": "Grid"
+            }
+          ],
+          "default": [
+            "forceAtlas2"
+          ],
+          "mode": "checkbox",
+          "showWhen": {
+            "options.ui.enabled": true
+          },
+          "help": "The graph opens with the first selected layout. More than one: the control panel has a layout selector"
         },
         {
           "name": "options.ui.showOptions",
@@ -210,41 +274,6 @@
           "modeDefaults": {
             "website": 5000
           }
-        },
-        {
-          "name": "config.defaults.layoutMode",
-          "type": "enum",
-          "label": "Layout",
-          "req": "optional",
-          "terms": [
-            {
-              "id": "forceAtlas2",
-              "label": "Automatic (ForceAtlas2)"
-            },
-            {
-              "id": "automatic",
-              "label": "Gravity (Barnes-Hut)"
-            },
-            {
-              "id": "hierarchical-ud",
-              "label": "Hierarchical (top down)"
-            },
-            {
-              "id": "hierarchical-lr",
-              "label": "Hierarchical (left to right)"
-            },
-            {
-              "id": "record-types",
-              "label": "By record types"
-            },
-            {
-              "id": "grid",
-              "label": "Grid"
-            }
-          ],
-          "default": "automatic",
-          "mode": "select",
-          "clearable": false
         },
         {
           "name": "config.defaults.movement",
@@ -445,7 +474,7 @@
           "default": true,
           "mode": "checkbox",
           "clearable": false,
-          "help": "The page opens as the module is now (query, selection, view); otherwise with its settings only"
+          "help": "The page opens as the module is now (selection, view); otherwise it shows the same query with its settings"
         }
       ]
     }

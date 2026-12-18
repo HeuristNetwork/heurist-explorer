@@ -14,6 +14,7 @@
  */
 import { showGraphMessage } from "./graphMessages.js";
 import { GraphLegend } from "./GraphLegend.js";
+import { GRAPH_LAYOUTS } from "../core/graphLayouts.js";
 import { $HR, applyI18n, InlineHelp, HMsg } from "#shared/ui";
 import { runSmartExpansion } from "#shared/ui/SmartExpansionDialog.js";
 import { showDataSourceAction } from "#shared/ui/documents/SourceActions.js";
@@ -107,7 +108,19 @@ export class GraphControlPanel {
     this.legendSection.className = 'heurist-graph-legend heurist-graph-legend-scroll';
     this.rulesFooter = document.createElement('section');
     this.rulesFooter.className = 'heurist-graph-legend heurist-graph-rules-footer';
-    body.append(this.legendSection, this.rulesFooter);
+    // more than one layout in the setting Layout selector (2026-12-18)
+    this.layoutSection = document.createElement('section');
+    this.layoutSection.className = 'heurist-graph-legend heurist-graph-layout-footer';
+    const layoutHeading = document.createElement('h4');
+    layoutHeading.textContent = $HR('Layout');
+    this.layoutSelector = document.createElement('select');
+    this.layoutSelector.className = 'h-select';
+    this.layoutSelector.setAttribute('aria-label', $HR('Layout'));
+    this.layoutSelector.addEventListener('change', () => {
+      void this.api.setLayout(this.layoutSelector.value).catch(error => this.reportError(error, 'layout'));
+    });
+    this.layoutSection.append(layoutHeading, this.layoutSelector);
+    body.append(this.legendSection, this.rulesFooter, this.layoutSection);
 
     this.legend = new GraphLegend({ api: this.api, container: this.legendSection,
       footer: this.rulesFooter,
@@ -124,6 +137,7 @@ export class GraphControlPanel {
     this.bind("heurist-graph-vocabulary-changed", () => this.renderLegend());
     this.bind("heurist-graph-visibility-changed", () => this.renderLegend());
     this.bind('heurist-graph-expansions-changed', () => this.renderLegend());
+    this.bind('heurist-graph-layout-changed', () => this.renderLayoutSelector());
     this.bind('heurist-graph-pin-changed', () => { void this.render().catch(error => this.reportError(error)); });
     this.bind('heurist-graph-datasource-loading-changed', () => { void this.render().catch(error => this.reportError(error)); });
     this.bind("heurist-graph-configuration-changed", (event) => {
@@ -172,7 +186,25 @@ export class GraphControlPanel {
       if (state.loadingDataSource && !state.pinned) label.prepend(loadingIndicator());
     }
     this.renderLegend();
+    this.renderLayoutSelector();
     applyI18n(this.element);
+  }
+
+  /**
+   * The layouts selected in the configuration; hidden when there is one only.
+   *
+   * @returns {void}
+   */
+  renderLayoutSelector() {
+    const { layout, layouts } = this.api.getLayoutState();
+    this.layoutSection.hidden = layouts.length < 2;
+    this.layoutSelector.replaceChildren(...GRAPH_LAYOUTS.filter(({ id }) => layouts.includes(id)).map(({ id, label }) => {
+      const option = document.createElement('option');
+      option.value = id;
+      option.textContent = $HR(label);
+      return option;
+    }));
+    this.layoutSelector.value = layout;
   }
 
   /** Stick or unstick the active DataSource against inbound host pushes (main runtime only). */
@@ -228,9 +260,9 @@ export class GraphControlPanel {
     const canUnlockRules = hasRules && state.maxDepth === 0;
     this.expandButton.disabled = state.busy || (!canUnlockRules && state.depth >= state.maxDepth);
     this.stopExpansionButton.hidden = !state.busy;
-    const canEdit = this.api.canEditRules?.() === true && this.options.showExpand !== false;
+    const canEdit = this.api.canEditRules?.() === true;
     // Quick / Smart expansion also on a published page (Edit rules: authors only)
-    const canExpand = (canEdit || this.api.canExpandRules?.() === true) && this.options.showExpand !== false;
+    const canExpand = canEdit || this.api.canExpandRules?.() === true;
     this.editRulesButton.hidden = !canEdit;
     this.quickExpandButton.hidden = !canExpand;
     this.smartExpandButton.hidden = !canExpand;
@@ -385,10 +417,9 @@ export class GraphControlPanel {
     );
     if (this.sourceHeader && !this.sourceHeader.isConnected)
       this.container.prepend(this.sourceHeader);
-    if (this.expandButton)
-      this.expandButton.hidden = this.options.showExpand === false;
-    if (this.pruneButton) this.pruneButton.hidden = this.options.showExpand === false;
-    if (this.levelSelector) this.levelSelector.hidden = this.options.showExpand === false;
+    if (this.legendSection) this.legendSection.hidden = this.options.showNodesEdges === false;
+    // Expansion controls off: no rules and no level control
+    if (this.rulesFooter) this.rulesFooter.hidden = this.options.showExpand === false;
     if (this.optionsButton)
       this.optionsButton.hidden = this.options.showOptions === false;
     if (this.publishButton)

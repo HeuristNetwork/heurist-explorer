@@ -21,6 +21,8 @@ export const HEURIST_GRAPH_OPTIONS_DEFAULTS = Object.freeze({
     showOptions: true,
     showPublish: true,
     showHelp: true,
+    // the sections Nodes and Edges, Expansion Rules of the control panel (2026-12-18)
+    showNodesEdges: true,
     showExpand: true,
     language: "auto",
   }),
@@ -45,7 +47,8 @@ export const HEURIST_GRAPH_CONFIG_DEFAULTS = Object.freeze({
     maxNodes: 5000,
     maxEdges: 10000,
     gravity: "normal",
-    layoutMode: "automatic",
+    // layouts to choose from; the first one at start (2026-12-18)
+    layoutMode: Object.freeze(["forceAtlas2"]),
     movement: "once",
     scaling: true,
     showNodeLabels: true,

@@ -44,7 +44,7 @@ test('layout, movement and independent Rearrange visibility survive settings ser
   const settings = { config: { defaults: { layoutMode: 'forceAtlas2', movement: 'once' } },
     options: { nativeControls: { zoom: false, rearrange: true } } };
   const result = normalizeGraphConfigurationSettings(serializeGraphConfigurationSettings(settings));
-  assert.equal(result.config.defaults.layoutMode, 'forceAtlas2');
+  assert.deepEqual(result.config.defaults.layoutMode, ['forceAtlas2']);
   assert.equal(result.config.defaults.movement, 'once');
   assert.equal(result.options.nativeControls.zoom, false);
   assert.equal(result.options.nativeControls.rearrange, true);
@@ -61,7 +61,7 @@ test('layout, movement and independent Rearrange visibility survive settings ser
      assert.deepEqual(fixedPositions([...nodes].reverse(), mode), positions);
      assert.equal(layoutOptions({ layoutMode: mode, movement: 'continuous', physics: { enabled: true } }).physics, false);
      assert.equal(layoutOptions({ layoutMode: mode }).layout.improvedLayout, false);
-     assert.equal(normalizeGraphConfigurationSettings({ config: { defaults: { layoutMode: mode } } }).config.defaults.layoutMode, mode);
+     assert.deepEqual(normalizeGraphConfigurationSettings({ config: { defaults: { layoutMode: mode } } }).config.defaults.layoutMode, [mode]);
    }
    const groups = fixedPositions(nodes, 'record-types');
    const first = groups.filter(n => n.id <= 10), second = groups.filter(n => n.id > 10);

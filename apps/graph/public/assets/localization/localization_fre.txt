@@ -141,7 +141,7 @@
 
 #Rearrange#Réorganiser
 
-#Automatic (ForceAtlas2)#Automatique (ForceAtlas2)
+#ForceAtlas2#ForceAtlas2
 
 #Gravity (Barnes–Hut)#Gravité (Barnes–Hut)
 
@@ -224,7 +224,12 @@
 #in search#dans la recherche
 #Parent record#Enregistrement parent
 #Expand graph#Développer le graphe
-#Expand, prune and level controls#Commandes Développer, Élaguer et Niveaux
+#Expansion controls#Commandes d’expansion
+#The list of expansion rules and the level control#La liste des règles d’expansion et le choix du niveau
+#Nodes and edges#Nœuds et liens
+#The lists of nodes and edges with their visibility#Les listes des nœuds et des liens, avec leur visibilité
+#Layout selector#Choix de la disposition
+#The graph opens with the first selected layout. More than one: the control panel has a layout selector#Le graphe s’ouvre avec la première disposition choisie. S’il y en a plusieurs, le panneau de contrôle permet d’en changer
 #Language of the published page; Automatic follows the browser of the visitor#Langue de la page publiée ; Automatique suit le navigateur du visiteur
 #Automatic#Automatique
 #Zoom#Zoom
@@ -243,7 +248,7 @@
 #Label length#Longueur des libellés
 #Popup delay (seconds)#Délai de la fenêtre contextuelle (secondes)
 #Edit of the records#Modification des enregistrements
-#The page opens as the module is now (query, selection, view); otherwise with its settings only#La page s’ouvre comme le module est maintenant (requête, sélection, vue) ; sinon avec ses paramètres seulement
+#The page opens as the module is now (selection, view); otherwise it shows the same query with its settings#La page s’ouvre comme le module est maintenant (sélection, vue) ; sinon elle affiche la même requête avec ses paramètres
 #Advanced settings#Paramètres avancés
 #Reset#Réinitialiser
 #Confirm#Confirmer
