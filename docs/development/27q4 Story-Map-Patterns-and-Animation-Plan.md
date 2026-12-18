@@ -707,3 +707,33 @@ its first point (before: the centre of its bounds). A multi-line: the last point
 first part. Unchanged: a polyline transition is followed along (§16), a polygon is connected at its centre (the centre of
 its bounds), *No line* connects nothing. In the stored direction of the polyline. Changes §16.1 item 1.
 `storyMapModel.anchorOf`; tests in `storyMapPatterns.test.js` and `storyElementFeatures.test.js`.
+
+## 26. Morph through the transition polygons (Artem 2026-12-18, item 20d) — implemented, not committed
+
+*Change (morph)*: begin polygon → every polygon transition in its order → the end polygon.
+
+- A transition that is not a polygon is skipped by the morph and drawn as a place, as before. The polygon transitions are
+  the shapes on the way: not drawn as places of their own (only with this animation and a begin polygon).
+- Each change takes the *Animation duration*. Between two changes the polygon has the whole shape of the transition (all
+  its parts and holes); as before, the largest part is morphed and the other parts fade out.
+- No end polygon: the last transition shape stays and the end place fades in. No begin polygon: no morph.
+- `storyMapBinding.morphTargets` / `_morph`, `LeafletLayerAnimation.morph`; test in `storyMapPatterns.test.js`.
+
+## 27. Split and merge in the morph (Artem 2026-12-18, item 20e) — implemented, not committed
+
+- **Split**: one polygon changes into all end polygons at the same time.
+- **Merge**: all begin polygons change into one polygon at the same time.
+- With polygon transitions the merge goes into the first one, the split starts from the last one.
+- Several begin and several end polygons without polygon transitions: **in pairs**, as the connection of points (Artem
+  2026-12-18, second version; before: all into the largest one). First begin → first end, second → second. More end
+  polygons: the last begin changes into the largest of the end polygons left, the others appear at the end. More begin
+  polygons: those left merge into the last end polygon (our choice, not discussed).
+- The parts of a multi-polygon split and merge in the same way when the other side is one shape. Parts smaller than 10% of
+  the largest one (small islands) do not take part: they fade out / appear at the end, as in §26. One multi-polygon into one
+  multi-polygon: the largest part into the largest part, as before.
+- While they move, the pieces have the style of their begin polygon; the style of the end polygons comes with the end.
+- `animateLayer` step `morph`: `targets` (several geometries) beside `target`. A shape to be cut is thinned to 300 points
+  on the way (the cut is slow for large polygons); the shape at the end is exact. A shape that can not be cut: each polygon
+  changes as a whole.
+- `polygonParts.planMorph` / `morphShapes` (flubber `separate`, `combine`), `LeafletLayerAnimation.morph`,
+  `storyMapBinding.morphTargets`; tests `polygonParts.test.js`, `storyMapPatterns.test.js`.

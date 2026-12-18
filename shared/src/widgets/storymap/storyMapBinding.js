@@ -108,6 +108,23 @@ export function roleStyle(role, symbology) {
   return combinedThematicSymbology(symbology?.[role === 'place' ? 'begin' : role]) || DEFAULT_ELEMENT_STYLE;
 }
 
+/** Whether a feature is a polygon of a role. */
+const isPolygonOf = (feature, role) => feature?.properties?.role === role && /Polygon$/.test(feature.geometry?.type || '');
+
+/**
+ * The shapes the begin polygons take in a morph, in their order (27q4 §26, §27): each polygon transition, then all end
+ * polygons together. Transitions that are not polygons are skipped.
+ *
+ * @param {Array<object>} features Features of the element.
+ * @returns {Array<Array<object>>} The polygon features of each change; empty without a begin polygon.
+ */
+export function morphTargets(features) {
+  const list = features || [];
+  if (!list.some((feature) => isPolygonOf(feature, 'begin'))) return [];
+  const ends = list.filter((feature) => isPolygonOf(feature, 'end'));
+  return [...list.filter((feature) => isPolygonOf(feature, 'transition')).map((feature) => [feature]), ...(ends.length ? [ends] : [])];
+}
+
 /** An inline GeoJSON source of features. */
 const inline = (features) => ({ type: 'inline-geojson', data: { type: 'FeatureCollection', features } });
 
@@ -358,7 +375,10 @@ export class StoryMapBinding {
     const map = elementMap || this.map;
     const symbology = map.symbology || normalizeSymbology(map);
     const steps = animationSteps(own || map.animation, duration ?? map.duration ?? 1500);
-    const byRole = (role) => (features || []).filter((feature) => (feature.properties?.role || 'place') === role);
+    // the polygon transitions of a morph are shapes of the begin polygon on its way: not drawn as places (27q4 §26)
+    const shapes = new Set(animated && steps.some((step) => step.action === 'morph') ? morphTargets(features).flat() : []);
+    const byRole = (role) => (features || []).filter((feature) => (feature.properties?.role || 'place') === role
+      && !(role === 'transition' && shapes.has(feature)));
     // the roles that appear later are added hidden (2026-12-07: they were shown, then hidden — a flash before the animation)
     const later = new Set(animated ? [...hiddenScopes(steps)].flatMap((scope) => SCOPE_LAYERS[scope] || SCOPE_LAYERS.all) : []);
     // the line below the places
@@ -473,14 +493,22 @@ export class StoryMapBinding {
   }
 
   /**
-   * @private Morph (plan 27q4 §5.2): the begin polygon takes the shape of the end polygon, then the end polygons are
-   * shown and the begin ones hidden. Without polygons at both ends: the end fades in.
+   * @private Morph (plan 27q4 §5.2, §26, §27): the begin polygon takes the shapes of the polygon transitions one after
+   * another and of the end polygon, each in the duration of the step; then the end polygons are shown and the begin ones
+   * hidden. Several begin polygons merge in the first change, several end polygons are split in the last one. Without an end polygon it keeps its last shape and the end fades in; without a begin polygon too.
    */
   async _morph(api, features, step, signal) {
-    const target = (features || []).find((feature) => feature.properties?.role === 'end' && /Polygon$/.test(feature.geometry?.type || ''));
+    const targets = morphTargets(features);
     const begin = this.layers.begin;
-    if (target && begin) {
-      await this._animate(api, begin, { ...step, target: target.geometry }, signal);
+    if (begin) {
+      for (const target of targets) {
+        await this._animate(api, begin, {
+          ...step, ...(target.length > 1 ? { targets: target.map((feature) => feature.geometry) } : { target: target[0].geometry })
+        }, signal);
+        if (signal?.aborted) return;
+      }
+    }
+    if (begin && targets.at(-1)?.[0].properties.role === 'end') {
       await this._animate(api, this.layers.end, { action: 'show' });
       await this._animate(api, begin, { action: 'hide' });
       return;

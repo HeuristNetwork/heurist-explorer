@@ -782,10 +782,11 @@ export class MapApplication {
 
   /**
    * One animation step on a layer (story map, plan 27q4 §5.2): `hide`, `show`, `fade_in`, `fade_out`, `style`,
-   * `draw_line`, `follow_path`, `morph` (with `target`, a polygon geometry). Runtime only: nothing is stored.
+   * `draw_line`, `follow_path`, `morph` (with `target`, a polygon geometry, or `targets`, several: split / merge).
+   * Runtime only: nothing is stored.
    *
    * @param {string|number} layerId Runtime layer identifier.
-   * @param {object} step `{action, duration?, style?, target?}`.
+   * @param {object} step `{action, duration?, style?, target?, targets?}`.
    * @param {{signal?: AbortSignal|null}} [options] An abort jumps to the end state.
    * @returns {Promise<boolean>} Resolves when the step has run; false for a layer that is not shown.
    * @throws {Error} When the application has been destroyed.

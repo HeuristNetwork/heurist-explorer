@@ -194,7 +194,12 @@
     <em>Fly and fade in</em> (the places and the line appear one after the other), <em>Draw the path</em> (the line is
     drawn from begin to end), <em>Follow the path</em> (a marker moves along the line; with several begin or end places
     the begin lines are drawn or followed together, then the path, then the end lines together), <em>Change (morph)</em> (the
-    begin polygon changes its shape into the end polygon). The timeline moves to the current element.
+    begin polygon changes its shape into the transition polygons one after another, then into the end polygon; transition
+    places that are not polygons are skipped; several begin polygons merge into one, one polygon splits into several end
+    polygons; several begin and several end polygons without a transition polygon change in pairs, the first
+    into the first, the second into the second; when there are more end polygons, the last begin polygon changes into the largest
+    of those left and the others appear at the end; when there are more begin polygons, those left merge into the last end
+    polygon). The timeline moves to the current element.
     <em>Animation duration</em> is the time of the move of the map and, after it, of the path or the change each (before a path or a change the map moves for at most 1.5 seconds); all
     paths of an element share it, so a long path moves faster than a short one; 0 = no animation.</li>
     <li>One element can have its own values: in the record editor, its field <em>Animation and Styles</em> opens the

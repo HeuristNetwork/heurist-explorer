@@ -927,7 +927,7 @@ export class LeafletMapAdapter extends MapEngineAdapter {
    * morph. A layer that is not registered (removed meanwhile) is skipped.
    *
    * @param {string|number} layerId Runtime layer identifier.
-   * @param {object} step `{action, duration?, style?, target?}`.
+   * @param {object} step `{action, duration?, style?, target?, targets?}`.
    * @param {{signal?: AbortSignal|null}} [options] An abort jumps to the end state.
    * @returns {Promise<boolean>} False when the step did not run.
    */

@@ -1,8 +1,8 @@
 /**
  * @file LeafletLayerAnimation.js
  * @brief One animation step on a rendered Leaflet layer (story map, plan 27q4 §5.2): hide / show, fade in / out, style,
- *        draw the line (SVG stroke dash), follow the path (a marker moved along the line) and morph (the polygon takes
- *        the shape of a target polygon with flubber, loaded on the first morph). A step resolves when it has run; an
+ *        draw the line (SVG stroke dash), follow the path (a marker moved along the line) and morph (the polygons take
+ *        the shape of the target polygons with flubber, loaded on the first morph; split and merge). A step resolves when it has run; an
  *        aborted step jumps to its end state.
  *
  * @project     Heurist academic knowledge management system
@@ -17,7 +17,7 @@
 
 import L from 'leaflet';
 import { lineLength, pointAlong } from '#shared/widgets/storymap/storyMapPatterns.js';
-import { largestOuterRing, largestPartIndex, polygonParts } from './polygonParts.js';
+import { morphShapes, planMorph, polygonParts } from './polygonParts.js';
 
 /** Duration of a step without one (ms). */
 const DEFAULT_DURATION = 600;
@@ -246,52 +246,58 @@ async function followPath(entry, children, duration, signal, style = null) {
 }
 
 /**
- * @private Morph: the polygon of the layer takes the shape of the target polygon (flubber, a lazy chunk). Multi-polygons
- * (plan 41 §12): the largest part of the layer morphs into the largest part of the target; the other parts of the
- * layer fade out meanwhile (in a temporary polygon of the same style, removed at the end).
+ * @private Morph: the polygons of the layer take the shape of the target polygons (flubber, a lazy chunk): one into one,
+ * one into several (split), several into one (merge) or in pairs (plan 27q4 §27; what changes into what: planMorph). The parts of a
+ * multi-polygon that do not take part (plan 41 §12) fade out meanwhile, in temporary polygons of the same style. At the
+ * end the first polygon is all targets, with their other parts and holes, and the others are empty: the start of a next
+ * morph (§26).
  */
-async function morph(entry, children, target, duration, signal) {
-  const polygon = children.find((child) => child instanceof L.Polygon);
-  const to = largestOuterRing(target);
-  if (!polygon || !to) return;
+async function morph(entry, children, targets, duration, signal) {
+  const hasRing = (part) => part?.[0]?.length > 2;
   const toXY = (point) => [point.lng, point.lat];
-  const parts = polygonParts(polygon.getLatLngs());
-  const index = largestPartIndex(parts, toXY);
-  const ring = index < 0 ? [] : parts[index][0].map(toXY);
-  if (ring.length < 3) return;
-  const others = parts.filter((part, partIndex) => partIndex !== index);
-  const { interpolate } = await import('flubber');
-  // a segment length in degrees: about 1/50 of the larger shape
-  const size = Math.max(...[ring, to].map((points) => {
-    const xs = points.map((point) => point[0]);
-    const ys = points.map((point) => point[1]);
-    return Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-  }));
-  const shape = interpolate(ring, to, { string: false, maxSegmentLength: size / 50 || 0.01 });
+  const polygons = children.filter((child) => child instanceof L.Polygon)
+    .map((polygon) => ({ polygon, parts: polygonParts(polygon.getLatLngs()).filter(hasRing), fillRule: polygon.options.fillRule }))
+    .filter((item) => item.parts.length);
+  const after = targets.filter((target) => /^(Multi)?Polygon$/.test(target?.type || ''))
+    .map((target) => polygonParts(target.coordinates).filter(hasRing));
+  const plans = planMorph(polygons.map((item) => item.parts.map((part) => [part[0].map(toXY)])), after);
+  if (!plans.length) return;
+  const flubber = await import('flubber');
+  const shapes = plans.flatMap((plan) => morphShapes(flubber, plan));
+  const moving = plans.flatMap((plan) => plan.from);
   const group = typeof entry?.layer?.addLayer === 'function' ? entry.layer : null;
-  const base = baseOf(polygon);
-  let rest = null;
-  if (others.length && group) {
-    rest = L.polygon(others, { ...polygon.options, interactive: false });
-    group.addLayer(rest);
-  }
-  const keep = rest ? [] : others;
-  setVisibility([polygon], 1);
+  const rest = [];
+  polygons.forEach(({ polygon, parts }, source) => {
+    const others = parts.filter((part, index) => !moving.some((item) => item.source === source && item.part === index));
+    if (!others.length || !group) return;
+    const fading = L.polygon(others, { ...polygon.options, interactive: false });
+    group.addLayer(fading);
+    rest.push({ fading, base: baseOf(polygon) });
+  });
+  setVisibility(polygons.map((item) => item.polygon), 1);
+  // the pieces of one polygon may cross on the way: no holes there
+  polygons.forEach(({ polygon }) => polygon.setStyle({ fillRule: 'nonzero' }));
   await tween(duration, (t) => {
-    const points = (t >= 1 ? to : shape(t)).map((point) => [point[1], point[0]]);
-    polygon.setLatLngs(keep.length ? [[points], ...keep] : points);
-    rest?.setStyle({ opacity: base.opacity * (1 - t), fillOpacity: base.fillOpacity * (1 - t) });
+    polygons.forEach(({ polygon }, source) => {
+      polygon.setLatLngs(shapes.filter((shape) => shape.source === source)
+        .map((shape) => [shape.at(t).map((point) => [point[1], point[0]])]));
+    });
+    rest.forEach(({ fading, base }) => fading.setStyle({ opacity: base.opacity * (1 - t), fillOpacity: base.fillOpacity * (1 - t) }));
   }, signal);
-  if (rest) group.removeLayer(rest);
+  rest.forEach(({ fading }) => group.removeLayer(fading));
+  polygons.forEach(({ polygon, fillRule }, index) => {
+    polygon.setStyle({ fillRule: fillRule || 'evenodd' });
+    polygon.setLatLngs(index ? [] : L.GeoJSON.coordsToLatLngs(after.flat(), 2));
+  });
 }
 
 /**
  * One animation step on a registered layer entry of LeafletMapAdapter.
  *
  * @param {object} entry The layer entry (`layer`, `paneName`).
- * @param {{action: string, duration?: number, style?: object, target?: object, ids?: number[]}} step `hide`, `show`,
- *        `fade_in`, `fade_out`, `style`, `draw_line`, `follow_path`, `morph`, `filter` (`ids`: the story elements whose
- *        features stay).
+ * @param {{action: string, duration?: number, style?: object, target?: object, targets?: object[], ids?: number[]}} step `hide`, `show`,
+ *        `fade_in`, `fade_out`, `style`, `draw_line`, `follow_path`, `morph` (`target`, or
+ *        `targets`: polygon geometries), `filter` (`ids`: the story elements whose features stay).
  * @param {{signal?: AbortSignal|null}} [options]
  * @returns {Promise<boolean>} False for an unknown action.
  */
@@ -321,7 +327,7 @@ export async function animateLeafletLayer(entry, step, { signal = null } = {}) {
       await followPath(entry, children, duration, signal, step.style || null);
       return true;
     case 'morph':
-      await morph(entry, children, step.target, duration, signal);
+      await morph(entry, children, step.targets || [step.target], duration, signal);
       return true;
     case 'filter':
       filterLayer(entry, step.ids);

@@ -226,6 +226,30 @@ test('binding: one layer per role, hidden scopes, the steps in order by animateL
   const steps = calls.filter((call) => !['add', 'remove'].includes(call[0]));
   assert.deepEqual(steps.map((call) => call[0]), ['hide', 'fly', 'morph', 'show', 'hide'], 'end hidden, morph, end shown, begin hidden');
   assert.equal(steps[2][2], 'target', 'the morph gets the end polygon');
+
+  // polygon transitions one after another, others skipped (27q4 §26)
+  const targets = [];
+  const animate = api.animateLayer;
+  api.animateLayer = async (id, step) => { const list = step.targets || (step.target ? [step.target] : []); if (list.length) targets.push(list.map((item) => item.coordinates[0][0][0]).join('+')); return animate(id, step); };
+  const run = async (list) => {
+    calls.length = 0;
+    targets.length = 0;
+    await binding.showElement(list);
+    return calls.filter((call) => !['add', 'remove'].includes(call[0])).map((call) => call[0]);
+  };
+  const route = [feature('begin', square(1)), feature('transition', square(2)), feature('transition', { type: 'Point', coordinates: A }),
+    feature('transition', square(3)), feature('end', square(4))];
+  assert.deepEqual(await run(route), ['hide', 'fly', 'morph', 'morph', 'morph', 'show', 'hide']);
+  assert.deepEqual(targets, ['2', '3', '4']);
+  assert.deepEqual(calls.filter((call) => call[0] === 'add').map((call) => call[2]), ['begin', 'transition', 'end'],
+    'only the point transition is drawn as a place');
+  assert.deepEqual(await run([...route.slice(0, 4), feature('end', { type: 'Point', coordinates: C })]),
+    ['hide', 'fly', 'morph', 'morph', 'fade_in'], 'an end point: the last shape stays');
+  assert.deepEqual(await run([feature('begin', { type: 'Point', coordinates: A }), ...route.slice(1)]), ['hide', 'fly', 'fade_in']);
+  assert.equal(calls.filter((call) => call[2] === 'transition+transition+transition').length, 1, 'no begin polygon: no morph, all drawn');
+  // several end polygons are the targets of the last change together (split, §27)
+  assert.deepEqual(await run([...route, feature('end', square(6))]), ['hide', 'fly', 'morph', 'morph', 'morph', 'show', 'hide']);
+  assert.deepEqual(targets, ['2', '3', '4+6']);
 });
 
 test('binding: no wait when the map already shows the place (the Map module says false)', async () => {

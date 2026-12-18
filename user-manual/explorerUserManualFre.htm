@@ -77,7 +77,13 @@
     <em>Voler et apparaître</em> (les lieux et la ligne apparaissent l'un après l'autre), <em>Tracer le chemin</em> (la
     ligne est tracée du début à la fin), <em>Suivre le chemin</em> (un marqueur se déplace le long de la ligne ; avec plusieurs lieux de début ou de fin,
     les lignes de début sont tracées ou suivies ensemble, puis le chemin, puis les lignes de fin ensemble),
-    <em>Changement (morphose)</em> (le polygone de début prend la forme du polygone de fin). La frise chronologique se
+    <em>Changement (morphose)</em> (le polygone de début prend la forme des polygones de transition l'un après
+    l'autre, puis du polygone de fin ; les transitions qui ne sont pas des polygones sont ignorées ;
+    plusieurs polygones de début fusionnent en un seul, un polygone se sépare en plusieurs polygones de fin ; plusieurs
+    polygones de début et de fin sans polygone de transition changent par paires, le premier en le premier, le deuxième en le
+    deuxième ; s'il y a plus de polygones de fin, le dernier polygone de début prend la forme du plus grand de ceux qui restent
+    et les autres apparaissent à la fin ; s'il y a plus de polygones de début, ceux qui restent fusionnent en le dernier
+    polygone de fin). La frise chronologique se
     déplace vers l'élément courant. La <em>Durée de l'animation</em> est le temps du déplacement de la carte puis, à
     nouveau, celui du chemin ou du changement (avant ceux-ci, la carte se déplace en 1,5 seconde au plus) ; tous les chemins d'un élément la partagent, un long chemin va donc plus
     vite qu'un court ; 0 = pas d'animation.</li>

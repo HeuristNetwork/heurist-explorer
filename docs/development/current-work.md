@@ -4,6 +4,11 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-18: Morph through transition polygons, split and merge** (Artem, items 20d, 20e; `27q4` §26, §27): begin →
+polygon transitions → end; several begin polygons merge, several end polygons split,
+several into several change in pairs. Tests pass, checked on a real map in a
+test page; explorer, map and website built, not deployed, not committed.
+
 **2026-12-18: Connection points of polylines** (Artem, item 19c; `27q4` §25): polyline begin place by its last point, end place
 by its first point; story elements and *Network on map*. Tests pass; explorer, map and website built, not deployed, not
 committed, no browser check.
