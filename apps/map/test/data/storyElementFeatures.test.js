@@ -55,6 +55,16 @@ test('a polyline transition place: the line follows it (27q4 §16)', () => {
   assert.deepEqual(line.geometry.coordinates, [[0, 0], [2, 0], [4, 3], [6, 0], [10, 5]]);
 });
 
+test('network: polyline begin and end places connect by their last and first point (27q4 §25)', () => {
+  const feature = element(13, '');
+  feature.properties.story.begin = [{ type: 'LineString', coordinates: [[0, 0], [1, 4]] }];
+  feature.properties.story.end = [{ type: 'LineString', coordinates: [[8, 2], [9, 9]] }];
+  const line = (connect) => expandStoryFeatures(collection(feature), { network: { enabled: true, connect } })
+    .features.find((item) => item.properties.role === 'line');
+  assert.deepEqual(line('path').geometry.coordinates, [[1, 4], [8, 2]]);
+  assert.equal(line('none'), undefined);
+});
+
 test('the layer settings are the default, the element settings win', () => {
   const layer = JSON.stringify({ connect: 'path', symbology: { line: { color: '#0000ff' }, end: { color: '#00ff00' } } });
   const result = expandStoryFeatures(collection(element(7), element(8, JSON.stringify({ connect: 'none', symbology: { end: { color: '#ff0000' } } }))),

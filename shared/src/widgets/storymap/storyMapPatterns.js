@@ -340,7 +340,7 @@ const nodeTail = (node) => (isPathNode(node) ? node[node.length - 1] : node);
  *   end are on the main path).
  * Without begins or ends (other story maps) the transitions alone are the path.
  *
- * @param {Array<number[]>} begin Begin points ([lng, lat]; a polygon gives its centre).
+ * @param {Array<number[]>} begin Begin points ([lng, lat]; a polygon gives its centre, a polyline its last point).
  * @param {Array<number[]|Array<number[]>>} transition Transition points or paths, in order.
  * @param {Array<number[]>} end End points.
  * @returns {Array<{nodes: Array<number[]|Array<number[]>>, stage: number}>} Lines, in their stage order.
@@ -404,7 +404,7 @@ function nodeCoordinates(nodes, arc) {
  * make one curve through all points of a line, those of a polyline too (§23).
  *
  * @param {string} type One of STORY_CONNECTS (older values are converted).
- * @param {Array<number[]>} begin Begin points ([lng, lat]; a polygon gives its centre).
+ * @param {Array<number[]>} begin Begin points ([lng, lat]; a polygon gives its centre, a polyline its last point).
  * @param {Array<number[]|Array<number[]>>} transition Transition points, or paths (`[[lng, lat], …]`), in order.
  * @param {Array<number[]>} end End points.
  * @returns {Array<{coordinates: Array<number[]>, stage: number}>} Lines (none for `none`).

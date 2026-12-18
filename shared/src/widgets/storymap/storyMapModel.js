@@ -445,8 +445,13 @@ export function pathGeometry(begin = [], transition = [], end = []) {
   return connectGeometry('path', begin, transition, end);
 }
 
-/** The point a line starts or ends at: a point, or the centre of the bounds of a line or polygon. */
-function anchorOf(geometry) {
+/**
+ * The point a connection starts or ends at: a point; the last point of a polyline begin place, the first point of a
+ * polyline end place (27q4 §25); the centre of the bounds of a polygon.
+ */
+function anchorOf(geometry, role) {
+  const path = pathOf(geometry);
+  if (path) return role === 'end' ? path[0] : path[path.length - 1];
   if (geometry?.type === 'Point') return geometry.coordinates;
   if (geometry?.type === 'MultiPoint') return geometry.coordinates?.[0] ?? null;
   const bounds = featureBounds([{ geometry }]);
@@ -454,7 +459,7 @@ function anchorOf(geometry) {
 }
 
 /**
- * The path of a polyline transition place (review 8 of 27q4, §16): its points in their stored order, the parts of a
+ * The path of a polyline place (review 8 of 27q4, §16; a transition place is followed along it): its points in their stored order, the parts of a
  * multi-line one after another; null for other geometries.
  */
 function pathOf(geometry) {
@@ -486,7 +491,8 @@ function smoothSection(line, path) {
  * GeoJSON features of one story element: its places by role (`begin`, `transition`, `end`; `place` for the element's
  * own geometry when no place was found), its lines (`role: 'line'`, one LineString each with its `stage`: begin forks
  * 0, main path or pairs 1, end forks 2; plan 27q4 §4, §14) and arrows (`role: 'arrow'`, points with the `bearing` of
- * the last segment) at the final ends for path and arc. A line starts at the centre of a polygon; a polyline
+ * the last segment) at the final ends for path and arc. A line starts and ends at the centre of a polygon, at
+ * the last point of a polyline begin place and the first point of a polyline end place (§25); a polyline
  * transition is part of the path, from its first to its last point (review 8 §16); for a smooth path it is drawn smooth
  * as well, else its corners would be seen beside the line (§23). Every feature has `rec_ID` = `story_ID` = the element.
  *
@@ -509,7 +515,7 @@ export function elementFeatures(element, { connect = 'none' } = {}) {
       if (!geometry) continue;
       features.push(feature(geometry, role));
       // a polyline transition is part of the path; other places give one point
-      const point = (role === 'transition' && pathOf(geometry)) || anchorOf(geometry);
+      const point = (role === 'transition' && pathOf(geometry)) || anchorOf(geometry, role);
       if (point) anchors[role].push(point);
     }
   }

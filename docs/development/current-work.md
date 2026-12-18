@@ -4,6 +4,10 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-18: Connection points of polylines** (Artem, item 19c; `27q4` §25): polyline begin place by its last point, end place
+by its first point; story elements and *Network on map*. Tests pass; explorer, map and website built, not deployed, not
+committed, no browser check.
+
 **2026-12-18: Story map, background map per topic** (Artem, item 19b; `27q1`, last Change 2026-12-18): checkbox *Use map
 document linked to story topic record* in *Mapping* (`map.background.fromTopic`). No background map (not specified or not
 found): all map documents off while a story is shown. A new story map is a *Single story*. Tests pass, checked on a real

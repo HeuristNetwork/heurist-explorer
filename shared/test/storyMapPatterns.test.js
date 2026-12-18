@@ -178,7 +178,16 @@ test('element features: one line per fork with its stage, arrows at the final en
     'a multi-line: its parts one after another');
   assert.deepEqual(lineOf({ begin: [point(A)], transition: [square(4)], end: [point(C)] }), [A, [4.5, 0.5], C],
     'a polygon transition: its centre');
-  assert.deepEqual(lineOf({ begin: [route], transition: [], end: [point(C)] }), [[4, 1.5], C], 'a polyline begin: its centre, as before');
+  assert.deepEqual(lineOf({ begin: [route], transition: [], end: [point(C)] }), [[6, 0], C], 'a polyline begin: its last point (§25)');
+  assert.deepEqual(lineOf({ begin: [point(A)], transition: [], end: [route] }), [A, [2, 0]], 'a polyline end: its first point');
+  assert.deepEqual(lineOf({ begin: [parts], transition: [square(8)], end: [parts] }), [[6, 0], [8.5, 0.5], [2, 0]], 'multi-lines');
+  for (const connect of ['arc', 'smooth']) {
+    const line = elementFeatures({ id: 9, places: { begin: [route], transition: [], end: [square(8)] } }, { connect })
+      .find((feature) => feature.properties.role === 'line').geometry.coordinates;
+    assert.deepEqual([line[0], line.at(-1)], [[6, 0], [8.5, 0.5]], connect);
+  }
+  assert.deepEqual(roles(elementFeatures({ id: 9, places: { begin: [route], transition: [], end: [route] } }, { connect: 'none' })),
+    ['begin', 'end'], 'No line: the places only');
 });
 
 test('binding: one layer per role, hidden scopes, the steps in order by animateLayer, morph to the end polygon', async () => {

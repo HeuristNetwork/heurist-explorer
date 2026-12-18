@@ -699,3 +699,11 @@ elements. Animation stays a matter of story maps.
 Query source 34240 (persons): *Network on map*, transition = birth/event places, Arc; with *Individual Linked Map Features*
 off and on: click a place and a line. The same source in a Map layer. The popup of 2-1090 and *Mapping* of the story map
 editor: order of the fields, *Animation* section, dropdown, samples.
+
+## 25. Connection points of polyline begin and end places (Artem 2026-12-18) — implemented, not committed
+
+Story elements and *Network on map*: a polyline **begin** place is connected at its last point, a polyline **end** place at
+its first point (before: the centre of its bounds). A multi-line: the last point of its last part, the first point of its
+first part. Unchanged: a polyline transition is followed along (§16), a polygon is connected at its centre (the centre of
+its bounds), *No line* connects nothing. In the stored direction of the polyline. Changes §16.1 item 1.
+`storyMapModel.anchorOf`; tests in `storyMapPatterns.test.js` and `storyElementFeatures.test.js`.
