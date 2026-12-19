@@ -168,6 +168,32 @@ test('geo, time and column fields: Edit opens the Query Source helpers; geo sets
   assert.equal(opened[0][2], false, 'geo dialog without extent and zoom options');
 });
 
+test('Quick editor: the geo dialog sets loading by extent and the zoom limits, not shown in the form (2026-12-19)', async () => {
+  const consts = {
+    ...DBCONST, DT_GEO_FIELDS: 1161, DT_GEO_OUTPUTMODE: 1162, DT_IS_LOADED_BY_EXTENT: 1164, DT_MINIMUM_ZOOM_LEVEL: 32,
+    DT_MAXIMUM_ZOOM_LEVEL: 33, TRM_YES: 532, TRM_NO: 533
+  };
+  const { host } = makeHost();
+  let next = {};
+  const seen = [];
+  host._openHelper = async (title, editor, getResult) => { seen.push([editor.viewportOptions, getResult()]); return { ...getResult(), ...next }; };
+  const specials = host.specialEditors({ ...dbdefs, dbconst: (name) => consts[name] ?? null });
+  const values = { 12: 't:10', 33: '9' };
+  const context = {
+    getValue: (dty) => values[dty] ?? null, setValue: (dty, value) => { values[dty] = value; }, hasField: () => true, isManaged: () => true
+  };
+  await specials[1161].edit('10:28', context);
+  assert.equal(seen[0][0], true);
+  assert.equal(seen[0][1].maxZoom, 9);
+  assert.equal(1164 in values, false, 'nothing chosen, nothing stored');
+  next = { dynamicRequests: true, minZoom: 3, maxZoom: null };
+  await specials[1161].edit('10:28', context);
+  assert.deepEqual([values[1164], values[32], values[33]], ['532', '3', '']);
+  next = { dynamicRequests: false };
+  await specials[1161].edit('10:28', context);
+  assert.equal(values[1164], '533');
+});
+
 test('geo fields: the dialog also sets the network (2-1090), hidden in a Query Source (27q4 §24)', async () => {
   const consts = { ...DBCONST, DT_GEO_FIELDS: 1161, DT_GEO_OUTPUTMODE: 1162, TRM_YES: 532, TRM_NO: 533, RT_QUERY_SOURCE: 29 };
   const defs = { ...dbdefs, dbconst: (name) => consts[name] ?? null, localId: (table, code) => (code === '2-1090' ? 1090 : 0) };

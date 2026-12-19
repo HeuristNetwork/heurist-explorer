@@ -87,4 +87,5 @@ test('the Quick editor has the essential fields in order, then the other require
   assert.equal(quick.rty, 20);
   assert.equal(quick.groups.length, 1);
   assert.deepEqual(quick.groups[0].children.map((item) => item.dty), [1, 12, 1174, 1172, 1169, 1171, 32, 1105, 1173, 99]);
+  assert.deepEqual(quick.groups[0].children.filter((item) => item.managed).map((item) => item.dty), [32], 'carried, not shown');
 });

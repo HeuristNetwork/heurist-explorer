@@ -4,6 +4,14 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-19: Quick editor of a Query Source** (Artem; `21a` §8, Review 3): loading by extent and zoom limits are
+not shown, their values are still saved. Tests pass; explorer built, not deployed, not committed.
+
+**2026-12-19: Data module, page size and change to the Table view** (Artem): the page size of the options is the initial one;
+the size chosen in a list or the Table stays for next results and other views, until the option itself is changed. From a
+list to the Table the current page is loaded again with the column fields and their types (cells were empty, dates were JSON).
+Tests pass, checked in a test page; data and explorer built, not deployed, not committed.
+
 **2026-12-18: Data module, selection menu, collection and column fields** (Artem, item 21; `21a` §8): *Show selected* is off
 for a new result and follows a selection made in another module; *Show collection* has a check mark and returns to the
 dataset (also *Clear collection*); Table view: button *Column fields* with *Apply and Save*. Tests pass, checked in a test

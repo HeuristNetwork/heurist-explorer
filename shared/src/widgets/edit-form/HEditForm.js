@@ -709,7 +709,7 @@ export class HEditForm extends HBaseWidget {
       }).render();
       this.fields.set(field.name, widget);
       const managed = widget.options.special?.hidden;
-      if (managed === true || (typeof managed === 'function' && managed(this._specialContext(field)) === true)) this._managedFields.add(field.name);
+      if (field.managed === true || managed === true || (typeof managed === 'function' && managed(this._specialContext(field)) === true)) this._managedFields.add(field.name);
       if (inline) this._inlineCheckbox(widget);
     }
   }
@@ -831,6 +831,8 @@ export class HEditForm extends HBaseWidget {
       // also fields of lazy groups not shown yet (plan 23)
       getValue: (name) => this._contextValue(name),
       setValue: (name, value) => this._contextSetValue(name, value),
+      // not shown, set by the editor of another field (field `managed`, e.g. the Quick editor of a Query Source)
+      isManaged: (name) => this.getField(name)?.managed === true || this._managedFields.has(String(name)),
       hasField: (name) => this.fields.has(String(name)) || Boolean(this._pendingGroups && this.getField(name)),
       ...(this.options.specialContext?.(field) || {})
     };

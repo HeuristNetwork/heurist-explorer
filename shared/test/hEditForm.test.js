@@ -270,6 +270,22 @@ test('a hidden special field: not shown, not checked, kept in the values; hasFie
   await form.destroy();
 });
 
+test('a field marked `managed`: not shown, kept in the values, known to the special editors (2026-12-19)', async () => {
+  let context = null;
+  const { form } = makeForm({
+    form: { groups: [{ children: [{ name: 'geo', type: 'freetext', special: 'geo' }, { name: 'zoom', type: 'float', managed: true }] }] },
+    values: { geo: '10:28', zoom: '3' },
+    specialEditors: { geo: { describe: (value, ctx) => { context = ctx; return value; } } }
+  });
+  assert.equal(form.getFieldWidget('zoom').container.hidden, true);
+  assert.equal(form.getFieldWidget('geo').container.hidden, false);
+  assert.equal(String(form.getValues().zoom), '3');
+  await form.setValue('zoom', '5');
+  assert.equal(String(form.getValues().zoom), '5');
+  assert.deepEqual([context.isManaged('zoom'), context.isManaged('geo')], [true, false]);
+  await form.destroy();
+});
+
 test('a list special field: one box, one value per line, arrays in and out', async () => {
   const { form } = makeForm({
     form: { groups: [{ children: [{ name: 'geo', type: 'freetext', max: 0, special: 'codes', req: 'required' }] }] },

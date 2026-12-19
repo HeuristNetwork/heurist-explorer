@@ -457,10 +457,11 @@ export class DataTablesAdapter extends DataEngineAdapter {
   /**
    * Rebuild the DataTables instance for a new page of data.
    *
-   * @param {{querySource: object|null, records: Array<object>, meta: object, pagination: object}} data Data to render.
+   * @param {{querySource: object|null, records: Array<object>, meta: object, pagination: object, search?: string}} data
+   *        Data to render; `search`: text of the search box the records were found by.
    * @returns {Promise<void>}
    */
-  async setData({ querySource, records, meta, pagination }) {
+  async setData({ querySource, records, meta, pagination, search = "" }) {
     this.instance?.destroy();
     this.instance = null;
     this.tableElement.replaceChildren();
@@ -522,7 +523,7 @@ export class DataTablesAdapter extends DataEngineAdapter {
         width: field.width || undefined,
         orderable: Boolean(sortCode(field.field)),
         render: (value, type) =>
-          formatProjectedCell(value, type, fieldType(field.field, meta), field.ext),
+          formatProjectedCell(value, type, fieldType(field.field, this.meta), field.ext),
       })),
       ...(actionEnabled
         ? [
@@ -542,9 +543,12 @@ export class DataTablesAdapter extends DataEngineAdapter {
       records: projected,
       total: Number(pagination?.total) || projected.length,
     };
+    const pageLength = Number(this.options.pageLength) || 100;
     this.instance = new DataTable(this.tableElement, {
       columns,
-      pageLength: Number(this.options.pageLength) || 100,
+      pageLength,
+      // the given records can be a later page (the view was changed there)
+      displayStart: Math.floor((Number(pagination?.offset) || 0) / pageLength) * pageLength,
       lengthMenu: [10, 50, 100, 500, 1000, 5000],
       layout: this._layoutOptions(),
       // every drawn row gets its selected / collected state here: the first draw runs
@@ -562,10 +566,7 @@ export class DataTablesAdapter extends DataEngineAdapter {
           if (initialPage) {
             page = {
               ...initialPage,
-              records: initialPage.records.slice(
-                Number(request.start) || 0,
-                (Number(request.start) || 0) + (Number(request.length) || 25),
-              ),
+              records: initialPage.records.slice(0, Number(request.length) || 25),
             };
             initialPage = null;
           } else {
@@ -589,6 +590,13 @@ export class DataTablesAdapter extends DataEngineAdapter {
                 : undefined,
               filter: search ? { f: search } : null,
             });
+            // the shown page: a new table (next result, changed options) starts from it
+            this.options = { ...this.options, pageLength: Number(request.length) || pageLength };
+            this.records = result?.records || [];
+            this.meta = result?.meta || this.meta;
+            this.pagination = {
+              offset: Number(request.start) || 0, limit: Number(request.length) || 0, total: result?.recordsFiltered || 0,
+            };
             page = {
               records: projectRecords(result?.records || [], fields),
               total: result?.recordsTotal || 0,
@@ -628,6 +636,7 @@ export class DataTablesAdapter extends DataEngineAdapter {
       deferRender: true,
       autoWidth: false,
       order: [],
+      search: { search },
       searchDelay: Number(this.options.searchDelay) || 400,
       scrollY: "100%",
       scrollCollapse: true,
@@ -820,6 +829,7 @@ export class DataTablesAdapter extends DataEngineAdapter {
         records: this.records || [],
         meta: this.meta || {},
         pagination: this.pagination || {},
+        search: this.instance?.search() || "",
       });
   }
 

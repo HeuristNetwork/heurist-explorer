@@ -573,6 +573,9 @@ export class DataApplication extends EventTarget {
   /** Load one page of the active source, requested by the engine's pagination/sort/filter controls. */
   async _loadPage({ offset, limit, sort, filter } = {}) {
     if (!this.activeLoad) throw new Error("No Query Source is active");
+    // the page size chosen in the list or table: also for the next results and the other views
+    if (Number(limit) > 0 && this.config.engineOptions) this.config.engineOptions.pageLength = Number(limit);
+    this.activeLoad.filter = filter ?? null;
     const request = {
       ...this.activeLoad.options,
       offset,
@@ -1075,6 +1078,11 @@ export class DataApplication extends EventTarget {
 
   /** Apply a normalized configuration to `this.config` (persisted settings, UI flags, engine options). */
   _setConfiguration(normalized) {
+    // the configured page size is the initial one: the size chosen in the list or table stays until the option
+    // itself is changed (2026-12-18)
+    const pageSize = normalized.config.defaults.pageSize;
+    const sameOption = this.config.persistedSettings?.config?.defaults?.pageSize === pageSize;
+    const pageLength = (sameOption && this.config.engineOptions?.pageLength) || pageSize;
     this.config.persistedSettings = normalized;
     this.config.ui = normalized.options.ui;
     this.config.engine = normalized.config.defaults.engine;
@@ -1083,8 +1091,32 @@ export class DataApplication extends EventTarget {
       ...normalized.config.defaults,
       controls: normalized.options.nativeControls,
       interaction: normalized.options.interaction,
-      pageLength: normalized.config.defaults.pageSize,
+      pageLength,
     };
+  }
+
+  /**
+   * The lists load records without the column fields: before the Table is shown, load the current page again with
+   * them and their definitions (titles, types). A page found by the search of the list becomes the first page of the
+   * whole result, as the search box of the Table is empty.
+   *
+   * @private
+   * @returns {Promise<void>}
+   */
+  async _loadTableFields() {
+    if (!this.activeLoad || !this.querySource?.fields?.length) return;
+    const filtered = Boolean(this.activeLoad.filter);
+    this.engine.setLoading?.(true);
+    try {
+      await this._loadPage({
+        offset: filtered ? 0 : Number(this.response?.pagination?.offset) || 0,
+        limit: this.config.engineOptions?.pageLength,
+      });
+    } catch {
+      // reported by _load, or superseded by a newer result: the Table shows what there is
+    } finally {
+      this.engine.setLoading?.(false);
+    }
   }
 
   /** Destroy the current engine and initialize the newly configured one, re-applying live state. */
@@ -1092,6 +1124,7 @@ export class DataApplication extends EventTarget {
     if (typeof this.engineFactory !== "function") {
       throw new Error("Data engine factory is unavailable");
     }
+    if (this.config.engine === "datatables") await this._loadTableFields();
     await this.engine.destroy();
     this.engine = await this.engineFactory(this.config.engine);
     this.engineName = this.config.engine;

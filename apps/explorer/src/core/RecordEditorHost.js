@@ -682,7 +682,10 @@ export class RecordEditorHost {
     const storyStyles = Number(dbdefs?.localId?.('dty', STORY_STYLES_FIELD)) || 0;
     if (geoFields) {
       // the dialog also sets the output mode (DT_GEO_OUTPUTMODE) and the network (2-1090), both hidden in the form;
-      // extent loading and zoom levels stay fields of the form
+      // extent loading and zoom levels are fields of the form, or of the dialog when the form does not show them (Quick editor)
+      const extent = id('DT_IS_LOADED_BY_EXTENT');
+      const minZoom = id('DT_MINIMUM_ZOOM_LEVEL');
+      const maxZoom = id('DT_MAXIMUM_ZOOM_LEVEL');
       const features = (context) => outputMode > 0 && Number(context.getValue?.(outputMode)) === yes && yes > 0;
       specials[geoFields] = {
         list: true,
@@ -697,8 +700,9 @@ export class RecordEditorHost {
         },
         edit: async (value, context) => {
           const networkField = storyStyles > 0 && context.hasField?.(storyStyles) === true;
+          const viewport = extent > 0 && yes > 0 && no > 0 && context.isManaged?.(extent) === true;
           const editor = new HGeoFieldSelector({
-            dbdefs, viewportOptions: false, networkAvailable: networkField,
+            dbdefs, viewportOptions: viewport, networkAvailable: networkField,
             editSymbology: (symbology, options) => this.symbology.edit(symbology, options),
             services: await this.formServices().catch(() => null),
             query: query ? parseJson(context.getValue(query)) ?? context.getValue(query) ?? null : null
@@ -706,12 +710,23 @@ export class RecordEditorHost {
           editor.setRecordType(recordTypeOf(context));
           editor.setMapProfile({
             geoFields: listValues(value), geoOutputMode: features(context) ? 'features' : 'records',
-            network: networkField ? context.getValue(storyStyles) : null
+            network: networkField ? context.getValue(storyStyles) : null,
+            ...(viewport ? {
+              dynamicRequests: Number(context.getValue(extent)) === yes,
+              minZoom: context.getValue(minZoom), maxZoom: context.getValue(maxZoom)
+            } : {})
           });
           const result = await this._openHelper('Geographic fields', editor, () => editor.getMapProfile());
           if (result == null) return undefined;
           if (outputMode > 0 && yes > 0 && no > 0 && context.hasField?.(outputMode) !== false) {
             context.setValue(outputMode, String(result.geoOutputMode === 'features' ? yes : no));
+          }
+          if (viewport) {
+            // "No" is written only over a stored value
+            if (result.dynamicRequests || context.getValue(extent)) context.setValue(extent, String(result.dynamicRequests ? yes : no));
+            for (const [field, level] of [[minZoom, result.minZoom], [maxZoom, result.maxZoom]]) {
+              if (field > 0) context.setValue(field, level == null ? '' : String(level));
+            }
           }
           if (networkField) context.setValue(storyStyles, result.network ? JSON.stringify(result.network) : '');
           return (result.geoFields || []).map(String);

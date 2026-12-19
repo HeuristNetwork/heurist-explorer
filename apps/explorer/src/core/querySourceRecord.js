@@ -138,10 +138,15 @@ const QUICK_FIELDS = Object.freeze([
 ]);
 
 /**
+ * Fields of the Quick editor that are not shown (Artem, 2026-12-19): they only carry the settings given by the Query
+ * Source editor and the modules. The dialog of the geographic fields sets loading by extent and the zoom limits.
+ */
+const QUICK_HIDDEN = Object.freeze(['DT_IS_LOADED_BY_EXTENT', 'DT_MINIMUM_ZOOM_LEVEL', 'DT_MAXIMUM_ZOOM_LEVEL']);
+
+/**
  * Edit structure of the Quick editor of a Query Source (plan 21a): one group with the
- * essential fields (name, query, expansion rules, geographic fields with loading by extent and zoom limits, time and
- * column fields; the
- * filter form, geo output mode and network (2-1090) are hidden special fields), then the other required
+ * essential fields (name, query, expansion rules, geographic, time and column fields; the filter form, geo output mode and
+ * network (2-1090) are hidden special fields, loading by extent and zoom limits are `managed`), then the other required
  * fields, so that a new record can be saved. The values of every other field are kept on
  * save (`buildRecordBody`).
  *
@@ -153,7 +158,9 @@ export function quickEditStructure(structure, dbdefs) {
   const order = QUICK_FIELDS.map((code) => Number(dbdefs?.dbconst?.(code)) || 0).filter((id) => id > 0);
   const fields = (structure?.groups || []).flatMap((group) => group.children || []).filter((field) => field.dty);
   const byId = new Map(fields.map((field) => [Number(field.dty), field]));
-  const children = order.map((id) => byId.get(id)).filter(Boolean);
+  const hidden = new Set(QUICK_HIDDEN.map((code) => Number(dbdefs?.dbconst?.(code)) || 0));
+  const children = order.map((id) => byId.get(id)).filter(Boolean)
+    .map((field) => (hidden.has(Number(field.dty)) ? { ...field, managed: true } : field));
   const required = fields.filter((field) => field.req === 'required' && !order.includes(Number(field.dty)));
   return {
     ...structure,
