@@ -86,6 +86,32 @@ export function isSameDataSource(a, b) {
 }
 
 /**
+ * Whether two datasources have the same identity, request and presentation settings: to run the second one after the
+ * first changes nothing but fresh data (plan 42).
+ *
+ * @param {object} a First datasource.
+ * @param {object} b Second datasource.
+ * @returns {boolean}
+ */
+export function isSameRun(a, b) {
+  if (!isSameDataSource(a, b)) return false;
+  const run = (source) => {
+    const { request, presentation } = normalizeDataSource(source);
+    return comparable({ request, presentation }) ?? null;
+  };
+  return JSON.stringify(run(a)) === JSON.stringify(run(b));
+}
+
+/** A value for comparison: sorted keys, without the empty properties. */
+function comparable(value) {
+  if (Array.isArray(value)) return value.length ? value.map((item) => comparable(item) ?? null) : undefined;
+  if (value === null || value === '') return undefined;
+  if (typeof value !== 'object') return value;
+  const entries = Object.keys(value).sort().map((key) => [key, comparable(value[key])]).filter(([, item]) => item !== undefined);
+  return entries.length ? Object.fromEntries(entries) : undefined;
+}
+
+/**
  * Return a datasource's display title, or a fallback when invalid or untitled.
  *
  * @param {object} source Legacy or canonical datasource-like input.

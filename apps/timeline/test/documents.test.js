@@ -124,3 +124,38 @@ test('a parameterized Workspace band loads only after its Filter Form search and
   assert.deepEqual(kept.query, resolved);
   assert.equal(kept.loadState, 'loaded');
 });
+
+test('Reload of the Workspace document, the result and changed records request again (plan 42)', async () => {
+  const { app, calls } = fixture();
+  await app.setDynamicDataSources({ currentDataSource: source(1), workspaceDataSources: [source(2)] });
+  calls.length = 0;
+  await app.activateMapDocument('dynamic', { force: true });
+  assert.deepEqual([...calls].sort(), ['t:1', 't:2'], 'the bands kept by the rebuild too');
+  calls.length = 0;
+  await app.refreshResult();
+  assert.deepEqual(calls, ['t:1']);
+  calls.length = 0;
+  assert.deepEqual(await app.refreshRecords([77]), []);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(await app.refreshRecords([1], { result: false }), [1]);
+  assert.deepEqual(calls, ['t:2']);
+});
+
+test('changed records in a hidden band or a document not shown now: loaded when it is shown (plan 42)', async () => {
+  const { app, calls } = fixture();
+  await app.setDynamicDataSources({ currentDataSource: source(1), workspaceDataSources: [source(2)] });
+  const other = app.getLayers()[1].id;
+  await app.setLayerVisibility(other, false);
+  calls.length = 0;
+  await app.refreshRecords([1]);
+  assert.deepEqual(calls, ['t:1']);
+  await app.setLayerVisibility(other, true);
+  assert.deepEqual(calls, ['t:1', 't:2']);
+
+  await app.activateMapDocument(5);
+  calls.length = 0;
+  await app.refreshRecords([1]);
+  assert.deepEqual(calls, ['t:10']);
+  await app.activateMapDocument('dynamic');
+  assert.deepEqual([...calls].sort(), ['t:1', 't:10', 't:2']);
+});

@@ -1975,3 +1975,8 @@
 #A drawn route as transition#Un trajet dessiné comme transition
 #Apply and Save#Appliquer et enregistrer
 #Save query source with new presentation settings.#Enregistrer la source de requête avec les nouveaux réglages de présentation.
+#record added#fiche ajoutée
+#records added#fiches ajoutées
+#no longer in the result#ne fait plus partie du résultat
+#record is no longer in the result#fiche ne fait plus partie du résultat
+#records are no longer in the result#fiches ne font plus partie du résultat

@@ -60,6 +60,10 @@ export class DataControlPanel {
     this.actions.className = "h-inline heurist-module-panel-actions";
     // The column / fields picker now lives in the DataTables engine toolbar
     // (Table view only), not in this panel header.
+    // Refresh (plan 42): in Explorer only; a failed load is reported by the application
+    this.refreshButton = iconButton("fa-solid fa-arrows-rotate", "Refresh", () =>
+      Promise.resolve(this.api.refresh()).catch(() => {}),
+    );
     this.helpButton = iconButton("fa-solid fa-circle-question", "Help", () =>
       this.openHelp(),
     );
@@ -70,7 +74,7 @@ export class DataControlPanel {
     this.publishButton = iconButton("fa-solid fa-share-nodes", "Publish", () =>
       this.api.openPublishDialog(),
     );
-    this.actions.append(this.helpButton, this.optionsButton, this.publishButton);
+    this.actions.append(this.refreshButton, this.helpButton, this.optionsButton, this.publishButton);
     // The Expansion button stays visible (the actions show on hover only); the
     // expansion rules and level controls are in the drop-down body
     this.expansionBar = new DataExpansionBar({
@@ -351,6 +355,8 @@ export class DataControlPanel {
       this.publishButton.hidden =
         readonly || this.options.runtimeMode !== "main" || this.options.showPublish === false
         || (this.api.canPublish?.() !== true && this.api.application?.host?.supportsHostedPublishDialog?.() !== true);
+    if (this.refreshButton)
+      this.refreshButton.hidden = this.api.application?.host?.supportsRefresh?.() !== true;
     if (this.helpButton) this.helpButton.hidden = this.options.showHelp === false;
     if (this.showDataButton)
       this.showDataButton.hidden = this.api.getCapabilities?.()?.pageDataset !== true;
@@ -383,6 +389,7 @@ export class DataControlPanel {
   updateHidden() {
     if (!this.element) return;
     const hasVisibleToolButton = [
+      this.refreshButton,
       this.helpButton,
       this.optionsButton,
       this.publishButton,

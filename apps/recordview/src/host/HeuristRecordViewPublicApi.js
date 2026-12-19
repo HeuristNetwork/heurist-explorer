@@ -102,6 +102,24 @@ export class HeuristRecordViewPublicApi extends HeuristModulePublicApi {
   }
 
   /**
+   * Read the displayed record again when it was changed (plan 42).
+   *
+   * @param {number[]} ids Changed records.
+   * @returns {Promise<number[]>} The displayed one of them.
+   */
+  refreshRecords(ids) {
+    return this.application.refreshRecords(ids);
+  }
+
+  /**
+   * @param {number[]} ids Record ids.
+   * @returns {number[]} The displayed one of them.
+   */
+  shownRecords(ids) {
+    return this.application.shownRecords(ids);
+  }
+
+  /**
    * Show a record the user picked (e.g. from the recently viewed list) and publish it
    * as the selection, like following a link inside the record.
    *

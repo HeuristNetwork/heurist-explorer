@@ -77,6 +77,7 @@
 #Show or hide data controls#Afficher ou masquer les contrôles des données
 #Show or hide panels#Afficher ou masquer les panneaux
 #Help#Aide
+#Refresh#Actualiser
 #Create new Query Source#Créer une nouvelle source de requête
 #Persist for session#Conserver pour la session
 #Pick fields#Choisir les champs

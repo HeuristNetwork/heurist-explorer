@@ -112,6 +112,21 @@ export class HostAdapter {
     return this.bridge.addRecord(id);
   }
 
+  /**
+   * Whether the module shows its Refresh buttons (plan 42): inside Explorer, also for a user who cannot edit (to see
+   * the changes of others); not on a published page and not in a standalone module.
+   *
+   * @returns {boolean}
+   */
+  supportsRefresh() {
+    try {
+      const context = this.bridge?.getHostContext?.();
+      return context?.name === "heurist-explorer" && context.published !== true;
+    } catch {
+      return false;
+    }
+  }
+
   /** Whether the host offers the record manager (plan 21). */
   supportsBrowse() {
     return typeof this.bridge?.browseRecords === "function";

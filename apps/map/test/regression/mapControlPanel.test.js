@@ -71,3 +71,9 @@ test('hidden layer actions do not reserve title width and legend editors appear 
   assert.match(cssSource, /\.heurist-map-legend-actions\{[\s\S]*?opacity:0/);
   assert.match(cssSource, /\.heurist-map-layer-row:hover \.heurist-map-legend-actions[\s\S]*?opacity:1/);
 });
+
+test('map editor mode (drawing): no "Create new map document"', async () => {
+  const initSource = await readFile(new URL('../../src/initHeuristMap.js', import.meta.url), 'utf8');
+  assert.match(initSource, /showAddDocument: config\.viewerMode !== 'draw'/);
+  assert.match(panelSource, /showAddDocument !== false\) this\.actions\.append\(this\.iconButton\('fa-solid fa-circle-plus', 'Create new map document'/);
+});

@@ -4,6 +4,12 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-19: Refresh data after editing** (Artem, item 22; plan `42`): phases A-D. Edited records are shown again when the last
+editor closes, a hidden module does it when shown; popup only when the list of records changes; the same source run again
+refreshes all modules; Refresh buttons in Data, Graph, Map layers and Timeline bands; *Reload map document* of Timeline
+fixed. Tests pass, checked in a browser without a login (simulated changes), not yet with real edits. Explorer, data, map, timeline,
+graph, recordview and website built, not deployed, not committed. Next: check with real edits (Verification in the plan).
+
 **2026-12-19: Quick editor of a Query Source** (Artem; `21a` §8, Review 3): loading by extent and zoom limits are
 not shown, their values are still saved. Tests pass; explorer built, not deployed, not committed.
 

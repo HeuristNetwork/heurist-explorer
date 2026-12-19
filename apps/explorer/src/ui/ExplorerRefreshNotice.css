@@ -1,0 +1,30 @@
+/* "Records added / no longer in the result" (ExplorerRefreshNotice, plan 42) */
+.h-explorer-refresh-notice {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 1150;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: calc(100vw - 32px);
+    padding: 8px 10px 8px 14px;
+    color: var(--h-color-text);
+    background: var(--h-color-bg);
+    border: 1px solid var(--h-color-selected-border);
+    border-radius: var(--h-radius);
+    box-shadow: var(--h-shadow-dialog);
+    font-size: var(--h-font-size);
+}
+
+.h-explorer-refresh-notice-close {
+    padding: 4px;
+    color: var(--h-color-icon);
+    background: none;
+    border: 0;
+    cursor: pointer;
+}
+
+.h-explorer-refresh-notice-close:hover {
+    color: var(--h-color-icon-hover);
+}

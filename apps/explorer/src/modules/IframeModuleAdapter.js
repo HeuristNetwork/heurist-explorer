@@ -14,7 +14,8 @@
  */
 
 import { ExplorerModule, clone } from '../core/ExplorerModule.js';
-import { dataSourcePresentation, dataSourceRequest } from '#shared/data/DataSource.js';
+import { watchSlot } from '../core/slotVisibility.js';
+import { dataSourcePresentation, dataSourceRequest, isSameRun } from '#shared/data/DataSource.js';
 import { ModuleHandle } from '#shared/sync/ModuleHandle.js';
 
 const TYPE_META = {
@@ -52,6 +53,9 @@ export class IframeModuleAdapter extends ExplorerModule {
     // the per-type part (DataSource, selection, map documents, events) is shared with the website page (plan 27l)
     this.handle = new ModuleHandle({ type });
     this.readyPromise = null;
+    this._slot = null;
+    /** Refreshes not done while the module was hidden: the result, changed records, those of other layers only. */
+    this._waiting = { result: false, ids: new Set(), others: new Set() };
   }
 
   /** @returns {object|null} The public API of the child module. */
@@ -251,6 +255,8 @@ export class IframeModuleAdapter extends ExplorerModule {
       });
     }
     this.handle.bind();
+    this._slot?.disconnect();
+    this._slot = watchSlot(this.container, () => void this._refreshShown());
   }
 
   /**
@@ -278,6 +284,13 @@ export class IframeModuleAdapter extends ExplorerModule {
    * @returns {Promise<*>} Result of the child module's datasource/query call.
    */
   async setDataSource(source) {
+    // another result is loaded now: what waits is only for the other layers
+    if (!isSameRun(this.dataSource, source)) {
+      const waiting = this._waiting;
+      waiting.result = false;
+      for (const id of waiting.ids) waiting.others.add(id);
+      waiting.ids.clear();
+    }
     await super.setDataSource(source);
     await this._readyApi();
     return this.handle.setDataSource(source);
@@ -324,6 +337,73 @@ export class IframeModuleAdapter extends ExplorerModule {
   }
 
   /**
+   * The records of the active DataSource were changed: load them again (plan 42). A hidden module does it when it is
+   * shown.
+   *
+   * @returns {Promise<*>} Result of the child module, or `null` when it waits.
+   */
+  async refreshResult() {
+    if (this._slot?.shown() === false) {
+      this._waiting.result = true;
+      return null;
+    }
+    await this._readyApi();
+    return this.handle.refreshResult();
+  }
+
+  /**
+   * Records were changed: the child module loads those it shows again (plan 42). A hidden module does it when it is
+   * shown, once for all changes.
+   *
+   * @param {Array<number>} ids Changed records.
+   * @param {{result?: boolean}} [options] `result: false`: only what is not the current result.
+   * @returns {Promise<Array<number>|null>} The shown ones, or `null` when the module waits.
+   */
+  async refreshRecords(ids, { result = true } = {}) {
+    if (this._slot?.shown() === false) {
+      const waiting = result ? this._waiting.ids : this._waiting.others;
+      for (const id of ids) waiting.add(id);
+      return null;
+    }
+    await this._readyApi();
+    return this.handle.refreshRecords(ids, { result });
+  }
+
+  /**
+   * Which of the records are in the shown result (Data: the shown page).
+   *
+   * @param {Array<number>} ids Record ids.
+   * @returns {Array<number>}
+   */
+  resultRecords(ids) {
+    return this.api?.shownRecords?.(ids, { levels: false }) || [];
+  }
+
+  /**
+   * The module is shown again: the refreshes that waited (plan 42 §4a).
+   *
+   * @private
+   * @returns {Promise<void>}
+   */
+  async _refreshShown() {
+    const { result, ids, others } = this._waiting;
+    if (!(result || ids.size || others.size) || !this._slot?.shown()) return;
+    this._waiting = { result: false, ids: new Set(), others: new Set() };
+    try {
+      if (result) {
+        await this.refreshResult();
+        for (const id of ids) others.add(id);
+      } else if (ids.size) {
+        await this.refreshRecords([...ids]);
+        for (const id of ids) others.delete(id);
+      }
+      if (others.size) await this.refreshRecords([...others], { result: false });
+    } catch (error) {
+      console.warn(`The ${this.type} module could not be refreshed`, error);
+    }
+  }
+
+  /**
    * Apply a new record selection to the child module.
    *
    * @param {Array<number>} ids Selected record IDs.
@@ -367,6 +447,8 @@ export class IframeModuleAdapter extends ExplorerModule {
   async destroy() {
     this._unregisterRequestMonitor?.();
     this._unregisterRequestMonitor = null;
+    this._slot?.disconnect();
+    this._slot = null;
     this.handle.unbind();
     await this.api?.destroy?.();
     this.frame?.remove();

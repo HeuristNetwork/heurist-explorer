@@ -1588,6 +1588,11 @@ export class HRecordEditor extends HBaseWidget {
     }
   }
 
+  /** Report the ends of a written relationship as changed records (plan 42). */
+  _relationEndsChanged(ids) {
+    this.options.apiClient?.onRecordsWritten?.({ kind: 'changed', ids: ids.map(Number) });
+  }
+
   /**
    * The service of the relmarker inputs (HInputRelmarker): a new record is saved before its
    * first relationship (plan 14 §5: no temporary record); relationships are records of their
@@ -1604,9 +1609,15 @@ export class HRecordEditor extends HBaseWidget {
       },
       create: async (relationship) => {
         const result = await this.client.insert(relationshipBody(this.dbdefs, { ...relationship, header: this._header() }));
+        // both ends show something else now, e.g. the edge in Graph (plan 42)
+        this._relationEndsChanged([relationship.source, relationship.target]);
         return Number(result.record?.rec_ID) || 0;
       },
-      remove: (relId) => this.client.remove(relId),
+      remove: async (relId) => {
+        const result = await this.client.remove(relId);
+        this._relationEndsChanged([this.record?.rec_ID]);
+        return result;
+      },
       load: (relId) => loadRelationship(this.options.apiClient, this.dbdefs, relId, Number(this.record?.rec_ID)),
       fits: (field, relation) => relationFits(field, relation, this.dbdefs),
       changed: () => this._relationshipsChanged()

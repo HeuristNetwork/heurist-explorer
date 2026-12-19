@@ -1955,3 +1955,8 @@
 #A drawn route as transition#A drawn route as transition
 #Apply and Save#Apply and Save
 #Save query source with new presentation settings.#Save query source with new presentation settings.
+#record added#record added
+#records added#records added
+#no longer in the result#no longer in the result
+#record is no longer in the result#record is no longer in the result
+#records are no longer in the result#records are no longer in the result

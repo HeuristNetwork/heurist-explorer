@@ -82,6 +82,10 @@ export class TimelineLayerPanel {
       main.append(control, block);
       const actions = element('span', 'heurist-map-row-actions');
       if (this.api.getHostCapabilities().showDatasource && layer.options?.dataSource) actions.append(showDataAction(this.api, layer.id, report));
+      // also an empty band: it may have records now (plan 42)
+      if (this.api.getHostCapabilities().refresh && layer.loadState === 'loaded') {
+        actions.append(sourceAction('fa-solid fa-arrows-rotate', 'Refresh', () => this.api.reloadLayer(layer.id), report));
+      }
       if (this.editingEnabled && layer.recordId) actions.append(sourceAction('fa-solid fa-pencil', 'Edit layer', () => this.api.requestEditLayer(layer.id), report));
       if (this.api.getHostCapabilities().explorerWorkspace && layer.options?.dataSource) {
         if (layer.workspaceEntry) actions.append(sourceAction('fa-regular fa-circle-xmark', 'Remove from workspace', () => this.api.removeLayerFromWorkspace(layer.id), report));

@@ -104,7 +104,8 @@ export class HeuristHostAdapter extends HostAdapter {
       mapPublishing: typeof this.bridge?.openConfiguration === 'function',
       ...(explorerWorkspace ? { explorerWorkspace: true } : {}),
       ...(showDatasource ? { showDatasource: true } : {}),
-      ...(this.bridge?.canEditSourceFields?.() === true ? { sourceFieldsEditing: true } : {})
+      ...(this.bridge?.canEditSourceFields?.() === true ? { sourceFieldsEditing: true } : {}),
+      ...(this.supportsRefresh() ? { refresh: true } : {})
     };
   }
 

@@ -69,6 +69,7 @@
 #Show or hide data controls#Afficher ou masquer les contrôles des données
 #Show or hide panels#Afficher ou masquer les panneaux
 #Help#Aide
+#Refresh#Actualiser
 #Pick fields#Choisir les champs
 #Apply#Appliquer
 #No filters#Aucun filtre

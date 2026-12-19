@@ -2665,6 +2665,168 @@ export class MapApplication {
   }
 
   /**
+   * Load the data of one layer again (plan 42): Filtered Result, Workspace and MapLayer layers. The old layer stays on the
+   * map until the new data is there. Style, opacity, order, selection and view stay. A hidden layer loads when it is
+   * switched on.
+   *
+   * @param {string|number} layerId Runtime layer identifier.
+   * @returns {Promise<?Object>} Public layer description, or `null` when there is no such layer.
+   * @throws {Error} When the data cannot be loaded; the layer row then shows the error with a retry.
+   */
+  async refreshLayer(layerId) {
+    const key = this.findRuntimeLayerKey(layerId);
+    const state = this.layers.get(key);
+    if (!state) return null;
+    const document = this.mapDocuments.get(this.activeMapDocumentId);
+    const stored = document ? findStoredLayer(document, key) : null;
+    // a layer that failed: its record may be corrected meanwhile
+    if (!stored || (state.loadState === 'error' && state.recordId)) return this.reloadLayer(key);
+    // not loaded yet: the data is read when it is switched on
+    if (this.findDeferredLayerKey(key) !== null) return this.getLayer(key);
+
+    const { mapLayer, reference } = stored;
+    this.dynamicRequestKeys.delete(String(key));
+    if (state.visible === false) {
+      const { opacity } = state;
+      await this.mapEngine.removeLayer(key);
+      this.layers.delete(key);
+      this.registerDeferredLayer(mapLayer, reference);
+      if (opacity != null) this.layers.get(key).opacity = opacity;
+      this.dispatch('heurist-map-layer-state-changed', { layer: this.getLayer(key) });
+      return this.getLayer(key);
+    }
+    if (this.isDynamicQueryLayer(mapLayer)) {
+      // asked for: also when loading by map extent is paused
+      if (this.dynamicPause?.layerId === String(key)) this.dynamicPause = null;
+      const { opacity } = state;
+      try {
+        await this.refreshDynamicLayer();
+      } catch (error) {
+        if (this.layers.get(key) === state) {
+          state.loadState = 'error';
+          state.error = serializeError(error);
+          this.dispatch('heurist-map-layer-state-changed', { layer: this.getLayer(key) });
+        }
+        throw error;
+      }
+      const loaded = this.layers.get(key);
+      if (loaded && loaded !== state && opacity != null && opacity !== 1) {
+        loaded.opacity = opacity;
+        await this.mapEngine.setLayerOpacity(key, opacity);
+      }
+      return this.getLayer(key);
+    }
+
+    this.layerRefreshes ||= new Map();
+    this.layerRefreshes.get(key)?.abort(new DOMException('Superseded by a newer refresh', 'AbortError'));
+    const controller = new AbortController();
+    this.layerRefreshes.set(key, controller);
+    state.loadState = 'loading';
+    state.error = null;
+    this.dispatch('heurist-map-layer-state-changed', { layer: this.getLayer(key) });
+    // another document, or the layer was removed or replaced meanwhile
+    const isCurrent = () => !controller.signal.aborted && this.layers.get(key) === state;
+    try {
+      const runtimeLayer = await this.createRuntimeLayer(mapLayer, reference, controller.signal);
+      if (!isCurrent()) return null;
+      // switched off while it was loading
+      runtimeLayer.visible = state.visible !== false;
+      const selected = this.selectionLayerId === key ? [...new Set(this.selectedFeatures.values())] : [];
+      await this.mapEngine.removeLayer(key);
+      this.layers.delete(key);
+      await this.renderRuntimeLayer(runtimeLayer);
+      const opacity = stored.runtimeOpacity ?? state.opacity;
+      if (opacity != null && opacity !== 1) {
+        this.layers.get(key).opacity = opacity;
+        await this.mapEngine.setLayerOpacity(key, opacity);
+      }
+      if (selected.length) await this.#restoreFeatureSelection(key, selected);
+      this.dispatch('heurist-map-layer-state-changed', { layer: this.getLayer(key) });
+      return this.getLayer(key);
+    } catch (error) {
+      if (isAbortError(error)) return null;
+      if (isCurrent()) {
+        state.loadState = 'error';
+        state.error = serializeError(error);
+        this.dispatch('heurist-map-layer-state-changed', { layer: this.getLayer(key) });
+        this.dispatch('heurist-map-error', { operation: 'refresh-layer', layer: this.getLayer(key), error: state.error });
+      }
+      throw addContext(error, `Cannot load layer "${state.title || key}"`);
+    } finally {
+      if (this.layerRefreshes.get(key) === controller) this.layerRefreshes.delete(key);
+    }
+  }
+
+  /** Mark the records selected before a refresh in the new features; not a change of the user, no event. */
+  async #restoreFeatureSelection(layerId, recordIds) {
+    this.selectedFeatures.clear();
+    for (const recordId of recordIds) {
+      for (const featureId of this.mapEngine.getFeatureIdsByRecord(layerId, recordId)) {
+        this.selectedFeatures.set(String(featureId), recordId);
+      }
+    }
+    this.selectionLayerId = this.selectedFeatures.size ? layerId : null;
+    if (this.selectionLayerId != null) await this.mapEngine.setFeatureSelection(layerId, [...this.selectedFeatures.keys()]);
+  }
+
+  /**
+   * Records were changed in an editor: the layers of the active document with a feature of them are loaded again
+   * (plan 42). Other documents are loaded again when they are opened.
+   *
+   * @param {Array<number>} recordIds Changed records.
+   * @param {{result?: boolean}} [options] `result: false`: not the layer of the current DataSource, it is loaded apart.
+   * @returns {Promise<Array<number>>} Those shown on the map.
+   */
+  async refreshRecords(recordIds, { result = true } = {}) {
+    const ids = positiveIds(recordIds);
+    const shown = this.shownRecords(ids);
+    if (!shown.length) return shown;
+    const resultLayer = result ? null : this.#resultLayer()?.id;
+    const layers = [...this.layers.keys()].filter((key) => key !== resultLayer && this.#layerRecords(key, shown).length);
+    const results = await Promise.allSettled(layers.map((key) => this.refreshLayer(key)));
+    const failure = results.find((result) => result.status === 'rejected');
+    if (failure) throw failure.reason;
+    return shown;
+  }
+
+  /**
+   * @param {Array<number>} recordIds Record ids.
+   * @returns {Array<number>} Those with a feature in a loaded layer.
+   */
+  shownRecords(recordIds) {
+    const ids = positiveIds(recordIds);
+    const shown = new Set([...this.layers.keys()].flatMap((key) => this.#layerRecords(key, ids)));
+    return ids.filter((id) => shown.has(id));
+  }
+
+  /** The given records with a feature in one layer (none for a layer not loaded yet). */
+  #layerRecords(key, ids) {
+    if (this.findDeferredLayerKey(key) !== null) return [];
+    try {
+      return ids.filter((id) => this.mapEngine.getFeatureIdsByRecord(key, id).length > 0);
+    } catch {
+      return []; // not drawn (an error)
+    }
+  }
+
+  /**
+   * Load the layer of the current DataSource again (plan 42); no zoom, no change of the document.
+   *
+   * @returns {Promise<?Object>} Public layer description, or `null` when the active document has none.
+   */
+  async refreshResult() {
+    const layer = this.#resultLayer();
+    return layer ? this.refreshLayer(layer.id) : null;
+  }
+
+  /** The layer of the current DataSource. */
+  #resultLayer() {
+    return this.activeDataSourceKey
+      ? [...this.layers.values()].find((item) => this.isActiveDataSourceLayer(item))
+      : this.layers.get('current-results');
+  }
+
+  /**
    * Reload a persisted MapLayer record and replace its rendered runtime layer.
    *
    * @param {string|number} layerId Runtime layer identifier.
@@ -4029,6 +4191,11 @@ function findStoredLayerIndex(document, layerId) {
 function findStoredLayer(document, layerId) {
   const index = findStoredLayerIndex(document, layerId);
   return index < 0 ? null : document.layerDefinitions[index];
+}
+
+/** Unique positive integer record ids. */
+function positiveIds(values) {
+  return [...new Set((Array.isArray(values) ? values : []).map(Number).filter((id) => Number.isInteger(id) && id > 0))];
 }
 
 /**

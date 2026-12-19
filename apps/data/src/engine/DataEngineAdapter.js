@@ -34,6 +34,21 @@ export class DataEngineAdapter {
   }
 
   /**
+   * Request the shown page again; page, order, filter and selection stay (plan 42).
+   *
+   * @returns {Promise<void>}
+   */
+  async refresh() {}
+
+  /**
+   * Show changed records of the shown page again, without a request (plan 42).
+   *
+   * @param {Array<object>} [records] Records with their new values.
+   * @returns {void}
+   */
+  updateRecords() {}
+
+  /**
    * Apply the current record selection to the rendered view.
    *
    * @param {Array<number>} [recordIds] Selected record IDs.

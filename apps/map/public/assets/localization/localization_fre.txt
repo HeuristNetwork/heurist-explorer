@@ -2,6 +2,7 @@
 #Show or hide map controls#Afficher ou masquer les contrôles de la carte
 #Show or hide panels#Afficher ou masquer les panneaux
 #Help#Aide
+#Refresh#Actualiser
 #Create new map document#Créer un document cartographique
 #Refresh list of map documents#Actualiser la liste des documents cartographiques
 #Off#Désactivé

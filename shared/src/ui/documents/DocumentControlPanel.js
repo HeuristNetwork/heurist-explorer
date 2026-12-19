@@ -103,7 +103,8 @@ export class DocumentControlPanel {
     this.actions = document.createElement('span');
     this.actions.className = 'heurist-module-panel-actions';
     if (this.api.getCapabilities?.().editing === true && this.api.requestAddMapDocument) {
-      this.actions.append(this.iconButton('fa-solid fa-circle-plus', 'Create new map document', () => this.api.requestAddMapDocument()));
+      // not while a geometry is drawn (map editor mode)
+      if (this.options.showAddDocument !== false) this.actions.append(this.iconButton('fa-solid fa-circle-plus', 'Create new map document', () => this.api.requestAddMapDocument()));
       if (this.options.showMapDocuments !== false && this.api.refreshMapDocuments) {
         this.actions.append(this.iconButton('fa-solid fa-arrow-rotate-right', 'Refresh list of map documents', () => this.api.refreshMapDocuments()));
       }

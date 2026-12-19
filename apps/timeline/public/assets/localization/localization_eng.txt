@@ -69,6 +69,7 @@
 #Show or hide data controls#Show or hide data controls
 #Show or hide panels#Show or hide panels
 #Help#Help
+#Refresh#Refresh
 #Pick fields#Pick fields
 #Apply#Apply
 #No filters#No filters

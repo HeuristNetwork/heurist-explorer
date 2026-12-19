@@ -807,6 +807,44 @@ export class HeuristMapPublicApi extends HeuristModulePublicApi {
   }
 
   /**
+   * Load the data of one layer again; style, selection and view stay (plan 42).
+   *
+   * @param {*} layerId Layer id.
+   * @returns {Promise<object|null>} The layer, or `null` when there is none.
+   */
+  refreshLayer(layerId) {
+    return this.application.refreshLayer(layerId);
+  }
+
+  /**
+   * The records of the current DataSource were changed: load its layer again (plan 42).
+   *
+   * @returns {Promise<object|null>} The layer, or `null` when the active document has none.
+   */
+  refreshResult() {
+    return this.application.refreshResult();
+  }
+
+  /**
+   * Load the layers again that show one of the changed records (plan 42).
+   *
+   * @param {number[]} ids Changed records.
+   * @param {{result?: boolean}} [options] `result: false`: not the layer of the current DataSource.
+   * @returns {Promise<number[]>} Those shown.
+   */
+  refreshRecords(ids, options) {
+    return this.application.refreshRecords(ids, options);
+  }
+
+  /**
+   * @param {number[]} ids Record ids.
+   * @returns {number[]} Those with a feature in a loaded layer.
+   */
+  shownRecords(ids) {
+    return this.application.shownRecords(ids);
+  }
+
+  /**
    * Remove all runtime layers from the application.
    *
    * @returns {Promise<*>} Resolves when all layers have been removed.

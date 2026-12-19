@@ -398,6 +398,7 @@ export class DataApplication extends EventTarget {
    */
   async _loadOrEmpty(type, request) {
     const generation = this.requestGeneration + 1;
+    this.resultLoaded = false;
     try {
       return await this._load(type, request);
     } catch (error) {
@@ -427,6 +428,7 @@ export class DataApplication extends EventTarget {
 
   /** Apply a load result to the engine and dispatch `heurist-data-loaded`. */
   async _applyResult(result) {
+    this.resultLoaded = true;
     this.response = result.response;
     this.recordsTotal = Number(result.response.pagination?.total) || 0;
     this.activeLoad?.totals?.set(filterKey(this.activeLoad.options?.filter), this.recordsTotal);
@@ -605,6 +607,95 @@ export class DataApplication extends EventTarget {
       recordsTotal: this.recordsTotal ?? filteredTotal,
       recordsFiltered: filteredTotal,
     };
+  }
+
+  /**
+   * Load the shown page of the active result again and count it again (plan 42). Page, sort, filter, selection and
+   * view stay.
+   *
+   * @returns {Promise<object>} The state afterwards.
+   */
+  async refresh() {
+    if (!this.activeLoad) return this.getState();
+    // the result failed or was stopped: there is no page to keep
+    if (this.resultLoaded === false) {
+      const { type, query, querySourceId, options } = this.activeLoad;
+      return type === "source" ? this.setQuerySource(querySourceId, options) : this.setQuery(query, options);
+    }
+    this.activeLoad.totals = new Map();
+    await this.engine.refresh?.();
+    this.dispatch("heurist-data-loaded", {
+      querySource: this.querySource?.toJSON?.() ?? null,
+      dataSource: cloneValue(this.dataSource),
+      title: this.sourceTitle,
+      pagination: this.response?.pagination || {},
+    });
+    void this.expansion?.refresh();
+    return this.getState();
+  }
+
+  /**
+   * The records of the DataSource were changed, or it was run again (plan 42): the shown page again, or the result
+   * instead of the collection.
+   *
+   * @returns {Promise<object>} The state afterwards.
+   */
+  async refreshResult() {
+    return this.collectionView ? this._restoreDataset() : this.refresh();
+  }
+
+  /**
+   * Records were changed in an editor: the shown ones are read and drawn again in their place, also when they do not
+   * match the query any more (plan 42). Nothing is requested when none of them is shown.
+   *
+   * @param {number[]} recordIds Changed records.
+   * @param {{result?: boolean}} [options] `result: false`: the result is loaded apart, nothing to do here.
+   * @returns {Promise<number[]>} Those this module shows.
+   */
+  async refreshRecords(recordIds, { result: own = true } = {}) {
+    if (!own) return [];
+    return this._refreshShown(normalizeIds(recordIds));
+  }
+
+  /** The request of refreshRecords(). */
+  async _refreshShown(ids) {
+    const shown = this.shownRecords(ids);
+    const main = new Set((this.response?.records || []).map((record) => Number(record.rec_ID)));
+    const own = shown.filter((id) => main.has(id));
+    const load = this.activeLoad;
+    if (own.length && load) {
+      const result = await this.loaders.load("query", {
+        query: [{ ids: own.join(",") }],
+        // the columns of the shown result
+        fields: this.querySource?.fields || load.options?.fields || [],
+        limit: own.length,
+        offset: 0,
+        countTotal: false,
+        includeQuerySourceFields: this.config.engine !== "recordlist",
+        additionalFields: this._presentationFields(),
+      });
+      // not when another result came meanwhile
+      if (load === this.activeLoad && this.response) {
+        const fresh = new Map((result.response.records || []).map((record) => [Number(record.rec_ID), record]));
+        this.response.records = (this.response.records || []).map((record) => fresh.get(Number(record.rec_ID)) || record);
+        this.engine.updateRecords?.([...fresh.values()]);
+      }
+    }
+    await this.expansion?.refresh(ids);
+    return shown;
+  }
+
+  /**
+   * @param {number[]} recordIds Record ids.
+   * @param {{levels?: boolean}} [options] `levels: false`: only the page of the result (none while the collection is shown).
+   * @returns {number[]} Those on the shown page or in a shown expansion level.
+   */
+  shownRecords(recordIds, { levels = true } = {}) {
+    if (!levels && this.collectionView) return [];
+    const ids = normalizeIds(recordIds);
+    const shown = new Set((this.response?.records || []).map((record) => Number(record.rec_ID)));
+    if (levels) for (const id of this.expansion?.shownRecords(ids) || []) shown.add(id);
+    return ids.filter((id) => shown.has(id));
   }
 
   /** Replace the selected record IDs and synchronize the rendering engine. */

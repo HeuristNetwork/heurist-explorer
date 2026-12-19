@@ -19,7 +19,10 @@ import { extentFromWkt, isExtent } from '#shared/utils';
 import { HostAdapter } from '#shared/host';
 import { HMsg, $HR, InlineHelp, getActiveLanguage, getAssetBaseUrl } from '#shared/ui';
 import { LayoutManager } from './LayoutManager.js';
-import { cloneDataSource, dataSourceKey, dataSourceRequest, dataSourceRole, normalizeDataSource } from '#shared/data/DataSource.js';
+import {
+  cloneDataSource, dataSourceKey, dataSourceRequest, dataSourceRole, isSameRun, normalizeDataSource
+} from '#shared/data/DataSource.js';
+import { changesByKind, noteChanges, RecordChanges, resultDifference } from '#shared/sync/RecordChanges.js';
 import { DataSourceFavorites } from './DataSourceFavorites.js';
 import { DataSourceHistory } from './DataSourceHistory.js';
 import { ExplorerWorkspace } from './ExplorerWorkspace.js';
@@ -57,6 +60,7 @@ import { QueryTracePanel } from '../widgets/query-source/QueryTracePanel.js';
 import { ExplorerAuthoringDock } from '../ui/ExplorerAuthoringDock.js';
 import { ExplorerCompactMode } from '../ui/ExplorerCompactMode.js';
 import { ExplorerPaneToolbar } from '../ui/ExplorerPaneToolbar.js';
+import { ExplorerRefreshNotice } from '../ui/ExplorerRefreshNotice.js';
 import { ExplorerWelcome } from '../ui/ExplorerWelcome.js';
 import { ExplorerTour, loadTourText } from '../ui/ExplorerTour.js';
 import { explorerTourSteps, explorerTourTopics } from '../ui/explorerTourSteps.js';
@@ -70,6 +74,9 @@ import { OWN_MAP_SETTINGS, OWN_TIMELINE_SETTINGS } from '#shared/widgets/storyma
 import { memoryStorage, normalizePublishedFilter, publishedModuleSettings, publishedUiConfig } from './publishedView.js';
 import { filterItemCaptions } from '#shared/site/cmsFilterWidget.js';
 import { cmsFilterFormValues } from '#shared/site/cmsSavedFilter.js';
+
+/** More changed records than this are not looked up one by one, only counted (length of the request). */
+const MAX_CHECKED_RECORDS = 200;
 
 /** Explorer's top-level application controller: modules, layout, datasource, and synchronization. */
 export class ExplorerApplication {
@@ -167,6 +174,7 @@ export class ExplorerApplication {
       requestMonitor: this.requestMonitor
     });
     this.apiClient = apiClient;
+    this._watchRecordChanges();
     // Saved Filters and Query Sources of the current user's scope: Everyone,
     // Website filters, their groups and themselves (ownerScope)
     const ownerIds = () => ownerScope(this.userGroups?.data || null);
@@ -204,6 +212,7 @@ export class ExplorerApplication {
       editQuery: (query, filterForm, options) => this._editQueryWithBuilder(query, filterForm, undefined, options),
       describeQuery: (q) => this._describeQuery(q),
       onSaved: ({ record }) => this._recordSaved(record),
+      changes: this.recordChanges,
       // tags of a record changed in its editor; "Manage tags" of its Tags panel (plan 20, 4a)
       onTagsChanged: (recordId) => this._tagsChanged(recordId),
       manageTags: () => this.manageTags(),
@@ -676,8 +685,16 @@ export class ExplorerApplication {
 
   /** Apply the Query Source draft to synchronized presentations without persisting it. */
   async _applyQuerySourceDraft(source) {
-    const dataSource = normalizeDataSource(source);
-    this._noteChangedSettings(this.sync.dataSource, dataSource);
+    const active = this.sync.dataSource;
+    let dataSource = normalizeDataSource(source);
+    // the count of the draft can be old (plan 42, B8): the one of the shown result, or of the changed query
+    if (active && JSON.stringify(active.request) === JSON.stringify(dataSource.request)) {
+      dataSource = normalizeDataSource({ ...dataSource, meta: { ...dataSource.meta, count: active.meta?.count } });
+    } else {
+      dataSource = await this._withResultCount(dataSource, { recount: true });
+      this._forgetResultChanges();
+    }
+    this._noteChangedSettings(active, dataSource);
     const dataModule = this.layout?.findCurrentResultDataModule?.();
     await this.sync.setDataSource(dataSource, {
       origin: 'query-source-editor-apply',
@@ -972,10 +989,16 @@ export class ExplorerApplication {
       return null;
     }
 
-    const dataSource = await this._withResultCount(requestedSource);
+    // the same source is run again: fresh data in every module, which keeps its page, view and selection (plan 42)
+    const again = !syncOptions.origin || syncOptions.origin === 'query-source-editor';
+    const isRerun = (value) => again && Boolean(this.sync.dataSource) && isSameRun(this.sync.dataSource, value);
+    // always counted now: the count of the record types list or of the history can be old, and the notice about added
+    // records compares with it (plan 42, B8)
+    const dataSource = await this._withResultCount(requestedSource, { recount: true });
     const key = dataSource.reference?.key;
     if (key) this.resolvedRequests.set(key, { request: structuredClone(dataSource.request), meta: { ...(dataSource.meta || {}) } });
     let dataModule = this.layout.findCurrentResultDataModule();
+    const rerun = Boolean(dataModule) && isRerun(dataSource);
 
     if (!dataModule) {
       dataModule = await this._createDataModule(dataSource, { role: 'current' });
@@ -988,11 +1011,16 @@ export class ExplorerApplication {
     // call with setLoading(true)/setLoading(false), so every caller here
     // (saved filter/source/record-type selection, a Filter Form search) gets
     // a consistent loading indicator without this method managing one itself.
-    await this.sync.setDataSource(dataSource, {
-      ...syncOptions,
-      preserveDataViews: true,
-      dataModuleId: dataModule.id
-    });
+    this._forgetResultChanges();
+    if (rerun) {
+      await this.sync.refreshResult({ meta: dataSource.meta || {}, dataModuleId: dataModule.id });
+    } else {
+      await this.sync.setDataSource(dataSource, {
+        ...syncOptions,
+        preserveDataViews: true,
+        dataModuleId: dataModule.id
+      });
+    }
 
     if (!this._dbDefs && !dataSource.title) await this._ensureDbDefs().catch(() => null);
     this.history.add(dataSource);
@@ -1487,10 +1515,14 @@ export class ExplorerApplication {
    *
    * @private
    * @param {object} source Datasource to annotate.
+   * @param {{recount?: boolean}} [options] `recount`: the count it has can be old and is not used (plan 42).
    * @returns {Promise<object>} The datasource, with `meta.count` set when the count request succeeded.
    */
-  async _withResultCount(source) {
-    if (Number.isFinite(Number(source?.meta?.count))) return source;
+  async _withResultCount(source, { recount = false } = {}) {
+    if (recount) {
+      const { count: _old, ...meta } = source.meta || {};
+      source = { ...source, meta };
+    } else if (Number.isFinite(Number(source?.meta?.count))) return source;
     const request = source?.request || {};
     const query = { q: request.q };
     if (request.filter != null) query.filter = request.filter;
@@ -1965,6 +1997,123 @@ export class ExplorerApplication {
         console.warn('Query sources could not be reloaded', error);
       }
     }
+  }
+
+  /**
+   * Collect the records written in the editors and tools of Explorer (plan 42). A published page has no editors.
+   *
+   * @private
+   * @returns {void}
+   */
+  _watchRecordChanges() {
+    if (this.config.published) return;
+    this.recordChanges = new RecordChanges();
+    this.recordChanges.addEventListener('recordschange', (event) => {
+      this._recordsChanged(event.detail).catch((error) => console.warn('The modules could not be refreshed', error));
+    });
+    this.apiClient.onRecordsWritten = ({ kind, ids }) => this.recordChanges.note(kind, ids);
+    this.refreshNotice = new ExplorerRefreshNotice({
+      container: this.container,
+      onRefresh: () => this.refreshResult().catch((error) => HMsg.showMsgErr?.(error?.message || String(error)))
+    });
+  }
+
+  /**
+   * The last editor was closed: the modules show the changed records again. The user is asked to load the result again
+   * only when its list of records is another one (plan 42 §2, §3).
+   *
+   * @private
+   * @param {{changed: number[], added: number[], deleted: number[]}} changes Record ids.
+   * @returns {Promise<void>}
+   */
+  async _recordsChanged({ changed, added, deleted }) {
+    if (deleted.length && this.sync.selection.some((id) => deleted.includes(id))) {
+      await this.sync.setSelection(this.sync.selection.filter((id) => !deleted.includes(id)));
+    }
+    this._resultChanges ||= new Map();
+    noteChanges(this._resultChanges, 'changed', changed);
+    noteChanges(this._resultChanges, 'added', added);
+    noteChanges(this._resultChanges, 'deleted', deleted);
+    const results = await Promise.allSettled([
+      this.sync.refreshRecords(changed),
+      // a deleted record leaves the result with Refresh, the other layers at once
+      this.sync.refreshRecords(deleted, { result: false }),
+      this._checkResult()
+    ]);
+    const failure = results.find((result) => result.status === 'rejected');
+    if (failure) throw failure.reason;
+  }
+
+  /**
+   * Compare the list of records of the current result with the one that was loaded, and show the difference.
+   *
+   * @private
+   * @returns {Promise<void>}
+   */
+  async _checkResult() {
+    const source = this.sync.dataSource;
+    const changes = this._resultChanges;
+    if (!source || !changes?.size) return;
+    const check = (this._resultCheck = (this._resultCheck || 0) + 1);
+    const { changed, added } = changesByKind(changes);
+    const [matching, counted] = await Promise.all([
+      this._matchingRecords(source.request, [...changed, ...added]),
+      this._withResultCount(source, { recount: true })
+    ]);
+    // another result, or more changes, meanwhile
+    if (check !== this._resultCheck || source !== this.sync.dataSource || changes !== this._resultChanges) return;
+    const number = (value) => (value == null ? null : Number(value));
+    this.refreshNotice?.show(resultDifference({
+      changes,
+      matching,
+      shown: this.layout.findCurrentResultDataModule()?.resultRecords?.([...changes.keys()]) || [],
+      before: number(source.meta?.count),
+      total: number(counted.meta?.count)
+    }));
+  }
+
+  /**
+   * Which of the records match a query now.
+   *
+   * @private
+   * @param {object} request Request of a DataSource (`q`, `filter`).
+   * @param {number[]} ids Record ids.
+   * @returns {Promise<number[]|null>} Null when it is not known (too many records, a filter in the old text format, an error).
+   */
+  async _matchingRecords(request, ids) {
+    if (!ids.length) return [];
+    const own = request?.filter;
+    if (ids.length > MAX_CHECKED_RECORDS || (own && typeof own !== 'object')) return null;
+    const only = { ids: ids.join(',') };
+    const filter = own ? [...(Array.isArray(own) ? own : [own]), only] : only;
+    try {
+      const payload = await this.apiClient.get('/records', { query: { q: request.q, filter, fields: 'rec_ID', limit: ids.length } });
+      return (payload?.records || []).map((record) => Number(record.rec_ID));
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Load the records of the current result again in all modules (plan 42): Refresh of the notice, the Actions tool.
+   *
+   * @returns {Promise<object|null>} The active DataSource.
+   */
+  async refreshResult() {
+    const source = this.sync.dataSource;
+    if (!source) return null;
+    const counted = await this._withResultCount(cloneDataSource(source), { recount: true });
+    if (source !== this.sync.dataSource) return this.sync.dataSource;
+    this._forgetResultChanges();
+    return this.sync.refreshResult({
+      meta: counted.meta || {}, dataModuleId: this.layout.findCurrentResultDataModule()?.id ?? null
+    });
+  }
+
+  /** @private The result is loaded again, or another one: its earlier changes do not matter. */
+  _forgetResultChanges() {
+    this._resultChanges = null;
+    this.refreshNotice?.hide();
   }
 
   /**
@@ -2768,10 +2917,11 @@ export class ExplorerApplication {
       }),
       // deleted records leave the result (and the selection), new titles and values are shown
       onRecordsChanged: async ({ deleted = false } = {}) => {
+        // one record is written by the tool itself: not twice
+        const own = this.recordChanges?.take();
         if (deleted && this.sync?.selection?.length) await this.sync.setSelection([]);
-        if (this.sync?.dataSource) {
-          void this.activateDataSource(cloneDataSource(this.sync.dataSource), { allowDirty: true, keepEditorDraft: true });
-        }
+        await this.refreshResult();
+        if (own) await this.sync.refreshRecords([...own.changed, ...own.deleted], { result: false });
       },
       language: this.config.language
     });
@@ -3718,6 +3868,8 @@ export class ExplorerApplication {
     this.compactMode?.destroy();
     this.paneToolbar?.destroy();
     this.compactMode = null;
+    this.recordChanges?.destroy();
+    this._forgetResultChanges();
     await Promise.all([...this.modules.values()].map((module) => module.destroy()));
     this.modules.clear();
     this.sync.destroy();

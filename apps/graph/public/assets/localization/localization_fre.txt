@@ -71,6 +71,7 @@
 #Show or hide graph controls#Afficher ou masquer les contrôles du graphe
 #Show or hide panels#Afficher ou masquer les panneaux
 #Help#Aide
+#Refresh#Actualiser
 #Create new Query Source#Créer une nouvelle source de requête
 #Pick fields#Choisir les champs
 #Apply#Appliquer

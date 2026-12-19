@@ -38,6 +38,17 @@ const SELECTION_EVENTS = Object.freeze({
   recordview: ['heurist-recordview-selection-changed']
 });
 
+/** Run a refresh; one replaced by a newer request (AbortError) gives null. */
+async function superseded(type, run) {
+  try {
+    return await run();
+  } catch (error) {
+    if (error?.name !== 'AbortError') throw error;
+    console.debug(`${type} refresh superseded: ${error.message}`);
+    return null;
+  }
+}
+
 /** A record module seen through its public API. */
 export class ModuleHandle extends EventTarget {
   /**
@@ -160,6 +171,28 @@ export class ModuleHandle extends EventTarget {
   async setRules(rules) {
     if (!['graph', 'data'].includes(this.type)) return null;
     return this.api?.setDataSourceRules?.(rules) ?? null;
+  }
+
+  /**
+   * The records of the current DataSource were changed: the module loads them again (plan 42).
+   *
+   * @returns {Promise<*>} The module's result, null for a replaced request, false for a module without a result.
+   */
+  async refreshResult() {
+    if (typeof this.api?.refreshResult !== 'function') return false;
+    return superseded(this.type, () => this.api.refreshResult());
+  }
+
+  /**
+   * Records were changed: the module loads those it shows again (plan 42).
+   *
+   * @param {Array<number>} ids Changed records.
+   * @param {{result?: boolean}} [options] `result: false`: only what is not the current result.
+   * @returns {Promise<Array<number>|null>} The shown ones, null for a replaced request.
+   */
+  async refreshRecords(ids, { result = true } = {}) {
+    if (typeof this.api?.refreshRecords !== 'function') return [];
+    return superseded(this.type, () => this.api.refreshRecords(normalizeIds(ids), { result }));
   }
 
   /**

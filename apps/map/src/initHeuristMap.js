@@ -147,7 +147,7 @@ export async function initHeuristMap(config) {
     controlPanel = new MapControlPanel({
       api: publicApi,
       mapContainer: mapViewport,
-      options: config.ui
+      options: { ...config.ui, showAddDocument: config.viewerMode !== 'draw' }
     });
     controlPanel.mount();
     application.controlPanel = controlPanel;

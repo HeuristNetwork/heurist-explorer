@@ -39,6 +39,10 @@ export class HeuristTimelinePublicApi extends HeuristModulePublicApi {
   setLayerVisibility(id, visible) { return this.application.setLayerVisibility(id, visible); }
   showLayerDataSource(id) { return this.application.showLayerDataSource(id); }
   reloadLayer(id) { return this.application.reloadLayer(id); }
+  // records were changed (plan 42): the bands of the current DataSource, the bands with one of the records
+  refreshResult() { return this.application.refreshResult(); }
+  refreshRecords(ids, options) { return this.application.refreshRecords(ids, options); }
+  shownRecords(ids) { return this.application.shownRecords(ids); }
   requestEditMapDocument(id) { return this.application.requestEditMapDocument(id); }
   requestEditLayer(id) { return this.application.requestEditLayer(id); }
   getCapabilities() {
@@ -52,7 +56,8 @@ export class HeuristTimelinePublicApi extends HeuristModulePublicApi {
     return { mapPreferences: true, mapPublishing: typeof host?.bridge?.openConfiguration === 'function',
       showDatasource: typeof host.bridge?.showDatasource === 'function',
       explorerWorkspace: typeof host.bridge?.addDataSourceToWorkspace === 'function',
-      sourceFieldsEditing: host.bridge?.canEditSourceFields?.() === true };
+      sourceFieldsEditing: host.bridge?.canEditSourceFields?.() === true,
+      refresh: host.supportsRefresh?.() === true };
   }
   // the time fields of the active DataSource in the dialog of Explorer, which applies them (plan 21a §8)
   editSourceFields() { return this.application.host.bridge?.editSourceFields?.(); }

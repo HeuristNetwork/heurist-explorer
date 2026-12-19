@@ -10,6 +10,9 @@
  * field issues of a 422 answer, the references of a refused delete and the
  * stored `rec_Modified` of a conflict.
  *
+ * Each successful write of a record is reported to the optional `apiClient.onRecordsWritten({kind, ids})`, kind
+ * `changed`, `added` or `deleted` (plan 42): Explorer refreshes the modules. Files and system records are not.
+ *
  * @project     Heurist academic knowledge management system
  * @package     heurist-client-core
  *
@@ -120,7 +123,9 @@ export class RecordEditClient {
   async insert(record) {
     const id = Number(record?.rec_ID) || 0;
     if (id > 0) throw new TypeError('insert() needs rec_ID 0 or a negative id');
-    return this._saved(await this._call('POST', `${this.pathOf(record?.rec_RecTypeID)}/${id}`, { body: { ...record, rec_ID: String(id) } }));
+    const saved = this._saved(await this._call('POST', `${this.pathOf(record?.rec_RecTypeID)}/${id}`, { body: { ...record, rec_ID: String(id) } }));
+    this._written('added', [saved.record.rec_ID]);
+    return saved;
   }
 
   /**
@@ -132,7 +137,9 @@ export class RecordEditClient {
    */
   async update(record, { force = false } = {}) {
     const id = positiveId(record?.rec_ID);
-    return this._saved(await this._call('PUT', `${this.pathOf(record?.rec_RecTypeID)}/${id}`, { body: record, query: force ? { force: 1 } : null }));
+    const saved = this._saved(await this._call('PUT', `${this.pathOf(record?.rec_RecTypeID)}/${id}`, { body: record, query: force ? { force: 1 } : null }));
+    this._written('changed', [id]);
+    return saved;
   }
 
   /**
@@ -157,6 +164,7 @@ export class RecordEditClient {
     const payload = await this._call('PATCH', `${this.basePath}/${positiveId(id)}`, {
       body: changes || {}, query: Object.keys(query).length ? query : null
     });
+    this._written('changed', [id]);
     return {
       ...this._saved(payload),
       changed: payload?.meta?.changed || {},
@@ -174,7 +182,9 @@ export class RecordEditClient {
    * @returns {Promise<{deleted: string[], pointersRemoved: number, relationshipsDeleted: number}>}
    */
   async remove(id, { force = false } = {}) {
-    return this._call('DELETE', `${this.basePath}/${positiveId(id)}`, { query: force ? { force: 1 } : null });
+    const result = await this._call('DELETE', `${this.basePath}/${positiveId(id)}`, { query: force ? { force: 1 } : null });
+    this._written('deleted', [id, ...(Array.isArray(result?.deleted) ? result.deleted : [])]);
+    return result;
   }
 
   /**
@@ -185,7 +195,9 @@ export class RecordEditClient {
    * @returns {Promise<{record: object, issues: Array<object>}>} The new record.
    */
   async duplicate(id, { recordType = null } = {}) {
-    return this._saved(await this._call('POST', `${this.pathOf(recordType)}/${positiveId(id)}/duplicate`, { body: {} }));
+    const saved = this._saved(await this._call('POST', `${this.pathOf(recordType)}/${positiveId(id)}/duplicate`, { body: {} }));
+    this._written('added', [saved.record.rec_ID]);
+    return saved;
   }
 
   /**
@@ -211,6 +223,11 @@ export class RecordEditClient {
     const record = payload?.records?.[0] || null;
     if (!record) throw new RecordEditError('The saved record could not be read back');
     return { record, issues: payload?.meta?.issues || [] };
+  }
+
+  /** Report a write of records of the database (not of files or system records). */
+  _written(kind, ids) {
+    if (this.domain === 'records') this.apiClient.onRecordsWritten?.({ kind, ids: ids.map(Number) });
   }
 
   /** Send one request; API failures become RecordEditError. */

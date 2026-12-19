@@ -102,6 +102,14 @@ export class LayerPanelItem {
     if (hostCapabilities.showDatasource && hasDataSource) {
       actions.append(showDataAction(this.api, this.layer.id, (error) => showMapMessage(error, { error: true })));
     }
+    // also an empty layer: it may have records now (plan 42)
+    if (hostCapabilities.refresh && this.layer.loadState === 'loaded'
+      && ['heurist-query', 'record'].includes(this.layer.source?.type)) {
+      const refresh = button('fa-solid fa-arrows-rotate', 'Refresh',
+        () => Promise.resolve(this.api.refreshLayer(this.layer.id)).catch((error) => showMapMessage(error, { error: true })));
+      refresh.classList.add('heurist-map-refresh-layer');
+      actions.append(refresh);
+    }
     if (this.layer.loadState === 'loaded' && !this.empty) {
       const zoomButton = button(
         'fa-solid fa-magnifying-glass-plus',
@@ -276,7 +284,7 @@ export class LayerPanelItem {
       const retry = button(
         'fa-solid fa-triangle-exclamation',
         this.layer.error?.message || 'Layer loading failed; click to retry',
-        () => this.api.reloadLayer(this.layer.id)
+        () => Promise.resolve(this.api.refreshLayer(this.layer.id)).catch(() => {})
       );
       retry.classList.add('heurist-map-layer-error');
       return retry;

@@ -194,6 +194,32 @@ export class ExpansionLevelView {
   }
 
   /**
+   * Load the shown page of the levels again: records were changed (plan 42).
+   *
+   * @param {number[]|null} [ids] Changed records: only the levels that show one of them.
+   * @returns {Promise<void>}
+   */
+  async refresh(ids = null) {
+    if (!this.active) return;
+    const panes = this.panes.filter((pane) => pane.query && (!ids || this.shownRecords(ids, [pane]).length));
+    await Promise.all(panes.map((pane) => {
+      pane.total = null;
+      return pane.list.refresh();
+    }));
+  }
+
+  /**
+   * @param {number[]} ids Record ids.
+   * @param {Array<object>} [panes] Level panes to look in (default: all).
+   * @returns {number[]} Those that a level shows now.
+   */
+  shownRecords(ids, panes = this.panes) {
+    if (!this.active) return [];
+    const shown = new Set(panes.flatMap((pane) => (pane.list.records || []).map((record) => Number(record.rec_ID))));
+    return ids.filter((id) => shown.has(id));
+  }
+
+  /**
    * Apply the main list's configuration to the level lists (view mode, templates, font size).
    *
    * @returns {Promise<void>}

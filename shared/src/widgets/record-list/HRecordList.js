@@ -390,6 +390,62 @@ export class HRecordList extends HBaseWidget {
     return this._requestPage();
   }
 
+  /**
+   * Request the shown page again (plan 42). Page, filter, selection, current record and scroll position stay; when the
+   * page has no records any more, the last one is shown.
+   *
+   * @returns {Promise<void>}
+   */
+  async refresh() {
+    const { scrollTop, scrollLeft } = this.content || {};
+    const current = this.currentId;
+    await this._requestPage();
+    if (!this.records.length && this.offset > 0 && this.filteredTotal > 0) {
+      this.offset = Math.floor((this.filteredTotal - 1) / this.options.pageLength) * this.options.pageLength;
+      await this._requestPage();
+      return;
+    }
+    this._restorePosition(current, scrollTop, scrollLeft);
+  }
+
+  /**
+   * Show changed records of this page again (plan 42): only their items are drawn, nothing is moved.
+   *
+   * @param {Array<object>} records Records with their new values.
+   * @returns {void}
+   */
+  updateRecords(records) {
+    const fresh = new Map((records || []).map((record) => [recordId(record), record]));
+    this.records = this.records.map((record) => fresh.get(recordId(record)) || record);
+    if (this.options.viewMode === "full") {
+      const current = this.currentId;
+      const { scrollTop, scrollLeft } = this.content;
+      this._render();
+      this._restorePosition(current, scrollTop, scrollLeft);
+      return;
+    }
+    this.$$(".h-recordlist-item").forEach((item) => {
+      const record = fresh.get(Number(item.dataset.recordId));
+      if (!record) return;
+      this.observer?.unobserve(item);
+      this.currentObserver?.unobserve(item);
+      const next = this._renderRecord(record, Number(item.dataset.recordIndex));
+      next.classList.toggle("h-recordlist-current", item.classList.contains("h-recordlist-current"));
+      item.replaceWith(next);
+      this.currentObserver?.observe(next);
+    });
+    this._applyCollection();
+    this._applySelection();
+  }
+
+  /** @private The current record and the scroll position again, after the page was drawn again. */
+  _restorePosition(current, scrollTop, scrollLeft) {
+    if (this.options.viewMode === "full" && current != null) this.setCurrentRecord(current);
+    if (!this.content) return;
+    this.content.scrollTop = scrollTop || 0;
+    this.content.scrollLeft = scrollLeft || 0;
+  }
+
   /** Request the current offset/page-length/filter page of data and re-render, tolerating supersession/abort. */
   async _requestPage() {
     if (!this.onDataRequest) return;

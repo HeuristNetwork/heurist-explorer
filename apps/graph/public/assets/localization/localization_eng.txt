@@ -70,6 +70,7 @@
 #Show or hide graph controls#Show or hide graph controls
 #Show or hide panels#Show or hide panels
 #Help#Help
+#Refresh#Refresh
 #Create new Query Source#Create new Query Source
 #Pick fields#Pick fields
 #Apply#Apply

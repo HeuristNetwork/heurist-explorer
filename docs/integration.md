@@ -204,6 +204,19 @@ Modules ask their host to edit records through the bridge:
   *Geographic fields*, the Timeline module *Time fields* of the active DataSource (plan 21a §8). Explorer applies and
   saves the result; the module gets it through `setDynamicDataSources`. Capability `sourceFieldsEditing`.
 
+`HostAdapter.supportsRefresh()` (plan 42): the Refresh buttons of the modules are shown in Explorer only (host context
+`heurist-explorer`, not `published`), also for users who cannot edit.
+
+Public API of the modules to show changed data without a new result (plan 42; page, view and selection stay):
+
+- `refreshRecords(ids, {result})` (Data, Map, Timeline, Graph, Record view) loads again what shows one of the records and
+  resolves with the shown ids; without a shown one nothing is requested. `result: false`: only what is not the current
+  result (other layers and bands, a pinned graph).
+- `refreshResult()` (Data, Map, Timeline, Graph) loads the records of the current DataSource again.
+- `shownRecords(ids)` (all five) returns those the module shows now; Data: `{levels: false}` without expansion levels.
+- `refresh()` (Data, Graph), `refreshLayer(id)` (Map), `reloadLayer(id)` (Timeline): the Refresh buttons. Data
+  `refresh()` keeps the page since plan 42 (before: page 1).
+
 `HostAdapter.supportsEditing(recordType)` uses `canEditRecordType` when the bridge has it, and
 `canEditRecords` otherwise.
 

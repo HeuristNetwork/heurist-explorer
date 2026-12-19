@@ -129,6 +129,7 @@ export class RecordRelationStore extends RelationStore {
       if (made.has(id)) continue;
       const [source, target] = this.reverse ? [id, this.record.id] : [this.record.id, id];
       await this.client.insert(relationshipBody(this.dbdefs, { source, target, term: Number(term), header: this.header() || {} }));
+      this._endsChanged(id);
       made.add(id);
       count += 1;
       onProgress?.(count, ids.length);
@@ -141,11 +142,18 @@ export class RecordRelationStore extends RelationStore {
     const rel = relationshipIds(this.dbdefs);
     if (!rel) throw new Error('The database has no relationship record type');
     await this.client.patch(relation.relId, { details: { [String(rel.type)]: [String(Number(term))] } }, { fields: 'rec_ID,rec_Modified' });
+    this._endsChanged(relation.other?.id);
   }
 
   /** Delete a relationship record. */
   async remove(relation) {
     await this.client.remove(relation.relId);
+    this._endsChanged(relation.other?.id);
+  }
+
+  /** The records at both ends of a relationship show something else now, e.g. the edge in Graph (plan 42). */
+  _endsChanged(otherId) {
+    this.apiClient?.onRecordsWritten?.({ kind: 'changed', ids: [this.record.id, Number(otherId)] });
   }
 }
 

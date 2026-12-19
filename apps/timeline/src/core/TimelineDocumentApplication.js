@@ -163,6 +163,8 @@ export class TimelineDocumentApplication extends TimelineApplication {
     try {
       if (id === 'dynamic') {
         if (this.config.explorerHost || !this.documentBands.has(id)) this.rebuildDynamicBands();
+        // Reload map document: the bands kept by the rebuild too (plan 42)
+        if (force) for (const band of this.documentBands.get(id) || []) if (band.loadState !== 'loading') band.loadState = 'deferred';
       } else if (force || !this.documentBands.has(id)) {
         const document = await loadMapRecord(this.apiClient, 'document', id, { signal: controller.signal });
         const references = [...(document.layers || [])].sort((a, b) => (a.order || 0) - (b.order || 0));
@@ -503,6 +505,67 @@ export class TimelineDocumentApplication extends TimelineApplication {
    * @returns {Promise<void>} Resolves once all visible bands have reloaded.
    */
   async refresh() { for (const band of this.contexts) band.loadState = 'deferred'; await this.loadVisibleBands(); }
+
+  /**
+   * Load the bands of the current DataSource again, without zoom (plan 42); in a document not shown now they load when
+   * it is opened.
+   *
+   * @returns {Promise<void>}
+   */
+  async refreshResult() {
+    await this.refreshBands((band) => this.isResultBand(band));
+  }
+
+  /** @returns {boolean} Whether a band shows the current DataSource. */
+  isResultBand(band) {
+    const key = this.activeDataSourceKey;
+    return key ? band.options?.dataSource?.reference?.key === key : band.id === 'current-results';
+  }
+
+  /**
+   * Records were changed in an editor: load the bands with an item of them again (plan 42).
+   *
+   * @param {Array<number>} recordIds Changed records.
+   * @param {{result?: boolean}} [options] `result: false`: not the bands of the current DataSource, they are loaded apart.
+   * @returns {Promise<Array<number>>} Those shown in the active document.
+   */
+  async refreshRecords(recordIds, { result = true } = {}) {
+    const ids = new Set((recordIds || []).map(Number));
+    const shown = this.shownRecords(recordIds);
+    await this.refreshBands((band) => (result || !this.isResultBand(band)) && band.items?.some((item) => ids.has(item.recID)));
+    return shown;
+  }
+
+  /**
+   * @param {Array<number>} recordIds Record ids.
+   * @returns {Array<number>} Those with an item in a band of the active document.
+   */
+  shownRecords(recordIds) {
+    const items = new Set(this.contexts.flatMap((band) => (band.items || []).map((item) => item.recID)));
+    return (recordIds || []).map(Number).filter((id) => items.has(id));
+  }
+
+  /**
+   * Load some bands of all opened documents again: the visible ones of the active document now, the others when they
+   * are shown.
+   *
+   * @param {function(object): boolean} affected Which bands.
+   * @returns {Promise<void>}
+   */
+  async refreshBands(affected) {
+    const reload = [];
+    for (const bands of this.documentBands.values()) {
+      for (const band of bands) {
+        if (band.emptyStub || band.parametersRequired || !affected(band)) continue;
+        if (bands === this.contexts && band.visible) reload.push(band);
+        else band.loadState = 'deferred';
+      }
+    }
+    if (!reload.length) return;
+    const generation = this.generation;
+    await Promise.all(reload.map((band) => this.loadBand(band)));
+    if (generation === this.generation) await this.renderBands();
+  }
 
   /**
    * Request host editing of a persisted MapDocument record, then reactivate it.

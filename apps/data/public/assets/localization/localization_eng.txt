@@ -77,6 +77,7 @@
 #Show or hide data controls#Show or hide data controls
 #Show or hide panels#Show or hide panels
 #Help#Help
+#Refresh#Refresh
 #Create new Query Source#Create new Query Source
 #Persist for session#Persist for session
 #Pick fields#Pick fields

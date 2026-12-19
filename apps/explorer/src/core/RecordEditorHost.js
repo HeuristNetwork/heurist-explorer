@@ -85,6 +85,8 @@ export class RecordEditorHost {
    * @param {Function} [options.editQuery] `(query, filterForm, {allowParameters}) => Promise<{query, filterForm}|null>` (HFilterBuilder).
    * @param {Function} [options.describeQuery] Query in words.
    * @param {Function} [options.onSaved] Called with `{record, created}` after each save.
+   * @param {import('#shared/sync/RecordChanges.js').RecordChanges} [options.changes] Told when an editor opens and
+   *        closes, and what the legacy host editor saved (plan 42).
    * @param {Function} [options.rectypeIconUrl] `(rectypeId) → url` of record type icons (symbol previews).
    * @param {string} [options.language] UI language.
    * @param {object} [options.recordLimits] Limits of the built-in record view and of Linked records (plan 23).
@@ -166,7 +168,7 @@ export class RecordEditorHost {
         const rectypeId = await this._rectypeOf(id, recordType);
         if (this._usesNewEditor(rectypeId)) return this.open({ recordId: id, relation, pageIds: relation ? null : pageIds, onShown });
       }
-      if (this.canEditInHost()) return this.options.getBridge().editRecord(id);
+      if (this.canEditInHost()) return this._inHostEditor('changed', () => this.options.getBridge().editRecord(id));
       throw new Error($HR('Record editor is not available'));
     });
   }
@@ -293,9 +295,29 @@ export class RecordEditorHost {
         return this.open({ rectypeId, access: access || (await this._addDefaults(rectypeId)), parentContext, values, onShown });
       }
       const bridge = this.options.getBridge() || {};
-      if (this.canEditInHost() && typeof bridge.addRecord === 'function') return bridge.addRecord(rectypeId);
+      if (this.canEditInHost() && typeof bridge.addRecord === 'function') return this._inHostEditor('added', () => bridge.addRecord(rectypeId));
       throw new Error($HR('Record editor is not available'));
     });
+  }
+
+  /**
+   * Run the legacy host editor and report the record it saved (plan 42).
+   *
+   * @private
+   * @param {'changed'|'added'} kind
+   * @param {function(): (Promise<*>|*)} edit Opens the editor.
+   * @returns {Promise<*>} Its result.
+   */
+  async _inHostEditor(kind, edit) {
+    const { changes } = this.options;
+    changes?.begin();
+    try {
+      const result = await edit();
+      if (result?.saved) changes?.note(kind, [result.recordId]);
+      return result;
+    } finally {
+      changes?.end();
+    }
   }
 
   /**
@@ -323,7 +345,18 @@ export class RecordEditorHost {
    *        `editorOptions`: more HRecordEditor options (the Quick editor, plan 21a: no New or Dupe); `title`: of the dialog.
    * @returns {Promise<{saved: boolean, recordId: number, record: object|null}>} When the dialog closes.
    */
-  async open({ recordId = 0, rectypeId = 0, domain = 'records', access = null, relation = null, parentContext = null, pageIds = null, values = null, onShown = null, editorOptions = null, title = '' } = {}) {
+  async open(target) {
+    // the modules are refreshed once, when the last editor is closed (plan 42)
+    this.options.changes?.begin();
+    try {
+      return await this._openDialog(target);
+    } finally {
+      this.options.changes?.end();
+    }
+  }
+
+  /** @private The dialog of open(). */
+  async _openDialog({ recordId = 0, rectypeId = 0, domain = 'records', access = null, relation = null, parentContext = null, pageIds = null, values = null, onShown = null, editorOptions = null, title = '' } = {}) {
     const isFile = domain === 'files';
     const dialogId = `${DIALOG_ID}-${++dialogCount}`;
     const host = document.createElement('div');
@@ -407,9 +440,11 @@ export class RecordEditorHost {
       rectypeId: rty,
       access: id > 0 ? null : access || loadRecordAddDefaults(await this._who())
     });
+    this.options.changes?.begin();
     const closed = new Promise((resolve) => {
       host.addEventListener('h-record-editor-close', async () => {
         await editor.destroy();
+        this.options.changes?.end();
         resolve(this._result(host, id));
       }, { once: true });
     });

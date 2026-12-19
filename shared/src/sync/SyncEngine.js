@@ -40,6 +40,13 @@ const takesResults = (module) => syncModeOf(module) === 'all';
 /** Whether a module takes the selection. */
 const takesSelection = (module) => syncModeOf(module) !== 'none';
 
+/** Wait for all modules, then report the first failure: one module does not stop the others. */
+async function settled(promises) {
+  const results = await Promise.allSettled(promises);
+  const failure = results.find((result) => result.status === 'rejected');
+  if (failure) throw failure.reason;
+}
+
 /** Synchronizes the active datasource, selection and map document between modules. */
 export class SyncEngine {
   /**
@@ -177,6 +184,43 @@ export class SyncEngine {
       .filter((module) => takesResults(module) && typeof module.setRules === 'function')
       .map((module) => module.setRules(structuredClone(this.dataSource.request.rules))));
     return cloneDataSource(this.dataSource);
+  }
+
+  /**
+   * The records of the active DataSource were changed, the DataSource is the same (plan 42): every module that takes the
+   * results loads them again and keeps its page, view and selection. A module without `refreshResult` (the tools) gets
+   * the DataSource again.
+   *
+   * @param {{meta?: object|null, dataModuleId?: string|null}} [options] `meta`: new metadata (the count);
+   *        `dataModuleId`: the one data module that shows the active DataSource.
+   * @returns {Promise<object|null>} Cloned active datasource, or `null` when there is none.
+   */
+  async refreshResult({ meta = null, dataModuleId = null } = {}) {
+    if (!this.dataSource) return null;
+    if (meta) this.dataSource.meta = { ...meta };
+    await settled([...this.modules.values()]
+      .filter((module) => takesResults(module) && (module.type !== 'data' || dataModuleId == null || module.id === dataModuleId))
+      .map((module) => (typeof module.refreshResult === 'function'
+        ? module.refreshResult(cloneDataSource(this.dataSource))
+        : module.setDataSource?.(cloneDataSource(this.dataSource), { origin: 'sync' }))));
+    return cloneDataSource(this.dataSource);
+  }
+
+  /**
+   * Records were changed in an editor: the modules that show one of them load it again (plan 42). It is fresh data, not
+   * a new result, so the `syncMode` does not matter.
+   *
+   * @param {Array<number>} ids Changed records.
+   * @param {{result?: boolean}} [options] `result: false`: only what is not the current result (other layers and
+   *        bands), the result itself is loaded apart.
+   * @returns {Promise<void>}
+   */
+  async refreshRecords(ids, { result = true } = {}) {
+    const records = normalizeIds(ids);
+    if (!records.length) return;
+    await settled([...this.modules.values()]
+      .filter((module) => typeof module.refreshRecords === 'function')
+      .map((module) => module.refreshRecords(records, { result })));
   }
 
   /**

@@ -77,6 +77,7 @@ export class HeuristGraphHostAdapter extends HostAdapter {
       ...(showDatasource && this.bridge?.pageDataset === true ? { pageDataset: true } : {}),
       ...(rulesEditing ? { rulesEditing: true } : {}),
       ...(rulesExpansion ? { rulesExpansion: true } : {}),
+      ...(this.supportsRefresh() ? { refresh: true } : {}),
     };
   }
 

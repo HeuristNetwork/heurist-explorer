@@ -2,6 +2,7 @@
 #Show or hide map controls#Show or hide map controls
 #Show or hide panels#Show or hide panels
 #Help#Help
+#Refresh#Refresh
 #Create new map document#Create new map document
 #Refresh list of map documents#Refresh list of map documents
 #Off#Off

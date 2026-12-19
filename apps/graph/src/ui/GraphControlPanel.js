@@ -52,11 +52,15 @@ export class GraphControlPanel {
 
     this.actions = document.createElement("span");
     this.actions.className = "heurist-module-panel-actions";
+    // Refresh (plan 42): in Explorer only
+    this.refreshButton = iconButton("fa-solid fa-arrows-rotate", "Refresh", () => {
+      Promise.resolve(this.api.refresh?.()).catch((error) => this.reportError(error, "refresh"));
+    });
     this.exportButton = iconButton("fa-solid fa-file-export", "Export GEXF (Gephi)", () => this.api.exportGephi?.());
     this.helpButton = iconButton("fa-solid fa-circle-question", "Help", () => this.openHelp());
     this.optionsButton = iconButton("fa-solid fa-gear", "Options", () => this.api.openPreferencesDialog?.());
     this.publishButton = iconButton("fa-solid fa-share-nodes", "Publish", () => this.api.openPublishDialog?.());
-    this.actions.append(this.exportButton, this.helpButton, this.optionsButton, this.publishButton);
+    this.actions.append(this.refreshButton, this.exportButton, this.helpButton, this.optionsButton, this.publishButton);
     header.append(this.actions);
 
     // Depth navigator: rendered in the legend, below the expansion-rules
@@ -425,6 +429,7 @@ export class GraphControlPanel {
     if (this.publishButton)
       this.publishButton.hidden = this.options.runtimeMode !== "main" || this.options.showPublish === false
         || this.api.canPublish?.() !== true;
+    if (this.refreshButton) this.refreshButton.hidden = this.api.getHostCapabilities?.().refresh !== true;
     if (this.helpButton) this.helpButton.hidden = this.options.showHelp === false;
     if (this.sourceHeader)
       this.sourceHeader.hidden = this.options.showSourceHeader !== true;

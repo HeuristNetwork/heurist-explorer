@@ -471,6 +471,7 @@ export class DataTablesAdapter extends DataEngineAdapter {
     this.meta = meta;
     const fields =
       querySource?.fields?.filter((field) => field.visible !== false) || [];
+    this.shownFields = fields;
     const projected = projectRecords(records, fields);
     // no "i" without popups: switched off, or Popup template "None"
     const interaction = {
@@ -645,6 +646,49 @@ export class DataTablesAdapter extends DataEngineAdapter {
     this.pagination = pagination;
     this._placeToolbar();
     this._updateSelectionButton();
+  }
+
+  /**
+   * Request the shown page again (plan 42). Page, order, search, selection and scroll position stay; when the page has
+   * no records any more, the last one is shown.
+   *
+   * @returns {Promise<void>}
+   */
+  async refresh() {
+    const table = this.instance;
+    if (!table) return;
+    const redraw = () => new Promise((resolve) => {
+      table.one("draw", resolve);
+      table.draw(false);
+    });
+    const body = this.container.querySelector?.(".dt-scroll-body");
+    const scrollTop = body?.scrollTop || 0;
+    await redraw();
+    const info = table.page.info();
+    if (table === this.instance && !table.rows().count() && info.recordsDisplay > 0 && info.page > 0) {
+      table.page("last");
+      await redraw();
+    } else if (body) body.scrollTop = scrollTop;
+  }
+
+  /**
+   * Show changed records of this page again (plan 42), without a request.
+   *
+   * @param {Array<object>} records Records with their new values.
+   * @returns {void}
+   */
+  updateRecords(records) {
+    const fresh = new Map((records || []).map((record) => [Number(record.rec_ID), record]));
+    this.records = (this.records || []).map((record) => fresh.get(Number(record.rec_ID)) || record);
+    const table = this.instance;
+    if (!table) return;
+    table.rows().indexes().toArray().forEach((index) => {
+      const row = table.row(index);
+      const record = fresh.get(Number(row.data()?.rec_ID));
+      if (record) row.data(projectRecords([record], this.shownFields || [])[0]);
+    });
+    this._applySelectionClasses();
+    this._applyCollectionClasses();
   }
 
   /**

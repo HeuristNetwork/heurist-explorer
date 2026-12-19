@@ -128,3 +128,53 @@ test("no persisted source leaves the graph in the empty state", async () => {
   assert.equal(loads.length, 0);
   assert.equal(message.hidden, false);
 });
+
+test("refresh: the same query and levels again, drawn as differences (plan 42)", async () => {
+  const { app, engine, loads } = makeApp({});
+  await app.initialize({ hidden: false });
+  const calls = [];
+  for (const name of ["setGraph", "syncGraph"]) {
+    const draw = engine[name];
+    engine[name] = async (graph) => { calls.push(name); return draw(graph); };
+  }
+  const rules = [{ name: "Places", query: { "lf:1": 1 }, levels: [] }];
+  await app.setDataSource({ request: { q: "t:10", rules } });
+  app.expansions.rules[0].enabled = true;
+  await app.setExpansionDepth(1);
+  assert.deepEqual(app.graph.recordIds, [1, 2, 3]);
+  const enabled = app.expansions.rules.map((rule) => rule.enabled);
+  const nodes = [...app.graph.recordIds];
+  loads.length = 0;
+  calls.length = 0;
+  assert.deepEqual(await app.refreshRecords([77]), []);
+  assert.equal(loads.length, 0, "not shown: no request");
+  assert.deepEqual(await app.refreshRecords([1]), [1]);
+  assert.equal(loads[0].query, "t:10");
+  assert.ok(!calls.includes("setGraph"), "positions stay");
+  assert.ok(calls.includes("syncGraph"));
+  assert.equal(app.expansions.scope().depth, 1);
+  assert.deepEqual(app.expansions.rules.map((rule) => rule.enabled), enabled);
+  assert.deepEqual([...app.graph.recordIds], nodes);
+
+  loads.length = 0;
+  assert.deepEqual(await app.refreshRecords([1], { result: false }), [], "the result is loaded apart");
+  app.pinned = true;
+  await app.refreshResult();
+  assert.equal(loads.length, 0, "a pinned graph ignores the result");
+  await app.refreshRecords([1], { result: false });
+  assert.ok(loads.length > 0, "but shows edited records");
+});
+
+test("refresh after a failed load runs the new query (plan 42)", async () => {
+  const { app, loads } = makeApp({});
+  await app.initialize({ hidden: false });
+  await app.setDataSource({ request: { q: "t:10" } });
+  const load = app.provider.load;
+  app.provider.load = async () => { throw new Error("server"); };
+  await assert.rejects(() => app.setDataSource({ request: { q: "t:12" } }));
+  app.provider.load = load;
+  loads.length = 0;
+  await app.refresh();
+  assert.equal(loads[0].query, "t:12");
+  assert.equal(app.getState().query, "t:12");
+});

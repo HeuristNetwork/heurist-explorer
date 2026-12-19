@@ -188,6 +188,26 @@ export class RecordViewApplication extends EventTarget {
   }
 
   /**
+   * Records were changed in an editor: the displayed one is read again (plan 42).
+   *
+   * @param {Array<number>} ids Changed records.
+   * @returns {Promise<Array<number>>} The displayed one of them.
+   */
+  async refreshRecords(ids) {
+    const shown = this.shownRecords(ids);
+    if (shown.length) await this.#render(this.recordId);
+    return shown;
+  }
+
+  /**
+   * @param {Array<number>} ids Record ids.
+   * @returns {Array<number>} The displayed one of them.
+   */
+  shownRecords(ids) {
+    return normalizeIds(ids).filter((id) => id === this.recordId);
+  }
+
+  /**
    * Navigate to a different record the user explicitly followed a link to
    * inside the rendered content. Updates the display like `setRecord()` and
    * additionally echoes the new selection outward — the one deliberate

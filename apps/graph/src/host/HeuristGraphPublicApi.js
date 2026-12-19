@@ -92,6 +92,35 @@ export class HeuristGraphPublicApi extends HeuristModulePublicApi {
   }
 
   /**
+   * Run the query again and draw the differences; positions, zoom and levels stay (plan 42).
+   *
+   * @returns {Promise<object>} Updated application state.
+   */
+  refresh() { return this.application.refresh(); }
+
+  /**
+   * The records of the host's DataSource were changed (plan 42); ignored while pinned.
+   *
+   * @returns {Promise<object>} Updated application state.
+   */
+  refreshResult() { return this.application.refreshResult(); }
+
+  /**
+   * Refresh the graph when it shows one of the changed records (plan 42).
+   *
+   * @param {number[]} ids Changed records.
+   * @param {{result?: boolean}} [options] `result: false`: only a pinned graph.
+   * @returns {Promise<number[]>} Those shown.
+   */
+  refreshRecords(ids, options) { return this.application.refreshRecords(ids, options); }
+
+  /**
+   * @param {number[]} ids Record ids.
+   * @returns {number[]} Those with a node in the graph.
+   */
+  shownRecords(ids) { return this.application.shownRecords(ids); }
+
+  /**
    * Apply a DataSource pushed by the host (main runtime), unless the viewer has stuck the current one.
    *
    * @param {object} dataSource DataSource to activate.

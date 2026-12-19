@@ -230,23 +230,42 @@ export class HeuristDataPublicApi extends HeuristModulePublicApi {
     return this.application.resize();
   }
 
-  /** Reload the active Query Source or query. */
+  /**
+   * Load the active result again; page, sort, filter, selection and view stay (plan 42).
+   *
+   * @returns {Promise<object>} The state afterwards.
+   */
   refresh() {
-    const state = this.application.getState();
-    if (state.querySourceId) {
-      // setQuerySource is internal-only (see DataApplication#setQuerySource);
-      // reload re-fetches the persisted definition through the application
-      // directly rather than the public API.
-      return this.application.setQuerySource(state.querySourceId, {
-        reload: true,
-        dataSource: state.dataSource,
-        title: state.title,
-      });
-    }
-    if (state.query != null && state.query !== "") {
-      return this.setQuery(state.query, { reload: true });
-    }
-    return Promise.resolve(state);
+    return this.application.refresh();
+  }
+
+  /**
+   * The records of the current DataSource were changed: load them again (plan 42).
+   *
+   * @returns {Promise<object>} The state afterwards.
+   */
+  refreshResult() {
+    return this.application.refreshResult();
+  }
+
+  /**
+   * Show changed records again, when they are shown now (plan 42).
+   *
+   * @param {number[]} ids Changed records.
+   * @param {{result?: boolean}} [options] `result: false`: the result is loaded apart.
+   * @returns {Promise<number[]>} Those shown.
+   */
+  refreshRecords(ids, options) {
+    return this.application.refreshRecords(ids, options);
+  }
+
+  /**
+   * @param {number[]} ids Record ids.
+   * @param {{levels?: boolean}} [options] `levels: false`: without the expansion levels.
+   * @returns {number[]} Those this module shows now.
+   */
+  shownRecords(ids, options) {
+    return this.application.shownRecords(ids, options);
   }
 
   /**

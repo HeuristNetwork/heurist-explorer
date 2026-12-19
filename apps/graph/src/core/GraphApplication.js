@@ -365,6 +365,11 @@ export class GraphApplication extends EventTarget {
     const linkSelection = merge
       ? undefined
       : links ?? this.config.links ?? "all";
+    if (!merge) {
+      this.mainLinks = linkSelection;
+      this.resultLoaded = false;
+      this.requestedQuery = normalizedQuery;
+    }
     const result = await this.provider.load({
       query: normalizedQuery,
       links: linkSelection,
@@ -396,6 +401,7 @@ export class GraphApplication extends EventTarget {
       }
     }
     this.config.query = normalizedQuery;
+    if (!merge) this.resultLoaded = true;
     const visible = this.#filterGraph(this.graph);
     await (merge
       ? this.engine.mergeGraph(visible)
@@ -415,6 +421,93 @@ export class GraphApplication extends EventTarget {
     // detail-type and relation-type names once the API resolves them.
     await this.#resolveVocabulary(generation);
     return this.getState();
+  }
+
+  /**
+   * Run the query and the shown expansion levels again and draw the differences (plan 42). Node positions, zoom,
+   * selection, hidden types and links, enabled rules and the level stay; the old graph is shown until then.
+   *
+   * @returns {Promise<object>} Updated application state.
+   */
+  async refresh() {
+    // the result failed or was stopped: there is no graph to keep
+    if (this.resultLoaded === false) {
+      return this.load({ query: this.requestedQuery, links: this.mainLinks, internal: true, remember: false });
+    }
+    const query = this.config.query;
+    if (query == null || query === "" || !this.graph) return this.getState();
+    const generation = ++this.generation;
+    this.abortController?.abort(abortError("Superseded graph request"));
+    const controller = new AbortController();
+    this.abortController = controller;
+    const isCurrent = () => generation === this.generation;
+    const limits = this.config.limits;
+    this.dispatch("heurist-graph-datasource-loading-changed", { loading: (this.loadingDataSource = true) });
+    try {
+      const result = await this.provider.load({ query, links: this.mainLinks ?? "all", limits, signal: controller.signal });
+      if (!isCurrent()) return this.getState();
+      const previous = this.expansions;
+      const next = new GraphExpansions(result.graph, (previous?.rules || []).map((rule) => rule.definition), limits);
+      next.rules.forEach((rule, index) => { rule.enabled = previous.rules[index].enabled; });
+      next.scope().depth = previous?.scope().depth || 0;
+      let problem = null;
+      try {
+        for (const rule of next.rules.filter((item) => item.enabled)) {
+          await next.ensure(rule, next.scope(), next.scope().depth, (seeds, step) => {
+            this.#checkExpansionSeeds(seeds);
+            return this.provider.load({ query: { ids: seeds }, rule: step, limit: seeds.length, limits, signal: controller.signal });
+          }, isCurrent);
+        }
+      } catch (error) {
+        if (error?.name === "AbortError" || !isCurrent()) return this.getState();
+        problem = error; // the levels loaded so far are shown
+      }
+      if (!isCurrent()) return this.getState();
+      this.response = result;
+      this.expansions = next;
+      await this.renderExpansions();
+      this.#setEmptyState(this.graph.records.length === 0);
+      this.dispatchEvent(new CustomEvent("heurist-graph-loaded", { detail: result }));
+      if (problem) this.dispatch("heurist-graph-warning", { message: problem.message });
+      return this.getState();
+    } catch (error) {
+      if (error?.name === "AbortError") return this.getState();
+      throw error;
+    } finally {
+      if (isCurrent()) this.dispatch("heurist-graph-datasource-loading-changed", { loading: (this.loadingDataSource = false) });
+    }
+  }
+
+  /**
+   * Records were changed in an editor: the graph is loaded again when it has a node of them (plan 42), also a pinned one.
+   *
+   * @param {Array<number>} recordIds Changed records.
+   * @param {{result?: boolean}} [options] `result: false`: the result is loaded apart; only a pinned graph is refreshed.
+   * @returns {Promise<Array<number>>} Those shown.
+   */
+  async refreshRecords(recordIds, { result = true } = {}) {
+    if (!result && !this.pinned) return [];
+    const shown = this.shownRecords(recordIds);
+    if (shown.length) await this.refresh();
+    return shown;
+  }
+
+  /**
+   * @param {Array<number>} recordIds Record ids.
+   * @returns {Array<number>} Those with a node in the graph.
+   */
+  shownRecords(recordIds) {
+    const nodes = new Set(this.graph?.recordIds || []);
+    return normalizeIds(recordIds).filter((id) => nodes.has(id));
+  }
+
+  /**
+   * The records of the host's DataSource were changed (plan 42). A pinned graph keeps its own.
+   *
+   * @returns {Promise<object>} Updated application state.
+   */
+  async refreshResult() {
+    return this.pinned ? this.getState() : this.refresh();
   }
 
   /**

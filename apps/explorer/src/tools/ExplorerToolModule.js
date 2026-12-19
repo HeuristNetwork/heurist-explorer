@@ -26,6 +26,7 @@
 
 import { $HR } from '#shared/ui';
 import { ExplorerModule, normalizeIds } from '../core/ExplorerModule.js';
+import { watchSlot } from '../core/slotVisibility.js';
 
 /** Explorer module adapter around a lazily created tool. */
 export class ExplorerToolModule extends ExplorerModule {
@@ -77,10 +78,7 @@ export class ExplorerToolModule extends ExplorerModule {
       return this;
     }
     this.body.textContent = $HR('Loading...');
-    if (typeof globalThis.ResizeObserver === 'function') {
-      this._observer = new globalThis.ResizeObserver(() => void this._onShown());
-      this._observer.observe(this.container);
-    }
+    this._slot = watchSlot(this.container, () => void this._onShown());
     if (this._isShown()) this._start();
     return this;
   }
@@ -133,8 +131,7 @@ export class ExplorerToolModule extends ExplorerModule {
   /** @inheritdoc */
   async destroy() {
     this._destroyed = true;
-    this._observer?.disconnect();
-    this._observer = null;
+    this._slot?.disconnect();
     await this.tool?.destroy?.();
     this.tool = null;
     this.body = null;
@@ -191,7 +188,6 @@ export class ExplorerToolModule extends ExplorerModule {
 
   /** @private Whether the pane of the tool is on screen (always without a ResizeObserver: tests, old browsers). */
   _isShown() {
-    if (!this._observer) return true;
-    return Boolean(this.container?.isConnected) && this.container.getClientRects().length > 0;
+    return this._slot?.shown() !== false;
   }
 }
