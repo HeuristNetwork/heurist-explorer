@@ -24,6 +24,7 @@ import {
 } from '#shared/widgets/storymap/storyMapStyles.js';
 import { fieldCodeLabel, fieldPathCode, relationLinkCode } from '#shared/data/fieldPathCodes.js';
 import { HFieldTree } from '#shared/widgets/field-tree/HFieldTree.js';
+import { fieldListItems } from '../../widgets/query-source/helpers/fieldListItems.js';
 import './storyStylesEditors.css';
 
 /** Concept code of the field Animation and Styles of a story element. */
@@ -39,8 +40,8 @@ const LAYER_NOTE = 'Story elements of this layer are drawn with these values; an
 let hintsShown = false;
 
 /**
- * The special editor of a list of geographic fields: a multiselection dropdown, the field tree under the button (27q4
- * §24). Each click on a field adds or removes it at once; a click outside closes the list.
+ * The special editor of a list of geographic fields: a multiselection dropdown, a list of the fields or the field
+ * tree next to the clicked button or input (27q4 §24, plan 43). Each click on a field adds or removes it at once; a click outside closes the list.
  *
  * @param {object} options
  * @param {object} options.dbdefs HDbDefs.
@@ -51,7 +52,7 @@ let hintsShown = false;
 export function geoFieldsSpecial({ dbdefs, rectypeId, noType = 'Choose the story elements first' }) {
   const listOf = (value) => [value ?? []].flat().flatMap((item) => String(item).split('\n')).map((item) => item.trim()).filter(Boolean);
   let tree = null;
-  let anchor = null; // the button of the open list (begin, transition and end share this editor)
+  let openField = null; // the field of the open list (begin, transition and end share this editor)
   return {
     list: true,
     describe: (value) => listOf(value).map((code) => fieldCodeLabel(code, dbdefs) || code).join(', '),
@@ -60,22 +61,23 @@ export function geoFieldsSpecial({ dbdefs, rectypeId, noType = 'Choose the story
       icon: 'fa-caret-down',
       title: 'Geographic fields of the record or of linked records',
       primary: true,
-      run: (value, context, button) => {
+      run: (value, context, target) => {
         const type = Number(rectypeId?.()) || 0;
         if (!type) {
           HMsg.showMsgFlash?.($HR(noType), { showDelay: 2000 });
           return undefined;
         }
-        // a second click on the button closes the list
+        // a second click on the field closes the list
         const isOpen = Boolean(tree?.element);
         tree?.close();
-        if (isOpen && anchor === button) return undefined;
-        anchor = button;
+        const name = context.field?.name ?? null;
+        if (isOpen && openField === name) return undefined;
+        openField = name;
         let codes = listOf(value).map((code) => relationLinkCode(code, dbdefs));
         const codeOf = (path) => fieldPathCode(path, type);
         // an own field may be stored without its record type
         const same = (code, other) => code === other || `${type}:${code}` === other;
-        tree = new HFieldTree({ dbdefs }).open(button, {
+        tree = new HFieldTree({ dbdefs }).open(target, {
           rtyId: type,
           selectableTypes: ['geo'],
           hideUnselectable: true,
@@ -85,7 +87,10 @@ export function geoFieldsSpecial({ dbdefs, rectypeId, noType = 'Choose the story
           maxDepth: 3,
           tall: true,
           multiSelect: true,
+          openDepth: 2,
+          relationTypes: true,
           openCodes: codes,
+          listItems: fieldListItems(dbdefs, type, 'geo', codes),
           marks: {
             has: (path) => codes.some((code) => same(code, codeOf(path))),
             toggle: (path) => {

@@ -55,10 +55,12 @@ export function fieldPathCode(path = [], rootRtyId = null) {
     } else if (step?.via) {
       const via = step.via;
       if (!(Number(via.dty) > 0)) return '';
-      parts.push(`${via.link || 'lt'}${Number(via.dty)}`);
+      // a relationship of some types only (plan 43): 10:r155.3001.3002:14:28
+      parts.push([`${via.link || 'lt'}${Number(via.dty)}`, ...(via.types || [])].join('.'));
       if (Number(via.targetRty) > 0) parts.push(String(Number(via.targetRty)));
     } else if (Number(step?.dty) > 0) {
-      parts.push(String(Number(step.dty)));
+      // a field of the relationship record itself: 10:r155:14:rel10
+      parts.push(`${step.rel ? 'rel' : ''}${Number(step.dty)}`);
     } else if (step === path.at(-1) && leafHeader) {
       parts.push(leafHeader);
     } else {
@@ -112,20 +114,73 @@ export function fieldCodeLabel(code, dbdefs) {
       // Record-type ids are structural separators in a path. A final numeric token is a field id.
       continue;
     }
-    const link = token.match(/^(lt|lf|rt|rf|r)(\d+)$/i);
+    const link = token.match(/^(?:lt|lf|rt|rf|r)(\d+)((?:\.\d+)*)$/i);
     if (link) {
-      const field = dbdefs?.fieldGlobal?.(Number(link[2]));
-      if (field?.name) labels.push(field.name);
+      const field = dbdefs?.fieldGlobal?.(Number(link[1]));
+      if (field?.name) labels.push(`${field.name}${termNames(link[2].split('.').filter(Boolean), dbdefs)}`);
     }
   }
   const final = tokens.at(-1);
-  if (final && /^\d+$/.test(final)) {
-    const field = dbdefs?.fieldGlobal?.(Number(final));
+  if (final && /^(rel)?\d+$/.test(final)) {
+    const field = dbdefs?.fieldGlobal?.(Number(final.replace('rel', '')));
     if (field?.name) labels.push(field.name);
   } else if (final && /^rec_/i.test(final)) {
     labels.push(headerFieldLabel(final)); // header field of linked records
   }
   return labels.length ? labels.join(' > ') : text;
+}
+
+/**
+ * The path steps of a field code (the reverse of `fieldPathCode`).
+ *
+ * @param {string} code Field code with its record type (`10:lt134:12:28`).
+ * @param {object} [dbdefs] Definitions, for the type of the field.
+ * @returns {Array<object>|null} Steps as of the field tree; null when the code cannot be read.
+ */
+export function fieldCodePath(code, dbdefs = null) {
+  const tokens = String(code ?? '').split(':');
+  if (tokens.length < 2 || tokens.length % 2 || !(Number(tokens[0]) > 0)) return null;
+  const path = [];
+  for (let index = 1; index + 1 < tokens.length; index += 2) {
+    const link = tokens[index].match(/^(lt|lf|rt|rf|r)(\d+)((?:\.\d+)*)$/i);
+    const target = Number(tokens[index + 1]);
+    if (!link || !(target > 0)) return null;
+    const types = link[3].split('.').filter(Boolean).map(Number);
+    path.push({ via: { link: link[1].toLowerCase(), dty: Number(link[2]), targetRty: target, ...(types.length ? { types } : {}) } });
+  }
+  const leaf = tokens.at(-1).match(/^(rel)?(\d+)$/);
+  if (!leaf || (leaf[1] && path.at(-1)?.via.link !== 'r')) return null;
+  const dty = Number(leaf[2]);
+  path.push({ dty, fieldType: dbdefs?.fieldGlobal?.(dty)?.type ?? null, ...(leaf[1] ? { rel: true } : {}) });
+  return path;
+}
+
+/**
+ * A field code in words with the record types where they matter: `Birth place (Place) > Location`, and for records that
+ * point to this one `« Life event · Participant > Start date`.
+ *
+ * @param {string} code Field code.
+ * @param {object} dbdefs Database definitions.
+ * @returns {string} The title; the caption of `fieldCodeLabel` for other codes (header fields, plain field ids).
+ */
+export function fieldPathTitle(code, dbdefs) {
+  const path = fieldCodePath(code, dbdefs);
+  if (!path) return fieldCodeLabel(code, dbdefs);
+  const nameOf = (rty, dty) => dbdefs?.fieldName?.(rty, dty) || dbdefs?.fieldGlobal?.(dty)?.name || String(dty);
+  let type = Number(String(code).split(':')[0]);
+  return path.map((step) => {
+    if (!step.via) return nameOf(step.rel ? dbdefs?.dbconst?.('RT_RELATION') : type, step.dty);
+    const { link, dty, targetRty, types } = step.via;
+    const from = type;
+    type = targetRty;
+    const target = dbdefs?.rectypeName?.(targetRty) || String(targetRty);
+    if (link === 'lf') return `« ${target} · ${nameOf(targetRty, dty)}`;
+    const several = (dbdefs?.fieldGlobal?.(dty)?.targetTypes || []).length !== 1;
+    const name = `${nameOf(from, dty)}${termNames(types, dbdefs)}`;
+    // a relationship field of the other record type
+    if (link === 'r' && dbdefs?.field && !dbdefs.field(from, dty)) return `« ${target} · ${name}`;
+    return `${name}${several ? ` (${target})` : ''}`;
+  }).join(' > ');
 }
 
 /**
@@ -139,9 +194,9 @@ export function fieldCodeLabel(code, dbdefs) {
 export function relationLinkCode(code, dbdefs) {
   if (!dbdefs?.fieldGlobal || !code.includes(':')) return code;
   return code.split(':').map((token) => {
-    const link = token.match(/^(lt|lf|rt|rf)(\d+)$/i);
+    const link = token.match(/^(lt|lf|rt|rf)(\d+)((?:\.\d+)*)$/i);
     if (!link || dbdefs.fieldGlobal(Number(link[2]))?.type !== 'relmarker') return token;
-    return `r${link[2]}`;
+    return `r${link[2]}${link[3]}`;
   }).join(':');
 }
 
@@ -168,6 +223,12 @@ export function normalizeFieldDescriptors(values = [], dbdefs = null) {
 
 // moved to shared (also used by heurist-data); re-exported for existing imports
 export { inferRecordTypeId } from './queryRecordType.js';
+
+/** Relationship types of a link in words: ` [is child of, is parent of]`; '' for any type. */
+function termNames(types, dbdefs) {
+  const names = (types || []).map((id) => dbdefs?.termLabel?.(Number(id)) || String(id));
+  return names.length ? ` [${names.join(', ')}]` : '';
+}
 
 function headerFieldLabel(code) {
   return ({

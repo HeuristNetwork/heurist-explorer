@@ -51,6 +51,7 @@ import { mediaTag } from '#shared/widgets/rich-text/mediaTag.js';
 import { querySourceAction } from '#shared/widgets/edit-form/querySourceChooser.js';
 import { listQueryChoices, queryChoiceDefinition } from '#shared/data/queryChoices.js';
 import { STORY_STYLES_FIELD, storyStylesSpecial } from '../tools/storymap/storyStylesEditors.js';
+import { defaultSourceFields } from '#shared/data/defaultSourceFields.js';
 import { describeNetwork } from '#shared/widgets/storymap/storyMapStyles.js';
 import { quickEditStructure } from './querySourceRecord.js';
 import { hasField, withTemplateSelector } from './templateField.js';
@@ -91,6 +92,7 @@ export class RecordEditorHost {
    * @param {string} [options.language] UI language.
    * @param {object} [options.recordLimits] Limits of the built-in record view and of Linked records (plan 23).
    * @param {() => object|null} [options.editorSettings] Settings of the record editor (recordEditorSettings.js, plan 25).
+   * @param {() => object|null} [options.sourceDefaults] Default geographic and time fields of the configuration (plan 43).
    * @param {Function} [options.onTagsChanged] Called with the record id after its tags changed in the editor.
    * @param {Function} [options.manageTags] Opens the tag manager ("Manage tags" of the Tags panel).
    */
@@ -596,8 +598,27 @@ export class RecordEditorHost {
     const yes = id('TRM_YES');
     const no = id('TRM_NO');
     const symbology = id('DT_SYMBOLOGY');
+    // Animation and Styles (2-1090): of a Query Source it is the network on the map (plan 27q4 §24)
+    const storyStyles = Number(dbdefs?.localId?.('dty', STORY_STYLES_FIELD)) || 0;
     const editQuery = this.options.editQuery;
     const specials = {};
+
+    // a new Query Source gets the default geographic and time fields of its record type (plan 43); another record type
+    // replaces them while they are still the defaults
+    const fillDefaults = (context, before, after) => {
+      const settings = this.options.sourceDefaults?.();
+      const rectype = Number(context.rectypeId || context.record?.rec_RecTypeID) || 0;
+      if (!settings || Number(context.record?.rec_ID) > 0 || !(rectype > 0) || rectype !== id('RT_QUERY_SOURCE')) return;
+      const old = defaultSourceFields(dbdefs, parseJson(before) ?? before, settings);
+      const next = defaultSourceFields(dbdefs, after, settings);
+      for (const [field, kind] of [[geoFields, 'geo'], [timeFields, 'time']]) {
+        if (!(field > 0) || context.hasField?.(field) === false) continue;
+        const codes = listValues(context.getValue(field));
+        if (codes.length && codes.join() !== old[kind].join()) continue;
+        if (kind === 'geo' && storyStyles > 0 && context.getValue(storyStyles)) continue; // the network has its own places
+        if (codes.join() !== next[kind].join()) context.setValue(field, next[kind]);
+      }
+    };
 
     // query and filter form: one Filter Builder edits both; the filter form field is hidden
     // in the form and set from here (plan 14a, 2026-10-17)
@@ -607,7 +628,9 @@ export class RecordEditorHost {
       const definition = await editQuery(parseJson(context.getValue(query)) ?? context.getValue(query) ?? [],
         hasForm ? parseJson(context.getValue(form)) : null, { allowParameters: hasForm });
       if (!definition) return null;
+      const before = context.getValue(query);
       if (query) context.setValue(query, JSON.stringify(definition.query ?? []));
+      fillDefaults(context, before, definition.query);
       if (hasForm) context.setValue(form, definition.filterForm ? JSON.stringify(definition.filterForm) : '');
       return definition;
     };
@@ -683,6 +706,9 @@ export class RecordEditorHost {
     }
     // the helpers of the Query Source editor, for the record type of the current query (plan 14a)
     const recordTypeOf = (context) => (query ? inferRecordTypeId(parseJson(context.getValue(query)) ?? context.getValue(query)) : null);
+    // the default fields of the configuration for the current query (plan 43)
+    const defaultsOf = (context) => defaultSourceFields(dbdefs,
+      query ? parseJson(context.getValue(query)) ?? context.getValue(query) : null, this.options.sourceDefaults?.() || null);
     const labels = (text) => listValues(text).map((code) => fieldCodeLabel(code, dbdefs) || code).join(', ');
     if (columns) {
       specials[columns] = {
@@ -706,15 +732,13 @@ export class RecordEditorHost {
         title: 'Date and year fields used by Timeline.',
         describe: (value) => labels(value),
         edit: async (value, context) => {
-          const editor = new HTimeFieldSelector({ dbdefs });
+          const editor = new HTimeFieldSelector({ dbdefs, defaults: defaultsOf(context).time });
           editor.setRecordType(recordTypeOf(context)).setValue(listValues(value).map((field) => ({ field })));
           const result = await this._openHelper('Time fields', editor, () => editor.getValue());
           return result == null ? undefined : result.map((item) => String(item.field));
         }
       };
     }
-    // Animation and Styles (2-1090): of a Query Source it is the network on the map (plan 27q4 §24)
-    const storyStyles = Number(dbdefs?.localId?.('dty', STORY_STYLES_FIELD)) || 0;
     if (geoFields) {
       // the dialog also sets the output mode (DT_GEO_OUTPUTMODE) and the network (2-1090), both hidden in the form;
       // extent loading and zoom levels are fields of the form, or of the dialog when the form does not show them (Quick editor)
@@ -737,7 +761,7 @@ export class RecordEditorHost {
           const networkField = storyStyles > 0 && context.hasField?.(storyStyles) === true;
           const viewport = extent > 0 && yes > 0 && no > 0 && context.isManaged?.(extent) === true;
           const editor = new HGeoFieldSelector({
-            dbdefs, viewportOptions: viewport, networkAvailable: networkField,
+            dbdefs, viewportOptions: viewport, networkAvailable: networkField, defaults: defaultsOf(context).geo,
             editSymbology: (symbology, options) => this.symbology.edit(symbology, options),
             services: await this.formServices().catch(() => null),
             query: query ? parseJson(context.getValue(query)) ?? context.getValue(query) ?? null : null

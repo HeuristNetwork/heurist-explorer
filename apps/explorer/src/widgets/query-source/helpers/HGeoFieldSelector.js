@@ -23,14 +23,17 @@ import { NETWORK_NOTE, networkFormValues, networkFromValues, storyStylesFields }
 import { $HR, HMsg } from '#shared/ui';
 import { storyStylesSpecials } from '../../../tools/storymap/storyStylesEditors.js';
 import { normalizeFieldDescriptors } from './fieldPathUtils.js';
+import { DefaultFieldsBlock } from './DefaultFieldsBlock.js';
+import { hintsShown } from './helperHints.js';
 import './QuerySourceHelpers.css';
 
 const RT_PLACE = '3-1009';
 const DT_GEO_OBJECT = '2-28';
 const NO_TYPE = 'The query has no record type: its fields cannot be listed';
 
-/** The hints of the fields and the samples of the connections (hidden at first, kept for the page session). */
-let hintsShown = false;
+/** Hints of the options under the form (plan 43). */
+const FEATURES_HINT = 'Off: all places of a record are one object on the map. On: each linked place is a separate object, its popup shows how it is linked, and thematic maps can use the fields of the linked record.';
+const EXTENT_HINT = 'Only the records in the visible part of the map are loaded, again after each move or zoom. Use it for very large results. The zoom limits say at which zoom levels the layer is shown.';
 
 /** Geographic fields, network on the map and viewport / zoom options of a Query Source. */
 export class HGeoFieldSelector extends HBaseWidget {
@@ -44,8 +47,10 @@ export class HGeoFieldSelector extends HBaseWidget {
    * @param {function(object|null, object): Promise<object|null>} [options.editSymbology] Symbology editor.
    * @param {object} [options.services] Services of HEditForm.
    * @param {*} [options.query] Query of the source (the records of the thematic maps).
+   * @param {string[]} [options.defaults] Default codes of the configuration for this query (plan 43).
    */
-  constructor({ dbdefs, viewportOptions = true, networkAvailable = true, editSymbology = null, services = null, query = null } = {}) {
+  constructor({ dbdefs, viewportOptions = true, networkAvailable = true, editSymbology = null, services = null, query = null,
+    defaults = [] } = {}) {
     super();
     if (!dbdefs) throw new TypeError('HGeoFieldSelector requires dbdefs');
     this.dbdefs = dbdefs;
@@ -57,6 +62,9 @@ export class HGeoFieldSelector extends HBaseWidget {
     this.recordTypeId = null;
     this.form = null;
     this.profile = { geoFields: [], network: null };
+    this.defaultFields = new DefaultFieldsBlock({
+      dbdefs, kind: 'geo', defaults, onUse: (codes) => this.form?.fields.get('begin')?.setValue(codes)
+    });
     this.networkOn = false;
     this.mapOptions = { dynamicRequests: false, minZoom: null, maxZoom: null, geoOutputMode: 'records' };
   }
@@ -82,6 +90,8 @@ export class HGeoFieldSelector extends HBaseWidget {
       network: profile.network ?? null
     };
     this.networkOn = this.networkAvailable && activeNetwork(this.profile.network) !== null;
+    const shown = this.defaultFields.open(this.profile.geoFields);
+    if (!this.networkOn) this.profile.geoFields = shown;
     this.mapOptions = {
       dynamicRequests: profile.dynamicRequests === true,
       minZoom: finiteOrNull(profile.minZoom),
@@ -94,15 +104,28 @@ export class HGeoFieldSelector extends HBaseWidget {
   /** @returns {object} The current map presentation profile (`geoFields`, `network` and the viewport / zoom options). */
   getMapProfile() {
     const values = this.form ? this.form.getValues() : networkFormValues(this.profile.geoFields, this.profile.network);
+    const selected = [values.begin ?? []].flat().map(String).filter(Boolean);
     return {
-      geoFields: [values.begin ?? []].flat().map(String).filter(Boolean),
+      // with a network empty begin places are every own place, not the defaults
+      geoFields: this.networkOn ? selected : this.defaultFields.result(selected),
       // without a field for them the stored settings stay as they are
       network: this.networkAvailable ? networkFromValues(values, this.networkOn) : this.profile.network,
       ...this.mapOptions
     };
   }
 
-  /** @returns {Array<object>} Controls of the dialog header: *Network on map* and the switch of the hints. */
+  /** @returns {string} Hint of the dialog (plan 43). */
+  get hint() {
+    return 'The places of the selected fields are shown on the Map: geographic fields of the records themselves, or of linked records, such as the birth place of a person.';
+  }
+
+  /** The hints of the form and of the options, with the hint of the dialog. */
+  setHintsShown(on) {
+    this.form?.setFieldHelpVisible(on);
+    for (const hint of this._optionHints || []) hint.hidden = !on;
+  }
+
+  /** @returns {Array<object>} Controls of the dialog header: *Network on map*. */
   headerButtons() {
     return [{
       checkbox: true,
@@ -113,15 +136,6 @@ export class HGeoFieldSelector extends HBaseWidget {
       checked: this.networkOn,
       disabled: !this.networkAvailable,
       onChange: (on) => this.setNetworkOn(on)
-    }, {
-      icon: 'fa-circle-question',
-      title: 'Show or hide the hints',
-      pressed: hintsShown,
-      onClick: (button) => {
-        hintsShown = !hintsShown;
-        this.form?.setFieldHelpVisible(hintsShown);
-        button.setAttribute('aria-pressed', hintsShown ? 'true' : 'false');
-      }
     }];
   }
 
@@ -132,7 +146,10 @@ export class HGeoFieldSelector extends HBaseWidget {
    * @returns {void}
    */
   setNetworkOn(on) {
+    const kept = this.networkOn ? [] : this.getMapProfile().geoFields;
     this.networkOn = on === true && this.networkAvailable;
+    // the stored defaults become begin places: an empty list has another meaning in a network
+    if (this.networkOn && kept.length) this.form?.fields.get('begin')?.setValue(kept);
     this.form?.setShowOptional(this.networkOn);
     this._syncOptions();
   }
@@ -157,7 +174,7 @@ export class HGeoFieldSelector extends HBaseWidget {
     toolbar.append(auto);
 
     const body = document.createElement('div');
-    this.container.append(toolbar, this._note, body);
+    this.container.append(toolbar, this._note, this.defaultFields.render(this.recordTypeId), body);
     this.form = new HEditForm().attach(body, {
       ...(this.services || {}),
       dbdefs: this.services?.dbdefs || this.dbdefs,
@@ -167,15 +184,16 @@ export class HGeoFieldSelector extends HBaseWidget {
       allowHidden: false,
       showOptional: this.networkOn,
       keepOptional: true,
+      onChange: () => this._syncDefaults(),
       specialEditors: storyStylesSpecials({
         dbdefs: this.dbdefs, rectypeId: () => this.recordTypeId, editSymbology: this.editSymbology,
         query: () => this.query, noType: NO_TYPE
       })
     });
     this.form.render();
-    this.form.setFieldHelpVisible(hintsShown);
     this._renderOptions();
     this._syncOptions();
+    this.setHintsShown(hintsShown());
     this.state = 'rendered';
     return this;
   }
@@ -185,7 +203,6 @@ export class HGeoFieldSelector extends HBaseWidget {
     const box = document.createElement('div');
     box.className = 'h-qse-helper-options h-qse-geo-options';
     this._features = checkbox($HR('Individual Linked Map Features'));
-    this._features.wrap.title = $HR('A linked place is a feature of its own: its popup shows the path of links, a thematic map can use the fields of the linked record');
     this._dynamic = checkbox($HR('Load dynamically by map extent'));
     this._min = numberInput(0, 22);
     this._max = numberInput(0, 22);
@@ -200,7 +217,14 @@ export class HGeoFieldSelector extends HBaseWidget {
       labelled($HR('Maximum zoom'), this._max)
     );
     dynamicRow.hidden = !this.viewportOptions;
-    box.append(featureRow, dynamicRow);
+    const hints = [FEATURES_HINT, EXTENT_HINT].map((text) => {
+      const hint = document.createElement('div');
+      hint.className = 'h-qse-option-hint h-muted';
+      hint.textContent = $HR(text);
+      return hint;
+    });
+    this._optionHints = this.viewportOptions ? hints : hints.slice(0, 1);
+    box.append(featureRow, hints[0], dynamicRow, ...(this.viewportOptions ? [hints[1]] : []));
     this.container.append(box);
     this._features.input.checked = this.mapOptions.geoOutputMode === 'features';
     this._dynamic.input.checked = this.mapOptions.dynamicRequests;
@@ -220,8 +244,16 @@ export class HGeoFieldSelector extends HBaseWidget {
     };
   }
 
+  /** @private The default fields are shown while nothing is selected, without a network. */
+  _syncDefaults() {
+    if (!this.form) return;
+    const selected = [this.form.getValues().begin ?? []].flat().filter(Boolean);
+    this.defaultFields.show(!selected.length && !this.networkOn);
+  }
+
   /** @private The note and the extent option follow *Network on map* (a network needs every place of a record). */
   _syncOptions() {
+    this._syncDefaults();
     if (!this._dynamic) return;
     this._note.hidden = !this.networkOn;
     this._dynamic.input.disabled = this.networkOn;

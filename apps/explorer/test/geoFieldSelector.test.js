@@ -7,6 +7,7 @@ import { installFakeDom } from '../../../shared/test/helpers/fakeDom.js';
 
 installFakeDom();
 globalThis.Node ??= globalThis.HTMLElement;
+const { HTimeFieldSelector } = await import('../src/widgets/query-source/helpers/HTimeFieldSelector.js');
 const { HGeoFieldSelector } = await import('../src/widgets/query-source/helpers/HGeoFieldSelector.js');
 
 const dbdefs = {
@@ -49,4 +50,59 @@ test('the record type without the field 2-1090: the switch is disabled', () => {
   assert.equal(editor.headerButtons()[0].disabled, true);
   editor.setNetworkOn(true);
   assert.equal(editor.getMapProfile().network, null);
+});
+
+// ------------------------------------------------------------ default fields (plan 43)
+
+const DEFAULTS = ['10:28', '10:lt134:12:28'];
+const defs = {
+  ...dbdefs,
+  fields: (rty) => (rty === 10 ? [{ id: 9, type: 'date' }, { id: 28, type: 'geo' }, { id: 134, type: 'resource' }] : [{ id: 10, type: 'date' }]),
+  fieldGlobal: (id) => ({ name: `F${id}`, type: { 9: 'date', 10: 'date', 134: 'resource' }[id] || 'geo', ...(id === 134 ? { targetTypes: [12] } : {}) }),
+  rectypeName: (id) => ({ 10: 'Person', 12: 'Place' })[id] || '', parentLinks: () => []
+};
+
+test('geographic fields: defaults are shown while nothing is selected; a selection replaces them', () => {
+  const { editor } = open({ geoFields: [] }, { dbdefs: defs, defaults: DEFAULTS });
+  const block = editor.defaultFields.element;
+  assert.equal(block.hidden, false);
+  assert.match(block.textContent, /F28; F134 > F28/);
+  assert.deepEqual(editor.getMapProfile().geoFields, [], 'nothing stored, nothing selected: stays empty');
+  editor.form.fields.get('begin').setValue(['10:28']);
+  assert.equal(block.hidden, true);
+  assert.deepEqual(editor.getMapProfile().geoFields, ['10:28']);
+  editor.form.fields.get('begin').setValue([]);
+  assert.equal(block.hidden, false);
+  block.querySelector('button').click();
+  assert.deepEqual(editor.getMapProfile().geoFields, DEFAULTS, 'Use these fields');
+});
+
+test('stored fields: equal to the defaults are shown as defaults; removed ones give the defaults', () => {
+  const saved = open({ geoFields: [...DEFAULTS] }, { dbdefs: defs, defaults: DEFAULTS }).editor;
+  assert.equal(saved.defaultFields.element.hidden, false);
+  assert.deepEqual(saved.getMapProfile().geoFields, DEFAULTS, 'Apply without a change keeps the stored value');
+  saved.headerButtons()[0].onChange(true);
+  assert.equal(saved.defaultFields.element.hidden, true);
+  assert.deepEqual(saved.getMapProfile().geoFields, DEFAULTS, 'with a network they are begin places');
+  const own = open({ geoFields: ['10:28'] }, { dbdefs: defs, defaults: DEFAULTS }).editor;
+  own.form.fields.get('begin').setValue([]);
+  assert.deepEqual(own.getMapProfile().geoFields, DEFAULTS);
+});
+
+test('time fields: marks of the list and the rows are one selection', () => {
+  const editor = new HTimeFieldSelector({ dbdefs: defs, defaults: ['10:9', '10:lt134:12:10'] });
+  editor.setRecordType(10).setValue([{ field: '10:9' }]);
+  editor.attach(document.createElement('div')).render();
+  const codes = () => editor.getValue().map((item) => item.field);
+  const leaves = () => [...editor.container.querySelectorAll('.h-fbtree-leaf')];
+  assert.deepEqual(leaves().map((row) => row.getAttribute('aria-pressed')), ['true', 'false']);
+  assert.equal(editor.defaultFields.element.hidden, true);
+  leaves()[1].click();
+  assert.deepEqual(codes(), ['10:9', '10:lt134:12:10']);
+  leaves()[0].click();
+  assert.deepEqual(codes(), ['10:lt134:12:10']);
+  editor.container.querySelector('.h-qse-helper-icon').click();
+  assert.equal(leaves()[1].getAttribute('aria-pressed'), 'false', 'removed in the list: unmarked');
+  assert.equal(editor.defaultFields.element.hidden, false);
+  assert.deepEqual(codes(), ['10:9', '10:lt134:12:10'], 'the defaults are restored');
 });

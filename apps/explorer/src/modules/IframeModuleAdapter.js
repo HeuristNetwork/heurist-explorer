@@ -16,6 +16,7 @@
 import { ExplorerModule, clone } from '../core/ExplorerModule.js';
 import { watchSlot } from '../core/slotVisibility.js';
 import { dataSourcePresentation, dataSourceRequest, isSameRun } from '#shared/data/DataSource.js';
+import { withoutRuntimeDefaults } from '../core/sourceDefaults.js';
 import { ModuleHandle } from '#shared/sync/ModuleHandle.js';
 
 const TYPE_META = {
@@ -40,8 +41,11 @@ export class IframeModuleAdapter extends ExplorerModule {
    * @param {object|null} [options.context] Module-specific context.
    * @param {object} [options.hostActions] Host action callbacks exposed to the child module.
    * @param {Function|null} [options.onSettingsChange] Called with the child module's updated settings.
+   * @param {Function|null} [options.withDefaults] Map, Timeline: `async (source) => source` with the default
+   *        geographic and time fields (plan 43). They go to the module only, not into `dataSource`.
    */
-  constructor({ id, type, container, url, runtime, settings = {}, state = null, context = null, hostActions = {}, onSettingsChange = null }) {
+  constructor({ id, type, container, url, runtime, settings = {}, state = null, context = null, hostActions = {}, onSettingsChange = null,
+    withDefaults = null }) {
     super({ id, type, container, context });
     this.url = url;
     this.runtime = runtime || {};
@@ -49,6 +53,7 @@ export class IframeModuleAdapter extends ExplorerModule {
     this.state = state;
     this.hostActions = hostActions;
     this.onSettingsChange = typeof onSettingsChange === 'function' ? onSettingsChange : null;
+    this.withDefaults = ['map', 'timeline'].includes(type) && typeof withDefaults === 'function' ? withDefaults : null;
     this.frame = null;
     // the per-type part (DataSource, selection, map documents, events) is shared with the website page (plan 27l)
     this.handle = new ModuleHandle({ type });
@@ -162,7 +167,8 @@ export class IframeModuleAdapter extends ExplorerModule {
         if (monitor && this.id) monitor.source = this.id;
         this._unregisterRequestMonitor = outer.registerRequestMonitor?.(monitor) || null;
       },
-      showDatasource: (source) => {
+      showDatasource: (given) => {
+        const source = withoutRuntimeDefaults(given);
         if (['map', 'timeline'].includes(this.type)) this.dataSource = clone(source);
         return outer.showDatasource?.(source, ['map', 'timeline'].includes(this.type) ? { origin: this.id } : {});
       }
@@ -293,7 +299,7 @@ export class IframeModuleAdapter extends ExplorerModule {
     }
     await super.setDataSource(source);
     await this._readyApi();
-    return this.handle.setDataSource(source);
+    return this.handle.setDataSource(this.withDefaults ? await this.withDefaults(source) : source);
   }
 
   /**
@@ -318,8 +324,10 @@ export class IframeModuleAdapter extends ExplorerModule {
     if (!['map', 'timeline'].includes(this.type)) return false;
     const api = await this._readyApi();
     if (typeof api.setDynamicDataSources !== 'function') return false;
+    const sources = this.withDefaults
+      ? await Promise.all(workspaceDataSources.map((source) => this.withDefaults(source))) : workspaceDataSources;
     return api.setDynamicDataSources({
-      workspaceDataSources: clone(workspaceDataSources)
+      workspaceDataSources: clone(sources)
     });
   }
 

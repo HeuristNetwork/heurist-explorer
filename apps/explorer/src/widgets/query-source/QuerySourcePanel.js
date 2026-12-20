@@ -84,6 +84,7 @@ export class QuerySourcePanel {
       openFilterBuilder: this.options.openFilterBuilder,
       editRules: this.options.editRules, describeRules: this.options.describeRules,
       editSymbology: this.options.editSymbology,
+      sourceDefaults: this.options.sourceDefaults,
       orientation: this.orientation, expanded: this.options.expanded,
       onExpandedChange: this.options.onExpandedChange, onLayoutChange: this.options.onLayoutChange,
       canChangeLayout: this.options.canChangeLayout, onHelp: this.options.onHelp,

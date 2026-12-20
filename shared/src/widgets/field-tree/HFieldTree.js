@@ -27,6 +27,9 @@
  * open after a pick (mount: the Smarty template editor). With `scope.multiSelect`
  * a click marks a leaf instead of picking it; the host reads `getSelectedPaths()`,
  * or, in a popover with `scope.onAddSelected`, gets them from the "Add selected fields" button.
+ * With `scope.relationTypes` (geographic and time fields, plan 43) the checkbox "Show relation types" adds to the
+ * relationship branches their relationship types (`via.types`) and the fields of the relationship record (`rel: true`
+ * in the leaf), and lists relationship fields of other record types that point to this one.
  * With `scope.marks` the host keeps the marks itself (a multiselection dropdown, plan 27q4 §24).
  *
  * Moved from the Explorer filter builder to shared on 2026-10-05 (plan 12, Phase 5).
@@ -44,6 +47,8 @@
 
 import { $HR } from '../../ui/i18n/HResource.js';
 import { FIELD_TYPE_FILTERS, fieldTypeOptions } from '../../data/fieldTypeFilters.js';
+import { TermSource } from '../../data/valueSources/localSources.js';
+import { createHInput } from '../form/inputs/createHInput.js';
 import './HFieldTree.css';
 
 const LINKABLE = new Set(['resource', 'relmarker']);
@@ -90,6 +95,12 @@ const RELATIONSHIP_SKIPPED = ['DT_PRIMARY_RESOURCE', 'DT_TARGET_RESOURCE', 'DT_R
 const TYPE_FILTERS = Object.fromEntries(['all', 'text', 'enum', 'date', 'numeric', 'geo']
   .map((option) => [option, FIELD_TYPE_FILTERS[option]]));
 
+/** From this number of fields the List view has a search box. */
+const LIST_SEARCH_FROM = 16;
+
+/** List (the start view) or Tree, where both are offered; kept for the page session. */
+let listShown = true;
+
 /** Framework-free hierarchical field picker popover for the Filter Builder. */
 export class HFieldTree {
   /**
@@ -110,12 +121,18 @@ export class HFieldTree {
     // multiSelect: marked leaves (path key -> path, in marking order) and inserted ones
     this._selected = new Map();
     this._done = new Set();
+    // "Show relation types": relationship types chosen in a branch (branch key -> term ids) and their pickers
+    this._showRelations = false;
+    this._relationTypes = new Map();
+    this._typePickers = [];
     this._onDocClick = (event) => {
+      // the list of a relationship type picker is outside of the tree element
+      if (event.composedPath?.().some((node) => node.classList?.contains('h-value-combo-popover'))) return;
       if (this.element && !this.element.contains(event.target)) this.close();
     };
     // Escape closes the popover only (not the dialog under it)
     this._onKeyDown = (event) => {
-      if (event.key !== 'Escape' || !this.element) return;
+      if (event.key !== 'Escape' || !this.element || event.target?.closest?.('.h-value-combo-popover')) return;
       event.preventDefault();
       event.stopPropagation();
       this.close();
@@ -140,6 +157,8 @@ export class HFieldTree {
     this._inline = false;
     const el = this._build(scope, onPick);
     el.classList.toggle('h-fbtree-tall', this._tall);
+    // the list shows full paths
+    el.classList.toggle('h-fbtree-wide', Boolean(this._listItems));
     // Append inside the modal <dialog> when there is one - a modal dialog makes
     // everything outside its subtree inert, so a popover on document.body would
     // render behind the backdrop and be unclickable.
@@ -162,7 +181,8 @@ export class HFieldTree {
    * @param {object} scope Same options as `open`, plus `typeFilter` (the type filter also for fixed
    *        `selectableTypes` + `hideUnselectable`), `enumOutputs` (enum fields
    *        expand to Term / Code / Internal ID ...; true or a list of outputs) and
-   *        `includeFiles` (file fields).
+   *        `includeFiles` (file fields), `openDepth` (open every branch that leads to a selectable field up to this
+   *        number of links), `listItems` (`[{path, label}]`: a List / Tree switch, the list has these fields).
    * @param {(path:Array)=>void} onPick Called with the path of each picked leaf.
    * @returns {HFieldTree} This instance, for chaining.
    */
@@ -245,13 +265,17 @@ export class HFieldTree {
     this._valuesOnly = scope?.valuesOnly === true;
     // recordLeaves (thematic maps, 2026-12-17): "Record ID" of the record type, and the pointer fields themselves
     this._recordLeaves = scope?.recordLeaves === true;
+    this._relationOptions = scope?.relationTypes === true && !this._builderMode;
+    this._relationTypes.clear();
     this._onPick = onPick;
     this._openKeys.clear();
     this._openKeys.add(`rty:${this._rtyId}`);
     this._openKeys.add(`root:fields:${this._rtyId}`);
     const openCodes = Array.isArray(scope?.openCodes) ? scope.openCodes.filter((code) => String(code).split(':').length > 2) : [];
+    const openDepth = Math.min(Number(scope?.openDepth) || 0, this._maxDepth);
+    const opened = openDepth > 0 && this._fixedTypes && Number(this._rtyId) > 0 && this._openSelectable(Number(this._rtyId), openDepth);
     if (openCodes.length) openCodes.forEach((code) => this._openCode(code));
-    else if (this._fixedTypes && Number(this._rtyId) > 0) this._openFirstSelectable(this._rtyId);
+    else if (!opened && this._fixedTypes && Number(this._rtyId) > 0) this._openFirstSelectable(this._rtyId);
 
     const el = document.createElement('div');
     el.className = 'h-fbtree';
@@ -278,6 +302,14 @@ export class HFieldTree {
       this._showReverse = on;
       this._renderBody();
     }));
+    if (this._relationOptions) {
+      const relations = this._toggle($HR('Show relation types'), this._showRelations, (on) => {
+        this._showRelations = on;
+        this._renderBody();
+      });
+      relations.title = $HR('Select relationships of some types only, and fields of the relationships themselves');
+      first.append(relations);
+    }
     if (this._includeHeaders) {
       second.append(this._toggle($HR('metadata'), this._showMetadata, (on) => {
         this._showMetadata = on;
@@ -295,6 +327,9 @@ export class HFieldTree {
       second.append(this._enumToggle);
       this._updateEnumToggle();
     }
+    this._listItems = Array.isArray(scope?.listItems) && scope.listItems.length ? scope.listItems : null;
+    this._treeTools = [first, second];
+    if (this._listItems) toolbar.append(this._viewSwitch());
     toolbar.append(first, second);
     if (this._multiSelect && !this._marks) {
       const all = this._toggle($HR('Select all visible options'), false, (on) => this.selectVisible(on));
@@ -310,10 +345,77 @@ export class HFieldTree {
 
     this._body = document.createElement('div');
     this._body.className = 'h-fbtree-body';
+    this._syncView();
 
     el.append(toolbar, this._body);
     if (this._onAddSelected) el.append(this._addSelectedFooter());
     return el;
+  }
+
+  /** @returns {HTMLElement} The List / Tree switch and the search box of the list. */
+  _viewSwitch() {
+    const row = document.createElement('div');
+    row.className = 'h-fbtree-toolbar-row h-fbtree-views';
+    this._viewButtons = [[true, 'List', 'Fields up to two links away, with their full paths'],
+      [false, 'Tree', 'All fields by their links, also of records that point to this one']].map(([list, label, title]) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'h-btn h-btn-small h-fbtree-view';
+      button.textContent = $HR(label);
+      button.title = $HR(title);
+      button.addEventListener('click', () => {
+        listShown = list;
+        this._syncView();
+        this._renderBody();
+      });
+      row.append(button);
+      return [list, button];
+    });
+    this._search = null;
+    if (this._listItems.length >= LIST_SEARCH_FROM) {
+      this._search = document.createElement('input');
+      this._search.type = 'search';
+      this._search.className = 'h-input h-fbtree-search';
+      this._search.placeholder = $HR('Search');
+      this._search.setAttribute('aria-label', $HR('Search'));
+      this._search.addEventListener('input', () => this._renderBody());
+      row.append(this._search);
+    }
+    return row;
+  }
+
+  /** The controls of the shown view. */
+  _syncView() {
+    const list = Boolean(this._listItems) && listShown;
+    for (const part of this._treeTools) part.hidden = list;
+    if (!this._listItems) return;
+    for (const [value, button] of this._viewButtons) button.setAttribute('aria-pressed', value === list ? 'true' : 'false');
+    if (this._search) this._search.hidden = !list;
+  }
+
+  /** @returns {HTMLElement[]} The fields of the List view; every word of the search has to be in the path. */
+  _listRows() {
+    const words = String(this._search?.value || '').toLowerCase().split(/\s+/).filter(Boolean);
+    const rows = this._listItems.filter(({ label }) => words.every((word) => label.toLowerCase().includes(word)))
+      .map(({ path, label }) => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'h-menu-item h-fbtree-leaf h-fbtree-list-leaf';
+        row.textContent = label;
+        this._setupLeaf(row, path);
+        row.addEventListener('click', () => this._choose(row, path));
+        return row;
+      });
+    if (rows.length) return rows;
+    const hint = document.createElement('div');
+    hint.className = 'h-fbtree-hint';
+    hint.textContent = $HR('Nothing found');
+    return [hint];
+  }
+
+  /** Show the marks of the host again (`scope.marks`), after it changed them itself. */
+  refreshMarks() {
+    for (const row of this._body?.querySelectorAll('.h-fbtree-leaf') || []) if (row._fbPath) this._markRow(row, row._fbPath);
   }
 
   /** @returns {HTMLElement} Footer with the "Add selected fields" button (popover multiSelect). */
@@ -483,6 +585,7 @@ export class HFieldTree {
    * @returns {void}
    */
   close() {
+    this._destroyTypePickers();
     document.removeEventListener('click', this._onDocClick);
     document.removeEventListener('keydown', this._onKeyDown, true);
     this._host?.removeEventListener('close', this._onHostClose);
@@ -515,7 +618,12 @@ export class HFieldTree {
    */
   _renderBody() {
     if (!this._body) return;
+    this._destroyTypePickers();
     this._body.replaceChildren();
+    if (this._listItems && listShown) {
+      this._body.append(...this._listRows());
+      return;
+    }
 
     const rtyId = Number(this._rtyId) > 0 ? Number(this._rtyId) : null;
     if (this._relationContext && this._builderMode) {
@@ -539,7 +647,7 @@ export class HFieldTree {
       this._body.append(this._sectionFolder($HR('Relationship'), 'relationship', () => this._relationshipLeaves()));
     }
 
-    if (this._showReverse && !this._flatOnly) {
+    if ((this._showReverse || this._relationsShown()) && !this._flatOnly) {
       for (const folder of this._reverseLinks(rtyId)) {
         this._body.append(this._linkFolder({
           label: folder.label,
@@ -554,12 +662,13 @@ export class HFieldTree {
 
   /**
    * Record types that point at `rtyId`, one entry per field, sorted by label:
-   * resource fields (`lf`), and in the Filter Builder relmarker fields as
-   * bidirectional `related` branches.
+   * resource fields (`lf`), in the Filter Builder relmarker fields as
+   * bidirectional `related` branches, and with "Show relation types" as `r`
+   * branches (`r` is followed in either direction).
    *
    * @private
    * @param {number} rtyId Scope record type.
-   * @returns {{label:string, link:'lf'|'related', dty:number, fromRty:number}[]}
+   * @returns {{label:string, link:'lf'|'related'|'r', dty:number, fromRty:number}[]}
    */
   _reverseLinks(rtyId) {
     const out = [];
@@ -569,19 +678,21 @@ export class HFieldTree {
         if (this._hideUnused && this.dbdefs.isRectypeUsed?.(fromRty) === false) continue;
         for (const dty of this.dbdefs.pointerFieldsBetween(fromRty, rtyId)) {
           if (this.dbdefs.fieldGlobal(dty)?.type !== wanted) continue;
+          // this type has the same relationship field: it is listed with its fields
+          if (relation && !this._builderMode && this.dbdefs.field?.(rtyId, dty)) continue;
           if (!relation && this.dbdefs.parentLinks?.(rtyId)?.some((link) => link.parentRectypeId === Number(fromRty) && link.fieldId === Number(dty))) continue;
           const field = this.dbdefs.fieldName?.(fromRty, dty) || this.dbdefs.fieldGlobal(dty)?.name || `field ${dty}`;
           out.push({
             label: `« ${this.dbdefs.rectypeName(fromRty)} · ${field}${relation ? ` (${$HR('relationship')})` : ''}`,
-            link: relation ? 'related' : 'lf',
+            link: relation ? (this._builderMode ? 'related' : 'r') : 'lf',
             dty: Number(dty),
             fromRty: Number(fromRty)
           });
         }
       }
     };
-    collect(false);
-    if (this._builderMode) collect(true);
+    if (this._showReverse || !this._relationsShown()) collect(false);
+    if (this._builderMode || this._relationsShown()) collect(true);
     return out.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: 'base' }));
   }
 
@@ -617,21 +728,102 @@ export class HFieldTree {
     return nodes;
   }
 
+  /** @returns {boolean} Whether relationship types and fields are shown (geographic and time fields). */
+  _relationsShown() {
+    return this._relationOptions === true && this._showRelations;
+  }
+
+  /** @returns {object[]} Fields of the Relationship record type; source, target and type are implied by the branch. */
+  _relationFields() {
+    const implied = new Set(['DT_PRIMARY_RESOURCE', 'DT_TARGET_RESOURCE', 'DT_RELATION_TYPE']
+      .map((name) => this.dbdefs.dbconst?.(name)).filter((id) => id != null).map(Number));
+    return (this.dbdefs.fields(this.dbdefs.dbconst?.('RT_RELATION') ?? 1) || [])
+      .filter((field) => !implied.has(Number(field.id)) && field.type !== 'file' && this._typeShown(field.type));
+  }
+
+  /**
+   * "Relationship type" and the fields of the relationship record, above the fields of the related records.
+   *
+   * @private
+   * @param {string} key Key of the branch.
+   * @param {Array<object>} viaChain Path to the related records; its last step gets the chosen types.
+   * @param {HTMLElement} branch Element with the leaves of the branch.
+   * @returns {HTMLElement[]}
+   */
+  _relationTypeNodes(key, viaChain, branch) {
+    const nodes = [];
+    const { via } = viaChain.at(-1);
+    const vocabulary = Number(this.dbdefs.fieldGlobal(via.dty)?.vocabulary) || 0;
+    if (vocabulary) {
+      const row = document.createElement('div');
+      row.className = 'h-fbtree-relation-type';
+      const label = document.createElement('span');
+      label.textContent = $HR('Relationship type');
+      const host = document.createElement('div');
+      row.append(label, host);
+      const picker = createHInput('enum', host, {
+        suppressLabel: true, source: new TermSource(this.dbdefs, vocabulary), value: via.types || null, multiple: true,
+        emptyLabel: $HR('Any relationship type')
+      });
+      this._typePickers.push(picker);
+      host.addEventListener('h-input-change', () => {
+        this._setRelationTypes(key, via, [picker.getValue() ?? []].flat().map(Number).filter((id) => id > 0), branch);
+      });
+      nodes.push(row);
+    }
+    const fields = this._relationFields();
+    if (fields.length) {
+      const section = document.createElement('div');
+      section.className = 'h-fbtree-section';
+      section.textContent = $HR('Relationship Fields');
+      nodes.push(section, ...fields.map((field) => this._headerLeaf(
+        { dty: field.id, label: field.name, fieldType: field.type, rel: true, translate: false }, viaChain)));
+      const related = document.createElement('div');
+      related.className = 'h-fbtree-section';
+      related.textContent = this.dbdefs.rectypeName(via.targetRty);
+      nodes.push(related);
+    }
+    return nodes;
+  }
+
+  /**
+   * Change the relationship types of a branch. The list of the picker stays open, so nothing is drawn again: the paths
+   * of the leaves share the changed step. Marked fields of the branch are marked with the new types.
+   *
+   * @private
+   * @param {string} key Key of the branch.
+   * @param {object} via Link of the branch.
+   * @param {number[]} types Term ids; empty = any type.
+   * @param {HTMLElement} branch Element with the leaves of the branch.
+   * @returns {void}
+   */
+  _setRelationTypes(key, via, types, branch) {
+    const rows = [...branch.querySelectorAll('.h-fbtree-leaf')].filter((row) => row._fbPath);
+    const marked = this._marks ? rows.filter((row) => this._marks.has(row._fbPath) === true) : [];
+    for (const row of marked) this._marks.toggle(row._fbPath);
+    if (types.length) via.types = [...types].sort((a, b) => a - b);
+    else delete via.types;
+    this._relationTypes.set(key, via.types || []);
+    for (const row of marked) if (this._marks.has(row._fbPath) !== true) this._marks.toggle(row._fbPath);
+    for (const row of rows) this._markRow(row, row._fbPath);
+  }
+
+  /** @private */
+  _destroyTypePickers() {
+    for (const picker of this._typePickers.splice(0)) void picker?.destroy?.();
+  }
+
   /**
    * Relationship-record conditions of a `related` branch: "Relation type" (the most
    * used, so at the top) and a "Relationship Fields" folder with the Relationship
    * record type's other fields (source, target and type are implied by the branch).
    */
   _relationNodes(viaChain) {
-    const relRty = this.dbdefs.dbconst?.('RT_RELATION') ?? 1;
-    const implied = new Set(['DT_PRIMARY_RESOURCE', 'DT_TARGET_RESOURCE', 'DT_RELATION_TYPE']
-      .map((name) => this.dbdefs.dbconst?.(name)).filter((id) => id != null).map(Number));
     return [
       ...(this._typeShown('relationtype')
         ? [this._headerLeaf({ dty: 'reltype', label: 'Relation type', fieldType: 'relationtype', rel: true }, viaChain)] : []),
       this._sectionFolder($HR('Relationship Fields'), `${pathKey(viaChain)}:relfields`, () =>
-        (this.dbdefs.fields(relRty) || [])
-          .filter((field) => !implied.has(Number(field.id)) && field.type !== 'file' && this._typeShown(field.type))
+        this._relationFields()
           .map((field) => this._headerLeaf(
             { dty: field.id, label: field.name, fieldType: field.type, rel: true, translate: false }, viaChain)))
     ];
@@ -736,6 +928,42 @@ export class HFieldTree {
   }
 
   /**
+   * Open every branch that leads to a selectable field within some links (`scope.openDepth`); the others stay closed.
+   *
+   * @private
+   * @param {number} rty Record type.
+   * @param {number} depth Links left.
+   * @param {Array<object>} [viaChain] Path to it.
+   * @param {number[]} [seen] Record types in the path.
+   * @returns {boolean} Whether it has or leads to a selectable field.
+   */
+  _openSelectable(rty, depth, viaChain = [], seen = [rty]) {
+    const fields = this.dbdefs.fields(rty) || [];
+    let found = fields.some((field) => this._selectableTypes.has(String(field.type || '').toLowerCase()));
+    if (depth <= 0 || this._flatOnly) return found;
+    const follow = (via, keys) => {
+      const target = Number(via.targetRty);
+      if (!(target > 0) || seen.includes(target)) return;
+      if (!this._openSelectable(target, depth - 1, [...viaChain, { via }], [...seen, target])) return;
+      for (const key of keys) this._openKeys.add(key);
+      found = true;
+    };
+
+    for (const parent of this._parentFolders(rty, viaChain)) follow(parent.via, [parent.key]);
+    for (const field of fields) {
+      if (!LINKABLE.has(field.type)) continue;
+      const targets = (this.dbdefs.fieldGlobal(field.id)?.targetTypes || []).map(Number);
+      const link = field.type === 'relmarker' ? (this._builderMode ? 'related' : 'r') : 'lt';
+      const key = `${pathKey(viaChain)}:${link}:${field.id}`;
+      for (const target of targets) {
+        follow({ link, dty: field.id, targetRty: target }, [key, ...(targets.length > 1 ? [`${key}>${target}`] : [])]);
+      }
+    }
+
+    return found;
+  }
+
+  /**
    * Open the folders that lead to a field code (`10:lt134:12:28`, `scope.openCodes`).
    *
    * @private
@@ -746,14 +974,23 @@ export class HFieldTree {
     const tokens = String(code).split(':');
     const viaChain = [];
     for (let index = 1; index + 2 < tokens.length; index += 2) {
-      const match = /^([a-z]+)(\d+)$/i.exec(tokens[index]);
+      const match = /^([a-z]+)(\d+)((?:\.\d+)*)$/i.exec(tokens[index]);
       const target = Number(tokens[index + 1]);
       if (!match || !(target > 0)) return;
       const link = match[1].toLowerCase();
       const dty = Number(match[2]);
       const key = `${pathKey(viaChain)}:${link}:${dty}`;
       // a pointer, its record type when it has several, a linked-from type; a key that is not in the tree does no harm
-      for (const item of [key, `${key}>${target}`, `${key}:${target}`, `${link}:${dty}:${target}`]) this._openKeys.add(item);
+      const types = match[3].split('.').filter(Boolean).map(Number);
+      for (const item of [key, `${key}>${target}`, `${key}:${target}`, `${link}:${dty}:${target}`]) {
+        this._openKeys.add(item);
+        if (types.length) this._relationTypes.set(item, types);
+      }
+      // a code with relationship types, a relationship field, or a relationship field of another type
+      if (types.length || /^rel\d+$/.test(tokens.at(-1))
+        || (index === 1 && link === 'r' && this.dbdefs.field && !this.dbdefs.field(Number(tokens[0]), dty))) {
+        this._showRelations = true;
+      }
       if (index === 1 && link === 'lf' && !(this.dbdefs.parentLinks?.(Number(tokens[0])) || [])
         .some((parent) => Number(parent.fieldId) === dty)) this._showReverse = true;
       viaChain.push({ via: { link, dty, targetRty: target } });
@@ -996,7 +1233,10 @@ export class HFieldTree {
     }
 
     if (rty) {
-      const nextChain = [...viaChain, { via: { ...via, targetRty: rty } }];
+      const relationTypes = via.link === 'r' && this._relationsShown();
+      const types = relationTypes ? this._relationTypes.get(key) : null;
+      const nextChain = [...viaChain, { via: { ...via, targetRty: rty, ...(types?.length ? { types } : {}) } }];
+      if (relationTypes) kids.append(...this._relationTypeNodes(key, nextChain, kids));
       for (const node of this._scopeNodes(rty, nextChain, true)) {
         kids.append(node);
       }

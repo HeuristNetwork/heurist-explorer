@@ -265,7 +265,7 @@ function commonPathRecordLength(leftCode, rightCode) {
     const leftStep = left.steps[index];
     const rightStep = right.steps[index];
     if (leftStep.operator !== rightStep.operator || leftStep.recordType !== rightStep.recordType) break;
-    records += /^(rt|rf)/i.test(leftStep.operator) ? 2 : 1;
+    records += /^r/i.test(leftStep.operator) ? 2 : 1;
   }
   return records;
 }
@@ -282,8 +282,9 @@ function pathSteps(code) {
   if (!tokens.length || !/^\d+$/.test(tokens[0])) return null;
   const steps = [];
   for (let index = 1; index + 1 < tokens.length; index += 2) {
-    if (!/^(lt|lf|rt|rf|r)\d*$/i.test(tokens[index]) || !/^\d+$/.test(tokens[index + 1])) break;
-    steps.push({ operator: tokens[index].toLowerCase(), recordType: tokens[index + 1] });
+    if (!/^(?:(?:lt|lf)\d*|(?:rt|rf|r)\d*(?:\.\d+)*)$/i.test(tokens[index]) || !/^\d+$/.test(tokens[index + 1])) break;
+    // relationship types (r155.3001) only limit the records: the same link without them matches too
+    steps.push({ operator: tokens[index].toLowerCase().split('.')[0], recordType: tokens[index + 1] });
   }
   return { root: tokens[0], steps };
 }

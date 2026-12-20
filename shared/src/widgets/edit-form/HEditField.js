@@ -686,6 +686,7 @@ export class HEditField extends HBaseWidget {
       : (typeof special.edit === 'function' ? [{ label: special.editLabel || (special.list ? 'Select' : 'Edit'), icon: special.icon, title: special.title, primary: true, run: special.edit }] : []);
     // a click on the readable value opens the main editor, as its button (2026-11-22)
     let mainButton = null;
+    let runMain = null;
     if (!this.isReadOnly) {
       for (const action of actions) {
         if (typeof action?.run !== 'function') continue;
@@ -704,10 +705,10 @@ export class HEditField extends HBaseWidget {
           edit.title = $HR(action.title);
           if (action.iconOnly) edit.setAttribute('aria-label', edit.title);
         }
-        this.listen(edit, 'click', async () => {
+        const run = async (target) => {
           try {
-            // the button: an action that opens a list under it
-            const next = await action.run(row.input.getValue(), this.options.context || {}, edit);
+            // the clicked element: an action that opens a list next to it
+            const next = await action.run(row.input.getValue(), this.options.context || {}, target);
             if (next === undefined) return;
             row.input.setValue(this.isList && Array.isArray(next) ? next.join('\n') : next);
             this._syncSpecial(row);
@@ -715,15 +716,19 @@ export class HEditField extends HBaseWidget {
           } catch (error) {
             this.setIssues([{ severity: 'error', message: error?.message || String(error) }]);
           }
-        });
+        };
+        this.listen(edit, 'click', () => run(edit));
         buttons.append(edit);
-        if (!mainButton || (action.primary && !mainButton.classList.contains('h-btn-primary'))) mainButton = edit;
+        if (!mainButton || (action.primary && !mainButton.classList.contains('h-btn-primary'))) {
+          mainButton = edit;
+          runMain = run;
+        }
       }
     }
     if (mainButton) {
       row.summary.classList.add('is-clickable');
       if (mainButton.title) row.summary.title = mainButton.title;
-      this.listen(row.summary, 'click', () => mainButton.click());
+      this.listen(row.summary, 'click', () => runMain(row.summary));
     }
     buttons.append(raw, ...this._specialTools(row));
     box.append(row.summary, buttons);

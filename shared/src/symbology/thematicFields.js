@@ -64,7 +64,7 @@ export function parseFieldCode(code) {
     index = 1;
   }
   while (index < body.length) {
-    const link = /^(lt|lf|rt|rf|r)(\d+)$/i.exec(body[index]);
+    const link = /^(lt|lf|rt|rf|r)(\d+)(?:\.\d+)*$/i.exec(body[index]);
     if (!link) break;
     const target = /^\d+$/.test(body[index + 1] || '') ? Number(body[index + 1]) : null;
     result.hops.push({ link: link[1].toLowerCase(), dty: Number(link[2]), rectypeId: target });

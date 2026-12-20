@@ -174,6 +174,9 @@ test('network of a Query Source (§24): form values ↔ settings, switched off k
   assert.equal(networkFromValues(networkFormValues([], null), true).connect, 'path');
   assert.equal(describeNetwork(network), 'network: Arc');
   assert.equal(describeNetwork(off), '');
+  for (const connect of ['none', 'path']) {
+    assert.equal(describeNetwork({ places: { transition: [], end: [] }, connect, symbology: {} }), '', 'nothing selected');
+  }
 });
 
 test('samples of the connections: every sample has a line for every connection, arrows as on the map', () => {

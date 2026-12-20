@@ -4,6 +4,12 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-20: Default geographic and time fields, simpler field dialogs, relationship types** (Artem, item 23; plan `43`):
+configuration section *Query Sources*; default fields used at run time and saved in new Query Sources; dialogs with hints,
+default fields, List / Tree; *Show relation types* with fields of the relationship (also `srv/`, heurist repo). Tests pass,
+checked in a browser without a login. Explorer, map, timeline and website built, not deployed, not committed. Next: check with a
+login (save a new Query Source), Workspace and back, a website page.
+
 **2026-12-19: Refresh data after editing** (Artem, item 22; plan `42`): phases A-D. Edited records are shown again when the last
 editor closes, a hidden module does it when shown; popup only when the list of records changes; the same source run again
 refreshes all modules; Refresh buttons in Data, Graph, Map layers and Timeline bands; *Reload map document* of Timeline

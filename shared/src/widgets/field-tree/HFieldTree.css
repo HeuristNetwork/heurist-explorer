@@ -28,6 +28,8 @@
 .h-fbtree-body { overflow: auto; padding: 4px 0; }
 /* field-path editors (geo, time, columns): taller, bounded by the window */
 .h-fbtree-tall { max-height: 85vh; }
+/* popup with the List view (geographic fields): room for the full paths */
+.h-fbtree-wide { width: min(560px, calc(100vw - 16px)); }
 .h-fbtree-hint { padding: 6px 10px; color: var(--h-color-text-muted); }
 .h-fbtree-type { float: right; color: var(--h-color-text-muted); font-size: 0.85em; }
 .h-fbtree-children { border-left: 1px solid var(--h-color-border); margin-left: 12px; }
@@ -61,3 +63,15 @@
     padding: 6px 8px;
     border-top: 1px solid var(--h-color-border);
 }
+
+/* relationship types of a branch (plan 43) */
+.h-fbtree-relation-type { display: flex; align-items: center; gap: 8px; padding: 3px 8px; }
+.h-fbtree-relation-type > span { flex: 0 0 auto; color: var(--h-color-text-muted); }
+.h-fbtree-relation-type > div { flex: 1 1 auto; min-width: 0; }
+
+/* List / Tree switch (geographic and time fields, plan 43) */
+.h-fbtree-toolbar-column[hidden] { display: none; }
+.h-fbtree-views { gap: 4px; }
+.h-fbtree-views .h-btn[aria-pressed='true'] { background: var(--h-color-surface-hover); color: var(--h-color-primary); border-color: var(--h-color-primary); }
+.h-fbtree-search { flex: 1 1 120px; min-width: 0; }
+.h-fbtree-list-leaf { white-space: normal; }

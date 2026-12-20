@@ -3978,7 +3978,8 @@ function createExplorerDynamicLayers(current, workspace, defaults) {
       source: {
         type: 'heurist-query',
         query: clonePlain(item.source.request.q),
-        geoFields: normalizeGeoPaths(map.geoFields ?? map.geofields),
+        // nothing selected: the default fields of Explorer's configuration (plan 43), if any
+        geoFields: geoPathsOrDefault(map),
         geoOutputMode: map.geoOutputMode || 'records',
         ...(activeNetwork(map.network) ? { network: clonePlain(map.network) } : {})
       },
@@ -4080,6 +4081,18 @@ function normalizeGeoPaths(values) {
   return (Array.isArray(values) ? values : [])
     .map((value) => typeof value === 'object' ? value.field ?? value.code : value)
     .map((value) => String(value || '').trim()).filter(Boolean);
+}
+
+/**
+ * Geo-field paths of a map profile: the selected ones, or the default fields Explorer adds when nothing is selected
+ * (plan 43). With an active network an empty list has its own meaning.
+ *
+ * @param {Object} map `presentation.map` profile.
+ * @returns {Array<string>} Geo-field path strings.
+ */
+function geoPathsOrDefault(map) {
+  const selected = normalizeGeoPaths(map.geoFields ?? map.geofields);
+  return selected.length || activeNetwork(map.network) ? selected : normalizeGeoPaths(map.defaultGeoFields);
 }
 
 /**

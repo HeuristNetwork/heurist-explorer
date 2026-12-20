@@ -214,9 +214,12 @@ export class TimelineDocumentApplication extends TimelineApplication {
    */
   bandFromSource(source, id, overrides = {}) {
     const profile = source?.presentation?.timeline || {};
+    const selected = profile.timefields ?? profile.timeFields ?? profile.fields ?? null;
     return {
       id, title: source?.title || 'Current result', query: source?.request?.q ?? null,
-      request: structuredClone(source?.request || {}), timefields: profile.timefields ?? profile.timeFields ?? profile.fields ?? null,
+      request: structuredClone(source?.request || {}),
+      // nothing selected: the default fields of Explorer's configuration (plan 43), if any
+      timefields: selected?.length ? selected : profile.defaultFields ?? selected,
       fields: profile.fields || [], visible: profile.visible !== false, options: { ...profile, dataSource: source },
       loadState: 'deferred', items: [], ...overrides,
       // a Workspace query with $X$ values not yet searched with its Filter Form is not loaded
@@ -323,7 +326,9 @@ export class TimelineDocumentApplication extends TimelineApplication {
             ...(source.presentation || {}),
             timeline: {
               ...(previous.presentation?.timeline || {}),
-              ...(source.presentation?.timeline || {})
+              ...(source.presentation?.timeline || {}),
+              // the defaults of the previous query do not stay (plan 43)
+              defaultFields: source.presentation?.timeline?.defaultFields
             }
           }
         };

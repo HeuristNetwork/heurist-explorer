@@ -147,11 +147,15 @@ export class HFieldSelectionEditor extends HBaseWidget {
           paths.forEach((path) => this._addPath(path));
           this._renderRows();
         }
-      } : {})
+      } : {}),
+      ...this._treeScope()
     }, (path) => {
       if (this._addPath(path)) this._renderRows();
     });
   }
+
+  /** @returns {object} More options of the field tree (see HFieldTree#mount). */
+  _treeScope() { return {}; }
 
   /**
    * Append the field of a tree path unless it is already selected.

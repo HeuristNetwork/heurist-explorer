@@ -531,6 +531,8 @@ export class ExplorerControlPanel {
     new ExplorerConfigurationDialog({
       // the saved value: the simplified interface overrides some of it only when applied
       value: this.application.uiConfigSaved || this.application.uiConfigValue,
+      // record types of the default fields (plan 43)
+      loadDbDefs: () => this.application._ensureDbDefs(),
       onSave: (value) => this.application.applyUiConfig(value)
     }).open();
   }

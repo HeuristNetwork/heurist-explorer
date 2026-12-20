@@ -62,8 +62,12 @@ test('geographic fields: a dropdown with marks, each click changes the value (27
   const set = [];
   const result = special.actions[0].run('10:lt134:12:28\n10:lt99:7:28', { field: { name: 'end' }, setValue: (name, value) => set.push([name, value]) }, button);
   assert.equal(result, undefined);
+  const list = [...document.body.querySelectorAll('.h-fbtree-leaf')];
+  assert.deepEqual(list.map((row) => row._fbPath.length), [2, 1, 2], 'the list: a selected field that is not in it first (plan 43)');
+  const [, tree] = document.body.querySelectorAll('.h-fbtree-view');
+  tree.click();
   const rows = [...document.body.querySelectorAll('.h-fbtree-leaf')];
-  assert.equal(rows.length, 2, 'the folder of the marked field is open');
+  assert.equal(rows.length, 2, 'the tree: the folder of the marked field is open');
   const own = rows.find((row) => row._fbPath.length === 1);
   const linked = rows.find((row) => row._fbPath.length === 2);
   assert.equal(linked.getAttribute('aria-pressed'), 'true');
@@ -72,6 +76,7 @@ test('geographic fields: a dropdown with marks, each click changes the value (27
   assert.deepEqual(set.at(-1), ['end', ['10:lt134:12:28', '10:lt99:7:28', '10:28']], 'added last; a field not in the tree stays');
   linked.click();
   assert.deepEqual(set.at(-1), ['end', ['10:lt99:7:28', '10:28']]);
-  special.actions[0].run('', { field: { name: 'end' } }, button);
-  assert.equal(document.body.querySelectorAll('.h-fbtree').length, 0, 'a second click on the button closes it');
+  document.body.querySelectorAll('.h-fbtree-view')[0].click();
+  special.actions[0].run('', { field: { name: 'end' } }, document.createElement('div'));
+  assert.equal(document.body.querySelectorAll('.h-fbtree').length, 0, 'a second click on the button or the input closes it');
 });

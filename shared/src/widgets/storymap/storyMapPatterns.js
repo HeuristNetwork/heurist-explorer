@@ -122,7 +122,7 @@ const isObject = (value) => value !== null && typeof value === 'object' && !Arra
  * @returns {boolean}
  */
 export function isGeoPath(value) {
-  return typeof value === 'string' && /^\d+(?::(?:lt|lf|rt|rf|r)\d*:\d+)*:\d+$/i.test(value.trim());
+  return typeof value === 'string' && /^\d+(?::(?:(?:lt|lf)\d*|r[tf]?\d*(?:\.\d+)*):\d+)*:(?:rel)?\d+$/i.test(value.trim());
 }
 
 /** Geo field paths of a role (unique, trimmed). */

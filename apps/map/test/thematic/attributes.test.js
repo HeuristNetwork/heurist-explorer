@@ -183,6 +183,11 @@ test('linked thematic values match only features sharing the configured record-c
   ), false);
 });
 
+test('relationship types of a geographic path do not separate it from the fields of the same relationship', () => {
+  assert.equal(pathOccurrencesMatch('10:r155.3001:14', ['101', '900', '501'], '10:r155:14', ['101', '900', '501']), true);
+  assert.equal(pathOccurrencesMatch('10:r155.3001:14', ['101', '900', '501'], '10:r155:14', ['101', '901', '502']), false);
+});
+
 test('GeoJsonLayerLoader enriches a thematic query layer before creating the runtime layer', async () => {
   let attributeRequest;
   const loader = new GeoJsonLayerLoader({

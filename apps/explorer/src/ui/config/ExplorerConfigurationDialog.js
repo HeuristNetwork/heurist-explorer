@@ -18,6 +18,9 @@ import { createLayoutEditor } from './explorerLayoutEditor.js';
 import { normalizeRecordLimits, RECORD_LIMIT_OPTIONS } from '#shared/recordview/recordLimits.js';
 import { normalizeRecordEditorSettings } from '#shared/data/recordEditorSettings.js';
 import { normalizeBaseStyle } from '#shared/ui/baseStyle.js';
+import { initialLinkedTypes, normalizeSourceSettings } from '#shared/data/defaultSourceFields.js';
+import { RectypeSource } from '#shared/data/valueSources/index.js';
+import { createHInput } from '#shared/widgets/form/inputs/createHInput.js';
 import { VIEW_MODES } from '../ExplorerRail.js';
 import './ExplorerConfigurationDialog.css';
 
@@ -47,18 +50,33 @@ const RECORD_EDITOR_OPTIONS = [
   ['wysiwygInline', 'Show wysiwyg editor inline']
 ];
 
+/** Linked records of the default fields of a Query Source (plan 43): kind and label. */
+const SOURCE_DEFAULTS = [
+  ['geo', 'Geographic fields from linked records'],
+  ['time', 'Time fields from linked records']
+];
+
+/** Help of the section Query Sources. */
+const SOURCE_DEFAULTS_HELP = [
+  'A Query Source can give geographic and time data together with its records, so that they are shown on the Map and the Timeline. Many records have their own geographic and date fields: mark "Own fields" to use them. Other records get a place or a date only from linked records: mark "Geographic fields from linked records" or "Time fields from linked records" and select the record types, usually "Place" and "Life event" for geographic fields and "Life event" for time fields. These defaults are saved in each new Query Source.',
+  'Select the fields in the Query Source itself when: only some of the fields are wanted (the birth place of a person, not the death place); dates come from relationships of one type (tertiary education, not school); the data is several links away (Person > Organisation > Place).'
+];
+
 /** Editor for Explorer's toolbar and layout configuration, saved via `onSave`. */
 export class ExplorerConfigurationDialog {
   /**
    * @param {object} [options] Dialog configuration.
    * @param {object|null} [options.value] Initial configuration value; see `ExplorerUiConfig`'s shape.
    * @param {Element|null} [options.parent] Element to append the dialog to; defaults to `document.body`.
+   * @param {Function|null} [options.loadDbDefs] `async () => HDbDefs`: the record types of the section Query Sources.
    * @param {Function|null} [options.onSave] Called with the new value on save; returning `false` keeps the dialog open.
    * @param {Function|null} [options.onCancel] Called with the (unsaved) current value when the dialog is cancelled.
    */
-  constructor({ value = null, parent = null, onSave = null, onCancel = null } = {}) {
+  constructor({ value = null, parent = null, loadDbDefs = null, onSave = null, onCancel = null } = {}) {
     this.value = mergeDefaults(value);
     this.parent = parent;
+    this.loadDbDefs = typeof loadDbDefs === 'function' ? loadDbDefs : null;
+    this._pickers = [];
     this.onSave = typeof onSave === 'function' ? onSave : null;
     this.onCancel = typeof onCancel === 'function' ? onCancel : null;
     this.layoutEditor = null;
@@ -102,6 +120,7 @@ export class ExplorerConfigurationDialog {
       this.section('Interface', (body) => this.buildInterfaceSection(body), true),
       this.section('Record View and Edit limits', (body) => this.buildRecordViewSection(body)),
       this.section('Record editor', (body) => this.buildRecordEditorSection(body)),
+      ...(this.loadDbDefs ? [this.section('Query Sources', (body) => this.buildSourcesSection(body))] : []),
       layoutSection
     );
     this._advancedControls.push(layoutSection);
@@ -218,6 +237,74 @@ export class ExplorerConfigurationDialog {
     for (const [key, label] of RECORD_EDITOR_OPTIONS) {
       this.checkboxRow(body, label, this.value.recordEditor[key] === true, (checked) => { this.value.recordEditor[key] = checked; });
     }
+  }
+
+  /**
+   * Build the "Query Sources" section (plan 43): the geographic and time fields used while a Query Source has none
+   * selected, and saved in a new one. Record types only, in one list for geographic and one for time fields.
+   *
+   * @param {HTMLElement} body Section body to append fields into.
+   * @returns {void}
+   */
+  buildSourcesSection(body) {
+    const value = this.value.sourceDefaults;
+    const [intro, when] = SOURCE_DEFAULTS_HELP.map((text) => {
+      const hint = el('p', 'h-explorer-config-hint h-i18n');
+      hint.textContent = text;
+      return hint;
+    });
+    body.append(intro);
+    this.checkboxRow(body, 'Own fields', value.own, (checked) => { value.own = checked; });
+    const definitions = this.loadDbDefs();
+    for (const [kind, label] of SOURCE_DEFAULTS) this._linkedTypesRow(body, kind, label, definitions);
+    body.append(when);
+  }
+
+  /**
+   * One kind of linked fields: its checkbox, and the picker of its record types (made when the definitions are there).
+   *
+   * @private
+   * @param {HTMLElement} body Section body.
+   * @param {'geo'|'time'} kind Kind of fields.
+   * @param {string} label Caption of the checkbox.
+   * @param {Promise<object>} definitions HDbDefs.
+   * @returns {void}
+   */
+  _linkedTypesRow(body, kind, label, definitions) {
+    const value = this.value.sourceDefaults[kind];
+    const host = el('div', 'h-explorer-config-types');
+    let picker = null;
+    const sync = () => {
+      host.classList.toggle('is-disabled', !value.linked);
+      picker?.setReadOnly?.(!value.linked);
+    };
+    const showTypes = (dbdefs) => {
+      if (value.types.length || !value.linked) return;
+      value.types = initialLinkedTypes(dbdefs, kind);
+      picker?.setValue?.(value.types);
+    };
+    this.checkboxRow(body, label, value.linked, (checked) => {
+      value.linked = checked;
+      sync();
+      void definitions.then(showTypes, () => {});
+    });
+    body.append(host);
+    definitions.then((dbdefs) => {
+      if (!this.element) return; // closed meanwhile
+      const input = el('div');
+      host.append(input);
+      picker = createHInput('enum', input, {
+        suppressLabel: true, source: new RectypeSource(dbdefs), value: value.types, multiple: true,
+        emptyLabel: $HR('Select record types')
+      });
+      this._pickers.push(picker);
+      input.addEventListener('h-input-change', () => {
+        value.types = [picker.getValue() ?? []].flat().map(Number).filter((id) => id > 0);
+      });
+      sync();
+    }, (error) => {
+      host.textContent = error?.message || String(error);
+    });
   }
 
   /**
@@ -433,6 +520,7 @@ export class ExplorerConfigurationDialog {
     this.initialState = null;
     this.element?.remove();
     this.element = this.dialog = this.form = null;
+    for (const picker of this._pickers.splice(0)) void picker.destroy?.();
     this.layoutEditor?.destroy();
     this.layoutEditor = null;
     this.previousFocus?.focus?.();
@@ -454,6 +542,7 @@ function mergeDefaults(value) {
     inlineSourceEditor: value?.inlineSourceEditor === true,
     recordLimits: normalizeRecordLimits(value?.recordLimits),
     recordEditor: normalizeRecordEditorSettings(value?.recordEditor),
+    sourceDefaults: normalizeSourceSettings(value?.sourceDefaults),
     // edited in Base style settings; kept as it is
     baseStyle: normalizeBaseStyle(value?.baseStyle)
   };

@@ -27,6 +27,11 @@ export class HFieldSetEditor extends HFieldSelectionEditor {
     return this.fields.map(({ _type, ...field }) => ({ ...field }));
   }
 
+  /** @returns {string} Hint of the dialog (plan 43). */
+  get hint() {
+    return 'The selected fields are the columns of the result list in Table view. If no fields are selected, only the title and the record type are shown.';
+  }
+
   /** The selected columns under a header row: Field, Header, Width (2026-10-18). */
   _renderRows() {
     super._renderRows();

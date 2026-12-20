@@ -16,6 +16,7 @@
 import { DEFAULT_RECORD_LIMITS, normalizeRecordLimits } from '#shared/recordview/recordLimits.js';
 import { DEFAULT_RECORD_EDITOR_SETTINGS, normalizeRecordEditorSettings } from '#shared/data/recordEditorSettings.js';
 import { normalizeBaseStyle } from '#shared/ui/baseStyle.js';
+import { defaultSourceSettings, normalizeSourceSettings } from '#shared/data/defaultSourceFields.js';
 
 // panes: buttons and tabs in the panes they act on (2026-10-13, plan 16; named
 // 'compact' until 2026-10-14, still read)
@@ -196,6 +197,8 @@ function defaults() {
     recordLimits: { ...DEFAULT_RECORD_LIMITS },
     // the record editor: start settings of the Structure pane, optional groups, HTML editor (plan 25)
     recordEditor: { ...DEFAULT_RECORD_EDITOR_SETTINGS },
+    // default geographic and time fields of a Query Source (plan 43): own fields, record types of linked records
+    sourceDefaults: defaultSourceSettings(),
     // Base style settings (2026-11-20): the base settings of the CMS (colours, fonts) for the Explorer UI and its
     // modules (runtime.baseStyle); empty = Heurist defaults
     baseStyle: {}
@@ -257,6 +260,7 @@ function normalize(value) {
     inlineSourceEditor: source.inlineSourceEditor === true,
     recordLimits: normalizeRecordLimits(source.recordLimits),
     recordEditor: normalizeRecordEditorSettings(source.recordEditor),
+    sourceDefaults: normalizeSourceSettings(source.sourceDefaults),
     baseStyle: normalizeBaseStyle(source.baseStyle)
   };
 

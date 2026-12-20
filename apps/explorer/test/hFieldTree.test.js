@@ -18,6 +18,7 @@ function fakeElement(tag) {
 }
 globalThis.document ??= { createElement: fakeElement };
 
+const { fieldCodePath, fieldPathCode, fieldPathTitle } = await import('../../../shared/src/data/fieldPathCodes.js');
 const { HFieldTree } = await import('../../../shared/src/widgets/field-tree/HFieldTree.js');
 
 /** Top-level labels rendered for a scope (leaf text is set before its type badge is appended). */
@@ -318,4 +319,77 @@ test('recordLeaves (thematic maps, 2026-12-17): Record ID and the pointer fields
   assert.ok(labels.includes('Record: Life events'));
   assert.equal(labels.filter((label) => label === 'Record ID').length, 1, 'only for the main record type');
   assert.equal(render(false).some((label) => label.startsWith('Record')), false);
+});
+
+// Show relation types (plan 43, phase C): geographic and time fields only
+const TYPED_DBDEFS = {
+  ...RELATION_DBDEFS,
+  rectypeName: (id) => ({ 10: 'Person', 14: 'Event', 1: 'Record relationship' }[id] || ''),
+  fields: (rty) => (rty === 1 ? RELATION_DBDEFS.fields(1)
+    : rty === 14 ? [{ id: 9, name: 'Date', type: 'date' }] : [{ id: 155, name: 'Events', type: 'relmarker' }]),
+  field: (rty, dty) => (Number(rty) === 10 && Number(dty) === 155 ? { id: 155 } : null),
+  fieldGlobal: (id) => (id === 155 ? { name: 'Events', type: 'relmarker', targetTypes: [14] } : {}),
+  linkedRectypes: (_rty, { relation }) => (relation ? [10] : []),
+  pointerFieldsBetween: () => [155]
+};
+
+test('Show relation types: the fields of the relationship above those of the related records; off by default', () => {
+  const tree = pathTree(TYPED_DBDEFS, { selectableTypes: ['date'] });
+  tree._relationOptions = true;
+  tree._openKeys.add('root:r:155');
+  const [off] = tree._fieldNodes(10, []);
+  assert.deepEqual(texts(off).map((label) => label.replace(/^[▾▸] /, '')), ['Events', 'Date', 'date']);
+  tree._showRelations = true;
+  tree._relationTypes.set('root:r:155', [3001, 3002]);
+  const branch = tree._fieldNodes(10, [])[0].children[1];
+  const labels = branch.children.map((node) => node.textContent);
+  assert.deepEqual(labels, ['Relationship Fields', 'Start date/time', 'Event', 'Date']);
+  const codes = branch.children.filter((node) => node._fbPath).map((node) => fieldPathCode(node._fbPath, 10));
+  assert.deepEqual(codes, ['10:r155.3001.3002:14:rel10', '10:r155.3001.3002:14:9']);
+});
+
+test('Show relation types lists relationship fields of other types, not the own ones', () => {
+  const tree = pathTree(TYPED_DBDEFS, { selectableTypes: ['date'] });
+  Object.assign(tree, { _relationOptions: true, _showRelations: true });
+  assert.deepEqual(tree._reverseLinks(14).map((item) => `${item.link}${item.dty}:${item.fromRty}`), ['r155:10']);
+  assert.deepEqual(tree._reverseLinks(10), []);
+  tree._showRelations = false;
+  assert.deepEqual(tree._reverseLinks(14), []);
+});
+
+test('a changed relationship type moves the marks of the branch to the new codes', () => {
+  const tree = pathTree(TYPED_DBDEFS, { selectableTypes: ['date'] });
+  const via = { link: 'r', dty: 155, targetRty: 14 };
+  let codes = ['10:r155:14:9'];
+  const codeOf = (path) => fieldPathCode(path, 10);
+  tree._marks = {
+    has: (path) => codes.includes(codeOf(path)),
+    toggle: (path) => { const code = codeOf(path); codes = codes.includes(code) ? codes.filter((item) => item !== code) : [...codes, code]; }
+  };
+  tree._markRow = () => {};
+  const rows = [{ _fbPath: [{ via }, { dty: 9 }] }, { _fbPath: [{ via }, { dty: 10, rel: true }] }];
+  tree._setRelationTypes('root:r:155', via, [3002, 3001], { querySelectorAll: () => rows });
+  assert.deepEqual(codes, ['10:r155.3001.3002:14:9']);
+  tree._setRelationTypes('root:r:155', via, [], { querySelectorAll: () => rows });
+  assert.deepEqual(codes, ['10:r155:14:9']);
+});
+
+test('a stored code with relationship types opens its branch with them', () => {
+  const tree = pathTree(TYPED_DBDEFS, { selectableTypes: ['date'] });
+  tree._openCode('10:r155.3001:14:rel10');
+  assert.equal(tree._showRelations, true);
+  assert.deepEqual(tree._relationTypes.get('root:r:155'), [3001]);
+  assert.ok(tree._openKeys.has('root:r:155'));
+  const plain = pathTree(TYPED_DBDEFS, { selectableTypes: ['date'] });
+  plain._openCode('10:r155:14:9');
+  assert.equal(plain._showRelations, false);
+});
+
+test('codes with relationship types in words, read back to the same code', () => {
+  const dbdefs = { ...TYPED_DBDEFS, dbconst: () => 1, termLabel: (id) => ({ 3001: 'Student' }[id] || ''),
+    fieldName: (rty, dty) => TYPED_DBDEFS.fields(rty).find((field) => field.id === dty)?.name || '' };
+  assert.equal(fieldPathTitle('10:r155.3001:14:rel10', dbdefs), 'Events [Student] > Start date/time');
+  assert.equal(fieldPathTitle('14:r155:10:9', dbdefs), '« Person · Events > 9');
+  for (const code of ['10:r155.3001.3002:14:9', '10:r155:14:rel10']) assert.equal(fieldPathCode(fieldCodePath(code, dbdefs), 10), code);
+  assert.equal(fieldCodePath('10:lt134:12:rel10', dbdefs), null, 'a pointer has no relationship record');
 });

@@ -34,6 +34,8 @@ import { listQueryChoices, queryChoiceDefinition } from '#shared/data/queryChoic
 import { QuerySourceManager } from './QuerySourceManager.js';
 import { RecordEditorHost } from './RecordEditorHost.js';
 import { querySourceDetails, settingsDetails, SETTING_KINDS } from './querySourceRecord.js';
+import { hasSourceDefaults, withRuntimeDefaults, withSavedDefaults } from './sourceDefaults.js';
+import { defaultSourceFields } from '#shared/data/defaultSourceFields.js';
 import { RecordEditError } from '#shared/data/RecordEditClient.js';
 import { HRuleBuilder, describeExpansionRule } from '../widgets/query-source/helpers/HRuleBuilder.js';
 import { HGeoFieldSelector } from '../widgets/query-source/helpers/HGeoFieldSelector.js';
@@ -222,6 +224,8 @@ export class ExplorerApplication {
       baseUrl: this.config.baseUrl,
       database: this.config.database,
       recordLimits: this.config.recordLimits,
+      // default geographic and time fields of a new Query Source (plan 43)
+      sourceDefaults: () => this._sourceDefaults(),
       // the record editor settings of the configuration (plan 25), read when an editor opens
       editorSettings: () => this.uiConfigSaved?.recordEditor || null
     });
@@ -447,6 +451,7 @@ export class ExplorerApplication {
       state: definition.state || null,
       context: definition.context || null,
       hostActions: this._hostActions(),
+      withDefaults: (source) => this._withRuntimeDefaults(source),
       onSettingsChange: (settings) => { this.modulePreferences[definition.type] = settings; }
     });
     this.modules.set(definition.id, module);
@@ -498,6 +503,7 @@ export class ExplorerApplication {
       editRules: (rules, options) => this.config.hostBridge?.editRules?.(rules, options),
       editSymbology: (value, options) => this.recordEditing.symbology.edit(value, options),
       describeRules: (rules) => this.config.hostBridge?.describeRules?.(rules),
+      sourceDefaults: () => this._sourceDefaults(),
       onExecute: (source) => this.activateDataSource(source, {
         origin: 'query-source-editor', allowDirty: true, keepEditorDraft: true
       }),
@@ -785,6 +791,8 @@ export class ExplorerApplication {
       if (!this.canSaveSources()) throw new Error($HR('Source editor is not available'));
       const dbdefs = await this._ensureDbDefs();
       const sourceId = draft.reference?.type === 'source' ? Number(draft.reference.id) || 0 : 0;
+      // a new source is saved with the default fields (plan 43)
+      if (!(sourceId > 0)) draft = withSavedDefaults(draft, dbdefs, this._sourceDefaults());
       const { details } = querySourceDetails(draft, dbdefs);
       const values = {};
       const put = (code) => {
@@ -1625,9 +1633,11 @@ export class ExplorerApplication {
     const dbdefs = await this._ensureDbDefs();
     const rectypeId = Number(dbdefs.dbconst?.('RT_QUERY_SOURCE')) || 0;
     if (!(rectypeId > 0)) throw new Error($HR('Query Source record type is not available'));
-    const { details } = querySourceDetails(dataSource, dbdefs);
     const reference = dataSource.reference;
     const recordId = Number(options.id || (reference?.type === 'source' ? reference.id : 0)) || 0;
+    // a new source is saved with the default fields (plan 43)
+    const { details } = querySourceDetails(recordId > 0 ? dataSource
+      : withSavedDefaults(dataSource, dbdefs, this._sourceDefaults()), dbdefs);
     return this._writeQuerySource(recordId, rectypeId, details);
   }
 
@@ -2225,6 +2235,44 @@ export class ExplorerApplication {
   }
 
   /**
+   * Default geographic and time fields of the configuration (plan 43); none in a published Explorer: the saved sources
+   * of its page have their fields.
+   *
+   * @private
+   * @returns {object|null}
+   */
+  _sourceDefaults() {
+    const settings = this.config?.published ? null : this.uiConfigValue?.sourceDefaults;
+    return hasSourceDefaults(settings) ? settings : null;
+  }
+
+  /**
+   * A DataSource for Map, Timeline or Export, with the default fields of the configuration where nothing is selected.
+   *
+   * @private
+   * @param {object|null} source DataSource.
+   * @returns {Promise<object|null>} The same one when there are no defaults or no definitions.
+   */
+  async _withRuntimeDefaults(source) {
+    const settings = this._sourceDefaults();
+    if (!settings || !source) return source;
+    try {
+      return withRuntimeDefaults(source, await this._ensureDbDefs(), settings);
+    } catch (error) {
+      console.warn('Default fields: database definitions are not available', error);
+      return source;
+    }
+  }
+
+  /** @private The default fields were changed in the configuration: Map, Timeline and Export get the sources again. */
+  async _applySourceDefaults() {
+    const source = this.sync?.dataSource;
+    const modules = [...this.modules.values()].filter((module) => ['map', 'timeline', 'export'].includes(module.type));
+    await this._syncWorkspaceMap();
+    if (source) await Promise.all(modules.map((module) => module.setDataSource(cloneDataSource(source))));
+  }
+
+  /**
    * Persists a new toolbar/layout configuration and applies it live: already-created
    * modules whose type moved to a different region are reassigned there; those
    * moved to Unused are destroyed (a tool with unsaved work is confirmed first).
@@ -2243,6 +2291,7 @@ export class ExplorerApplication {
     for (const module of unused) await this._removeModule(module.id);
 
     const previousRegions = this.uiConfigValue.regions;
+    const previousDefaults = JSON.stringify(this.uiConfigValue.sourceDefaults ?? null);
     const wasSimplified = this.isSimplifiedUI();
     const saved = this.uiConfig.save(next);
     // the simplified interface reaches the modules at start (runtime.simplifiedUI): reload
@@ -2293,6 +2342,10 @@ export class ExplorerApplication {
     this.compactMode?.refresh();
     this.paneToolbar?.refresh();
     this.controlPanel?.refreshPresentationState?.();
+    if (JSON.stringify(applied.sourceDefaults ?? null) !== previousDefaults) {
+      // not awaited: the dialog closes, the modules show their loading state
+      void this._applySourceDefaults().catch((error) => console.warn('Default fields could not be applied', error));
+    }
     return saved;
   }
 
@@ -2881,6 +2934,8 @@ export class ExplorerApplication {
       apiClient: this.apiClient,
       getDbDefs: () => this._ensureDbDefs(),
       getDataSource: () => (this.sync?.dataSource ? cloneDataSource(this.sync.dataSource) : null),
+      // the default geographic and time fields are exported as they are shown (plan 43)
+      withDefaults: (source) => this._withRuntimeDefaults(source),
       getSelection: () => [...(this.sync?.selection || [])],
       database: this.config.database,
       language: this.config.language,
@@ -3478,11 +3533,12 @@ export class ExplorerApplication {
     const dbdefs = await this._ensureDbDefs();
     const save = this._settingsSaveOption();
     const recordType = inferRecordTypeId(source.request?.q);
+    const defaults = defaultSourceFields(dbdefs, source.request?.q ?? null, this._sourceDefaults());
     const profile = structuredClone(source.presentation?.[kind] || {});
     let value;
     if (kind === 'map') {
       const editor = new HGeoFieldSelector({
-        dbdefs, query: source.request?.q ?? null,
+        dbdefs, query: source.request?.q ?? null, defaults: defaults.geo,
         editSymbology: (symbology, options) => this.recordEditing.symbology.edit(symbology, options)
       });
       editor.setRecordType(recordType).setMapProfile(profile);
@@ -3495,7 +3551,7 @@ export class ExplorerApplication {
       // the editor completes the stored columns (header): that is no change
       if (value && sameSettings(value.fields, before)) value = { fields: profile.fields };
     } else {
-      const editor = new HTimeFieldSelector({ dbdefs });
+      const editor = new HTimeFieldSelector({ dbdefs, defaults: defaults.time });
       editor.setRecordType(recordType).setValue((profile.fields || []).map((field) => (typeof field === 'object' ? field : { field })));
       value = await showHelperDialog('Time fields', editor,
         () => ({ fields: editor.getValue().map((item) => item.field) }), { save });

@@ -74,10 +74,13 @@ export class ExportTool extends HBaseWidget {
    * @param {function(string, object): Promise<{saved: boolean, recordId: number}>} [options.addRecord] The record editor of a
    *        new record (a new saved export, plan 27q3).
    * @param {function(number): Promise<{saved?: boolean}>} [options.editRecord] The record editor (Properties).
+   * @param {function(object|null): Promise<object|null>} [options.withDefaults] The DataSource with the default
+   *        geographic and time fields of the configuration (plan 43).
    */
   constructor({ apiClient, getDbDefs, getDataSource, getSelection, database = '', language = 'eng', jobClient = null,
-    addRecord = null, editRecord = null } = {}) {
+    addRecord = null, editRecord = null, withDefaults = null } = {}) {
     super();
+    this.withDefaults = typeof withDefaults === 'function' ? withDefaults : async (source) => source;
     this.addRecord = addRecord;
     this.editRecord = editRecord;
     /** @type {{id: number, title: string}|null} The saved export shown (a Presentation set of kind Export). */
@@ -139,7 +142,7 @@ export class ExportTool extends HBaseWidget {
       this.dbdefs = null;
       console.warn('Export: database definitions are not available', error);
     }
-    this.source = this.getDataSource() || null;
+    this.source = await this.withDefaults(this.getDataSource() || null);
     this.selection = [...(this.getSelection?.() || [])];
     this.settings = this._restoreState();
     await this._loadPresets();
@@ -162,7 +165,7 @@ export class ExportTool extends HBaseWidget {
   async setDataSource(source) {
     if (!this.isRendered) return;
     this._saveState();
-    this.source = source || null;
+    this.source = await this.withDefaults(source || null);
     this.settings = this._restoreState();
     await this._loadRecordTypes();
     this._build();

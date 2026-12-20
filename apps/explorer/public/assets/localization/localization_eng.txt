@@ -1945,7 +1945,6 @@
 #Connect the places of each record: transition and end places, lines and arrows#Connect the places of each record: transition and end places, lines and arrows
 #Add the field Animation and Styles (2-1090) to the record type Query Data Source to use the network#Add the field Animation and Styles (2-1090) to the record type Query Data Source to use the network
 #Not used with the network on map: it needs all places of a record#Not used with the network on map: it needs all places of a record
-#A linked place is a feature of its own: its popup shows the path of links, a thematic map can use the fields of the linked record#A linked place is a feature of its own: its popup shows the path of links, a thematic map can use the fields of the linked record
 #network#network
 #One path#One path
 #Several begin places#Several begin places
@@ -1960,3 +1959,26 @@
 #no longer in the result#no longer in the result
 #record is no longer in the result#record is no longer in the result
 #records are no longer in the result#records are no longer in the result
+#A Query Source can give geographic and time data together with its records, so that they are shown on the Map and the Timeline. Many records have their own geographic and date fields: mark "Own fields" to use them. Other records get a place or a date only from linked records: mark "Geographic fields from linked records" or "Time fields from linked records" and select the record types, usually "Place" and "Life event" for geographic fields and "Life event" for time fields. These defaults are saved in each new Query Source.#A Query Source can give geographic and time data together with its records, so that they are shown on the Map and the Timeline. Many records have their own geographic and date fields: mark "Own fields" to use them. Other records get a place or a date only from linked records: mark "Geographic fields from linked records" or "Time fields from linked records" and select the record types, usually "Place" and "Life event" for geographic fields and "Life event" for time fields. These defaults are saved in each new Query Source.
+#Select the fields in the Query Source itself when: only some of the fields are wanted (the birth place of a person, not the death place); dates come from relationships of one type (tertiary education, not school); the data is several links away (Person > Organisation > Place).#Select the fields in the Query Source itself when: only some of the fields are wanted (the birth place of a person, not the death place); dates come from relationships of one type (tertiary education, not school); the data is several links away (Person > Organisation > Place).
+#Own fields#Own fields
+#Geographic fields from linked records#Geographic fields from linked records
+#Time fields from linked records#Time fields from linked records
+#Select record types#Select record types
+#Default fields, used while nothing is selected#Default fields, used while nothing is selected
+#Use these fields#Use these fields
+#Select the default fields, to remove some of them or to add others#Select the default fields, to remove some of them or to add others
+#Tree#Tree
+#Fields up to two links away, with their full paths#Fields up to two links away, with their full paths
+#All fields by their links, also of records that point to this one#All fields by their links, also of records that point to this one
+#Show linked-from types#Show linked-from types
+#The places of the selected fields are shown on the Map: geographic fields of the records themselves, or of linked records, such as the birth place of a person.#The places of the selected fields are shown on the Map: geographic fields of the records themselves, or of linked records, such as the birth place of a person.
+#Off: all places of a record are one object on the map. On: each linked place is a separate object, its popup shows how it is linked, and thematic maps can use the fields of the linked record.#Off: all places of a record are one object on the map. On: each linked place is a separate object, its popup shows how it is linked, and thematic maps can use the fields of the linked record.
+#Only the records in the visible part of the map are loaded, again after each move or zoom. Use it for very large results. The zoom limits say at which zoom levels the layer is shown.#Only the records in the visible part of the map are loaded, again after each move or zoom. Use it for very large results. The zoom limits say at which zoom levels the layer is shown.
+#The selected date fields are shown on the Timeline. A start and an end date of one record make one period.#The selected date fields are shown on the Timeline. A start and an end date of one record make one period.
+#The selected fields are the columns of the result list in Table view. If no fields are selected, only the title and the record type are shown.#The selected fields are the columns of the result list in Table view. If no fields are selected, only the title and the record type are shown.
+#Expand the result by following pointers or relationships. Add a step to continue from the records found by the previous step. Rules are used by Graph and by the expansion levels of Data. They do not add records to the Map or the Timeline: use Geographic fields and Time fields for that.#Expand the result by following pointers or relationships. Add a step to continue from the records found by the previous step. Rules are used by Graph and by the expansion levels of Data. They do not add records to the Map or the Timeline: use Geographic fields and Time fields for that.
+#Show relation types#Show relation types
+#Select relationships of some types only, and fields of the relationships themselves#Select relationships of some types only, and fields of the relationships themselves
+#Any relationship type#Any relationship type
+#Relationship Fields#Relationship Fields

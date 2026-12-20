@@ -299,3 +299,38 @@ test('record manager of a child field: its Add record makes a child of the recor
   await plain.addRecord(5);
   assert.deepEqual(calls, [[5, { parentContext: { recordId: 100, rectypeId: 10, fieldId: 20 } }], [5, { parentContext: null }]]);
 });
+
+test('a new Query Source gets the default fields with its query; another record type replaces them (plan 43)', async () => {
+  const consts = { ...DBCONST, DT_GEO_FIELDS: 1161, DT_TIMELINE_FIELDS: 1105 };
+  const structures = { 10: [[134, 'resource'], [28, 'geo']], 11: [[135, 'resource']], 12: [[28, 'geo'], [9, 'date']] };
+  const defs = {
+    ...dbdefs, dbconst: (name) => consts[name] ?? null, localId: () => 0,
+    fields: (rty) => (structures[rty] || []).map(([id, type]) => ({ id, type })),
+    fieldGlobal: (id) => ([134, 135].includes(id) ? { targetTypes: [12] } : {})
+  };
+  const { host } = makeHost();
+  host.options.sourceDefaults = () => ({ own: true, geo: { linked: true, types: [12] }, time: { linked: false, types: [] } });
+  let query = [{ t: '10' }];
+  host.options.editQuery = async () => ({ query, filterForm: null });
+  const specials = host.specialEditors(defs);
+  const values = {};
+  const context = {
+    rectypeId: 29, record: null, hasField: () => true,
+    getValue: (dty) => ([values[dty]].flat().join('\n') || null), setValue: (dty, value) => { values[dty] = value; }
+  };
+  const edit = async () => { values[12] = await specials[12].edit(values[12] ?? '', context); };
+  await edit();
+  assert.deepEqual(values[1161], ['10:28', '10:lt134:12:28']);
+  assert.equal(1105 in values, false, 'time fields are off');
+  query = [{ t: '11' }];
+  await edit();
+  assert.deepEqual(values[1161], ['11:lt135:12:28']);
+  values[1161] = ['11:5'];
+  query = [{ t: '10' }];
+  await edit();
+  assert.deepEqual(values[1161], ['11:5'], 'selected by the user: kept');
+  values[1161] = '';
+  context.record = { rec_ID: '7' };
+  await edit();
+  assert.equal(values[1161], '', 'a saved source is not changed');
+});

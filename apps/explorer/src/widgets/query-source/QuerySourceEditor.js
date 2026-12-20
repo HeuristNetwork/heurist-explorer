@@ -26,6 +26,7 @@ import { HTimeFieldSelector } from './helpers/HTimeFieldSelector.js';
 import { HRuleBuilder } from './helpers/HRuleBuilder.js';
 import { inferRecordTypeId, fieldCodeLabel } from './helpers/fieldPathUtils.js';
 import { showHelperDialog } from './helpers/showHelperDialog.js';
+import { defaultSourceFields } from '#shared/data/defaultSourceFields.js';
 import { hasQueryParameters } from '#shared/data/queryParameters.js';
 import './QuerySourceEditor.css';
 
@@ -38,6 +39,7 @@ export class QuerySourceEditor extends HBaseWidget {
    * @param {Function} [options.openFilterBuilder] Opens the Filter Builder with the current query, resolving to a new query or null.
    * @param {Function} [options.editRules] Opens the host Rule Builder for expansion rules.
    * @param {Function} [options.editSymbology] Symbology editor (the network of the geographic fields): `(value, options) → Promise`.
+   * @param {() => object|null} [options.sourceDefaults] Default geographic and time fields of the configuration (plan 43).
    * @param {Function} [options.describeRules] Resolves expansion rules to human-readable summaries.
    * @param {Function} [options.onExecute] Called with the draft DataSource when the user runs the query.
    * @param {Function} [options.onApply] Called with the draft DataSource when presentation settings change
@@ -65,7 +67,8 @@ export class QuerySourceEditor extends HBaseWidget {
   constructor({ dbdefs, lang = 'eng', openFilterBuilder, editRules, describeRules, onExecute, onApply, onDirtyChange,
     orientation = 'vertical', expanded = false, onExpandedChange, onLayoutChange, canChangeLayout, onHelp,
     simplified = false, onSaveFilterForReuse = null, canSaveFilterForReuse = null,
-    openSearchBuilder = null, onFacetBuilder = null, canFacetBuilder = null, advanced = false, editSymbology = null } = {}) {
+    openSearchBuilder = null, onFacetBuilder = null, canFacetBuilder = null, advanced = false, editSymbology = null,
+    sourceDefaults = null } = {}) {
     super();
     if (!dbdefs) throw new TypeError('QuerySourceEditor requires dbdefs');
     this.dbdefs = dbdefs;
@@ -73,6 +76,7 @@ export class QuerySourceEditor extends HBaseWidget {
     this.openFilterBuilder = openFilterBuilder;
     this.editRules = editRules;
     this.editSymbology = editSymbology;
+    this.sourceDefaults = sourceDefaults;
     this.describeRules = describeRules;
     this.onExecute = onExecute;
     this.onApply = onApply;
@@ -723,7 +727,8 @@ export class QuerySourceEditor extends HBaseWidget {
   async openGeoFieldSelector() {
     if (!this.draft || !(await this._ensureRecordTypeConsistency())) return;
     const editor = new HGeoFieldSelector({
-      dbdefs: this.dbdefs, editSymbology: this.editSymbology, query: this.draft.request?.q ?? null
+      dbdefs: this.dbdefs, editSymbology: this.editSymbology, query: this.draft.request?.q ?? null,
+      defaults: this._defaultFields().geo
     });
     editor.setRecordType(this._recordTypeId());
     editor.setMapProfile(this.draft.presentation?.map || {});
@@ -739,9 +744,14 @@ export class QuerySourceEditor extends HBaseWidget {
   /** Open the Timeline date/year field editor and apply the result to the draft. */
   async openTimeFieldSelector() {
     if (!(await this._ensureRecordTypeConsistency())) return;
-    return this._openFieldEditor('Time fields', new HTimeFieldSelector({ dbdefs: this.dbdefs }),
+    return this._openFieldEditor('Time fields', new HTimeFieldSelector({ dbdefs: this.dbdefs, defaults: this._defaultFields().time }),
       (this.draft?.presentation?.timeline?.fields || []).map((field) => typeof field === 'object' ? field : { field }),
       (value) => { this._ensurePresentation('timeline').fields = value.map((item) => item.field); });
+  }
+
+  /** @returns {{geo: string[], time: string[]}} Default fields of the configuration for the query of the draft. */
+  _defaultFields() {
+    return defaultSourceFields(this.dbdefs, this.draft?.request?.q ?? null, this.sourceDefaults?.() || null);
   }
 
   async _openFieldEditor(title, editor, value, apply) {

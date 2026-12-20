@@ -18,13 +18,15 @@
 import { $HR, HMsg } from '#shared/ui';
 import { HFieldSetEditor } from './HFieldSetEditor.js';
 import { HGeoFieldSelector } from './HGeoFieldSelector.js';
+import { dialogHint } from './helperHints.js';
 import { saveButton } from './saveButton.js';
 
 /**
  * Show a helper in a dialog with Apply and Cancel.
  *
  * @param {string} title Dialog title (translated here).
- * @param {object} editor Helper widget (attach/render/destroy; `headerButtons()`: controls of the dialog header).
+ * @param {object} editor Helper widget (attach/render/destroy; `headerButtons()`: controls of the dialog header; `hint`: text at
+ *        the top, shown and hidden with the question-mark button, `setHintsShown(on)`: other hints that follow it).
  * @param {() => *} getResult Reads the result on Apply.
  * @param {object} [options]
  * @param {import('./saveButton.js').SaveOption|null} [options.save] Adds the button *Apply and Save*.
@@ -34,7 +36,10 @@ export function showHelperDialog(title, editor, getResult, { save = null } = {})
   const wide = editor instanceof HFieldSetEditor;
   const host = document.createElement('div');
   host.className = wide ? 'h-qse-dialog-wide' : 'h-qse-dialog';
-  editor.attach(host).render();
+  const body = document.createElement('div');
+  const hint = editor.hint ? dialogHint(editor.hint, (on) => editor.setHintsShown?.(on)) : null;
+  host.append(...(hint ? [hint.element] : []), body);
+  editor.attach(body).render();
   return new Promise((resolve) => {
     let dlg = null;
     // own dialog: a message shown meanwhile (e.g. a flash) must not replace the editor
@@ -50,7 +55,7 @@ export function showHelperDialog(title, editor, getResult, { save = null } = {})
       title: $HR(title),
       preventClose: true,
       // the helper's own switches (Network on map, hints)
-      headerButtons: editor.headerButtons?.(),
+      headerButtons: [...(editor.headerButtons?.() || []), ...(hint ? [hint.button] : [])],
       buttons: [
         { label: $HR('Apply'), class: 'h-btn h-btn-primary', onClick: () => void finish(getResult()) },
         ...saveButton(save, () => void finish(getResult())),

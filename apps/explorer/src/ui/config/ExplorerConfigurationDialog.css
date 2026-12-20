@@ -128,3 +128,7 @@
    in the control column */
 .h-explorer-config-simplified input[type='checkbox'],
 .h-explorer-config-inline-source input[type='checkbox'] { width: auto; justify-self: start; }
+
+/* record types of the default fields (section Query Sources, plan 43) */
+.h-explorer-config-types { width: 100%; box-sizing: border-box; padding-left: 24px; }
+.h-explorer-config-types.is-disabled { opacity: 0.5; pointer-events: none; }

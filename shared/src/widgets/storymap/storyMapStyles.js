@@ -280,10 +280,13 @@ export function networkFromValues(values, on) {
  *
  * @param {*} value Stored value or settings.
  * @param {(text: string) => string} [translate]
- * @returns {string} Empty without an active network.
+ * @returns {string} Empty without an active network, and for a network with no places and no symbology of its own: the
+ *          connection alone says nothing about the source.
  */
 export function describeNetwork(value, translate = (text) => text) {
   const network = activeNetwork(value);
   if (!network) return '';
+  const { places, symbology } = network;
+  if (!places.transition.length && !places.end.length && !Object.keys(symbology).length) return '';
   return `${translate('network')}: ${translate(CONNECT_TERMS.find((term) => term.id === network.connect)?.label || network.connect)}`;
 }

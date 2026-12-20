@@ -1965,7 +1965,6 @@
 #Connect the places of each record: transition and end places, lines and arrows#Relier les lieux de chaque fiche : lieux de transition et de fin, lignes et flèches
 #Add the field Animation and Styles (2-1090) to the record type Query Data Source to use the network#Ajoutez le champ Animation and Styles (2-1090) au type de fiche Query Data Source pour utiliser le réseau
 #Not used with the network on map: it needs all places of a record#Non utilisé avec le réseau sur la carte : il faut tous les lieux d’une fiche
-#A linked place is a feature of its own: its popup shows the path of links, a thematic map can use the fields of the linked record#Un lieu lié est un objet à part entière : sa fenêtre montre le chemin des liens, une carte thématique peut utiliser les champs de la fiche liée
 #network#réseau
 #One path#Un seul chemin
 #Several begin places#Plusieurs lieux de début
@@ -1980,3 +1979,26 @@
 #no longer in the result#ne fait plus partie du résultat
 #record is no longer in the result#fiche ne fait plus partie du résultat
 #records are no longer in the result#fiches ne font plus partie du résultat
+#A Query Source can give geographic and time data together with its records, so that they are shown on the Map and the Timeline. Many records have their own geographic and date fields: mark "Own fields" to use them. Other records get a place or a date only from linked records: mark "Geographic fields from linked records" or "Time fields from linked records" and select the record types, usually "Place" and "Life event" for geographic fields and "Life event" for time fields. These defaults are saved in each new Query Source.#Une source de requête peut donner des données géographiques et temporelles avec ses fiches, pour les montrer sur la carte et la frise chronologique. Beaucoup de fiches ont leurs propres champs géographiques et de date : cochez « Champs propres » pour les utiliser. D'autres n'ont un lieu ou une date que par des fiches liées : cochez « Champs géographiques des fiches liées » ou « Champs temporels des fiches liées » et choisissez les types de fiches, en général « Lieu » et « Événement de vie » pour les champs géographiques et « Événement de vie » pour les champs temporels. Ces valeurs par défaut sont enregistrées dans chaque nouvelle source de requête.
+#Select the fields in the Query Source itself when: only some of the fields are wanted (the birth place of a person, not the death place); dates come from relationships of one type (tertiary education, not school); the data is several links away (Person > Organisation > Place).#Choisissez les champs dans la source de requête elle-même quand : seuls certains champs sont voulus (le lieu de naissance d'une personne, pas celui du décès) ; les dates viennent de relations d'un seul type (études supérieures, pas l'école) ; les données sont à plusieurs liens (Personne > Organisation > Lieu).
+#Own fields#Champs propres
+#Geographic fields from linked records#Champs géographiques des fiches liées
+#Time fields from linked records#Champs temporels des fiches liées
+#Select record types#Choisir les types de fiches
+#Default fields, used while nothing is selected#Champs par défaut, utilisés tant que rien n'est choisi
+#Use these fields#Utiliser ces champs
+#Select the default fields, to remove some of them or to add others#Choisir les champs par défaut, pour en retirer ou en ajouter
+#Tree#Arbre
+#Fields up to two links away, with their full paths#Champs à deux liens au plus, avec leur chemin complet
+#All fields by their links, also of records that point to this one#Tous les champs par leurs liens, aussi des fiches qui pointent vers celle-ci
+#Show linked-from types#Afficher les types qui pointent vers celui-ci
+#The places of the selected fields are shown on the Map: geographic fields of the records themselves, or of linked records, such as the birth place of a person.#Les lieux des champs choisis sont montrés sur la carte : champs géographiques des fiches elles-mêmes, ou de fiches liées, comme le lieu de naissance d'une personne.
+#Off: all places of a record are one object on the map. On: each linked place is a separate object, its popup shows how it is linked, and thematic maps can use the fields of the linked record.#Décoché : tous les lieux d'une fiche forment un seul objet sur la carte. Coché : chaque lieu lié est un objet à part, sa fenêtre montre comment il est lié, et les cartes thématiques peuvent utiliser les champs de la fiche liée.
+#Only the records in the visible part of the map are loaded, again after each move or zoom. Use it for very large results. The zoom limits say at which zoom levels the layer is shown.#Seules les fiches de la partie visible de la carte sont chargées, de nouveau après chaque déplacement ou zoom. À utiliser pour les très grands résultats. Les limites de zoom disent à quels niveaux de zoom la couche est montrée.
+#The selected date fields are shown on the Timeline. A start and an end date of one record make one period.#Les champs de date choisis sont montrés sur la frise chronologique. Une date de début et une date de fin d'une même fiche forment une période.
+#The selected fields are the columns of the result list in Table view. If no fields are selected, only the title and the record type are shown.#Les champs choisis sont les colonnes de la liste des résultats en vue Tableau. Si aucun champ n'est choisi, seuls le titre et le type de fiche sont montrés.
+#Expand the result by following pointers or relationships. Add a step to continue from the records found by the previous step. Rules are used by Graph and by the expansion levels of Data. They do not add records to the Map or the Timeline: use Geographic fields and Time fields for that.#Étendre le résultat en suivant les pointeurs ou les relations. Ajoutez une étape pour continuer à partir des fiches trouvées par l'étape précédente. Les règles sont utilisées par le Graphe et par les niveaux d'extension des Données. Elles n'ajoutent pas de fiches à la carte ni à la frise chronologique : utilisez pour cela les champs géographiques et les champs temporels.
+#Show relation types#Afficher les types de relation
+#Select relationships of some types only, and fields of the relationships themselves#Choisir seulement certains types de relations, et des champs des relations elles-mêmes
+#Any relationship type#Tout type de relation
+#Relationship Fields#Champs de la relation

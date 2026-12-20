@@ -16,6 +16,7 @@
  */
 
 import { saveButton } from './saveButton.js';
+import { dialogHint } from './helperHints.js';
 import { HBaseWidget } from '#shared/widgets/HBaseWidget.js';
 import { $HR, HMsg } from '#shared/ui';
 import { createHInput } from '#shared/widgets/form/inputs/createHInput.js';
@@ -117,6 +118,7 @@ export class HRuleBuilder extends HBaseWidget {
         dialogId: id,
         title: $HR('Expansion rules'),
         preventClose: true,
+        headerButtons: [this._hint.button],
         buttons: [
           { label: $HR('Apply'), class: 'h-btn h-btn-primary', onClick: () => void finish(true) },
           ...saveButton(options.save, () => void finish(true)),
@@ -134,10 +136,10 @@ export class HRuleBuilder extends HBaseWidget {
 
     const head = document.createElement('div');
     head.className = 'h-rule-builder-head';
-    const help = document.createElement('p');
-    help.className = 'h-rule-builder-help h-muted';
-    help.textContent = $HR('Expand the result by following pointers or relationships. Add a step to continue from the records found by the previous step.');
-    head.append(help);
+    // where the rules are used too (plan 43); hidden and shown with the question-mark button of the dialog
+    this._hint = dialogHint('Expand the result by following pointers or relationships. Add a step to continue from the records found by the previous step. Rules are used by Graph and by the expansion levels of Data. They do not add records to the Map or the Timeline: use Geographic fields and Time fields for that.');
+    this._hint.element.classList.add('h-rule-builder-help');
+    head.append(this._hint.element);
     if (this.dbdefs.hasRectypeCounts?.()) {
       // also the reverse pointers of the field lists; the switch of the record type pickers is the same setting
       this._hideToggle = hideUnusedToggle(this._prefs.hideEmpty, (on) => {

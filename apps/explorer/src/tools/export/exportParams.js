@@ -212,10 +212,13 @@ export function dataSourceFields(source) {
   const codes = (list) => (Array.isArray(list) ? list : [])
     .map((item) => String(typeof item === 'object' && item ? item.field ?? '' : item ?? '').trim())
     .filter(Boolean);
+  // nothing selected: the default fields of the configuration (plan 43), as on the Map and the Timeline
+  const selected = (list, defaults) => (codes(list).length ? codes(list) : codes(defaults));
+  const { map, timeline } = presentation;
   return {
     columns: Array.isArray(presentation.data?.fields) ? presentation.data.fields : [],
-    geo: withNetworkPlaces(codes(presentation.map?.geoFields ?? presentation.map?.geofields), presentation.map?.network),
-    time: codes(presentation.timeline?.fields ?? presentation.timeline?.timefields)
+    geo: withNetworkPlaces(selected(map?.geoFields ?? map?.geofields, map?.defaultGeoFields), map?.network),
+    time: selected(timeline?.fields ?? timeline?.timefields, timeline?.defaultFields)
   };
 }
 
