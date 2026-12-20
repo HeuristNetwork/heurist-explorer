@@ -51,3 +51,28 @@ test('Query Source manager: both lists get the filters read again; not public on
   assert.equal(four.disabled, true);
   assert.deepEqual(four.marks, ['not public']);
 });
+
+test('a workspace instead of the own list (plan 21b)', async () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const results = [];
+  const edit = openFilterWidgetForm({
+    settings: { preset: 8 },
+    workspaces: [{ id: 8, title: 'Towns', public: true }, { id: 9, title: 'Mine', public: false }],
+    onManageSources: async () => null,
+    onEditWorkspace: async () => 10,
+    readWorkspaces: async () => [{ id: 8, title: 'Towns', public: true }, { id: 10, title: 'New', public: true }],
+    inline: { host, onResult: (result) => results.push(result) }
+  });
+  assert.equal(edit.getValues().from, 'workspace');
+  assert.equal(edit.validate().length, 0, 'the own list is not asked for');
+  assert.deepEqual(edit.getField('preset').terms.map((term) => [term.id, term.disabled === true]), [['8', false], ['9', true]]);
+  assert.equal(host.querySelector('.h-cms-manage-sources').hidden, true);
+  const buttons = host.querySelector('.h-cms-workspace-buttons');
+  assert.equal(buttons.hidden, false);
+  [...buttons.querySelectorAll('button')].find((button) => button.textContent.includes('New workspace')).click();
+  for (let i = 0; i < 5; i += 1) await flush();
+  assert.equal(edit.getValues().preset, '10');
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  assert.deepEqual(results.at(-1), { preset: 10 });
+});

@@ -78,3 +78,16 @@ test('page: missing values of the URL are asked in the Filter Form of the item',
     assert.deepEqual(shown, [['$X$', 'source:12']]);
   });
 });
+
+test('a workspace that can not be read: a note in the designer, nothing for visitors (plan 21b)', async () => {
+  await withoutFetch(async () => {
+    const workspace = { kind: 'widget', type: 'filter', settings: { preset: 8 } };
+    const host = document.createElement('div');
+    assert.equal(await mountPageFilter(host, workspace, { runtime: { ...config.runtime, design: true } },
+      { id: 'f1', sync: null, pageRequest: async () => null }), null);
+    assert.match(host.textContent, /workspace was deleted/);
+    const page = document.createElement('div');
+    assert.equal(await mountPageFilter(page, workspace, config, { id: 'f1', sync: null, pageRequest: async () => null }), null);
+    assert.equal(page.textContent, '');
+  });
+});

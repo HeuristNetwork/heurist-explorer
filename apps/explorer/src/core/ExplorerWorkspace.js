@@ -37,7 +37,8 @@ export class ExplorerWorkspace {
    * Add a datasource or persistent reference to the workspace.
    *
    * @param {object} value Datasource-like or reference-like value to add.
-   * @param {{title?: string}} [options] Explicit title override.
+   * @param {{title?: string, hidden?: boolean}} [options] Explicit title override; `hidden`: its layers on Map and Timeline
+   *        are off until the source is run or the user shows them (plan 21b).
    * @returns {object|null} The stored entry, or `null` when `value` is invalid.
    */
   add(value, options = {}) {
@@ -54,6 +55,10 @@ export class ExplorerWorkspace {
     };
     const presentation = workspacePresentation(dataSource?.presentation);
     if (presentation) entry.presentation = presentation;
+    if (options.hidden === true) {
+      entry.presentation = merge(entry.presentation || {}, { map: { visible: false }, timeline: { visible: false } });
+      entry.deferred = true;
+    }
     // Only ad-hoc queries need their executable definition persisted locally.
     if (reference.type === 'query') entry.dataSource = cloneDataSource(dataSource);
     const entries = this._read().filter((item) => item.key !== key);
@@ -130,7 +135,16 @@ export class ExplorerWorkspace {
       presentation?.presentation ?? presentation ?? value?.presentation
     );
     if (nextPresentation) entries[index].presentation = merge(entries[index].presentation || {}, nextPresentation);
-    else delete entries[index].presentation;
+    else {
+      // the stored style is used again; hidden layers stay hidden
+      const { map, timeline } = entries[index].presentation || {};
+      const hidden = workspacePresentation({ map: map?.visible === false ? { visible: false } : null,
+        timeline: timeline?.visible === false ? { visible: false } : null });
+      if (hidden) entries[index].presentation = hidden;
+      else delete entries[index].presentation;
+    }
+    // shown by the user: from now on as any other entry
+    if (nextPresentation?.map?.visible || nextPresentation?.timeline?.visible) delete entries[index].deferred;
     if (value?.title) entries[index].title = text(value.title) || entries[index].title;
     if (entries[index].reference.type === 'query' && value?.request) {
       entries[index].dataSource = cloneDataSource({
@@ -141,6 +155,23 @@ export class ExplorerWorkspace {
     }
     this._write(entries);
     return clone(entries[index]);
+  }
+
+  /**
+   * Show the layers of an entry that was added hidden and not used yet: its source is run now (plan 21b).
+   *
+   * @param {object|string} value Datasource-like, reference-like, entry, or key string.
+   * @returns {boolean} True when the entry was changed.
+   */
+  reveal(value) {
+    const key = workspaceKey(value);
+    const entries = this._read();
+    const entry = entries.find((item) => item.key === key);
+    if (!entry?.deferred) return false;
+    delete entry.deferred;
+    entry.presentation = merge(entry.presentation || {}, { map: { visible: true }, timeline: { visible: true } });
+    this._write(entries);
+    return true;
   }
 
   /**
@@ -203,6 +234,7 @@ export class ExplorerWorkspace {
       if (normalized.reference.type === 'query') entry.dataSource = cloneDataSource(normalized.dataSource);
       const presentation = workspacePresentation(item?.presentation);
       if (presentation) entry.presentation = presentation;
+      if (item?.deferred === true) entry.deferred = true;
       entries.push(entry);
     }
 
@@ -294,17 +326,17 @@ function defaultStorage() { try { return globalThis.localStorage ?? null; } catc
 /** Deep-clone a JSON-safe value. */
 function clone(value) { return typeof structuredClone === 'function' ? structuredClone(value) : JSON.parse(JSON.stringify(value)); }
 
-/** Extract the map-only presentation fields worth persisting locally (style/opacity/visible). */
+/** Extract the presentation fields worth persisting locally (map style/opacity/visible, timeline visible). */
 function workspacePresentation(value) {
   const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const map = source.map && typeof source.map === 'object' && !Array.isArray(source.map) ? source.map : null;
-  if (!map) return null;
-
+  const timeline = typeof source.timeline?.visible === 'boolean' ? { timeline: { visible: source.timeline.visible } } : {};
   const result = {};
-  if (map.style && typeof map.style === 'object') result.style = clone(map.style);
-  if (map.opacity != null && Number.isFinite(Number(map.opacity))) result.opacity = Math.max(0, Math.min(1, Number(map.opacity)));
-  if (typeof map.visible === 'boolean') result.visible = map.visible;
-  return Object.keys(result).length ? { map: result } : null;
+  if (map?.style && typeof map.style === 'object') result.style = clone(map.style);
+  if (map?.opacity != null && Number.isFinite(Number(map.opacity))) result.opacity = Math.max(0, Math.min(1, Number(map.opacity)));
+  if (typeof map?.visible === 'boolean') result.visible = map.visible;
+  const kept = { ...(Object.keys(result).length ? { map: result } : {}), ...timeline };
+  return Object.keys(kept).length ? kept : null;
 }
 
 /** Recursively merge `override` into a clone of `base`. */

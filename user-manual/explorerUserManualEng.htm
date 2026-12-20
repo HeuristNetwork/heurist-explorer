@@ -83,7 +83,32 @@
   <h3 id="favorites">Favorites</h3>
   <p>Star a filter, record type or source to keep it in Favorites.</p>
   <h3 id="workspace">Workspace</h3>
-  <p>A saved working set of query sources you are working with now.</p>
+  <p>A workspace is a list of Query Sources in the order you want. The button <strong>Workspace</strong> at the top of the
+  Query Sources panel shows the list of workspaces:</p>
+  <ul>
+    <li><strong>All Query Sources</strong>: every Query Source you can see, by owner, with a search. It is always
+      complete.</li>
+    <li><strong>Selected</strong>: the Query Sources you are working with now. They are shown together on Map and Timeline
+      and are kept in this browser. The toolbar button <strong>Workspace</strong> opens it directly.</li>
+    <li>The saved workspaces, which other users can use too.</li>
+  </ul>
+  <p>Click a workspace to see its Query Sources. If it has an <em>Active on start</em> source, that source runs at once. The
+  layers of Map and Timeline do not change; to show the Query Sources of a workspace there, click
+  <em>Copy to Selected</em>. They are added as hidden layers: a layer is shown when you run its source, or when you switch
+  the layer on. When Explorer starts again it shows the last workspace and the last query.</p>
+  <p>To make a workspace, click <em>Add new workspace</em> above the list of workspaces, or <em>Save as workspace</em> above
+  <em>Selected</em>. In the editor, click <em>Select Query Sources</em> and drag them into the order you want. The
+  cross takes a source off the list; <em>Clear all</em> empties it. The line below the list tells who will see them. Then
+  choose how to show them: buttons, list, select or tree, grouped by user groups, with a search and a filter by kind, and which one
+  is active on start.</p>
+  <p>For a tree, click <em>Add folder</em> and drag Query Sources into the folder; a folder can contain other folders. Sources
+  added while a folder is selected go into it. Double click a folder to rename it. The cross removes only the folder, its Query
+  Sources stay in the list. Folders are shown only with <em>Show as: Tree</em>.</p>
+  <p><em>Add new Query Source</em> above the list of a workspace makes a new Query Source and adds it to this workspace.</p>
+  <p>The <strong>Workspace manager</strong> (also <strong>Options &gt; Manage workspaces</strong>) finds, edits and deletes
+  workspaces; <em>Properties</em> changes the owner and who can see it. A Query Source that was deleted, or that a user may
+  not see, is left out of the list. Deleting a workspace does not delete its Query Sources. A workspace used by a website
+  page can not be deleted.</p>
   <h3 id="subsets">Subsets</h3>
   <p>Restrict further searches to a subset of records.</p>
 

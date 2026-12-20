@@ -1,0 +1,24 @@
+/* the editor of a workspace (plan 21b): the order of its query sources */
+.h-workspace-editor { width: min(560px, 95vw); }
+
+.h-workspace-editor-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 6px;
+}
+
+.h-workspace-editor-order {
+  max-height: min(320px, 40vh);
+  margin-bottom: 8px;
+  overflow: auto;
+  border: 1px solid var(--h-color-border);
+  border-radius: var(--h-radius, 4px);
+}
+
+.h-workspace-editor-hint {
+  margin: 0 0 8px;
+  font-size: var(--h-font-size-small);
+}
+
+.h-workspace-editor-hint:empty { display: none; }

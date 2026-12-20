@@ -64,6 +64,7 @@ import { resolveCmsFilterItem } from '#shared/site/cmsFilterWidget.js';
 import { LegacySavedFilterConverter } from '#shared/data/legacy/LegacySavedFilterConverter.js';
 import { QuerySourceProvider } from '#shared/data/QuerySourceProvider.js';
 import { clearQueryChoiceCache, listQueryChoices } from '#shared/data/queryChoices.js';
+import { hasWorkspaces, listWorkspaces } from '#shared/data/workspaces.js';
 import { ITEM_COLOR_LABELS, TAB_STYLE_LABELS, openActionMenuForm, openSocialForm, sitePageList } from './actionForms.js';
 import { buildBadgesHtml, openBadgesForm } from './badgesForm.js';
 import {
@@ -1583,7 +1584,7 @@ export class CmsDesigner {
       tools.push({ action: 'add', icon: 'fa-plus', title: $HR(node.control === 'group' ? 'Add element' : 'Add panel') });
     }
     tools.push({ action: 'panel', icon: 'fa-gear', title: $HR('Configuration and Own style') });
-    tools.push({ action: 'delete', icon: 'fa-trash', title: $HR('Remove') });
+    tools.push({ action: 'delete', icon: 'fa-xmark', title: $HR('Remove') });
     return tools;
   }
 
@@ -2709,8 +2710,13 @@ export class CmsDesigner {
         clearQueryChoiceCache(this.apiClient);
         return this._filterWidgetChoices();
       } : null;
-      await run((extra) => openFilterWidgetForm({ settings: instance.settings || {}, choices, privateChoices, onManageSources, ...extra }),
-        setSettings);
+      // a workspace instead of the own list (plan 21b)
+      const readWorkspaces = () => listWorkspaces({ apiClient: this.apiClient, dbdefs: this.options.dbdefs });
+      const workspaces = await readWorkspaces().catch(() => []);
+      const onEditWorkspace = hasWorkspaces(this.options.dbdefs) && typeof this.bridge?.openWorkspaceEditor === 'function'
+        ? (id) => this.bridge.openWorkspaceEditor(id) : null;
+      await run((extra) => openFilterWidgetForm({ settings: instance.settings || {}, choices, privateChoices, onManageSources,
+        workspaces, onEditWorkspace, readWorkspaces, ...extra }), setSettings);
     } else if (instance.type === 'email') {
       // the email form (plan 27h): inline or a button, the caption of the button in the languages of the website
       await run((extra) => openEmailForm({ settings: instance.settings || {}, languages: this.site?.languages || [],

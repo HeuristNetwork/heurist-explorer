@@ -1839,6 +1839,10 @@
   margin: 2px 0 6px;
 }
 
+.h-cms-form-buttons[hidden] {
+  display: none;
+}
+
 .h-cms-form-buttons .h-btn {
   margin-left: 20px;
 }

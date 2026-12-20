@@ -67,6 +67,9 @@ in plan 28 §11). Notes from 2026-11-30:
 
 No List / Tree toggle until then.
 
+2026-12-20: shared workspaces (plan `21b`) give an own order and grouping without `sysUGrps`; with its phase E (tree) most of
+this section is no longer needed.
+
 ## 6. Implementation notes (2026-11-30)
 
 **Phase A**

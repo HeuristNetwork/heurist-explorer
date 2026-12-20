@@ -996,3 +996,23 @@
 #Drag to re-arrange values (or Up / Down keys)#Drag to re-arrange values (or Up / Down keys)
 #Cancel reorder#Cancel reorder
 #Cancel#Cancel
+#Not public: visitors can not read it. Make it public in the Workspace manager of Explorer.#Not public: visitors can not read it. Make it public in the Workspace manager of Explorer.
+#Own list#Own list
+#Workspace#Workspace
+#A list of Query Sources made in Explorer, with its order and presentation; later changes of the workspace appear on the page#A list of Query Sources made in Explorer, with its order and presentation; later changes of the workspace appear on the page
+#Choose a workspace first#Choose a workspace first
+#Refresh#Refresh
+#Owner#Owner
+#No filters#No filters
+#Filter: the workspace can not be read#Filter: the workspace can not be read
+#Filter: its workspace has no Query Sources#Filter: its workspace has no Query Sources
+#Filter: its workspace was deleted or can not be read#Filter: its workspace was deleted or can not be read
+#Filter: the query sources can not be read#Filter: the query sources can not be read
+#Group by user groups#Group by user groups
+#Edit workspace#Edit workspace
+#New workspace#New workspace
+#Search and filter above the list#Search and filter above the list
+#All kinds#All kinds
+#Parameterized#Parameterized
+#Geo enabled#Geo enabled
+#Time enabled#Time enabled

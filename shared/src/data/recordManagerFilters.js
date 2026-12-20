@@ -140,6 +140,19 @@ export function querySourceFilter(dbdefs) {
   return { id: 'querySources', query, filterForm: layout(children), choices };
 }
 
+/**
+ * Filter of the Workspace manager (plan 21b): name and owner.
+ *
+ * @returns {{id: string, query: Array<object>, filterForm: object}}
+ */
+export function workspaceFilter() {
+  return {
+    id: 'workspaces',
+    query: [{ title: '$NAME$' }, { owner: '$OWNER$' }],
+    filterForm: layout([{ input: 'NAME', label: 'Name' }, { input: 'OWNER', label: 'Owner', mode: 'select' }])
+  };
+}
+
 /** Filter form layout of one section. */
 function layout(children) {
   return {

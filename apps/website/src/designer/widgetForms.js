@@ -1615,9 +1615,15 @@ export async function openReportForm({ settings = {}, languages = [], services, 
  * @param {() => Promise<{choices: Array<object>, privateChoices?: Array<object>}|null>} [options.onManageSources] Opens
  *        the Query Source manager of Explorer and gives the filters again (plan 21a review): the button *Query Source
  *        manager* in the Source section.
+ * @param {Array<{id: number, title: string, public: boolean}>} [options.workspaces] Workspaces (plan 21b): instead of the own
+ *        list; the ones that are not public are disabled. None (and none stored): the field *Source* is not shown.
+ * @param {(id: number) => Promise<number|null>} [options.onEditWorkspace] Opens the Workspace editor of Explorer (0: a new
+ *        one); the id of the saved one.
+ * @param {() => Promise<Array<object>>} [options.readWorkspaces] The workspaces again (Edit, Refresh).
  * @returns {Promise<object|null>} The stored settings (storedCmsFilterWidget).
  */
-export function openFilterWidgetForm({ settings = {}, choices = [], privateChoices = [], inline = null, onManageSources = null } = {}) {
+export function openFilterWidgetForm({ settings = {}, choices = [], privateChoices = [], inline = null, onManageSources = null,
+  workspaces = [], onEditWorkspace = null, readWorkspaces = null } = {}) {
   const current = cmsFilterWidgetSettings(settings);
   let all = [];
   let terms = [];
@@ -1639,23 +1645,47 @@ export function openFilterWidgetForm({ settings = {}, choices = [], privateChoic
   };
   offer(choices, privateChoices);
   const modeLabels = { buttons: 'Buttons', list: 'List', select: 'Select' };
+  // the workspaces; the stored one stays also when it is gone or not public any more
+  const workspaceTerms = (list) => [
+    ...list.map((item) => ({ id: String(item.id), label: item.title, ...(item.public ? {} : { marks: ['not public'],
+      ...(item.id === current.preset ? {} : { disabled: true }),
+      title: 'Not public: visitors can not read it. Make it public in the Workspace manager of Explorer.' }) })),
+    ...(current.preset && !list.some((item) => item.id === current.preset)
+      ? [{ id: String(current.preset), label: `#${current.preset}`, marks: ['not available'] }] : [])
+  ];
+  const offersWorkspaces = workspaces.length > 0 || Boolean(current.preset) || typeof onEditWorkspace === 'function';
+  const ownList = offersWorkspaces ? { showWhen: { from: ['own'] } } : {};
   return showEditForm({
     title: 'Filter',
     form: {
       groups: [{
         id: 'main',
         children: [
-          { name: 'items', type: 'enum', label: 'Available filters', req: 'required', mode: 'select', multiple: true, max: 0, terms,
+          ...(offersWorkspaces ? [
+            { name: 'from', type: 'enum', label: 'Source', mode: 'radio', max: 1,
+              terms: [{ id: 'own', label: 'Own list' }, { id: 'workspace', label: 'Workspace' }] },
+            { name: 'preset', type: 'enum', label: 'Workspace', req: 'required', mode: 'select', terms: workspaceTerms(workspaces),
+              filterThreshold: QUERY_CHOICE_FILTER_THRESHOLD, showWhen: { from: ['workspace'] },
+              help: 'A list of Query Sources made in Explorer, with its order and presentation; later changes of the workspace appear on the page' }
+          ] : []),
+          { name: 'items', ...ownList, type: 'enum', label: 'Available filters', req: 'required', mode: 'select', multiple: true, max: 0, terms,
             filterThreshold: QUERY_CHOICE_FILTER_THRESHOLD, help: 'Saved filters of the group "Website filters" and public query sources' },
-          { name: 'active', type: 'enum', label: 'Active on start', mode: 'select', terms, emptyLabel: 'None',
+          { name: 'active', ...ownList, type: 'enum', label: 'Active on start', mode: 'select', terms, emptyLabel: 'None',
             filterThreshold: QUERY_CHOICE_FILTER_THRESHOLD,
             help: 'One of the available filters; it runs when the page opens without a Saved filter in its address' },
-          { name: 'mode', type: 'enum', label: 'Show as', mode: 'radio', max: 1,
-            terms: CMS_FILTER_WIDGET_MODES.map((id) => ({ id, label: modeLabels[id] })) }
+          { name: 'mode', ...ownList, type: 'enum', label: 'Show as', mode: 'radio', max: 1,
+            terms: CMS_FILTER_WIDGET_MODES.map((id) => ({ id, label: modeLabels[id] })) },
+          { name: 'group', ...ownList, type: 'boolean', label: 'Group by user groups', mode: 'checkbox' },
+          { name: 'search', type: 'boolean', label: 'Search and filter above the list', mode: 'checkbox',
+            showWhen: { ...ownList.showWhen, mode: ['buttons', 'list'] } }
         ]
       }]
     },
-    values: { items: current.items.map((item) => item.key), active: current.active, mode: current.mode },
+    values: {
+      ...(offersWorkspaces ? { from: current.preset ? 'workspace' : 'own', preset: current.preset ? String(current.preset) : null } : {}),
+      items: current.items.map((item) => item.key), active: current.active, mode: current.mode,
+      group: current.group, search: current.search
+    },
     onReady: (edit) => {
       addFormHelp(edit, 'The chosen filter shows its records in the modules of the page that take their records'
         + ' from this widget (Records and selection of the module); a filter with parameters shows its form first.');
@@ -1666,17 +1696,86 @@ export function openFilterWidgetForm({ settings = {}, choices = [], privateChoic
         await edit.updateField('items', { terms });
         await edit.updateField('active', { terms });
       });
+      if (offersWorkspaces) workspaceButtons(edit, { onEditWorkspace, readWorkspaces, terms: workspaceTerms });
+    },
+    // the buttons under a field are shown with it
+    onChange: (edit, change) => {
+      if (change.name === 'from') syncFilterButtons(edit);
     }
   }, (values) => {
     if (!values) return null;
+    if (values.from === 'workspace') {
+      return Number(values.preset) > 0 ? storedCmsFilterWidget({ preset: Number(values.preset) }) : null;
+    }
     const keys = [values.items].flat().filter(Boolean).map(String);
     const items = keys.map((key) => all.find((choice) => choice.key === key)).filter(Boolean);
     if (!items.length) {
       HMsg.showMsgErr?.($HR('Choose at least one filter'));
       return null;
     }
-    return storedCmsFilterWidget({ items, active: values.active ? String(values.active) : null, mode: values.mode });
-  }, { inline, sections: { source: ['items', 'active'] } });
+    return storedCmsFilterWidget({ items, active: values.active ? String(values.active) : null, mode: values.mode,
+      group: values.group === true, search: values.search === true });
+  }, { inline, sections: { source: ['from', 'preset', 'items', 'active'] } });
+}
+
+/** The buttons of the Filter form follow the field *Source*: the manager with the own list, the others with a workspace. */
+function syncFilterButtons(edit) {
+  const workspace = edit.getValues().from === 'workspace';
+  const show = (selector, on) => {
+    const row = edit.container?.querySelector(selector);
+    if (row) row.hidden = !on;
+  };
+  show('.h-cms-manage-sources', !workspace);
+  show('.h-cms-workspace-buttons', workspace);
+}
+
+/** *Edit workspace*, *New workspace* (with Explorer) and *Refresh* below the field Workspace (plan 21b). */
+function workspaceButtons(edit, { onEditWorkspace, readWorkspaces, terms }) {
+  const cell = fieldButtonRow(edit, 'preset', 'h-cms-workspace-buttons');
+  if (!cell) return;
+  const refresh = async (id = null) => {
+    if (typeof readWorkspaces !== 'function') return;
+    await edit.updateField('preset', { terms: terms(await readWorkspaces()) });
+    if (id) await edit.setValue('preset', String(id));
+    // the workspace can have other filters now: the preview again
+    edit.panelChanged?.();
+  };
+  const add = (icon, label, run) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'h-btn h-compact';
+    const glyph = document.createElement('i');
+    glyph.className = `fa-solid ${icon}`;
+    glyph.setAttribute('aria-hidden', 'true');
+    button.append(glyph, document.createTextNode(` ${$HR(label)}`));
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try {
+        await run();
+      } catch (error) {
+        HMsg.showMsgErr?.(error?.message || String(error));
+      } finally {
+        button.disabled = false;
+      }
+    });
+    cell.append(button);
+  };
+  if (typeof onEditWorkspace === 'function') {
+    add('fa-pen', 'Edit workspace', async () => {
+      const id = Number(edit.getValues().preset) || 0;
+      if (!id) {
+        HMsg.showMsgFlash?.($HR('Choose a workspace first'), { showDelay: 1500 });
+        return;
+      }
+      if (await onEditWorkspace(id)) await refresh(id);
+    });
+    add('fa-circle-plus', 'New workspace', async () => {
+      const id = await onEditWorkspace(0);
+      if (id) await refresh(id);
+    });
+  }
+  if (typeof readWorkspaces === 'function') add('fa-rotate', 'Refresh', () => refresh());
+  syncFilterButtons(edit);
 }
 
 /**

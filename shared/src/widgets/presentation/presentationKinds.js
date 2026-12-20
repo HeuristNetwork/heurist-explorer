@@ -20,7 +20,8 @@ export const PRESENTATION_KINDS = Object.freeze({
   storymap: 'TRM_PRESENTATION_STORYMAP',
   export: 'TRM_PRESENTATION_EXPORT',
   cardreport: 'TRM_PRESENTATION_CARD_REPORT',
-  listreport: 'TRM_PRESENTATION_LIST_REPORT'
+  listreport: 'TRM_PRESENTATION_LIST_REPORT',
+  workspace: 'TRM_PRESENTATION_WORKSPACE'
 });
 
 /** Kinds that are reports (a template file, plan 27q3 §5). */

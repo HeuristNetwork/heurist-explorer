@@ -15,6 +15,36 @@
   <p>Explorer réunit les vues données, carte, chronologie et graphe autour d'une source de données et d'une sélection partagées.</p>
   <h2>Panneau de contrôle</h2>
   <p><strong>Nouvelle recherche</strong> ouvre le sélecteur de recherche/filtre. <strong>Vues de données ouvertes</strong> affiche les vues de données présentes dans l'espace de travail.</p>
+  <h3 id="workspace">Espaces de travail</h3>
+  <p>Un espace de travail est une liste de sources de requête dans l'ordre que vous voulez. Le bouton
+  <strong>Espace de travail</strong> en haut du panneau des sources de requête en montre la liste :</p>
+  <ul>
+    <li><strong>Toutes les sources de requête</strong> : toutes celles que vous pouvez voir, par propriétaire, avec une
+      recherche. Cette liste est toujours complète.</li>
+    <li><strong>Sélectionnés</strong> : les sources avec lesquelles vous travaillez maintenant. Elles sont affichées ensemble
+      sur la Carte et la Frise chronologique et gardées dans ce navigateur. Le bouton <strong>Espace de travail</strong> de
+      la barre d'outils l'ouvre directement.</li>
+    <li>Les espaces de travail enregistrés, que d'autres utilisateurs peuvent aussi utiliser.</li>
+  </ul>
+  <p>Cliquez sur un espace de travail pour voir ses sources. S'il a une source <em>active au démarrage</em>, elle est
+  exécutée aussitôt. Les couches de la Carte et de la Frise ne changent pas ; pour y afficher les sources d'un espace de
+  travail, cliquez sur <em>Copier dans la sélection</em>. Elles sont ajoutées comme couches masquées : une couche
+  s'affiche quand vous exécutez sa source ou quand vous l'activez. Au démarrage, Explorer montre le dernier espace de travail et la
+  dernière requête.</p>
+  <p>Pour créer un espace de travail, cliquez sur <em>Ajouter un espace de travail</em> au-dessus de leur liste, ou sur
+  <em>Enregistrer comme espace de travail</em> au-dessus des sources sélectionnées. Dans l'éditeur, cliquez sur
+  <em>Choisir des sources de requête</em> et faites-les glisser dans l'ordre voulu. La croix retire une source de la liste ;
+  <em>Tout retirer</em> la vide. La ligne sous la liste indique qui les verra. Choisissez ensuite la présentation : boutons,
+  liste, liste déroulante ou arbre, groupement par groupes d'utilisateurs, recherche et filtre par type, et la source active au démarrage.</p>
+  <p>Pour un arbre, cliquez sur <em>Ajouter un dossier</em> et faites glisser des sources dans le dossier ; un dossier peut
+  contenir d'autres dossiers. Les sources ajoutées quand un dossier est sélectionné y sont placées. Double-cliquez sur un dossier
+  pour le renommer. La croix retire seulement le dossier, ses sources restent dans la liste. Les dossiers n'apparaissent qu'avec
+  la présentation <em>Arbre</em>.</p>
+  <p><em>Ajouter une source de requête</em> au-dessus de la liste d'un espace de travail crée une source et l'y ajoute.</p>
+  <p>Le <strong>Gestionnaire des espaces de travail</strong> (aussi dans le menu Options) permet de les chercher, modifier et
+  supprimer, et de changer leur propriétaire et leur visibilité. Une source supprimée, ou qu'un utilisateur ne peut pas voir,
+  n'apparaît pas dans la liste. Supprimer un espace de travail ne supprime pas ses sources. Un espace de travail utilisé par
+  une page de site web ne peut pas être supprimé.</p>
   <h3 id="refresh-data">Actualiser après une modification</h3>
   <p>À la fermeture de l'éditeur de fiches, les modules affichent à nouveau les fiches modifiées. La page, la sélection,
   la vue de la carte et les positions dans le graphe sont conservées. Un module masqué le fait lorsque vous l'ouvrez.</p>

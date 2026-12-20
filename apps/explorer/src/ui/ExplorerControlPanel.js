@@ -15,7 +15,8 @@
 
 import { $HR, applyI18n, HMsg, InlineHelp } from '#shared/ui';
 import { ownerSections } from '#shared/utils/ownerSections.js';
-import { createHInput } from '#shared/widgets/form/inputs/createHInput.js';
+import { HFilter } from '#shared/widgets/filter/HFilter.js';
+import { ALL_SOURCES } from '../workspaces/WorkspaceManager.js';
 import { isModuleUsed, MODULE_TYPES, moduleTypesInOrder } from '../core/ExplorerUiConfig.js';
 import { ExplorerRail } from './ExplorerRail.js';
 import { ExplorerConfigurationDialog } from './config/ExplorerConfigurationDialog.js';
@@ -44,6 +45,9 @@ export class ExplorerControlPanel {
     this._collapsedOwners = { filters: new Set(), sources: new Set() };
     this._recordTypeView = { sort: 'usage', groups: false };
     this._querySourceView = { text: '', kinds: [] };
+    // the list of workspaces in place of the query sources (plan 21b)
+    this._workspaceChooser = false;
+    this._workspaceView = null;
     this._onDocumentPointerDown = (event) => this._handleOutsidePointer(event);
     this._onWindowBlur = () => {
       setTimeout(() => {
@@ -140,18 +144,20 @@ export class ExplorerControlPanel {
   }
 
   /**
-   * Opens the Workspace panel over the Explorer workspace.
+   * Opens the Query Sources panel with the per-browser workspace "Selected" (plan 21b).
    *
    * @param {HTMLElement|null} [anchor] Element to anchor the flyout to; defaults to the rail's Workspace button.
    */
   openWorkspace(anchor = null) {
     if (this._dockList('workspace')) return;
     if (this._toggleIfActive('workspace')) return;
+    this._workspaceChooser = false;
     this._setActiveTool('workspace');
     this._showToolPanel(
-      'Workspace',
+      this._sourcesTitle('workspace'),
       this._buildWorkspacePanel(),
-      anchor || this.leftRail?.getButtonElement('workspace')
+      anchor || this.leftRail?.getButtonElement('workspace'),
+      { fullHeight: true, headerActions: this._sourcesHeaderActions('workspace') }
     );
   }
 
@@ -197,12 +203,13 @@ export class ExplorerControlPanel {
   openQuerySources(anchor = null) {
     if (this._dockList('query-sources')) return;
     if (this._toggleIfActive('query-sources')) return;
+    this._workspaceChooser = false;
     this._setActiveTool('query-sources');
     this._showToolPanel(
-      'Query Sources',
+      this._sourcesTitle('query-sources'),
       this._buildQuerySourcesPanel(),
       anchor || this.leftRail?.getButtonElement('query-sources'),
-      { fullHeight: true, headerActions: this._querySourceHeaderActions() }
+      { fullHeight: true, headerActions: this._sourcesHeaderActions('query-sources') }
     );
   }
 
@@ -215,10 +222,22 @@ export class ExplorerControlPanel {
    */
   refreshNavigationLists() {
     if (this.dockedList && this._dockedListBody?.isConnected) {
-      this._dockedListBody.replaceChildren(DOCKED_LISTS[this.dockedList].build.call(this));
+      const definition = DOCKED_LISTS[this.dockedList];
+      this._dockedListBody.replaceChildren(definition.build.call(this));
+      if (definition.heading) {
+        this._dockedHeading.textContent = definition.heading.call(this);
+        this._dockedHeading.title = this._dockedHeading.textContent;
+        setHeaderIcon(this._dockedIcon, this._listIcon(this.dockedList));
+        this._dockedActions.replaceChildren(...definition.actions.call(this));
+      }
       applyI18n(this._dockedListBody);
     }
     if (this.flyout?.hidden) return;
+    if (this.flyout && SOURCES_LISTS.includes(this.activeTool)) {
+      this.flyoutTitle.textContent = this._sourcesTitle(this.activeTool);
+      setHeaderIcon(this.flyoutIcon, this._listIcon(this.activeTool));
+      this.flyoutExtra.replaceChildren(...this._sourcesHeaderActions(this.activeTool));
+    }
     if (this.activeTool === 'favorites') {
       this.flyoutBody.replaceChildren(this._buildFavoritesPanel());
     } else if (this.activeTool === 'history') {
@@ -341,6 +360,7 @@ export class ExplorerControlPanel {
   _showDockedList(id) {
     const dock = this.application.authoringDock;
     const definition = DOCKED_LISTS[id];
+    this._workspaceChooser = false;
     const panel = document.createElement('section');
     panel.className = 'h-explorer-pinned-tool h-explorer-docked-list';
     panel.dataset.list = id;
@@ -349,7 +369,9 @@ export class ExplorerControlPanel {
     header.className = 'h-toolbar h-explorer-pinned-tool-header';
     const heading = document.createElement('strong');
     heading.className = 'h-i18n';
-    heading.textContent = definition.title;
+    heading.textContent = definition.heading ? definition.heading.call(this) : definition.title;
+    heading.title = heading.textContent;
+    this._dockedIcon = headerIcon(this._listIcon(id));
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'heurist-icon-button';
@@ -362,8 +384,13 @@ export class ExplorerControlPanel {
     });
     const actions = document.createElement('div');
     actions.className = 'h-explorer-tool-panel-actions';
-    actions.append(...(definition.actions?.call(this) || []), close);
-    header.append(heading, actions);
+    const own = document.createElement('span');
+    own.className = 'h-explorer-tool-panel-extra';
+    own.append(...(definition.actions?.call(this) || []));
+    actions.append(own, close);
+    header.append(this._dockedIcon, heading, actions);
+    this._dockedHeading = heading;
+    this._dockedActions = own;
 
     const body = document.createElement('div');
     body.className = 'h-explorer-pinned-tool-body';
@@ -709,7 +736,8 @@ export class ExplorerControlPanel {
     actions.className = 'h-explorer-tool-panel-actions';
     actions.append(this.flyoutExtra, help, pin, close);
 
-    header.append(this.flyoutTitle, actions);
+    this.flyoutIcon = headerIcon('');
+    header.append(this.flyoutIcon, this.flyoutTitle, actions);
 
     this.flyoutBody = document.createElement('div');
     this.flyoutBody.className = 'h-explorer-tool-panel-body';
@@ -902,7 +930,7 @@ export class ExplorerControlPanel {
     const sections = [
       { title: 'Saved Filters', type: 'filter', icon: 'fa-solid fa-filter' },
       { title: 'Record Types', type: 'recordtype', icon: null },
-      { title: 'Sources', type: 'source', icon: 'fa-solid fa-database' }
+      { title: 'Sources', type: 'source', icon: 'fa-solid fa-filter' }
     ];
     for (const section of sections) {
       const sectionEntries = entries.filter((entry) => entry.reference?.type === section.type);
@@ -1091,58 +1119,170 @@ export class ExplorerControlPanel {
   }
 
   /**
-   * Build the Query Sources panel content, including its search box.
+   * Build the Query Sources panel content: the chosen workspace (plan 21b), by default all sources with a search box.
    *
    * @private
    * @returns {HTMLElement} The generated panel element.
    */
   _buildQuerySourcesPanel() {
+    if (this._workspaceChooser) return this._buildWorkspaceChooser();
+    const key = this.application.workspaces?.currentKey || ALL_SOURCES;
+    if (key !== ALL_SOURCES) return this._buildSavedWorkspacePanel(key);
     const panel = document.createElement('div');
     panel.className = 'h-explorer-source-panel h-explorer-query-sources';
-    const controls = document.createElement('div');
-    controls.className = 'h-explorer-filter-controls';
-    const search = document.createElement('input');
-    search.type = 'search';
-    search.className = 'h-input h-grow';
-    search.placeholder = $HR('Search sources');
-    search.value = this._querySourceView.text;
-    controls.append(search);
-    // kinds of sources (plan 21a): nothing chosen = all, else the sources with every chosen kind
-    const kindHost = document.createElement('div');
-    kindHost.className = 'h-explorer-source-kinds';
-    controls.append(kindHost);
-    const kinds = createHInput('enum', kindHost, {
-      suppressLabel: true,
-      multiple: true,
-      numeric: false,
-      // button text when nothing is chosen
-      emptyLabel: $HR('All kinds'),
-      terms: QUERY_SOURCE_KINDS.map(([id, label]) => ({ id, label: $HR(label), depth: 1 })),
-      value: this._querySourceView.kinds
+    const view = this._querySourceView;
+    this._sourceFilter(panel, {
+      items: this.application.getQuerySources().map((source) => ({ ...source, key: `source:${source.id}` })),
+      mode: 'list',
+      group: true,
+      sort: true,
+      search: true,
+      collapsed: this._collapsedOwners.sources,
+      ...searchView(view)
     });
-    const list = document.createElement('div');
-    list.className = 'h-explorer-source-list h-explorer-owner-list';
-    const render = () => {
-      list.replaceChildren();
-      const sources = this.application.getQuerySources(this._querySourceView);
-      if (!sources.length) {
-        list.append(this._emptyMessage('No query sources'));
-        return;
-      }
-      this._appendOwnerSections(list, sources, 'sources', (source) => this._querySourceRow(source));
-    };
-    search.addEventListener('input', () => {
-      this._querySourceView.text = search.value;
-      render();
-    });
-    kindHost.addEventListener('h-input-change', () => {
-      const value = kinds.getValue();
-      this._querySourceView.kinds = (Array.isArray(value) ? value : value ? [value] : []).map(String);
-      render();
-    });
-    panel.append(controls, list);
-    render();
     return panel;
+  }
+
+  /**
+   * The list of a saved workspace: its query sources in its order and presentation.
+   *
+   * @private
+   * @param {string} key Workspace id.
+   * @returns {HTMLElement} The generated panel element.
+   */
+  _buildSavedWorkspacePanel(key) {
+    const panel = document.createElement('div');
+    panel.className = 'h-explorer-source-panel h-explorer-query-sources';
+    const { mode, group, search, tree } = this.application.workspaces.get(key).settings;
+    if (this._workspaceView?.key !== key) this._workspaceView = { key, text: '', kinds: [], collapsed: new Set() };
+    const view = this._workspaceView;
+    this._sourceFilter(panel, {
+      items: this.application.workspaces.items(key),
+      mode,
+      tree,
+      group,
+      search,
+      collapsed: view.collapsed,
+      ...searchView(view)
+    });
+    return panel;
+  }
+
+  /** @private HFilter over query sources that Explorer runs itself (rows with star, marks and pen). */
+  _sourceFilter(panel, options) {
+    const host = document.createElement('div');
+    host.className = 'h-explorer-source-filter';
+    panel.append(host);
+    return new HFilter().attach(host, {
+      showAlways: true,
+      emptyText: 'No query sources',
+      searchPlaceholder: 'Search sources',
+      owners: this.application.userGroups?.data || null,
+      renderItem: (item) => this._querySourceRow(item),
+      onSelect: (item) => this._activateQuerySource(item.id),
+      ...options
+    }).render();
+  }
+
+  /**
+   * The list of workspaces (plan 21b): All Query Sources, Selected, then the saved ones.
+   *
+   * @private
+   * @returns {HTMLElement} The generated panel element.
+   */
+  _buildWorkspaceChooser() {
+    const app = this.application;
+    const panel = document.createElement('div');
+    panel.className = 'h-explorer-source-panel h-explorer-workspaces';
+    const current = this._sourcesListId() === 'workspace' ? 'selected' : app.workspaces?.currentKey || ALL_SOURCES;
+    const row = (key, title, choose, tools = []) => {
+      const element = this._sourceRow({ key, title }, { icon: false, activate: choose });
+      element.classList.add('h-explorer-workspace-row');
+      if (key === current) {
+        element.classList.add('is-current');
+        element.querySelector('.h-explorer-source-select')?.setAttribute('aria-current', 'true');
+      }
+      element.append(...tools);
+      return element;
+    };
+    const list = (rows) => {
+      const element = document.createElement('div');
+      element.className = 'h-explorer-source-list';
+      element.append(...rows);
+      return element;
+    };
+    const count = app.workspace?.list?.().length || 0;
+    panel.append(list([
+      row(ALL_SOURCES, $HR('All Query Sources'), () => this._chooseWorkspace(ALL_SOURCES)),
+      row('selected', `${$HR('Selected')} (${count})`, () => this._showSourcesList('workspace'))
+    ]));
+    const saved = app.workspaces?.list() || [];
+    if (!saved.length) {
+      if (app.workspaces?.available) panel.append(this._emptyMessage('No saved workspaces'));
+      return panel;
+    }
+    const canEdit = app.canEditWorkspaces?.() === true;
+    const rows = list(saved.map((workspace) => row(String(workspace.id), workspace.title,
+      () => this._chooseWorkspace(String(workspace.id)), [
+        this._headerButton('fa-copy', 'Copy to Selected: add its Query Sources to Map and Timeline as hidden layers',
+          () => void app.copyWorkspaceToSelected(workspace.id)),
+        ...(canEdit ? [this._headerButton('fa-pen', 'Edit workspace', () => void app.openWorkspaceEditor(workspace.id))] : [])
+      ])));
+    rows.classList.add('h-explorer-saved-workspaces');
+    panel.append(rows);
+    return panel;
+  }
+
+  /** @private Choose a workspace of the list: its query sources are shown, its active one runs. */
+  async _chooseWorkspace(key) {
+    this.application.workspaces?.setCurrent(key);
+    this._showSourcesList('query-sources');
+    await this.application.chooseWorkspace?.(key);
+  }
+
+  /**
+   * Choose a saved workspace; the open Query Sources panel shows it (a workspace just saved).
+   *
+   * @param {number|string} id
+   * @returns {void}
+   */
+  showWorkspace(id) {
+    this.application.workspaces?.setCurrent(id);
+    if (this._sourcesListId()) this._showSourcesList('query-sources');
+  }
+
+  /** @private The open one of the two lists of query sources: 'query-sources', 'workspace' (Selected) or null. */
+  _sourcesListId() {
+    const id = this.application.isListsDocked?.() === true
+      ? (this.application.authoringDock?.isListShown?.() ? this.dockedList : null)
+      : this.activeTool;
+    return SOURCES_LISTS.includes(id) ? id : null;
+  }
+
+  /** @private Change the open panel to one of the two lists of query sources, in its place. */
+  _showSourcesList(id) {
+    this._workspaceChooser = false;
+    if (this.application.isListsDocked?.() === true) {
+      this._showDockedList(id);
+      this.syncAuthoringButtons();
+      return;
+    }
+    if (this.activeTool !== id) this._setActiveTool(id);
+    this.refreshNavigationLists();
+  }
+
+  /** @private The icon before the title of a list: the one of its toolbar button, '' for another tool. */
+  _listIcon(id) {
+    if (!DOCKED_LISTS[id]) return '';
+    return toolIcon(SOURCES_LISTS.includes(id) && this._workspaceChooser ? 'workspace' : id);
+  }
+
+  /** @private Title of the query sources panel: the chosen workspace. */
+  _sourcesTitle(id) {
+    if (this._workspaceChooser) return $HR('Workspaces');
+    if (id === 'workspace') return $HR('Selected');
+    const workspaces = this.application.workspaces;
+    return workspaces?.get(workspaces.currentKey)?.title || $HR('Query Sources');
   }
 
   /**
@@ -1271,32 +1411,66 @@ export class ExplorerControlPanel {
     await this.application.quickEditQuerySource?.(id);
   }
 
+  /** @private An icon button of a panel header or a row. */
+  _headerButton(icon, title, run) {
+    const element = document.createElement('button');
+    element.type = 'button';
+    element.className = 'heurist-icon-button';
+    element.title = $HR(title);
+    element.setAttribute('aria-label', element.title);
+    element.innerHTML = `<span class="${icon.includes(' ') ? icon : `fa-solid ${icon}`}" aria-hidden="true"></span>`;
+    element.addEventListener('click', run);
+    return element;
+  }
+
   /**
-   * Header buttons of the Query Source list before Close (plan 21a): Add new Query Source (Quick editor)
-   * and the Query Source manager, for users who can edit Query Sources.
+   * Header buttons of the Query Sources panel before Close. Add new Query Source (Quick editor; the new one is added to the
+   * shown workspace); all sources: the manager (plan 21a); a saved workspace: edit; Selected: save as workspace and clear;
+   * the list of workspaces: add and manager. Last the switch between the query sources and the workspaces (plan 21b).
    *
    * @private
+   * @param {'query-sources'|'workspace'} id
    * @returns {HTMLElement[]}
    */
-  _querySourceHeaderActions() {
-    if (this.application.canEditRecordType?.('RT_QUERY_SOURCE') !== true) return [];
-    const button = (icon, title, run) => {
-      const element = document.createElement('button');
-      element.type = 'button';
-      element.className = 'heurist-icon-button';
-      element.title = $HR(title);
-      element.setAttribute('aria-label', element.title);
-      element.innerHTML = `<span class="fa-solid ${icon}" aria-hidden="true"></span>`;
-      element.addEventListener('click', run);
-      return element;
-    };
-    return [
-      button('fa-circle-plus', 'Add new Query Source', () => void this.application.quickEditQuerySource?.(0)),
-      button('fa-table-list', 'Query Source manager', () => {
-        this.closeToolPanel();
-        void this.application.manageQuerySources?.();
-      })
-    ];
+  _sourcesHeaderActions(id) {
+    const app = this.application;
+    const canEdit = app.canEditWorkspaces?.() === true;
+    const key = app.workspaces?.currentKey || ALL_SOURCES;
+    const buttons = [];
+    const manager = (title, run) => this._headerButton('fa-table-list', title, () => {
+      this.closeToolPanel();
+      void run();
+    });
+    const canAdd = app.canEditRecordType?.('RT_QUERY_SOURCE') === true;
+    const add = (addTo = null) => this._headerButton('fa-circle-plus', 'Add new Query Source', () => void app.quickEditQuerySource?.(0, { addTo }));
+    if (this._workspaceChooser) {
+      if (canEdit) {
+        buttons.push(
+          this._headerButton('fa-circle-plus', 'Add new workspace', () => void app.openWorkspaceEditor(0, { show: true })),
+          manager('Workspace manager', () => app.manageWorkspaces())
+        );
+      }
+    } else if (id === 'workspace') {
+      if (canAdd) buttons.push(add('selected'));
+      const filled = (app.workspace?.list?.() || []).length > 0;
+      if (filled && canEdit) buttons.push(this._headerButton('fa-floppy-disk', 'Save as workspace', () => void app.saveSelectedAsWorkspace()));
+      if (filled) buttons.push(this._headerButton('fa-eraser', 'Clear Selected', () => void app.clearSelectedSources()));
+    } else if (key !== ALL_SOURCES) {
+      if (canEdit && canAdd) buttons.push(add(key));
+      if (canEdit) buttons.push(this._headerButton('fa-pen', 'Edit workspace', () => void app.openWorkspaceEditor(Number(key))));
+    } else if (canAdd) {
+      buttons.push(
+        add(),
+        manager('Query Source manager', () => app.manageQuerySources?.())
+      );
+    }
+    // the icon of what it shows, as on the toolbar
+    const [icon, title] = this._workspaceChooser ? [toolIcon('query-sources'), 'Query Sources'] : [toolIcon('workspace'), 'Workspace'];
+    buttons.push(this._headerButton(icon, title, () => {
+      this._workspaceChooser = !this._workspaceChooser;
+      this.refreshNavigationLists();
+    }));
+    return buttons;
   }
 
   /**
@@ -1330,12 +1504,13 @@ export class ExplorerControlPanel {
   }
 
   /**
-   * Build the Workspace panel content.
+   * Build the content of "Selected", the per-browser workspace (shown on Map and Timeline).
    *
    * @private
    * @returns {HTMLElement} The generated panel element.
    */
   _buildWorkspacePanel() {
+    if (this._workspaceChooser) return this._buildWorkspaceChooser();
     const panel = document.createElement('div');
     panel.className = 'h-explorer-source-panel';
     const entries = this.application.workspace?.list?.() || [];
@@ -1587,7 +1762,8 @@ export class ExplorerControlPanel {
     const title = document.createElement('span');
     title.className = 'h-explorer-source-title';
     title.textContent = entry.title || entry.key;
-    select.append(marker, title);
+    if (icon !== false) select.append(marker);
+    select.append(title);
     select.addEventListener('click', () => void activate());
     row.append(select);
 
@@ -1710,6 +1886,7 @@ export class ExplorerControlPanel {
     headerActions = []
   } = {}) {
     this.flyoutTitle.textContent = title;
+    setHeaderIcon(this.flyoutIcon, this._listIcon(this.activeTool));
     this.flyoutExtra.replaceChildren(...headerActions);
     this.flyoutBody.replaceChildren(content);
     this.flyoutHeader.classList.toggle('h-filter-header', headerVariant === 'filter');
@@ -1862,30 +2039,61 @@ const BUILTIN_FILTERS = [
   { id: 'builtin:all-by-date', title: 'All by date', query: 'sortby:-m' }
 ];
 
+/** HFilter options of the search and the kind filter; the panel keeps them in `view` (`text`, `kinds`). */
+function searchView(view) {
+  return {
+    kindFilter: true,
+    searchText: view.text,
+    onSearch: (text) => { view.text = text; },
+    kinds: view.kinds,
+    onKinds: (kinds) => { view.kinds = kinds; }
+  };
+}
+
 /**
  * Lists that can be docked in the West pane (Explorer configuration), by left-rail
  * button id: title and content builder (called with the control panel as `this`).
  */
-/** Kinds of the Query Source list filter: id (QuerySourceManager `kinds`), label (plan 21a). */
-const QUERY_SOURCE_KINDS = Object.freeze([
-  ['parametrized', 'Parameterized'],
-  ['rules', 'Expansion rules'],
-  ['geo', 'Geo enabled'],
-  ['time', 'Time enabled']
-]);
-
 const DOCKED_LISTS = {
   'saved-filters': { title: 'Saved Filters', build() { return this._buildSavedFiltersPanel(); } },
   'record-types': { title: 'Record Types', build() { return this._buildRecordTypesPanel(); } },
   'query-sources': {
     title: 'Query Sources',
+    heading() { return this._sourcesTitle('query-sources'); },
     build() { return this._buildQuerySourcesPanel(); },
-    actions() { return this._querySourceHeaderActions(); }
+    actions() { return this._sourcesHeaderActions('query-sources'); }
   },
   favorites: { title: 'Favorites', build() { return this._buildFavoritesPanel(); } },
   history: { title: 'History', build() { return this._buildHistoryPanel(); } },
-  workspace: { title: 'Workspace', build() { return this._buildWorkspacePanel(); } }
+  workspace: {
+    title: 'Workspace',
+    heading() { return this._sourcesTitle('workspace'); },
+    build() { return this._buildWorkspacePanel(); },
+    actions() { return this._sourcesHeaderActions('workspace'); }
+  }
 };
+
+/** The two lists of the Query Sources panel: the chosen workspace, and "Selected" (the Workspace button; plan 21b). */
+const SOURCES_LISTS = Object.freeze(['query-sources', 'workspace']);
+
+/** @returns {string} Icon classes of a button of the left toolbar. */
+function toolIcon(id) {
+  return leftButtons().find((button) => button.id === id)?.icon || '';
+}
+
+/** The icon element before the title of a panel. */
+function headerIcon(icon) {
+  const element = document.createElement('span');
+  element.setAttribute('aria-hidden', 'true');
+  setHeaderIcon(element, icon);
+  return element;
+}
+
+/** Change it; without an icon it is hidden. */
+function setHeaderIcon(element, icon) {
+  element.className = `h-explorer-panel-icon ${icon}`;
+  element.hidden = !icon;
+}
 
 /** Build the left rail's button definitions. */
 function leftButtons() {
@@ -1894,7 +2102,7 @@ function leftButtons() {
     { id: 'search', icon: 'fa-solid fa-magnifying-glass', title: 'Search', hint: 'Query builder and source editor', group: 'author' },
     { id: 'saved-filters', icon: 'fa-solid fa-filter', title: 'Filters', hint: 'Browse and apply saved filters', group: 'find' },
     { id: 'record-types', icon: 'fa-solid fa-shapes', title: 'Entities', hint: 'Search by record type', group: 'find' },
-    { id: 'query-sources', icon: 'fa-solid fa-database', title: 'Sources', hint: 'Saved data sources (filter and presentation settings)', group: 'find' },
+    { id: 'query-sources', icon: 'fa-solid fa-filter', title: 'Sources', hint: 'Saved data sources (filter and presentation settings)', group: 'find' },
     { id: 'favorites', icon: 'fa-solid fa-star', title: 'Favorites', hint: 'Starred filters, record types and sources', group: 'activity' },
     { id: 'history', icon: 'fa-solid fa-clock-rotate-left', title: 'History', hint: 'Recently viewed data sources', group: 'activity' },
     { id: 'workspace', icon: 'fa-regular fa-object-group', title: 'Workspace', hint: 'Saved working set of data sources', group: 'activity' },

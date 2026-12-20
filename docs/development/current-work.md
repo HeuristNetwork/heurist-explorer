@@ -4,6 +4,14 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-20: Query Source workspaces** (Artem, item 24; plan `21b`): phases A-D. A Presentation set of kind Workspace
+(2-10648) keeps a chosen list of Query Sources, its order and presentation; list of workspaces, editor and manager in Explorer;
+website Filter element by a workspace (also `srv/`, heurist repo). Tests pass; Explorer checked in a browser without a login with a
+simulated workspace. Review 1 the same day (editor without the picker, hint of visibility, filter by kind, *Copy to Selected* as
+hidden layers), review 2 (icons, *Add new Query Source* into the shown workspace) and phase E (folders: presentation *Tree*, *Add folder* and
+drag in the editor). Explorer, website, map and data built and deployed, not committed. The term 2-10648 is in `demo_4`. Next:
+check saving in the editor, the manager and a website page with a login. Editing in the docked list itself is deferred.
+
 **2026-12-20: Default geographic and time fields, simpler field dialogs, relationship types** (Artem, item 23; plan `43`):
 configuration section *Query Sources*; default fields used at run time and saved in new Query Sources; dialogs with hints,
 default fields, List / Tree; *Show relation types* with fields of the relationship (also `srv/`, heurist repo). Tests pass,

@@ -284,15 +284,6 @@
     font-size: var(--h-font-size-small);
 }
 
-.h-explorer-source-kinds {
-    flex: 0 1 140px;
-    min-width: 110px;
-}
-
-.h-explorer-source-kinds .h-input-label {
-    display: none;
-}
-
 .h-explorer-tool-panel-extra {
     display: contents;
 }
@@ -302,6 +293,7 @@
     width: 26px;
     height: 26px;
     margin-right: 3px;
+    font-size: var(--h-font-size-small);
 }
 
 @media (max-width: 760px) {
@@ -393,4 +385,56 @@
 /* the Options menu of the right rail (ExplorerOptionsMenu.js, 2026-11-20): placed by placeMenu() in fixed position */
 .h-explorer-options-popup {
     z-index: 1100;
+}
+
+/* workspaces (plan 21b): the query source lists are HFilter widgets; the list of workspaces */
+.h-explorer-source-filter.h-filter {
+    padding: 0;
+}
+
+.h-explorer-workspace-row.is-current {
+    background: var(--h-color-surface);
+    font-weight: 600;
+}
+
+.h-explorer-workspace-row > .heurist-icon-button {
+    flex: 0 0 auto;
+    width: 24px;
+    height: 24px;
+    font-size: var(--h-font-size-small);
+    opacity: 0;
+}
+
+.h-explorer-workspace-row:hover > .heurist-icon-button,
+.h-explorer-workspace-row:focus-within > .heurist-icon-button {
+    opacity: 1;
+}
+
+.h-explorer-saved-workspaces {
+    margin-top: 10px;
+}
+
+/* a long name of a workspace stays on one line */
+.h-explorer-docked-list > .h-explorer-pinned-tool-header > strong {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.h-explorer-docked-list > .h-explorer-pinned-tool-header > .h-explorer-tool-panel-actions {
+    flex: 0 0 auto;
+}
+
+/* the icon of the toolbar button before the title of its list */
+.h-explorer-panel-icon {
+    flex: 0 0 auto;
+    margin-right: 6px;
+    color: var(--h-color-header);
+    font-size: var(--h-font-size-large);
+}
+
+.h-explorer-panel-icon[hidden] {
+    display: none;
 }

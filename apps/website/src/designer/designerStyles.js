@@ -280,7 +280,7 @@ export function createStylesForm({ base = {}, kinds = {}, presets = {}, layout =
       if (item) item.textContent = labelInput.value || name;
       refresh();
     });
-    const remove = button('Delete preset', 'fa-trash');
+    const remove = button('Delete preset', 'fa-xmark');
     remove.addEventListener('click', () => {
       delete state.presets[name];
       currentPreset = Object.keys(state.presets)[0] || null;
@@ -856,7 +856,7 @@ export function styleRows(parent, style, onChange = null, {
   add.classList.add('h-btn-primary');
   const reset = button('Reset all', 'fa-eraser');
   reset.title = $HR('Clear the values of this screen');
-  const removeAll = button('Remove all', 'fa-trash');
+  const removeAll = button('Remove all', 'fa-xmark');
   removeAll.title = $HR('Remove all properties of this screen');
   tools.append(advanced, add, reset, removeAll);
   const list = element('div', 'h-cms-style-rows');

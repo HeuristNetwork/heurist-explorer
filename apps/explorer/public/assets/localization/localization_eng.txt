@@ -206,8 +206,6 @@
 #In Workspace#In Workspace
 #Update Source#Update Source
 #Remove from Workspace#Remove from Workspace
-#Remove this saved Query Source from Workspace.#Remove this saved Query Source from Workspace.
-#Add this saved Query Source to Workspace.#Add this saved Query Source to Workspace.
 #Save as Source before adding it to Workspace.#Save as Source before adding it to Workspace.
 #Update Source before adding it to Workspace.#Update Source before adding it to Workspace.
 #Reports#Reports
@@ -1982,3 +1980,37 @@
 #Select relationships of some types only, and fields of the relationships themselves#Select relationships of some types only, and fields of the relationships themselves
 #Any relationship type#Any relationship type
 #Relationship Fields#Relationship Fields
+#Workspaces could not be loaded#Workspaces could not be loaded
+#The workspace does not exist or you cannot see it#The workspace does not exist or you cannot see it
+#The workspace is saved. Clear Selected too? Its layers are removed from Map and Timeline.#The workspace is saved. Clear Selected too? Its layers are removed from Map and Timeline.
+#Remove all Query Sources from Selected? Their layers are removed from Map and Timeline.#Remove all Query Sources from Selected? Their layers are removed from Map and Timeline.
+#Clear Selected#Clear Selected
+#Workspaces are not defined in this database#Workspaces are not defined in this database
+#Workspaces#Workspaces
+#Name, owner and visibility of the workspace#Name, owner and visibility of the workspace
+#Delete this workspace? Its Query Sources are not deleted.#Delete this workspace? Its Query Sources are not deleted.
+#All Query Sources#All Query Sources
+#No saved workspaces#No saved workspaces
+#Add new workspace#Add new workspace
+#Workspace manager#Workspace manager
+#Manage workspaces#Manage workspaces
+#Save as workspace#Save as workspace
+#Edit workspace#Edit workspace
+#New workspace#New workspace
+#Add from Selected#Add from Selected
+#Group by user groups#Group by user groups
+#The order applies inside each group#The order applies inside each group
+#It runs when the workspace is chosen in Explorer, or when the website page opens#It runs when the workspace is chosen in Explorer, or when the website page opens
+#Copy to Selected: add its Query Sources to Map and Timeline as hidden layers#Copy to Selected: add its Query Sources to Map and Timeline as hidden layers
+#Search and filter above the list#Search and filter above the list
+#Select Query Sources#Select Query Sources
+#Clear all#Clear all
+#Query Sources will be visible for:#Query Sources will be visible for:
+#the owner#the owner
+#Select at least one Query Source#Select at least one Query Source
+#not available#not available
+#Add/remove this saved Query Source to Workspace "Selected"#Add/remove this saved Query Source to Workspace "Selected"
+#Add folder#Add folder
+#Rename folder#Rename folder
+#Folders are shown only in Tree#Folders are shown only in Tree
+#Remove the folder; its Query Sources stay in the list#Remove the folder; its Query Sources stay in the list

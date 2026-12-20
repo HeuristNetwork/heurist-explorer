@@ -17,6 +17,7 @@ import { normalizeDataSource } from '#shared/data/DataSource.js';
 import { QuerySourceProvider } from '#shared/data/QuerySourceProvider.js';
 import { QuerySource } from '#shared/data/QuerySource.js';
 import { hasQueryParameters } from '#shared/data/queryParameters.js';
+import { hasQuerySourceKinds, querySourceKindFields, querySourceKindFlags } from '#shared/data/querySourceKinds.js';
 
 // RT_QUERY_SOURCE's portable concept code: a fixed, global constant, the
 // same in every Heurist database (see `dbconst()` in the server's
@@ -24,11 +25,6 @@ import { hasQueryParameters } from '#shared/data/queryParameters.js';
 // "3-1021" for every db). Resolving it needs one small `/rty/{code}` lookup
 // (RecordTypeProvider), not the whole per-database HDbDefs snapshot.
 const QUERY_SOURCE_CONCEPT_CODE = '3-1021';
-// DT_QUERY_STRING and DT_EXPANSION_RULES (hserv/consts.php): read in the list
-// request to mark parameterized sources and sources with expansion rules; DT_GEO_FIELDS and
-// DT_TIMELINE_FIELDS (by their constants) for the kind filter of the list (plan 21a).
-const QUERY_FIELD_CONCEPT_CODE = '2-12';
-const RULES_FIELD_CONCEPT_CODE = '2-1163';
 
 /** Loads RT_QUERY_SOURCE records and resolves their presentation definition. */
 export class QuerySourceManager {
@@ -98,9 +94,8 @@ export class QuerySourceManager {
    */
   list({ text = '', kinds = [] } = {}) {
     const search = String(text || '').trim().toLowerCase();
-    const wanted = (Array.isArray(kinds) ? kinds : []).filter((kind) => KIND_FLAGS[kind]);
     const values = this.sources.filter((item) => (!search || item.title.toLowerCase().includes(search))
-      && wanted.every((kind) => item[KIND_FLAGS[kind]] === true));
+      && hasQuerySourceKinds(item, Array.isArray(kinds) ? kinds : []));
     return clone(values).sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
   }
 
@@ -176,13 +171,7 @@ export class QuerySourceManager {
   async _fieldIds() {
     try {
       const dbdefs = await this.dbDefsProvider?.();
-      return {
-        query: Number(dbdefs?.localId?.('dty', QUERY_FIELD_CONCEPT_CODE)) || 0,
-        rules: Number(dbdefs?.localId?.('dty', RULES_FIELD_CONCEPT_CODE)) || 0,
-        name: Number(dbdefs?.dbconst?.('DT_NAME')) || 0,
-        geo: Number(dbdefs?.dbconst?.('DT_GEO_FIELDS')) || 0,
-        time: Number(dbdefs?.dbconst?.('DT_TIMELINE_FIELDS')) || 0
-      };
+      return { ...querySourceKindFields(dbdefs), name: Number(dbdefs?.dbconst?.('DT_NAME')) || 0 };
     } catch (error) {
       if (error?.name === 'AbortError') throw error;
       return { query: 0, rules: 0, name: 0, geo: 0, time: 0 };
@@ -197,9 +186,6 @@ export class QuerySourceManager {
   destroy() { this._loadController?.abort(); }
 }
 
-/** Kinds of the list filter → flag of a list item (plan 21a). */
-const KIND_FLAGS = Object.freeze({ parametrized: 'parametrized', rules: 'hasRules', geo: 'hasGeo', time: 'hasTime' });
-
 /**
  * Normalize one API row to `{id, title, ownerGroupId, parametrized, hasRules, hasGeo, hasTime, names}` (`names`: the values of
  * DT_NAME with their translations, `fre:...`),
@@ -208,17 +194,12 @@ const KIND_FLAGS = Object.freeze({ parametrized: 'parametrized', rules: 'hasRule
 function normalizeListItem(value, fieldIds = {}) {
   const id = positiveId(value?.rec_ID ?? value?.id);
   if (!id) return null;
-  const query = detailText(value, fieldIds.query);
-  const rules = detailText(value, fieldIds.rules);
   return {
     id,
     title: String(value?.rec_Title ?? value?.title ?? `Source ${id}`),
     // 0 is a real owner: Everyone
     ownerGroupId: ownerId(value?.rec_OwnerUGrpID ?? value?.ownerGroupId),
-    parametrized: query ? hasQueryParameters(parseJson(query)) : false,
-    hasRules: nonEmptyRules(rules),
-    hasGeo: detailText(value, fieldIds.geo) !== '',
-    hasTime: detailText(value, fieldIds.time) !== '',
+    ...querySourceKindFlags(value, fieldIds),
     names: detailValues(value, fieldIds.name)
   };
 }
@@ -230,25 +211,6 @@ function detailValues(row, fieldId) {
   return (Array.isArray(values) ? values : values == null ? [] : [values])
     .map((value) => String(value && typeof value === 'object' ? value.value ?? '' : value))
     .filter(Boolean);
-}
-
-/** @returns {string} First value of a detail field of a `/records` row (`details[id][0]`), or ''. */
-function detailText(row, fieldId) {
-  if (!fieldId) return '';
-  const values = row?.details?.[fieldId] ?? row?.details?.[String(fieldId)];
-  const value = Array.isArray(values) ? values[0] : values;
-  return value == null ? '' : String(typeof value === 'object' ? value.value ?? '' : value);
-}
-
-/** @returns {*} Parsed JSON, or the text itself. */
-function parseJson(text) {
-  try { return JSON.parse(text); } catch { return text; }
-}
-
-/** @returns {boolean} True for expansion rules that are not empty. */
-function nonEmptyRules(text) {
-  const value = String(text ?? '').trim();
-  return value !== '' && value !== '[]' && value !== 'null' && value !== '{}';
 }
 
 /** Owner (user/group) id: a non-negative integer (0 is Everyone), or `null`. */

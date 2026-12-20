@@ -22,9 +22,10 @@ import { $HR } from '../ui/i18n/HResource.js';
  *
  * @param {Array<{ownerGroupId: number|null, title: string}>} items List items.
  * @param {object|null} userData UserGroupManager data (`currentUserId`, `groups`, `users`).
+ * @param {{sort?: boolean}} [options] `sort` false: the items of a section keep their order (a workspace, plan 21b).
  * @returns {Array<{key: string, label: string, items: Array<object>}>} Sections, items by title.
  */
-export function ownerSections(items, userData) {
+export function ownerSections(items, userData, { sort = true } = {}) {
   const currentUserId = Number(userData?.currentUserId) || 0;
   const names = new Map([...(userData?.users || []), ...(userData?.groups || [])]
     .map((owner) => [Number(owner.id), String(owner.name || '')]));
@@ -48,7 +49,9 @@ export function ownerSections(items, userData) {
       owner,
       key: String(owner),
       label: label(owner),
-      items: list.slice().sort((a, b) => String(a.title).localeCompare(String(b.title), undefined, { sensitivity: 'base' }))
+      items: sort
+        ? list.slice().sort((a, b) => String(a.title).localeCompare(String(b.title), undefined, { sensitivity: 'base' }))
+        : list.slice()
     }))
     .sort((a, b) => rank(a.owner) - rank(b.owner) || a.label.localeCompare(b.label, undefined, { sensitivity: 'base' })
       || (a.owner ?? 0) - (b.owner ?? 0))

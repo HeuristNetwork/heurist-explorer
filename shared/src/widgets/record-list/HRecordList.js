@@ -294,7 +294,7 @@ export class HRecordList extends HBaseWidget {
     const definitions = [
       ["workspace", "fa-regular fa-object-group", "Add to workspace"],
       ["save-filter", "fa-regular fa-floppy-disk", "Save as Filter"],
-      ["save-source", "fa-solid fa-database", "Save as Source"],
+      ["save-source", "fa-solid fa-filter", "Save as Source"],
     ];
     for (const [action, icon, title] of definitions) {
       const button = document.createElement("button");

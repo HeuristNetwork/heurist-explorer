@@ -19,6 +19,7 @@ of about 20 %.
 | | Story map *Animation and styles* dialog | inline in the story map editor, pop-up for a story element in HRecordEditor | 27q4 | 1 Dec |
 | | 21a Query Source manager | like the managers of the other system record types (files, users); Quick editor, kind filter in the list; folder tree deferred to 28b | 21, 20 | 1 Dec |
 | | 41 Demo database and website | database `Demo_Presentation` with open data (Habsburgs, towns, plague, Lewis and Clark, polygons, migration, mammals, life paths) and one website; first map filter by the Timeline range and Crosstabs heat map | 27q1-27q4, 27l1 | 2–10 Dec (~7 days, plan 41 §7; 27p after it, agreed) |
+| | 21b Query Source workspaces | a chosen list of Query Sources with its order and presentation, in Explorer and the website Filter element (item 24), also as a tree of folders | 21a | A–E done 20 Dec, check with the term 2-10648 open |
 | | 43 Query Source default fields | default geographic and time fields, simpler field dialogs, relationship types (item 23) | 21a | done 20 Dec, check with a login open |
 | | 27p Conversion of three websites | MapOfTheAbsentees, PFC, DigitalHarlem rebuilt by hand in the designer; every manual step written down as a rule for the converter (input for 27s) | 27o | 4–12 Dec |
 | | (ongoing) | polishing of converted websites, review rounds | | buffer |

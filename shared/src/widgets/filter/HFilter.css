@@ -59,6 +59,103 @@
 
 .h-filter-select { max-width: 100%; }
 
+/* workspaces (plan 21b): the search input above the list, sections by owner (as the lists of Explorer) */
+.h-filter-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+
+.h-filter-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.h-filter-search { min-width: 120px; }
+
+/* the search as high as the filter by kind (.h-grow takes the minimum height of an input away) */
+.h-filter-controls .h-filter-search,
+.h-filter-controls .h-select { height: var(--h-control-height); }
+
+.h-filter-kinds {
+  flex: 0 1 140px;
+  min-width: 110px;
+}
+
+.h-filter-kinds .h-input-label { display: none; }
+
+.h-filter-empty { margin: 8px; font-style: italic; }
+
+/* rows of the host, or sections: no frame of the list */
+.h-filter-list.h-filter-rows,
+.h-filter-list.is-grouped { border: 0; border-radius: 0; }
+
+.h-filter-section + .h-filter-section { margin-top: 4px; }
+
+.h-filter-buttons .h-filter-section .h-filter-item { margin-top: 4px; }
+
+.h-filter-list .h-filter-section .h-filter-item { display: block; box-sizing: border-box; width: 100%; }
+
+.h-filter-section-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border-top: 1px solid var(--h-color-border, #cfd4da);
+  border-bottom: 1px solid var(--h-color-border, #cfd4da);
+  background: var(--h-color-surface, #f6f7f9);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+/* folders of a workspace: lighter than the sections by owner, their content indented */
+.h-filter-list.is-tree { border: 0; border-radius: 0; }
+
+.h-filter-folder + .h-filter-folder { margin-top: 0; }
+
+.h-filter-folder > .h-filter-section-title {
+  border: 0;
+  background: none;
+}
+
+.h-filter-folder > .h-filter-section-title:hover { background: var(--h-color-surface, #f6f7f9); }
+
+.h-filter-folder-items {
+  margin-left: 12px;
+  border-left: 1px solid var(--h-color-border, #cfd4da);
+}
+
+.h-filter-section-title::-webkit-details-marker { display: none; }
+
+.h-filter-section-title::before {
+  content: "\f0da";
+  flex: 0 0 10px;
+  color: var(--h-color-icon, inherit);
+  font: var(--fa-font-solid);
+  transition: transform .12s;
+}
+
+.h-filter-section[open] > .h-filter-section-title::before { transform: rotate(90deg); }
+
+.h-filter-section-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.h-filter-section-count {
+  color: var(--h-color-text-muted, #6b7280);
+  font-size: var(--h-font-size-small);
+  font-weight: normal;
+}
+
 .h-filter-form-host { min-height: 0; overflow: auto; }
 
 /* the form host, or the list while a Filter Form is open */

@@ -50,6 +50,8 @@ import { TranslationClient } from '#shared/data/TranslationClient.js';
 import { mediaTag } from '#shared/widgets/rich-text/mediaTag.js';
 import { querySourceAction } from '#shared/widgets/edit-form/querySourceChooser.js';
 import { listQueryChoices, queryChoiceDefinition } from '#shared/data/queryChoices.js';
+import { workspaceFilter } from '#shared/data/recordManagerFilters.js';
+import { hasWorkspaces, workspaceIds } from '#shared/data/workspaces.js';
 import { STORY_STYLES_FIELD, storyStylesSpecial } from '../tools/storymap/storyStylesEditors.js';
 import { defaultSourceFields } from '#shared/data/defaultSourceFields.js';
 import { describeNetwork } from '#shared/widgets/storymap/storyMapStyles.js';
@@ -1125,6 +1127,66 @@ export class RecordEditorHost {
   }
 
   /**
+   * The Workspace manager (plan 21b): the Presentation sets of kind workspace, as the Query Source manager. The pen,
+   * a double click and Add open the Workspace editor; Properties the record (owner and visibility).
+   *
+   * @param {object} options
+   * @param {(id: number) => Promise<number|null>} options.editWorkspace The Workspace editor (0: a new one); the id saved.
+   * @param {Function} [options.onChanged] After Properties or a delete.
+   * @returns {Promise<void>} Resolved when the manager closes.
+   */
+  async manageWorkspaces({ editWorkspace, onChanged = null }) {
+    const dbdefs = await this.options.ensureDbDefs();
+    if (!hasWorkspaces(dbdefs)) throw new Error($HR('Workspaces are not defined in this database'));
+    const ids = workspaceIds(dbdefs);
+    const canEdit = this.canEditRecordType(ids.rectype);
+    const edit = async (id) => {
+      const recordId = await editWorkspace(Number(id) || 0);
+      return { saved: Boolean(recordId), recordId };
+    };
+    const options = await this._managerOptions({ selectMode: 'manager', recordTypes: [ids.rectype], title: $HR('Workspaces') });
+    const { openRecordManager } = await import('#shared/widgets/record-manager/openRecordManager.js');
+    await openRecordManager({
+      ...options,
+      baseQuery: [{ [`f:${ids.type}`]: String(ids.term) }],
+      filter: workspaceFilter(),
+      allowAddition: canEdit,
+      listOptions: { controls: { sort: true, showOwner: true } },
+      addRecord: canEdit ? () => edit(0) : undefined,
+      editRecord: canEdit ? edit : undefined,
+      recordTools: canEdit ? (record, list) => managerRowTool('fa-list-check', 'Name, owner and visibility of the workspace', async () => {
+        const result = await this.editRecord(Number(record?.rec_ID), { recordType: ids.rectype });
+        if (!result?.saved) return;
+        await list.reload();
+        onChanged?.();
+      }) : undefined,
+      deleteRecord: canEdit ? async (id) => {
+        const deleted = await this._deleteWorkspace(id);
+        if (deleted) onChanged?.();
+        return deleted;
+      } : undefined
+    });
+  }
+
+  /** @private Delete a workspace after a question; one used by website pages is refused by the server. */
+  async _deleteWorkspace(id) {
+    const { askChoice } = await import('#shared/ui/askChoice.js');
+    const answer = await askChoice('Delete this workspace? Its Query Sources are not deleted.', $HR('Delete'), [['delete', $HR('Delete')]]);
+    if (answer !== 'delete') return false;
+    try {
+      // the URL of the entity: its hook checks the website pages
+      await this.options.apiClient.request(`/presentation/${Number(id)}`, { method: 'DELETE' });
+    } catch (error) {
+      const pages = Number(error?.payload?.details?.pages ?? error?.payload?.pages) || 0;
+      HMsg.showMsgErr?.(pages ? `${$HR('The workspace is used by website pages and can not be deleted')} (${pages})`
+        : error?.payload?.message || error?.message || String(error));
+      return false;
+    }
+    HMsg.showMsgFlash?.($HR('Deleted'), { showDelay: 1500 });
+    return true;
+  }
+
+  /**
    * Row tool of the Query Source manager: the Filter Builder at once (plan 21a); the query and the filter
    * form are written by PATCH, the other fields stay as they are.
    *
@@ -1135,24 +1197,9 @@ export class RecordEditorHost {
    */
   _querySourceTools(record, dbdefs, saved) {
     const id = Number(record?.rec_ID) || 0;
-    const box = document.createElement('span');
-    box.className = 'h-record-manager-row-tools';
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'heurist-icon-button';
-    button.title = $HR('Open the Filter Builder');
-    button.setAttribute('aria-label', button.title);
-    button.innerHTML = '<span class="fa-solid fa-sliders" aria-hidden="true"></span>';
-    // not the selection of the row
-    button.addEventListener('dblclick', (event) => event.stopPropagation());
-    button.addEventListener('click', (event) => {
-      event.stopPropagation();
-      this._editQuerySourceQuery(id, dbdefs)
-        .then((done) => (done ? saved() : null))
-        .catch((error) => HMsg.showMsgErr?.(error?.message || String(error)));
+    return managerRowTool('fa-sliders', 'Open the Filter Builder', async () => {
+      if (await this._editQuerySourceQuery(id, dbdefs)) await saved();
     });
-    box.append(button);
-    return box;
   }
 
   /**
@@ -1443,4 +1490,31 @@ export function describeSymbology(symbology) {
   const thematic = Array.isArray(symbology.thematic) ? symbology.thematic.length : 0;
   if (thematic) parts.push(`${thematic} ${$HR('thematic maps')}`);
   return parts.join(', ') || $HR('Symbology defined');
+}
+
+/**
+ * A tool button of a row of a record manager.
+ *
+ * @param {string} icon Font Awesome class.
+ * @param {string} title Tooltip.
+ * @param {() => Promise<*>} run
+ * @returns {HTMLElement}
+ */
+function managerRowTool(icon, title, run) {
+  const box = document.createElement('span');
+  box.className = 'h-record-manager-row-tools';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'heurist-icon-button';
+  button.title = $HR(title);
+  button.setAttribute('aria-label', button.title);
+  button.innerHTML = `<span class="fa-solid ${icon}" aria-hidden="true"></span>`;
+  // not the selection of the row
+  button.addEventListener('dblclick', (event) => event.stopPropagation());
+  button.addEventListener('click', (event) => {
+    event.stopPropagation();
+    run().catch((error) => HMsg.showMsgErr?.(error?.message || String(error)));
+  });
+  box.append(button);
+  return box;
 }

@@ -23,12 +23,14 @@
 import { $HR } from '#shared/ui';
 import { HeuristApiClient, createModuleRequestMonitor } from '#shared/api';
 import { HDbDefs } from '#shared/data/HDbDefs.js';
+import { querySourceKindFields } from '#shared/data/querySourceKinds.js';
 import { HFilter } from '#shared/widgets/filter/HFilter.js';
 import { LegacySavedFilterConverter } from '#shared/data/legacy/LegacySavedFilterConverter.js';
 import { savedFilterDataSource, savedFilterRecord } from '#shared/data/savedFilters.js';
 import {
-  cmsFilterItemKey, cmsFilterWidgetSettings, filterItemCaptions, querySourceNames, resolveCmsFilterItem
+  availableFilterItems, cmsFilterItemKey, cmsFilterWidgetSettings, querySourceInfo, resolveCmsFilterItem
 } from '#shared/site/cmsFilterWidget.js';
+import { loadWorkspace } from '#shared/data/workspaces.js';
 import { cmsFilterDataSourceRequest, cmsFilterFormValues } from '#shared/site/cmsSavedFilter.js';
 
 /** The definitions by database and language: read once for the widgets and saved filters of the page. */
@@ -91,9 +93,9 @@ export async function savedFilterRequest(payload, values, runtime = {}) {
  */
 export async function mountPageFilter(host, instance, config, { id, sync, pageRequest }) {
   const runtime = config?.runtime || {};
-  const settings = cmsFilterWidgetSettings(instance.settings);
+  let settings = cmsFilterWidgetSettings(instance.settings);
   host.classList.add('h-site-filter');
-  if (!settings.items.length) {
+  if (!settings.items.length && !settings.preset) {
     // a new widget in the designer: what it needs
     host.textContent = runtime.design ? $HR('Filter: choose its filters (gear of the element)') : '';
     return null;
@@ -108,16 +110,37 @@ export async function mountPageFilter(host, instance, config, { id, sync, pageRe
   const legacyConverter = new LegacySavedFilterConverter({ getDbDefs: loadDbDefs });
   // the Filter Form needs the definitions (field names, value lists): read before the list is shown
   const definitions = await loadDbDefs();
-  // the captions as in the published Explorer: a query source its name (DT_NAME) in the language of the page
+  if (settings.preset) {
+    // a workspace (plan 21b): its list and presentation as they are now
+    const workspace = await loadWorkspace(settings.preset, { apiClient, dbdefs: definitions }).catch((error) => {
+      console.warn('Filter: the workspace can not be read', error);
+      return null;
+    });
+    if (!workspace?.settings.items.length) {
+      host.textContent = runtime.design
+        ? $HR(workspace ? 'Filter: its workspace has no Query Sources' : 'Filter: its workspace was deleted or can not be read') : '';
+      return null;
+    }
+    settings = { ...workspace.settings, preset: settings.preset };
+  }
+  // the captions as in the published Explorer: a query source its name (DT_NAME) in the language of the page; sources
+  // that were deleted or that the visitor can not read are left out (plan 21b)
   const language = runtime.language || config.site?.language || 'eng';
-  const names = await querySourceNames(apiClient, settings.items.filter((item) => item.kind === 'source').map((item) => item.id),
-    Number(definitions?.dbconst?.('DT_NAME')) || 0).catch((error) => {
-    console.warn('Filter: the names of the query sources can not be read', error);
-    return new Map();
+  const items = await querySourceInfo(apiClient, settings.items.filter((item) => item.kind === 'source').map((item) => item.id),
+    Number(definitions?.dbconst?.('DT_NAME')) || 0, settings.search ? querySourceKindFields(definitions) : null).then((info) => availableFilterItems(settings.items, info, language), (error) => {
+    console.warn('Filter: the query sources can not be read', error);
+    return settings.items;
   });
+  const active = items.some((item) => item.key === settings.active) ? settings.active : null;
   const filter = new HFilter().attach(host, {
-    items: filterItemCaptions(settings.items, (id) => names.get(id), language),
+    items,
     mode: settings.mode,
+    // the folders of a workspace
+    tree: settings.tree || null,
+    group: settings.group,
+    search: settings.search,
+    // by kind only a list of query sources: the kind of a saved filter is not known
+    kindFilter: items.every((item) => item.kind === 'source'),
     dbdefs: definitions,
     apiClient,
     resolve: (item) => resolveCmsFilterItem(item, { apiClient, legacyConverter }),
@@ -148,7 +171,7 @@ export async function mountPageFilter(host, instance, config, { id, sync, pageRe
     await destroy();
   };
   if (asked) showRequest(asked);
-  else if (settings.active && !sync.request) void filter.select(settings.active);
+  else if (active && !sync.request) void filter.select(active);
   return filter;
 }
 

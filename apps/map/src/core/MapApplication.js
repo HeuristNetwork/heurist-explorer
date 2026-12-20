@@ -711,10 +711,11 @@ export class MapApplication {
    *
    * @param {string|number} layerId Runtime layer identifier.
    * @param {number} opacity Opacity in the 0-1 or 0-100 range.
+   * @param {{persist?: boolean}} [options] `persist` false: the value came from the Workspace, it is not sent back.
    * @returns {Promise<number>} Resolves with the normalized 0-1 opacity applied.
    * @throws {Error} When the layer is not registered.
    */
-  async setLayerOpacity(layerId, opacity) {
+  async setLayerOpacity(layerId, opacity, { persist = true } = {}) {
     const value = normalizeRuntimeOpacity(opacity);
     const layer = this.layers.get(layerId);
     if (!layer) throw new Error(`Layer "${layerId}" is not registered`);
@@ -724,7 +725,7 @@ export class MapApplication {
     if (stored) stored.runtimeOpacity = value;
     if (!this.deferredLayers.has(layerId)) await this.mapEngine.setLayerOpacity(layerId, value);
     this.dispatch('heurist-map-layer-opacity-changed', { layerId, opacity: value, layer: this.getLayer(layerId) });
-    this.persistWorkspaceLayerState(layerId);
+    if (persist) this.persistWorkspaceLayerState(layerId);
     return value;
   }
 
@@ -2139,7 +2140,7 @@ export class MapApplication {
         added.workspaceFingerprint = next.workspaceFingerprint;
         added.runtimeOpacity = next.runtimeOpacity;
         if (next.runtimeOpacity != null && this.layers.has(id)) {
-          await this.setLayerOpacity(id, next.runtimeOpacity);
+          await this.setLayerOpacity(id, next.runtimeOpacity, { persist: false });
         }
       }
     }

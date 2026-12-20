@@ -206,8 +206,6 @@
 #In Workspace#Dans l’espace de travail
 #Update Source#Mettre à jour la source
 #Remove from Workspace#Retirer de l’espace de travail
-#Remove this saved Query Source from Workspace.#Retirer cette source de requête enregistrée de l’espace de travail.
-#Add this saved Query Source to Workspace.#Ajouter cette source de requête enregistrée à l’espace de travail.
 #Save as Source before adding it to Workspace.#Enregistrez comme source avant de l’ajouter à l’espace de travail.
 #Update Source before adding it to Workspace.#Mettez à jour la source avant de l’ajouter à l’espace de travail.
 #Reports#Rapports
@@ -2002,3 +2000,37 @@
 #Select relationships of some types only, and fields of the relationships themselves#Choisir seulement certains types de relations, et des champs des relations elles-mêmes
 #Any relationship type#Tout type de relation
 #Relationship Fields#Champs de la relation
+#Workspaces could not be loaded#Les espaces de travail n’ont pas pu être chargés
+#The workspace does not exist or you cannot see it#L’espace de travail n’existe pas ou vous ne pouvez pas le voir
+#The workspace is saved. Clear Selected too? Its layers are removed from Map and Timeline.#L’espace de travail est enregistré. Vider aussi la sélection ? Ses couches sont retirées de la Carte et de la Frise chronologique.
+#Remove all Query Sources from Selected? Their layers are removed from Map and Timeline.#Retirer toutes les sources de requête de la sélection ? Leurs couches sont retirées de la Carte et de la Frise chronologique.
+#Clear Selected#Vider la sélection
+#Workspaces are not defined in this database#Les espaces de travail ne sont pas définis dans cette base de données
+#Workspaces#Espaces de travail
+#Name, owner and visibility of the workspace#Nom, propriétaire et visibilité de l’espace de travail
+#Delete this workspace? Its Query Sources are not deleted.#Supprimer cet espace de travail ? Ses sources de requête ne sont pas supprimées.
+#All Query Sources#Toutes les sources de requête
+#No saved workspaces#Aucun espace de travail enregistré
+#Add new workspace#Ajouter un espace de travail
+#Workspace manager#Gestionnaire des espaces de travail
+#Manage workspaces#Gérer les espaces de travail
+#Save as workspace#Enregistrer comme espace de travail
+#Edit workspace#Modifier l’espace de travail
+#New workspace#Nouvel espace de travail
+#Add from Selected#Ajouter depuis la sélection
+#Group by user groups#Grouper par groupes d’utilisateurs
+#The order applies inside each group#L’ordre s’applique à l’intérieur de chaque groupe
+#It runs when the workspace is chosen in Explorer, or when the website page opens#Elle est exécutée quand l’espace de travail est choisi dans Explorer, ou à l’ouverture de la page du site
+#Copy to Selected: add its Query Sources to Map and Timeline as hidden layers#Copier dans la sélection : ajouter ses sources de requête à la Carte et à la Frise chronologique comme couches masquées
+#Search and filter above the list#Recherche et filtre au-dessus de la liste
+#Select Query Sources#Choisir des sources de requête
+#Clear all#Tout retirer
+#Query Sources will be visible for:#Les sources de requête seront visibles pour :
+#the owner#le propriétaire
+#Select at least one Query Source#Choisissez au moins une source de requête
+#not available#non disponible
+#Add/remove this saved Query Source to Workspace "Selected"#Ajouter/retirer cette source de requête enregistrée de l’espace de travail « Sélectionnés »
+#Add folder#Ajouter un dossier
+#Rename folder#Renommer le dossier
+#Folders are shown only in Tree#Les dossiers n'apparaissent qu'avec « Arbre »
+#Remove the folder; its Query Sources stay in the list#Retirer le dossier ; ses sources de requête restent dans la liste

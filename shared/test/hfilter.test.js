@@ -199,3 +199,74 @@ test('one filter on a website page: one button, or its Filter Form at once (show
   const several = new HFilter().attach(document.createElement('div'), { items, resolve: async () => null, onRun: () => {} }).render();
   assert.equal(await several.showSingle(), false);
 });
+
+test('sections by owner, search, rows and selection of the host (plan 21b)', async () => {
+  const host = document.createElement('div');
+  const collapsed = new Set(['5']);
+  const picked = [];
+  const list = [{ key: 'source:1', title: 'Towns', ownerGroupId: 5, ownerName: 'Historians' }, { key: 'source:2', title: 'Rivers', ownerGroupId: 0 },
+    { key: 'source:3', title: 'Abbeys', ownerGroupId: 5, ownerName: 'Historians' }];
+  const widget = new HFilter().attach(host, { items: list, mode: 'list', group: true, search: true, collapsed,
+    onSelect: (item) => picked.push(item.key) }).render();
+  const sections = () => [...host.querySelectorAll('.h-filter-section')];
+  assert.deepEqual(sections().map((item) => item.querySelector('.h-filter-section-name').textContent), ['Historians', 'Everyone']);
+  assert.deepEqual([...sections()[0].querySelectorAll('.h-filter-item')].map((item) => item.textContent), ['Towns', 'Abbeys'], 'the given order');
+  assert.equal(sections()[0].open, false);
+  assert.equal(await widget.select('source:3'), true);
+  assert.deepEqual(picked, ['source:3']);
+  const search = host.querySelector('.h-filter-search');
+  search.value = 'abb';
+  search.dispatchEvent(new Event('input'));
+  assert.deepEqual([...host.querySelectorAll('.h-filter-item')].map((item) => item.textContent), ['Abbeys']);
+  assert.equal(sections()[0].open, true, 'a search opens the sections');
+  assert.equal(host.querySelector('.h-filter-item').classList.contains('is-selected'), true);
+  widget.setItems([]);
+  assert.ok(host.querySelector('.h-filter-empty'));
+
+  const select = document.createElement('div');
+  new HFilter().attach(select, { items: list, mode: 'select', group: true, search: true }).render();
+  assert.equal(select.querySelectorAll('optgroup').length, 2);
+  assert.equal(select.querySelector('.h-filter-search'), null);
+
+  const rows = document.createElement('div');
+  new HFilter().attach(rows, { items: [list[0]], mode: 'list', showAlways: true,
+    renderItem: (item) => Object.assign(document.createElement('div'), { className: 'row', textContent: item.title }) }).render();
+  assert.equal(rows.querySelectorAll('.row').length, 1);
+});
+
+test('filter by kind beside the search (plan 21b, review 1)', () => {
+  const host = document.createElement('div');
+  const items = [{ key: 'source:1', title: 'Towns', hasGeo: true }, { key: 'source:2', title: 'Wars', hasGeo: true, hasTime: true }, { key: 'source:3', title: 'Words' }];
+  const titles = () => [...host.querySelectorAll('.h-filter-item')].map((item) => item.textContent);
+  const widget = new HFilter().attach(host, { items, mode: 'list', search: true, kindFilter: true, kinds: ['geo'] }).render();
+  assert.ok(host.querySelector('.h-filter-kinds'));
+  assert.deepEqual(titles(), ['Towns', 'Wars']);
+  widget.kinds = ['geo', 'time'];
+  widget.setItems(items);
+  assert.deepEqual(titles(), ['Wars']);
+  const plain = document.createElement('div');
+  new HFilter().attach(plain, { items, mode: 'list', search: true, kinds: ['geo'] }).render();
+  assert.equal(plain.querySelectorAll('.h-filter-item').length, 3);
+});
+
+test('tree: folders of a workspace, without empty ones; a search opens them (plan 21b, phase E)', async () => {
+  const host = document.createElement('div');
+  const items = [{ key: 'source:1', title: 'Towns' }, { key: 'source:2', title: 'Rivers' }, { key: 'source:3', title: 'Wars' }];
+  const tree = [{ key: 'folder:1', folder: 'Places', children: [{ key: 'folder:2', folder: 'Water', children: [{ key: 'source:2' }] }, { key: 'source:1' }] },
+    { key: 'folder:3', folder: 'Gone', children: [{ key: 'source:99' }] }, { key: 'source:3' }];
+  const picked = [];
+  new HFilter().attach(host, { items, tree, mode: 'tree', group: true, search: true, collapsed: new Set(['folder:1']),
+    onSelect: (item) => picked.push(item.key) }).render();
+  const folders = () => [...host.querySelectorAll('.h-filter-folder')].map((item) => [item.querySelector('.h-filter-section-name').textContent,
+    item.querySelector('.h-filter-section-count').textContent, item.open]);
+  const titles = () => [...host.querySelectorAll('.h-filter-item')].map((item) => item.textContent);
+  assert.deepEqual(folders(), [['Places', '2', false], ['Water', '1', true]]);
+  assert.deepEqual(titles(), ['Rivers', 'Towns', 'Wars']);
+  host.querySelector('.h-filter-item').click();
+  assert.deepEqual(picked, ['source:2']);
+  const search = host.querySelector('.h-filter-search');
+  search.value = 'riv';
+  search.dispatchEvent(new Event('input'));
+  assert.deepEqual(folders(), [['Places', '1', true], ['Water', '1', true]]);
+  assert.deepEqual(titles(), ['Rivers']);
+});

@@ -26,11 +26,13 @@ import { changesByKind, noteChanges, RecordChanges, resultDifference } from '#sh
 import { DataSourceFavorites } from './DataSourceFavorites.js';
 import { DataSourceHistory } from './DataSourceHistory.js';
 import { ExplorerWorkspace } from './ExplorerWorkspace.js';
+import { WorkspaceManager } from '../workspaces/WorkspaceManager.js';
 import { SavedFilterManager } from './SavedFilterManager.js';
 import { LegacySavedFilterConverter } from '#shared/data/legacy/LegacySavedFilterConverter.js';
 import { RecordTypeManager } from './RecordTypeManager.js';
 import { UserGroupManager, ownerScope } from './UserGroupManager.js';
-import { listQueryChoices, queryChoiceDefinition } from '#shared/data/queryChoices.js';
+import { clearQueryChoiceCache, listQueryChoices, queryChoiceDefinition } from '#shared/data/queryChoices.js';
+import { saveWorkspace, workspaceSettings } from '#shared/data/workspaces.js';
 import { QuerySourceManager } from './QuerySourceManager.js';
 import { RecordEditorHost } from './RecordEditorHost.js';
 import { querySourceDetails, settingsDetails, SETTING_KINDS } from './querySourceRecord.js';
@@ -74,7 +76,7 @@ import { publishModuleTo } from '#shared/site/modulePublisher.js';
 import { HFilter } from '#shared/widgets/filter/HFilter.js';
 import { OWN_MAP_SETTINGS, OWN_TIMELINE_SETTINGS } from '#shared/widgets/storymap/storyMapTimeline.js';
 import { memoryStorage, normalizePublishedFilter, publishedModuleSettings, publishedUiConfig } from './publishedView.js';
-import { filterItemCaptions } from '#shared/site/cmsFilterWidget.js';
+import { filterItemCaptions, querySourceInfo } from '#shared/site/cmsFilterWidget.js';
 import { cmsFilterFormValues } from '#shared/site/cmsSavedFilter.js';
 
 /** More changed records than this are not looked up one by one, only counted (length of the request). */
@@ -103,6 +105,8 @@ export class ExplorerApplication {
     // last executed request per DataSource key: a parameterized Workspace source
     // is sent to Map/Timeline with the values of its last Filter Form search
     this.resolvedRequests = new Map();
+    // definitions of the hidden sources of the Workspace, read once (plan 21b: a workspace can have dozens)
+    this._hiddenSources = new Map();
     this.favorites = new DataSourceFavorites({
       database: config.database,
       storage,
@@ -235,6 +239,14 @@ export class ExplorerApplication {
       ownerIds,
       dbDefsProvider: () => this._ensureDbDefs()
     });
+    // saved workspaces: chosen lists of query sources (plan 21b); a published page has none
+    this.workspaces = this.config.published ? null : new WorkspaceManager({
+      apiClient,
+      database: this.config.database,
+      storage: this._storage,
+      dbDefsProvider: () => this._ensureDbDefs(),
+      getSource: (id) => this.querySources.get(id)
+    });
     // users/groups first: they decide which filters and sources are listed, and
     // feed the owner/creator pickers. A failure (or a guest) leaves the public scope.
     try {
@@ -257,6 +269,7 @@ export class ExplorerApplication {
     } catch (error) {
       if (error?.name !== 'AbortError') HMsg.showMsgErr(error?.message || String(error));
     }
+    await this._loadWorkspaces();
 
     // the saved configuration (edited in the dialog) and the one applied (simplified interface)
     this.uiConfigSaved = this.uiConfig.load();
@@ -771,7 +784,8 @@ export class ExplorerApplication {
     else panel?.markCommitted();
     this._changedSettings?.unsaved.clear();
     await this.querySources.load().catch(() => {});
-    if (resolved && this.workspace.has(resolved)) this.updateDataSourceInWorkspace(resolved);
+    this._hiddenSources.clear();
+    if (resolved && this.workspace.has(resolved)) this.updateDataSourceInWorkspace(resolved, { refresh: true });
     this.controlPanel?.refreshNavigationLists?.();
     return resolved || null;
   }
@@ -1005,6 +1019,8 @@ export class ExplorerApplication {
     const dataSource = await this._withResultCount(requestedSource, { recount: true });
     const key = dataSource.reference?.key;
     if (key) this.resolvedRequests.set(key, { request: structuredClone(dataSource.request), meta: { ...(dataSource.meta || {}) } });
+    // a source of "Selected" that was added hidden: its layers are shown from its first run (plan 21b)
+    if (key && this.workspace?.reveal(key)) await this._syncWorkspaceMap();
     let dataModule = this.layout.findCurrentResultDataModule();
     const rerun = Boolean(dataModule) && isRerun(dataSource);
 
@@ -1182,16 +1198,166 @@ export class ExplorerApplication {
     }
   }
 
+  /** @private Read the saved workspaces; a failure leaves the built-in ones. */
+  async _loadWorkspaces() {
+    try {
+      await this.workspaces?.load();
+    } catch (error) {
+      if (error?.name !== 'AbortError') console.warn('Workspaces could not be loaded', error);
+    }
+  }
+
+  /** @returns {boolean} Whether the user can add and change workspaces (plan 21b). */
+  canEditWorkspaces() {
+    return this.workspaces?.available === true && this.canEditRecordType('RT_PRESENTATION_SET') === true;
+  }
+
+  /**
+   * Choose a workspace for the Query Sources list; its "Active on start" source runs (plan 21b, decision 4).
+   *
+   * @param {string|number} key `all` or the id of a saved workspace.
+   * @returns {Promise<void>}
+   */
+  async chooseWorkspace(key) {
+    this.workspaces?.setCurrent(key);
+    this.controlPanel?.refreshNavigationLists?.();
+    const active = this.workspaces?.get(key)?.settings.active;
+    const item = active ? this.workspaces.items(key).find((entry) => entry.key === active) : null;
+    if (!item) return;
+    try {
+      await this.clearCurrentResult?.();
+      await this.activateQuerySource(item.id);
+    } catch (error) {
+      HMsg.showMsgErr?.(error?.message || String(error));
+    }
+  }
+
+  /**
+   * The editor of a workspace (plan 21b).
+   *
+   * @param {number} [id] 0: a new one.
+   * @param {{fromSelected?: boolean, show?: boolean}} [options] `fromSelected`: a new one with the sources of "Selected";
+   *        `show`: the list of Explorer changes to the saved workspace.
+   * @returns {Promise<number|null>} The record id; null when cancelled.
+   */
+  async openWorkspaceEditor(id = 0, { fromSelected = false, show = false } = {}) {
+    try {
+      // the CMS designer can ask for one made after the start
+      if (Number(id) && !this.workspaces?.get(id)) await this._loadWorkspaces();
+      const stored = Number(id) ? this.workspaces?.get(id) : null;
+      if (Number(id) && !stored) throw new Error($HR('The workspace does not exist or you cannot see it'));
+      const dbdefs = await this._ensureDbDefs();
+      const selected = this.selectedSources();
+      const { openWorkspaceEditor } = await import('../workspaces/WorkspaceEditor.js');
+      const recordId = await openWorkspaceEditor({
+        workspace: stored || { id: 0, title: '', names: [], settings: workspaceSettings({
+          items: fromSelected ? selected.map((item) => ({ kind: 'source', id: item.id, title: item.title })) : [], search: true
+        }) },
+        selected,
+        readSources: (ids) => querySourceInfo(this.apiClient, ids, Number(dbdefs?.dbconst?.('DT_NAME')) || 0),
+        browseSources: () => this.recordEditing.browseRecords({
+          recordTypes: [Number(dbdefs?.dbconst?.('RT_QUERY_SOURCE'))], selectMode: 'select_multi', title: $HR('Select Query Sources')
+        }),
+        save: (workspace) => saveWorkspace(workspace, { apiClient: this.apiClient, dbdefs })
+      });
+      if (!recordId) return null;
+      await this._loadWorkspaces();
+      if (show) this.controlPanel?.showWorkspace?.(recordId);
+      else this.controlPanel?.refreshNavigationLists?.();
+      HMsg.showMsgFlash?.($HR('Saved'), { showDelay: 1500 });
+      return recordId;
+    } catch (error) {
+      HMsg.showMsgErr?.(error?.message || String(error));
+      return null;
+    }
+  }
+
+  /**
+   * The query sources of the per-browser workspace ("Selected") by their current names.
+   *
+   * @returns {Array<{id: number, title: string}>}
+   */
+  selectedSources() {
+    return this.workspace.list().filter((entry) => entry.reference?.type === 'source').map((entry) => {
+      const id = Number(entry.reference.id);
+      return { id, title: this.querySources?.get?.(id)?.title || entry.title };
+    });
+  }
+
+  /**
+   * Save "Selected" as a workspace; afterwards it can be cleared (it stays unless the user chooses Clear).
+   *
+   * @returns {Promise<void>}
+   */
+  async saveSelectedAsWorkspace() {
+    const id = await this.openWorkspaceEditor(0, { fromSelected: true, show: true });
+    if (id) await this.clearSelectedSources('The workspace is saved. Clear Selected too? Its layers are removed from Map and Timeline.');
+  }
+
+  /**
+   * Clear "Selected" after a question.
+   *
+   * @param {string} [question]
+   * @returns {Promise<void>}
+   */
+  async clearSelectedSources(question = 'Remove all Query Sources from Selected? Their layers are removed from Map and Timeline.') {
+    const { askChoice } = await import('#shared/ui/askChoice.js');
+    if ((await askChoice(question, $HR('Clear Selected'), [['clear', $HR('Clear')]])) !== 'clear') return;
+    this.workspace.clear();
+    this.controlPanel?.refreshNavigationLists?.();
+    await this._syncWorkspaceMap();
+  }
+
+  /**
+   * Add the query sources of a saved workspace to "Selected". A workspace can have dozens of them: their layers on Map and
+   * Timeline are hidden (nothing is loaded) until the source is run or the user shows the layer. The ones already there keep
+   * their settings.
+   *
+   * @param {number|string} id
+   * @returns {Promise<number>} How many were added.
+   */
+  async copyWorkspaceToSelected(id) {
+    const items = (this.workspaces?.items(id) || []).filter((item) => !this.workspace.has(item.key));
+    for (const item of items) this.workspace.add({ type: 'source', id: item.id }, { title: item.title, hidden: true });
+    HMsg.showMsgFlash?.(`${$HR('Query Sources added to Selected:')} ${items.length}`, { showDelay: 2000 });
+    if (items.length) {
+      this.controlPanel?.refreshNavigationLists?.();
+      await this._syncWorkspaceMap();
+    }
+    return items.length;
+  }
+
+  /**
+   * The Workspace manager (plan 21b).
+   *
+   * @returns {Promise<void>} Resolved when the manager closes.
+   */
+  async manageWorkspaces() {
+    try {
+      await this.recordEditing.manageWorkspaces({
+        editWorkspace: (id) => this.openWorkspaceEditor(id),
+        onChanged: () => void this._loadWorkspaces().then(() => this.controlPanel?.refreshNavigationLists?.())
+      });
+    } catch (error) {
+      HMsg.showMsgErr?.(error?.message || String(error));
+    }
+  }
+
   /**
    * The Quick editor of a Query Source (plan 21a): Add and the pen of the Query Source list.
    *
    * @param {number|string} [id] Record id; 0 = a new Query Source.
+   * @param {{addTo?: string|null}} [options] The workspace a new one is added to: `selected` or the id of a saved one.
    * @returns {Promise<void>}
    */
-  async quickEditQuerySource(id = 0) {
+  async quickEditQuerySource(id = 0, { addTo = null } = {}) {
     try {
       const result = await this.recordEditing.quickEditQuerySource(id);
       const recordId = Number(id) || 0;
+      if (!recordId && addTo && result?.saved === true && Number(result.recordId) > 0) {
+        await this._addSourceToWorkspace(Number(result.recordId), addTo);
+        return;
+      }
       // the current one: shown with its new query and settings, as after Update of the editor (not over a changed draft)
       if (result?.saved !== true || !(recordId > 0) || this._currentSourceId() !== recordId
         || this.querySourcePanel?.isDirty?.()) return;
@@ -1203,6 +1369,23 @@ export class ExplorerApplication {
     } catch (error) {
       HMsg.showMsgErr?.(error?.message || String(error));
     }
+  }
+
+  /** @private Add a new Query Source at the end of "Selected" or of a saved workspace, and show the lists again. */
+  async _addSourceToWorkspace(id, key) {
+    await this._querySourcesChanged();
+    const title = this.querySources?.get?.(id)?.title || `#${id}`;
+    if (key === 'selected') {
+      this.addDataSourceToWorkspace({ reference: { type: 'source', id } }, { title });
+      return;
+    }
+    // as it is stored now: just read again
+    const workspace = this.workspaces?.get(key);
+    if (!workspace) throw new Error($HR('The workspace does not exist or you cannot see it'));
+    const settings = workspaceSettings({ ...workspace.settings, tree: [...workspace.settings.tree, { kind: 'source', id, title }] });
+    await saveWorkspace({ ...workspace, settings }, { apiClient: this.apiClient, dbdefs: await this._ensureDbDefs() });
+    await this._loadWorkspaces();
+    this.controlPanel?.refreshNavigationLists?.();
   }
 
   /**
@@ -1238,6 +1421,10 @@ export class ExplorerApplication {
   async _querySourcesChanged() {
     try {
       await this.querySources?.load?.();
+      // the pickers and workspaces show the changed sources too (plan 21b)
+      clearQueryChoiceCache(this.apiClient);
+      this._hiddenSources?.clear();
+      await this._loadWorkspaces();
       this.controlPanel?.refreshNavigationLists?.();
     } catch (error) {
       console.warn('Query sources could not be reloaded', error);
@@ -1485,11 +1672,14 @@ export class ExplorerApplication {
    * Persist module-owned presentation state for a workspace entry.
    *
    * @param {object} source Datasource (carrying `.presentation`) identifying the entry to update.
+   * @param {{refresh?: boolean}} [options] `refresh`: the source itself was changed, the modules get it also when the
+   *        presentation is the same.
    * @returns {object|null} The updated entry, or `null` when not found.
    */
-  updateDataSourceInWorkspace(source) {
+  updateDataSourceInWorkspace(source, { refresh = false } = {}) {
+    const before = JSON.stringify(this.workspace.get(source));
     const updated = this.workspace.update(source, source?.presentation);
-    if (updated) {
+    if (updated && (refresh || JSON.stringify(updated) !== before)) {
       this.controlPanel?.refreshNavigationLists?.();
       this._workspaceSync = Promise.resolve(this._syncWorkspaceMap());
       this._workspaceSync.catch(() => {});
@@ -1505,8 +1695,10 @@ export class ExplorerApplication {
    * @returns {Promise<Array<object>>} Resolved workspace datasources.
    */
   async getWorkspaceDataSources() {
-    const values = await Promise.all(this.workspace.list().map((entry) => this.workspace.resolve(entry)));
+    const values = await Promise.all(this.workspace.list().map((entry) => this._workspaceSource(entry)));
     return Promise.all(values.filter(Boolean).map((source) => {
+      // the count chooses the layer loaded by map extent: not needed for a hidden one
+      if (source.presentation?.map?.visible === false) return source;
       if (!hasQueryParameters(source.request?.q)) return this._withResultCount(source);
       const resolved = this.resolvedRequests.get(source.reference?.key);
       if (!resolved || hasQueryParameters(resolved.request?.q)) return source;
@@ -1516,6 +1708,19 @@ export class ExplorerApplication {
         meta: { ...(source.meta || {}), ...resolved.meta }
       });
     }));
+  }
+
+  /** @private The DataSource of a Workspace entry; a hidden one is read once, until the Query Sources change. */
+  async _workspaceSource(entry) {
+    const { map, timeline } = entry.presentation || {};
+    if (map?.visible !== false || timeline?.visible !== false) return this.workspace.resolve(entry);
+    const key = `${entry.key} ${JSON.stringify(entry.presentation)}`;
+    if (!this._hiddenSources.has(key)) {
+      const source = await this.workspace.resolve(entry);
+      if (!source) return null;
+      this._hiddenSources.set(key, source);
+    }
+    return structuredClone(this._hiddenSources.get(key));
   }
 
   /**
@@ -2639,7 +2844,9 @@ export class ExplorerApplication {
       // the full screen editor of a crosstab or a story map over the designer (27q3 §13)
       openPresentationEditor: (kind, presetId) => this._openPresentationEditor(kind, presetId),
       // the Query Source manager (the Filter element of the CMS designer, plan 21a review)
-      manageQuerySources: () => this.manageQuerySources()
+      manageQuerySources: () => this.manageQuerySources(),
+      // the editor of a workspace (the Filter element, plan 21b); null when cancelled
+      openWorkspaceEditor: (id) => this.openWorkspaceEditor(id)
     };
   }
 
@@ -3698,6 +3905,7 @@ export class ExplorerApplication {
     HMsg.showMsgFlash?.($HR('Saved'), { showDelay: 1000 });
     await Promise.resolve(applying).catch(() => {});
     await this.querySources.load().catch(() => {});
+    this._hiddenSources?.clear();
     if (this.workspace?.has({ type: 'source', id: recordId })) await this._syncWorkspaceMap().catch(() => {});
     this.controlPanel?.refreshNavigationLists?.();
     return true;

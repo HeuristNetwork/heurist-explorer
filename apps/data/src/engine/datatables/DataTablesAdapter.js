@@ -250,7 +250,7 @@ export class DataTablesAdapter extends DataEngineAdapter {
     );
     this.saveSourceButton = sourceActionButton(
       "save-source",
-      "fa-solid fa-database",
+      "fa-solid fa-filter",
       "Save as Source",
     );
     this.sourceActions.append(

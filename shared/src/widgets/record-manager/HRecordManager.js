@@ -139,6 +139,8 @@ export class HRecordManager extends HBaseWidget {
    *        manager of "Find or Add" (openRecordManager gives it).
    * @param {*} [options.query] Extra conditions added to the record type query (`rst_PointerBrowseFilter`, Phase 3);
    *        it replaces the built-in filter form.
+   * @param {Array<object>} [options.baseQuery] Conditions always added to the record type query; the filter form stays
+   *        (the workspaces among the Presentation sets, plan 21b).
    * @param {object|false|null} [options.filter] Filter `{query, filterForm}`; default the built-in filter of the
    *        types (recordManagerFilters.js), `false` = no filter form.
    * @param {object} [options.listOptions] HRecordList options (view mode, page size...).
@@ -516,7 +518,7 @@ export class HRecordManager extends HBaseWidget {
   _query(types) {
     const extra = browseFilterQuery(this.options.query);
     if (typeof extra === 'string') return `t:${types.join(',')} ${extra}`;
-    const query = [{ t: types.join(',') }];
+    const query = [{ t: types.join(',') }, ...(this.options.baseQuery || [])];
     if (Array.isArray(extra)) query.push(...extra);
     else if (extra) query.push(extra);
     return query;

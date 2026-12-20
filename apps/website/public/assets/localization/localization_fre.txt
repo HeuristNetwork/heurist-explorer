@@ -1012,3 +1012,23 @@
 #Drag to re-arrange values (or Up / Down keys)#Glisser pour réordonner les valeurs (ou touches Haut / Bas)
 #Cancel reorder#Annuler le nouvel ordre
 #Cancel#Annuler
+#Not public: visitors can not read it. Make it public in the Workspace manager of Explorer.#Non public : les visiteurs ne peuvent pas le lire. Rendez-le public dans le gestionnaire des espaces de travail d’Explorer.
+#Own list#Liste propre
+#Workspace#Espace de travail
+#A list of Query Sources made in Explorer, with its order and presentation; later changes of the workspace appear on the page#Une liste de sources de requête faite dans Explorer, avec son ordre et sa présentation ; les modifications ultérieures de l’espace de travail apparaissent sur la page
+#Choose a workspace first#Choisissez d’abord un espace de travail
+#Refresh#Actualiser
+#Owner#Propriétaire
+#No filters#Aucun filtre
+#Filter: the workspace can not be read#Filtre : l’espace de travail ne peut pas être lu
+#Filter: its workspace has no Query Sources#Filtre : son espace de travail n’a pas de sources de requête
+#Filter: its workspace was deleted or can not be read#Filtre : son espace de travail a été supprimé ou ne peut pas être lu
+#Filter: the query sources can not be read#Filtre : les sources de requête ne peuvent pas être lues
+#Group by user groups#Grouper par groupes d’utilisateurs
+#Edit workspace#Modifier l’espace de travail
+#New workspace#Nouvel espace de travail
+#Search and filter above the list#Recherche et filtre au-dessus de la liste
+#All kinds#Tous les types
+#Parameterized#Paramétrée
+#Geo enabled#Géographique
+#Time enabled#Temporelle

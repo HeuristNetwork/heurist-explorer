@@ -135,7 +135,7 @@ export class DataSourceActions extends HBaseWidget {
       } else this._workspace.textContent = inWorkspace ? $HR('Remove from Workspace') : $HR('Add to Workspace');
       this._workspace.disabled = !(sourceId > 0) || (!inWorkspace && this.dirty);
       this._workspace.title = sourceId > 0
-        ? (inWorkspace ? $HR('Remove this saved Query Source from Workspace.') : $HR('Add this saved Query Source to Workspace.'))
+        ? $HR('Add/remove this saved Query Source to Workspace "Selected"')
         : $HR('Save as Source before adding it to Workspace.');
       if (sourceId > 0 && !inWorkspace && this.dirty) this._workspace.title = $HR('Update Source before adding it to Workspace.');
       if (this.inline) this._workspace.title += ` (${status})`;
