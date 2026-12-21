@@ -27,7 +27,7 @@ test('save() persists and load() round-trips a valid value', () => {
     // plan 25: the record editor settings
     recordEditor: { showHelp: false, showOptional: true, reverseRelations: false, nonStandardFields: true, wysiwygInline: true },
     // default geographic and time fields of a Query Source (plan 43)
-    sourceDefaults: { own: false, geo: { linked: true, types: [12, 48] }, time: { linked: false, types: [48] } },
+    sourceDefaults: { geo: { linked: true, types: [12, 48] }, time: { linked: false, types: [48] } },
     // Base style settings (2026-11-20)
     baseStyle: { 'color-bg': '#000000', 'site-font-size': '14px' }
   };

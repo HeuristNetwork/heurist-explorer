@@ -3,7 +3,7 @@
 *Status: agreed with Artem 2026-12-20 (item 23). Phases A-C implemented 2026-12-20 in both repositories, manuals updated. Unit
 and server tests pass; dialogs, run-time defaults and relationship types checked in a browser without a login (English, French).
 Not checked yet: saving a new Query Source (needs a login), Workspace and back, a website page. Built, not deployed, not
-committed. Differences from the plan: last section.*
+committed. Differences from the plan: last sections. Review 2 (2026-12-21) implemented, not committed.*
 
 ## Context
 
@@ -155,3 +155,18 @@ Commit only when asked.
 - Review 1 (Artem): the summary says *network: …* only when the network has transition or end places or its own symbology;
   the popup of geographic fields is wider (340 → 560 px).
 - Test: `heurist/tests/RelationFieldPathTest.php` (digital_harlem, osmak_mapping, demo_4).
+
+## Review 2 (Artem, 2026-12-21)
+
+- **Own fields are always used by default**; the checkbox *Own fields* (key `own`) is removed, an old saved value is ignored.
+  With it off and no linked fields the own fields were used all the same: an empty list means "all own fields" everywhere.
+- **Linked fields are used in addition to the own fields**, not only when there are none: a person has a birth date and life
+  events; and "none" would depend on the structure, so an own location that is mostly empty would hide the linked places.
+- **Fields selected in the Query Source replace all defaults.**
+- Dialogs: the button *Use own fields* at the left with the names of these fields; it adds them to the selected ones and stays
+  visible. The default fields of linked records are a second line, shown while nothing is selected. *Auto select
+  Place→Location* stays.
+- Field tree: button *Expand tree* / *Collapse tree* next to *List | Tree* (Tree view): branches that lead to a selectable field
+  within two links, also of the shown linked-from types.
+- "Thumbnail" as a date field of Organisation in `osmak_mapping` is an error of the database: record type 4 has field 9 (*Date*,
+  2-9) with this display name.

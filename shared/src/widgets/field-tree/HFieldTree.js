@@ -204,10 +204,50 @@ export class HFieldTree {
    */
   setRecordType(rtyId) {
     this._rtyId = rtyId ?? '';
+    this._closeBranches();
+    this._expanded = false;
+    this._syncExpand();
+    this._renderBody();
+  }
+
+  /** Only the fields of the record type itself are open. */
+  _closeBranches() {
     this._openKeys.clear();
     this._openKeys.add(`rty:${this._rtyId}`);
     this._openKeys.add(`root:fields:${this._rtyId}`);
+  }
+
+  /**
+   * *Expand tree* / *Collapse tree*: every branch that leads to a selectable field within `openDepth` links, also of the
+   * shown linked-from types; or only the fields of the record type itself.
+   *
+   * @private
+   * @param {boolean} on Expand.
+   * @returns {void}
+   */
+  _setExpanded(on) {
+    this._expanded = on;
+    this._closeBranches();
+    const rty = Number(this._rtyId);
+    if (on && rty > 0) {
+      this._openSelectable(rty, this._openDepth);
+      const links = this._showReverse || this._relationsShown() ? this._reverseLinks(rty) : [];
+      for (const { link, dty, fromRty } of links) {
+        const via = { link, dty, targetRty: fromRty };
+        if (this._openSelectable(fromRty, this._openDepth - 1, [{ via }], [rty, fromRty])) this._openKeys.add(`${link}:${dty}:${fromRty}`);
+      }
+    }
+    this._syncExpand();
     this._renderBody();
+  }
+
+  /** The icon and the title of the button *Expand tree* / *Collapse tree*. */
+  _syncExpand() {
+    if (!this._expandButton) return;
+    const title = $HR(this._expanded ? 'Collapse tree' : 'Expand tree');
+    this._expandButton.title = title;
+    this._expandButton.setAttribute('aria-label', title);
+    this._expandIcon.className = `fa-solid ${this._expanded ? 'fa-angles-up' : 'fa-angles-down'}`;
   }
 
   /**
@@ -268,14 +308,15 @@ export class HFieldTree {
     this._relationOptions = scope?.relationTypes === true && !this._builderMode;
     this._relationTypes.clear();
     this._onPick = onPick;
-    this._openKeys.clear();
-    this._openKeys.add(`rty:${this._rtyId}`);
-    this._openKeys.add(`root:fields:${this._rtyId}`);
+    this._closeBranches();
     const openCodes = Array.isArray(scope?.openCodes) ? scope.openCodes.filter((code) => String(code).split(':').length > 2) : [];
     const openDepth = Math.min(Number(scope?.openDepth) || 0, this._maxDepth);
     const opened = openDepth > 0 && this._fixedTypes && Number(this._rtyId) > 0 && this._openSelectable(Number(this._rtyId), openDepth);
     if (openCodes.length) openCodes.forEach((code) => this._openCode(code));
     else if (!opened && this._fixedTypes && Number(this._rtyId) > 0) this._openFirstSelectable(this._rtyId);
+    this._openDepth = openDepth;
+    this._expanded = opened && !openCodes.length;
+    this._expandButton = null;
 
     const el = document.createElement('div');
     el.className = 'h-fbtree';
@@ -352,7 +393,7 @@ export class HFieldTree {
     return el;
   }
 
-  /** @returns {HTMLElement} The List / Tree switch and the search box of the list. */
+  /** @returns {HTMLElement} The List / Tree switch, the expand button of the tree and the search box of the list. */
   _viewSwitch() {
     const row = document.createElement('div');
     row.className = 'h-fbtree-toolbar-row h-fbtree-views';
@@ -371,6 +412,17 @@ export class HFieldTree {
       row.append(button);
       return [list, button];
     });
+    if (this._openDepth > 0 && this._fixedTypes) {
+      this._expandButton = document.createElement('button');
+      this._expandButton.type = 'button';
+      this._expandButton.className = 'h-btn h-btn-small h-fbtree-expand';
+      this._expandIcon = document.createElement('i');
+      this._expandIcon.setAttribute('aria-hidden', 'true');
+      this._expandButton.append(this._expandIcon);
+      this._expandButton.addEventListener('click', () => this._setExpanded(!this._expanded));
+      this._syncExpand();
+      row.append(this._expandButton);
+    }
     this._search = null;
     if (this._listItems.length >= LIST_SEARCH_FROM) {
       this._search = document.createElement('input');
@@ -391,6 +443,7 @@ export class HFieldTree {
     if (!this._listItems) return;
     for (const [value, button] of this._viewButtons) button.setAttribute('aria-pressed', value === list ? 'true' : 'false');
     if (this._search) this._search.hidden = !list;
+    if (this._expandButton) this._expandButton.hidden = list;
   }
 
   /** @returns {HTMLElement[]} The fields of the List view; every word of the search has to be in the path. */

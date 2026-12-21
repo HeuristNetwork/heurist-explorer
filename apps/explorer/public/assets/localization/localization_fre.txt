@@ -1977,15 +1977,17 @@
 #no longer in the result#ne fait plus partie du résultat
 #record is no longer in the result#fiche ne fait plus partie du résultat
 #records are no longer in the result#fiches ne font plus partie du résultat
-#A Query Source can give geographic and time data together with its records, so that they are shown on the Map and the Timeline. Many records have their own geographic and date fields: mark "Own fields" to use them. Other records get a place or a date only from linked records: mark "Geographic fields from linked records" or "Time fields from linked records" and select the record types, usually "Place" and "Life event" for geographic fields and "Life event" for time fields. These defaults are saved in each new Query Source.#Une source de requête peut donner des données géographiques et temporelles avec ses fiches, pour les montrer sur la carte et la frise chronologique. Beaucoup de fiches ont leurs propres champs géographiques et de date : cochez « Champs propres » pour les utiliser. D'autres n'ont un lieu ou une date que par des fiches liées : cochez « Champs géographiques des fiches liées » ou « Champs temporels des fiches liées » et choisissez les types de fiches, en général « Lieu » et « Événement de vie » pour les champs géographiques et « Événement de vie » pour les champs temporels. Ces valeurs par défaut sont enregistrées dans chaque nouvelle source de requête.
+#A Query Source can give geographic and time data together with its records, so that they are shown on the Map and the Timeline. The geographic and date fields of the records themselves are always used. Many records get a place or a date only from linked records: mark "Geographic fields from linked records" or "Time fields from linked records" and select the record types, usually "Place" and "Life event" for geographic fields and "Life event" for time fields. The linked fields are used in addition to the own fields. These defaults are saved in each new Query Source. Fields selected in a Query Source replace them.#Une source de requête peut donner des données géographiques et temporelles avec ses fiches, pour les montrer sur la carte et la frise chronologique. Les champs géographiques et de date des fiches elles-mêmes sont toujours utilisés. Beaucoup de fiches n'ont un lieu ou une date que par des fiches liées : cochez « Champs géographiques des fiches liées » ou « Champs temporels des fiches liées » et choisissez les types de fiches, en général « Lieu » et « Événement de vie » pour les champs géographiques et « Événement de vie » pour les champs temporels. Les champs liés s'ajoutent aux champs propres. Ces valeurs par défaut sont enregistrées dans chaque nouvelle source de requête. Les champs choisis dans une source de requête les remplacent.
 #Select the fields in the Query Source itself when: only some of the fields are wanted (the birth place of a person, not the death place); dates come from relationships of one type (tertiary education, not school); the data is several links away (Person > Organisation > Place).#Choisissez les champs dans la source de requête elle-même quand : seuls certains champs sont voulus (le lieu de naissance d'une personne, pas celui du décès) ; les dates viennent de relations d'un seul type (études supérieures, pas l'école) ; les données sont à plusieurs liens (Personne > Organisation > Lieu).
-#Own fields#Champs propres
 #Geographic fields from linked records#Champs géographiques des fiches liées
 #Time fields from linked records#Champs temporels des fiches liées
 #Select record types#Choisir les types de fiches
-#Default fields, used while nothing is selected#Champs par défaut, utilisés tant que rien n'est choisi
-#Use these fields#Utiliser ces champs
-#Select the default fields, to remove some of them or to add others#Choisir les champs par défaut, pour en retirer ou en ajouter
+#Use own fields#Utiliser les champs propres
+#No own fields#Pas de champs propres
+#Add the fields of the records themselves to the selected fields#Ajouter les champs des fiches elles-mêmes aux champs choisis
+#Also used while nothing is selected, from linked records#Aussi utilisés tant que rien n'est choisi, des fiches liées
+#Expand tree#Déplier l'arbre
+#Collapse tree#Replier l'arbre
 #Tree#Arbre
 #Fields up to two links away, with their full paths#Champs à deux liens au plus, avec leur chemin complet
 #All fields by their links, also of records that point to this one#Tous les champs par leurs liens, aussi des fiches qui pointent vers celle-ci

@@ -56,12 +56,13 @@
   <p>The dialogs of these fields show an explanation at the top; the question mark button hides it and shows it again.
   The geographic and date fields can be selected in two views: <strong>List</strong> has the fields up to two links
   away with their full paths (Birth place &gt; Location) and a search box; <strong>Tree</strong> follows the links of the
-  record type, also to fields further away and to records that point to this one.</p>
+  record type, also to fields further away and to records that point to this one; the button next to it expands and
+  collapses the tree.</p>
   <p><strong>Default fields.</strong> While no geographic or time fields are selected, the fields of the records
-  themselves are used, or the default fields of the Explorer configuration (see
-  <a href="#layout-configuration">Layout configuration</a>). The dialog shows them above the selected fields.
+  themselves are used, and in addition the fields of linked records set in the Explorer configuration (see
+  <a href="#layout-configuration">Layout configuration</a>). The dialog shows both above the selected fields.
   Selected fields replace them; when all selected fields are removed, the default fields come back.
-  <em>Use these fields</em> selects the default fields, to remove some of them or to add others.</p>
+  <em>Use own fields</em> adds the fields of the records themselves to the selected fields.</p>
   <p><strong>Relationships.</strong> In the Tree, <em>Show relation types</em> adds to each relationship field a list of
   relationship types, for example only the events where the person is a witness, and the fields of the relationship
   itself, for example the dates of a membership. It also lists the relationship fields of other record types that point to
@@ -144,8 +145,8 @@
   other modules; by default they are in the center pane after Graph. Modules dragged to
   <strong>Unused</strong> are not shown at all (Result always has a pane).</p>
   <p>The section <strong>Query Sources</strong> of the configuration sets the default geographic and time fields.
-  <em>Own fields</em> are the fields of the records themselves. <em>Geographic fields from linked records</em> and
-  <em>Time fields from linked records</em> use every such field of the linked records of the selected types, usually Place
+  The fields of the records themselves are always used. <em>Geographic fields from linked records</em> and
+  <em>Time fields from linked records</em> add every such field of the linked records of the selected types, usually Place
   and Life event for geographic fields and Life event for time fields. Links are followed directly to a selected type and
   from it to another selected type (Person &gt; Life event &gt; Place). The default fields are saved in each new Query
   Source; a query that is not saved, or a Query Source without such fields, uses them while it is shown in Explorer. The

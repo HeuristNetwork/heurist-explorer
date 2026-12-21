@@ -14,14 +14,14 @@
  */
 
 import { HFieldSelectionEditor } from './HFieldSelectionEditor.js';
-import { DefaultFieldsBlock } from './DefaultFieldsBlock.js';
+import { DefaultFieldsBlock, missingOwnFields } from './DefaultFieldsBlock.js';
 import { fieldListItems } from './fieldListItems.js';
 import { fieldCodeLabel, fieldPathCode, normalizeFieldDescriptors } from './fieldPathUtils.js';
 import { fieldPathTitle } from '#shared/data/fieldPathCodes.js';
 
 /**
  * Direct/linked date and year field selector used by Timeline Query Source profile. The fields are marked in a list
- * (paths up to two links) or in the field tree; without a selected field the default fields are shown (plan 43).
+ * (paths up to two links) or in the field tree; without a selected field the default fields are used (plan 43).
  */
 export class HTimeFieldSelector extends HFieldSelectionEditor {
   /**
@@ -33,7 +33,8 @@ export class HTimeFieldSelector extends HFieldSelectionEditor {
     this.defaultFields = new DefaultFieldsBlock({
       dbdefs: this.dbdefs, kind: 'time', defaults,
       onUse: (codes) => {
-        this.fields = normalizeFieldDescriptors(codes, this.dbdefs);
+        const missing = missingOwnFields(codes, this.fields.map((item) => item.field));
+        this.fields.push(...normalizeFieldDescriptors(missing, this.dbdefs));
         this._renderRows();
       }
     });

@@ -32,21 +32,20 @@ export const MAX_LINK_LEVELS = 2;
 /** Record types offered when linked records are switched on the first time: Place and Life event. */
 const INITIAL_TYPES = Object.freeze({ geo: ['3-1009', '9-24'], time: ['9-24'] });
 
-/** Default values of the configuration: own fields only, as without it. */
+/** Default values of the configuration: own fields only. They are always used; linked fields are added (2026-12-21). */
 export function defaultSourceSettings() {
-  return { own: true, geo: { linked: false, types: [] }, time: { linked: false, types: [] } };
+  return { geo: { linked: false, types: [] }, time: { linked: false, types: [] } };
 }
 
 /**
  * Settings from the saved configuration, missing or wrong values replaced by the defaults.
  *
  * @param {*} value Saved value.
- * @returns {{own: boolean, geo: {linked: boolean, types: number[]}, time: {linked: boolean, types: number[]}}}
+ * @returns {{geo: {linked: boolean, types: number[]}, time: {linked: boolean, types: number[]}}}
  */
 export function normalizeSourceSettings(value) {
   const result = defaultSourceSettings();
   if (!value || typeof value !== 'object') return result;
-  if (typeof value.own === 'boolean') result.own = value.own;
   for (const kind of ['geo', 'time']) {
     const types = Array.isArray(value[kind]?.types) ? value[kind].types : [];
     result[kind] = {
@@ -171,9 +170,17 @@ export function defaultFieldsOf(dbdefs, rectypeId, kind, settings) {
   const linked = settings?.[kind];
   if (!linked?.linked || !linked.types?.length) return [];
   const codes = findFieldPaths(dbdefs, rectypeId, { kind, types: linked.types });
-  const isOwn = (code) => code.split(':').length === 2;
-  if (codes.every(isOwn)) return [];
-  return settings.own === false ? codes.filter((code) => !isOwn(code)) : codes;
+  return codes.every(isOwnFieldCode) ? [] : codes;
+}
+
+/**
+ * Whether a code is a field of the record itself, not of a linked record.
+ *
+ * @param {string} code Field code with its record type (`10:28`).
+ * @returns {boolean}
+ */
+export function isOwnFieldCode(code) {
+  return String(code).split(':').length === 2;
 }
 
 /**

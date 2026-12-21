@@ -104,8 +104,10 @@
 .h-qse-hint { width:0; min-width:100%; box-sizing:border-box; margin:0 0 var(--h-spacing-sm,8px); padding:0 4px; white-space:pre-line; }
 .h-rule-builder-help.h-qse-hint { width:auto; min-width:0; margin:0; padding:0; }
 .h-qse-hint[hidden],.h-qse-defaults[hidden] { display:none; }
-.h-qse-defaults { display:flex; align-items:flex-start; gap:var(--h-spacing-sm,8px); font-size:var(--h-font-size-small); }
-.h-qse-defaults-text { flex:1 1 auto; min-width:0; max-height:8em; overflow:auto; }
+.h-qse-defaults { display:flex; flex-direction:column; gap:4px; font-size:var(--h-font-size-small); }
+.h-qse-defaults-own { display:flex; align-items:baseline; gap:var(--h-spacing-sm,8px); }
+.h-qse-defaults-text[hidden] { display:none; }
+.h-qse-defaults-text { min-width:0; max-height:8em; overflow:auto; }
 .h-qse-defaults .h-btn { flex:0 0 auto; }
 .h-qse-option-hint { width:0; min-width:100%; box-sizing:border-box; padding-left:20px; font-size:var(--h-font-size-small); }
 .h-qse-option-hint[hidden] { display:none; }

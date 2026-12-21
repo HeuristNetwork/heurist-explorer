@@ -1,7 +1,7 @@
 /**
  * @file DefaultFieldsBlock.js
- * @brief *Default fields, used while nothing is selected* above the list of the geographic and time fields (plan 43),
- *        and what an empty list means when the dialog is applied.
+ * @brief *Use own fields* and the default fields of linked records above the list of the geographic and time fields
+ *        (plan 43), and what an empty list means when the dialog is applied.
  *
  * @project     Heurist academic knowledge management system
  * @package     heurist-explorer
@@ -15,7 +15,7 @@
  */
 
 import { $HR } from '#shared/ui';
-import { findFieldPaths } from '#shared/data/defaultSourceFields.js';
+import { findFieldPaths, isOwnFieldCode } from '#shared/data/defaultSourceFields.js';
 import { fieldPathTitle } from '#shared/data/fieldPathCodes.js';
 
 /** The default fields of one kind, for one query. */
@@ -25,7 +25,7 @@ export class DefaultFieldsBlock {
    * @param {object} options.dbdefs HDbDefs.
    * @param {'geo'|'time'} options.kind Kind of fields.
    * @param {string[]} [options.defaults] Default codes of the configuration; none = the own fields of the record.
-   * @param {(codes: string[]) => void} options.onUse *Use these fields*: the codes become selected fields.
+   * @param {(codes: string[]) => void} options.onUse *Use own fields*: the codes are added to the selected fields.
    */
   constructor({ dbdefs, kind, defaults = [], onUse }) {
     this.dbdefs = dbdefs;
@@ -35,6 +35,7 @@ export class DefaultFieldsBlock {
     this.stored = [];
     this.recordTypeId = null;
     this.element = null;
+    this.linkedElement = null;
   }
 
   /**
@@ -60,9 +61,8 @@ export class DefaultFieldsBlock {
     return sameCodes(this.stored, this.defaults) ? [...this.stored] : [...this.defaults];
   }
 
-  /** @returns {string[]} The codes shown: the defaults, or the own fields of the record type. */
-  codes() {
-    if (this.defaults.length) return this.defaults;
+  /** @returns {string[]} The own fields of the record type. */
+  ownCodes() {
     return this.recordTypeId ? findFieldPaths(this.dbdefs, this.recordTypeId, { kind: this.kind, maxDepth: 0 }) : [];
   }
 
@@ -72,31 +72,59 @@ export class DefaultFieldsBlock {
    */
   render(recordTypeId) {
     this.recordTypeId = recordTypeId;
-    const codes = this.codes();
+    const own = this.ownCodes();
     const element = document.createElement('div');
     element.className = 'h-qse-defaults h-muted';
+    element.hidden = !recordTypeId;
+    const row = document.createElement('div');
+    row.className = 'h-qse-defaults-own';
     const text = document.createElement('span');
     text.className = 'h-qse-defaults-text';
-    text.textContent = `${$HR('Default fields, used while nothing is selected')}: ${
-      codes.map((code) => fieldPathTitle(code, this.dbdefs)).join('; ') || $HR('none')}`;
-    element.append(text);
-    if (codes.length) {
+    text.textContent = own.length ? this._titles(own) : $HR('No own fields');
+    if (own.length) {
       const use = document.createElement('button');
       use.type = 'button';
       use.className = 'h-btn h-btn-small';
-      use.textContent = $HR('Use these fields');
-      use.title = $HR('Select the default fields, to remove some of them or to add others');
-      use.addEventListener('click', () => this.onUse?.([...codes]));
-      element.append(use);
+      use.textContent = `${$HR('Use own fields')}:`;
+      use.title = $HR('Add the fields of the records themselves to the selected fields');
+      use.addEventListener('click', () => this.onUse?.(own));
+      row.append(use);
+    }
+    row.append(text);
+    element.append(row);
+
+    const linked = this.defaults.filter((code) => !isOwnFieldCode(code));
+    this.linkedElement = null;
+    if (linked.length) {
+      this.linkedElement = document.createElement('div');
+      this.linkedElement.className = 'h-qse-defaults-text';
+      this.linkedElement.textContent = `${$HR('Also used while nothing is selected, from linked records')}: ${this._titles(linked)}`;
+      element.append(this.linkedElement);
     }
     this.element = element;
     return element;
   }
 
-  /** @param {boolean} on Shown: a record type and nothing selected. */
+  /** @param {boolean} on Nothing is selected: the default fields of linked records are shown. */
   show(on) {
-    if (this.element) this.element.hidden = !on || !this.recordTypeId;
+    if (this.linkedElement) this.linkedElement.hidden = !on;
   }
+
+  /** Titles of field codes in one line. */
+  _titles(codes) {
+    return codes.map((code) => fieldPathTitle(code, this.dbdefs)).join('; ');
+  }
+}
+
+/**
+ * The own fields that are not selected yet. An own field may be stored without its record type.
+ *
+ * @param {string[]} own Codes of the own fields.
+ * @param {string[]} selected Selected codes.
+ * @returns {string[]}
+ */
+export function missingOwnFields(own, selected) {
+  return own.filter((code) => !selected.includes(code) && !selected.includes(code.split(':')[1]));
 }
 
 /** Whether two lists have the same codes, in any order. */

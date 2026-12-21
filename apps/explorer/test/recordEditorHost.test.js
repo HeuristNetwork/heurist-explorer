@@ -309,7 +309,7 @@ test('a new Query Source gets the default fields with its query; another record 
     fieldGlobal: (id) => ([134, 135].includes(id) ? { targetTypes: [12] } : {})
   };
   const { host } = makeHost();
-  host.options.sourceDefaults = () => ({ own: true, geo: { linked: true, types: [12] }, time: { linked: false, types: [] } });
+  host.options.sourceDefaults = () => ({ geo: { linked: true, types: [12] }, time: { linked: false, types: [] } });
   let query = [{ t: '10' }];
   host.options.editQuery = async () => ({ query, filterForm: null });
   const specials = host.specialEditors(defs);

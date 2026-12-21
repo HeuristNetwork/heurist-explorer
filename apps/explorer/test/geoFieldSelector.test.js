@@ -65,24 +65,33 @@ const defs = {
 test('geographic fields: defaults are shown while nothing is selected; a selection replaces them', () => {
   const { editor } = open({ geoFields: [] }, { dbdefs: defs, defaults: DEFAULTS });
   const block = editor.defaultFields.element;
-  assert.equal(block.hidden, false);
-  assert.match(block.textContent, /F28; F134 > F28/);
+  const linked = editor.defaultFields.linkedElement;
+  const use = block.querySelector('button');
+  assert.equal(block.children[0].children[0], use, 'the button is at the left');
+  assert.equal(block.children[0].children[1].textContent, 'F28', 'own fields only');
+  assert.equal(linked.hidden, false);
+  assert.match(linked.textContent, /: F134 > F28$/);
   assert.deepEqual(editor.getMapProfile().geoFields, [], 'nothing stored, nothing selected: stays empty');
   editor.form.fields.get('begin').setValue(['10:28']);
-  assert.equal(block.hidden, true);
+  assert.equal(linked.hidden, true);
+  assert.equal(block.hidden, false);
   assert.deepEqual(editor.getMapProfile().geoFields, ['10:28']);
   editor.form.fields.get('begin').setValue([]);
-  assert.equal(block.hidden, false);
-  block.querySelector('button').click();
-  assert.deepEqual(editor.getMapProfile().geoFields, DEFAULTS, 'Use these fields');
+  assert.equal(linked.hidden, false);
+  use.click();
+  assert.deepEqual(editor.getMapProfile().geoFields, ['10:28'], 'Use own fields: without the linked ones');
+  editor.form.fields.get('begin').setValue(['10:lt134:12:28']);
+  use.click();
+  use.click();
+  assert.deepEqual(editor.getMapProfile().geoFields, ['10:lt134:12:28', '10:28'], 'added to the selected ones, once');
 });
 
 test('stored fields: equal to the defaults are shown as defaults; removed ones give the defaults', () => {
   const saved = open({ geoFields: [...DEFAULTS] }, { dbdefs: defs, defaults: DEFAULTS }).editor;
-  assert.equal(saved.defaultFields.element.hidden, false);
+  assert.equal(saved.defaultFields.linkedElement.hidden, false);
   assert.deepEqual(saved.getMapProfile().geoFields, DEFAULTS, 'Apply without a change keeps the stored value');
   saved.headerButtons()[0].onChange(true);
-  assert.equal(saved.defaultFields.element.hidden, true);
+  assert.equal(saved.defaultFields.linkedElement.hidden, true);
   assert.deepEqual(saved.getMapProfile().geoFields, DEFAULTS, 'with a network they are begin places');
   const own = open({ geoFields: ['10:28'] }, { dbdefs: defs, defaults: DEFAULTS }).editor;
   own.form.fields.get('begin').setValue([]);
@@ -96,13 +105,51 @@ test('time fields: marks of the list and the rows are one selection', () => {
   const codes = () => editor.getValue().map((item) => item.field);
   const leaves = () => [...editor.container.querySelectorAll('.h-fbtree-leaf')];
   assert.deepEqual(leaves().map((row) => row.getAttribute('aria-pressed')), ['true', 'false']);
-  assert.equal(editor.defaultFields.element.hidden, true);
+  assert.equal(editor.defaultFields.linkedElement.hidden, true);
   leaves()[1].click();
   assert.deepEqual(codes(), ['10:9', '10:lt134:12:10']);
   leaves()[0].click();
   assert.deepEqual(codes(), ['10:lt134:12:10']);
   editor.container.querySelector('.h-qse-helper-icon').click();
   assert.equal(leaves()[1].getAttribute('aria-pressed'), 'false', 'removed in the list: unmarked');
-  assert.equal(editor.defaultFields.element.hidden, false);
+  assert.equal(editor.defaultFields.linkedElement.hidden, false);
   assert.deepEqual(codes(), ['10:9', '10:lt134:12:10'], 'the defaults are restored');
+  editor.defaultFields.element.querySelector('button').click();
+  assert.deepEqual(codes(), ['10:9'], 'Use own fields');
+  assert.equal(leaves()[0].getAttribute('aria-pressed'), 'true');
+});
+
+test('a record type without own fields: no button', () => {
+  const { editor } = open({ geoFields: [] }, { dbdefs: { ...defs, fields: () => [{ id: 134, type: 'resource' }] } });
+  assert.equal(editor.defaultFields.element.querySelector('button'), null);
+  assert.equal(editor.defaultFields.linkedElement, null);
+});
+
+test('Expand / collapse tree: only in the Tree view, only branches that lead to a date field', () => {
+  const treeDefs = {
+    ...defs,
+    fields: (rty) => ({ 10: [{ id: 9, type: 'date' }, { id: 134, type: 'resource' }, { id: 16, type: 'resource' }], 12: [{ id: 10, type: 'date' }] })[rty]
+      || [{ id: 1, type: 'freetext' }],
+    fieldGlobal: (id) => ({ name: `F${id}`, ...({ 134: { targetTypes: [12] }, 16: { targetTypes: [4] } })[id] })
+  };
+  const editor = new HTimeFieldSelector({ dbdefs: treeDefs });
+  editor.setRecordType(10).setValue([]);
+  editor.attach(document.createElement('div')).render();
+  const { tree } = editor;
+  const [list, treeView] = [...editor.container.querySelectorAll('.h-fbtree-view')];
+  const expand = editor.container.querySelector('.h-fbtree-expand');
+  const open = (key) => tree._openKeys.has(key);
+  assert.equal(expand.hidden, true, 'List');
+  treeView.click();
+  assert.equal(expand.hidden, false);
+  assert.equal(expand.title, 'Collapse tree', 'opened at the start');
+  expand.click();
+  assert.equal(expand.title, 'Expand tree');
+  assert.equal(open('root:lt:134'), false);
+  assert.equal(editor.container.querySelectorAll('.h-fbtree-leaf').length, 1, 'the own field stays');
+  expand.click();
+  assert.equal(open('root:lt:134'), true);
+  assert.equal(open('root:lt:16'), false, 'no date field there');
+  assert.equal(editor.container.querySelectorAll('.h-fbtree-leaf').length, 2);
+  list.click();
 });

@@ -58,7 +58,7 @@ const SOURCE_DEFAULTS = [
 
 /** Help of the section Query Sources. */
 const SOURCE_DEFAULTS_HELP = [
-  'A Query Source can give geographic and time data together with its records, so that they are shown on the Map and the Timeline. Many records have their own geographic and date fields: mark "Own fields" to use them. Other records get a place or a date only from linked records: mark "Geographic fields from linked records" or "Time fields from linked records" and select the record types, usually "Place" and "Life event" for geographic fields and "Life event" for time fields. These defaults are saved in each new Query Source.',
+  'A Query Source can give geographic and time data together with its records, so that they are shown on the Map and the Timeline. The geographic and date fields of the records themselves are always used. Many records get a place or a date only from linked records: mark "Geographic fields from linked records" or "Time fields from linked records" and select the record types, usually "Place" and "Life event" for geographic fields and "Life event" for time fields. The linked fields are used in addition to the own fields. These defaults are saved in each new Query Source. Fields selected in a Query Source replace them.',
   'Select the fields in the Query Source itself when: only some of the fields are wanted (the birth place of a person, not the death place); dates come from relationships of one type (tertiary education, not school); the data is several links away (Person > Organisation > Place).'
 ];
 
@@ -247,14 +247,12 @@ export class ExplorerConfigurationDialog {
    * @returns {void}
    */
   buildSourcesSection(body) {
-    const value = this.value.sourceDefaults;
     const [intro, when] = SOURCE_DEFAULTS_HELP.map((text) => {
       const hint = el('p', 'h-explorer-config-hint h-i18n');
       hint.textContent = text;
       return hint;
     });
     body.append(intro);
-    this.checkboxRow(body, 'Own fields', value.own, (checked) => { value.own = checked; });
     const definitions = this.loadDbDefs();
     for (const [kind, label] of SOURCE_DEFAULTS) this._linkedTypesRow(body, kind, label, definitions);
     body.append(when);

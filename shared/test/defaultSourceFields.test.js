@@ -21,8 +21,8 @@ const dbdefs = {
   fieldGlobal: (id) => ({ ...(TARGETS[id] ? { targetTypes: TARGETS[id] } : {}) }),
   localId: (kind, code) => ({ '3-1009': 12, '9-24': 48, '2-10': 10 }[code] || 0)
 };
-const settings = (geo, time = [], own = true) => ({
-  own, geo: { linked: geo.length > 0, types: geo }, time: { linked: time.length > 0, types: time }
+const settings = (geo, time = []) => ({
+  geo: { linked: geo.length > 0, types: geo }, time: { linked: time.length > 0, types: time }
 });
 
 test('Person > Place: direct links to the selected type only', () => {
@@ -45,9 +45,10 @@ test('events at the birth place are events of others: incoming links only from t
   assert.ok(codes.includes('10:lf240:48:9'));
 });
 
-test('own fields can be left out; no linked field found gives own fields', () => {
-  assert.deepEqual(defaultSourceFields(dbdefs, 't:10', settings([], [48], false)).time, ['10:lf240:48:9']);
-  assert.deepEqual(defaultSourceFields(dbdefs, 't:10', settings([48], [], false)).geo, []);
+test('own fields are always used, linked ones are added; no linked field found gives own fields', () => {
+  const old = { ...settings([], [48]), own: false };
+  assert.deepEqual(defaultSourceFields(dbdefs, 't:10', old).time, ['10:9', '10:lf240:48:9'], 'the former setting is ignored');
+  assert.deepEqual(defaultSourceFields(dbdefs, 't:10', settings([48])).geo, []);
   assert.deepEqual(defaultSourceFields(dbdefs, 't:12', settings([12])).geo, [], 'the own type is no linked type');
   assert.deepEqual(defaultSourceFields(dbdefs, 't:10', settings([], [])), { geo: [], time: [] });
 });
@@ -74,8 +75,8 @@ test('the one record type of a query; linked types inside it do not count', () =
 });
 
 test('settings: wrong values are replaced, first types from the concept codes', () => {
-  assert.deepEqual(normalizeSourceSettings({ own: 'x', geo: { linked: true, types: ['12', 0, 12, 'a'] } }),
-    { own: true, geo: { linked: true, types: [12] }, time: { linked: false, types: [] } });
+  assert.deepEqual(normalizeSourceSettings({ own: false, geo: { linked: true, types: ['12', 0, 12, 'a'] } }),
+    { geo: { linked: true, types: [12] }, time: { linked: false, types: [] } });
   assert.deepEqual(initialLinkedTypes(dbdefs, 'geo'), [12, 48]);
   assert.deepEqual(initialLinkedTypes(dbdefs, 'time'), [48]);
 });

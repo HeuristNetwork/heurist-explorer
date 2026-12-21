@@ -12,7 +12,7 @@ const dbdefs = {
   fields: (rty) => (STRUCTURES[rty] || []).map(([id, type]) => ({ id, type })),
   fieldGlobal: (id) => (id === 134 ? { targetTypes: [12] } : {})
 };
-const settings = { own: true, geo: { linked: true, types: [12] }, time: { linked: true, types: [12] } };
+const settings = { geo: { linked: true, types: [12] }, time: { linked: true, types: [12] } };
 const GEO = ['10:28', '10:lt134:12:28'];
 const TIME = ['10:9', '10:lt134:12:10'];
 const person = (presentation) => ({ reference: { key: 'q' }, request: { q: 't:10' }, ...(presentation ? { presentation } : {}) });

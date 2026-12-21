@@ -23,7 +23,7 @@ import { NETWORK_NOTE, networkFormValues, networkFromValues, storyStylesFields }
 import { $HR, HMsg } from '#shared/ui';
 import { storyStylesSpecials } from '../../../tools/storymap/storyStylesEditors.js';
 import { normalizeFieldDescriptors } from './fieldPathUtils.js';
-import { DefaultFieldsBlock } from './DefaultFieldsBlock.js';
+import { DefaultFieldsBlock, missingOwnFields } from './DefaultFieldsBlock.js';
 import { hintsShown } from './helperHints.js';
 import './QuerySourceHelpers.css';
 
@@ -63,7 +63,7 @@ export class HGeoFieldSelector extends HBaseWidget {
     this.form = null;
     this.profile = { geoFields: [], network: null };
     this.defaultFields = new DefaultFieldsBlock({
-      dbdefs, kind: 'geo', defaults, onUse: (codes) => this.form?.fields.get('begin')?.setValue(codes)
+      dbdefs, kind: 'geo', defaults, onUse: (codes) => this._useOwnFields(codes)
     });
     this.networkOn = false;
     this.mapOptions = { dynamicRequests: false, minZoom: null, maxZoom: null, geoOutputMode: 'records' };
@@ -244,11 +244,21 @@ export class HGeoFieldSelector extends HBaseWidget {
     };
   }
 
-  /** @private The default fields are shown while nothing is selected, without a network. */
+  /** @private The default fields of linked records are shown while nothing is selected, without a network. */
   _syncDefaults() {
-    if (!this.form) return;
-    const selected = [this.form.getValues().begin ?? []].flat().filter(Boolean);
-    this.defaultFields.show(!selected.length && !this.networkOn);
+    if (this.form) this.defaultFields.show(!this._selected().length && !this.networkOn);
+  }
+
+  /** @private @returns {string[]} The selected (begin) fields of the form. */
+  _selected() {
+    return [this.form?.getValues().begin ?? []].flat().map(String).filter(Boolean);
+  }
+
+  /** @private *Use own fields*: added to the selected ones. */
+  _useOwnFields(codes) {
+    const selected = this._selected();
+    const missing = missingOwnFields(codes, selected);
+    if (missing.length) this.form?.fields.get('begin')?.setValue([...selected, ...missing]);
   }
 
   /** @private The note and the extent option follow *Network on map* (a network needs every place of a record). */

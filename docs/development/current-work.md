@@ -4,6 +4,10 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-21: Default geographic and time fields, review 2** (Artem; plan `43`, last section): own fields are always used
+(checkbox removed), linked fields are added to them, *Use own fields* in the dialogs, expand / collapse of the field tree. Not
+committed.
+
 **2026-12-21: Map, Filter by the timeline** (Artem; plan `41` §4.3): off by default, primary colour while on, goes off with
 another map document or a new search. Not committed, no browser check.
 
