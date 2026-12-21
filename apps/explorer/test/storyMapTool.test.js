@@ -30,7 +30,7 @@ const PRESETS = {
 };
 
 /** A story map tool with stubbed services; `calls` records the range queries and the stories shown. */
-async function mountTool({ mode = 'viewer', source = null, ownMap = false } = {}) {
+async function mountTool({ mode = 'viewer', source = null, ownMap = false, editRecord = undefined } = {}) {
   globalThis.sessionStorage?.clear?.();
   const calls = { queries: [], stories: [], mounted: [], published: [] };
   const host = document.createElement('div');
@@ -48,6 +48,7 @@ async function mountTool({ mode = 'viewer', source = null, ownMap = false } = {}
     getSelection: () => [77],
     getMap: async () => ({ id: 'explorer-map' }),
     openDesigner: async () => null,
+    editRecord,
     publish: async (options) => { calls.published.push(options); },
     mountOwnMap: ownMap ? async (container) => { calls.mounted.push('map'); return ownApi; } : undefined,
     mountOwnTimeline: ownMap ? async () => { calls.mounted.push('timeline'); return { setQuery: async () => {}, setSelection: async () => {}, clearSelection: async () => {} }; } : undefined,
@@ -149,19 +150,14 @@ test('the editor has its own map and timeline; the story is drawn on it', async 
   assert.ok(calls.mounted.includes('map-destroyed'));
 });
 
-test('View: Own map toggles between the own map and Explorer\'s Map module', async () => {
-  const { tool, host, ownApi } = await mountTool({ ownMap: true });
+test('View: Explorer\'s Map module only, no own map (item 25)', async () => {
+  globalThis.sessionStorage?.setItem?.('h-storymap-own-map', 'true');
+  const { tool, host, calls } = await mountTool({ ownMap: true });
   await tool.openPreset(1);
   assert.equal(tool.ownMapOn, false);
   assert.equal((await tool._mapApi()).id, 'explorer-map');
-  const button = [...host.querySelectorAll('.h-presentation-btn')].find((item) => item.getAttribute('aria-label') === 'Own map');
-  assert.ok(button, 'Own map button');
-  await tool._setOwnMap(true);
-  assert.equal(await tool._mapApi(), ownApi);
-  assert.equal(tool.geo.hidden, false);
-  await tool._setOwnMap(false);
-  assert.equal((await tool._mapApi()).id, 'explorer-map');
-  assert.equal(tool.geo.hidden, true);
+  assert.deepEqual(calls.mounted, []);
+  assert.equal([...host.querySelectorAll('.h-presentation-btn')].some((item) => item.getAttribute('aria-label') === 'Own map'), false);
   await tool.destroy();
 });
 
@@ -181,31 +177,141 @@ test('form: the story topic record type is required, the query is not; the type 
   assert.equal(valuesSettings(values, ids).settings.story.topicType, 10);
 });
 
-test('own map and timeline: beside vertical stories, under horizontal ones', async () => {
+test('editor: the own map and timeline are on the east for vertical and horizontal stories (item 25)', async () => {
   const { tool } = await mountTool({ mode: 'editor', ownMap: true });
   await tool.openPreset(1);
   await tool._ownMapReady;
-  Object.defineProperty(tool.container, 'clientWidth', { value: 1200, configurable: true });
-  tool.applied.presentation.layout = 'vertical';
-  tool._layout();
-  assert.ok(tool.content.classList.contains('is-geo-beside'));
-  tool.applied.presentation.layout = 'horizontal';
-  tool._layout();
-  assert.ok(tool.content.classList.contains('is-geo-below'));
-  assert.equal(tool.content.classList.contains('is-geo-beside'), false);
-  // a pane too narrow for the map beside: under the stories
-  tool.applied.presentation.layout = 'vertical';
-  // the editor: the width of the story part (the center of its layout)
-  Object.defineProperty(tool.content, 'clientWidth', { value: 500, configurable: true });
-  tool._layout();
-  assert.ok(tool.content.classList.contains('is-geo-below'));
+  for (const layout of ['list', 'horizontal']) {
+    tool.applied.presentation.layout = layout;
+    tool._layout();
+    assert.equal(tool.geo.parentElement, tool.layout.getRegionElement('east'));
+    assert.equal(tool.layout.state.east.visible, true);
+  }
   await tool.destroy();
 });
 
-test('List: the story and the own map are hidden, the List is shown', async () => {
-  const { tool, host } = await mountTool({ ownMap: true });
+test('editor: the form is collapsed and opened by its button; a missing required field opens it (item 25)', async () => {
+  const { tool, host } = await mountTool({ mode: 'editor', ownMap: true });
   await tool.openPreset(1);
-  await tool._setOwnMap(true);
+  const toggle = host.querySelector('.h-storymap-tool-form-toggle');
+  assert.ok(toggle.querySelector('.fa-angles-left'));
+  toggle.click();
+  assert.equal(tool.layout.state.west.collapsed, true);
+  assert.ok(toggle.querySelector('.fa-angles-right'));
+  tool.form.validate = () => [{ field: 'name' }];
+  const { HMsg } = await import('#shared/ui/HMsg.js');
+  const flash = HMsg.showMsgFlash;
+  HMsg.showMsgFlash = () => {};
+  assert.equal(await tool._checkForm(), false);
+  HMsg.showMsgFlash = flash;
+  assert.equal(tool.layout.state.west.collapsed, false);
+  await tool.destroy();
+});
+
+test('editor: the pen opens the record of the chosen story topic (item 25)', async () => {
+  const edited = [];
+  const { tool, calls } = await mountTool({ mode: 'editor', editRecord: async (id) => { edited.push(id); return { saved: true }; } });
+  await tool.openPreset(1);
+  assert.equal(tool.topicButton.disabled, true, 'no topic yet');
+  await tool._showTopic(101);
+  assert.equal(tool.topicButton.disabled, false);
+  const before = calls.stories.length;
+  await tool._editTopic();
+  assert.deepEqual(edited, [101]);
+  assert.equal(calls.stories.length, before + 1, 'the story is read again once');
+  await tool.destroy();
+  const view = await mountTool({ editRecord: async () => null });
+  await view.tool.openPreset(1);
+  assert.equal(view.tool.topicButton, null, 'not in the pane');
+  assert.equal(view.tool.story.options.removeElement, undefined, 'no trash in the pane');
+  await view.tool.destroy();
+});
+
+test('remove a story element: the link only, or the record (item 25)', async () => {
+  const { HMsg } = await import('#shared/ui/HMsg.js');
+  const original = { dlg: HMsg.showMsgDlg, close: HMsg.closeMsgDlg, err: HMsg.showMsgErr };
+  const asked = [];
+  const answers = [];
+  const errors = [];
+  HMsg.showMsgErr = (text) => { errors.push(text); };
+  HMsg.closeMsgDlg = () => {};
+  HMsg.showMsgDlg = (text, { buttons }) => {
+    asked.push(buttons.map((button) => button.label));
+    const index = answers.shift();
+    setTimeout(() => buttons.at(index).onClick(), 0);
+    return null;
+  };
+  const requests = [];
+  let refuse = null;
+  let changed = 1;
+  const tool = new StoryMapTool({
+    apiClient: { request: async (path, options) => {
+      requests.push([options.method, path, options.method === 'DELETE' ? options.query : options.body]);
+      if (options.method === 'DELETE' && refuse && !options.query?.force) {
+        throw Object.assign(new Error('references'), { status: 409, details: { error: 'references', references: refuse } });
+      }
+      return { records: [{ rec_ID: '9' }], meta: { changed: { 1176: changed, 1089: changed } } };
+    } },
+    runtime: {}
+  });
+  tool.story = { story: { source: { id: 9 } } };
+  const rule = (link) => normalizeStoryMapSettings({ story: { rule: { query: { t: 100, [link]: [{ t: 10 }] } } } });
+  try {
+    tool.applied = rule('lt:1176');
+    answers.push(0);
+    assert.deepEqual(await tool._removeElement(500), { removed: true });
+    assert.deepEqual(asked[0], ['Yes', 'Yes and delete record', 'Cancel']);
+    assert.deepEqual(requests.pop(), ['PATCH', '/records/500', { details: { 1176: [] }, detailsMatch: { 1176: '=9' } }]);
+
+    tool.applied = rule('lf:1089');
+    answers.push(0);
+    await tool._removeElement(500);
+    assert.deepEqual(requests.pop(), ['PATCH', '/records/9', { details: { 1089: [] }, detailsMatch: { 1089: '=500' } }]);
+    changed = 0;
+    answers.push(0);
+    assert.deepEqual(await tool._removeElement(500), { removed: false }, 'nothing was taken away');
+    assert.equal(errors.length, 1);
+
+    requests.length = 0;
+    answers.push(-1);
+    assert.deepEqual(await tool._removeElement(500), { removed: false }, 'Cancel');
+    assert.equal(requests.length, 0);
+
+    // only the topic refers to the element: no second question
+    refuse = { pointers: [{ rec_ID: '9', dty_ID: '1089' }], relationships: [] };
+    asked.length = 0;
+    answers.push(1);
+    assert.deepEqual(await tool._removeElement(500), { removed: true });
+    assert.equal(asked.length, 1);
+    assert.deepEqual(requests.at(-1), ['DELETE', '/records/500', { force: 1 }]);
+
+    // another record too: asked, Cancel keeps the record
+    refuse.pointers.push({ rec_ID: '77', dty_ID: '5' });
+    requests.length = 0;
+    asked.length = 0;
+    answers.push(1, -1);
+    assert.deepEqual(await tool._removeElement(500), { removed: false });
+    assert.equal(asked.length, 2);
+    assert.equal(requests.some(([, , query]) => query?.force), false);
+
+    // a complex rule and a single story: the record only
+    refuse = null;
+    for (const settings of [rule('rt:5'), normalizeStoryMapSettings({ story: { single: true } })]) {
+      tool.applied = settings;
+      asked.length = 0;
+      answers.push(0);
+      assert.deepEqual(await tool._removeElement(500), { removed: true });
+      assert.deepEqual(asked, [['Delete record', 'Cancel']]);
+      assert.equal(requests.at(-1)[0], 'DELETE');
+    }
+  } finally {
+    Object.assign(HMsg, { showMsgDlg: original.dlg, closeMsgDlg: original.close, showMsgErr: original.err });
+  }
+});
+
+test('List: the story is hidden, the List is shown', async () => {
+  const { tool, host } = await mountTool();
+  await tool.openPreset(1);
   // HPresentationList itself does not run in the fake DOM; the tool hides its parts before it renders
   await tool.toggleList(true).catch(() => null);
   assert.equal(tool.content.hidden, true);
@@ -253,18 +359,15 @@ test('Publish: a message without a story topic, else the story map with the chos
   await tool.destroy();
 });
 
-test('Close and clear: no story map, the own map closed, the pane minimised (27q3 §13)', async () => {
-  const { tool, host, calls } = await mountTool({ ownMap: true });
+test('Close and clear: no story map, the pane minimised (27q3 §13)', async () => {
+  const { tool, host } = await mountTool();
   let minimised = 0;
   tool.tool.minimizePane = () => { minimised += 1; return true; };
   await tool.openPreset(1);
-  await tool._setOwnMap(true);
   await tool._showTopic(101);
   await tool.closeAndClear();
   assert.equal(tool.preset, null);
   assert.equal(tool.topicId, 0);
-  assert.equal(tool.ownMapOn, false);
-  assert.ok(calls.mounted.includes('map-destroyed'));
   assert.equal(minimised, 1);
   assert.equal(host.querySelector('.h-storymap-tool-picker-input'), null);
   await tool.destroy();

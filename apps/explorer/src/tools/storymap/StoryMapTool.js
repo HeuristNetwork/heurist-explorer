@@ -4,8 +4,8 @@
  *        maps (one widget, `mode` viewer | editor).
  *
  * A story map is a Presentation set (2-1112) of kind StoryMap: its name, the source query (2-12, the story topics) and
- * the settings (Configuration 2-1187, storyMapModel.js). **Viewer** (the pane, 27q3 §2): New | selector | Edit | Own
- * map ‖ Show for | Refresh | Publish, and on the header of the pane List and Help; List shows the story maps of the database and the website pages of the selected
+ * the settings (Configuration 2-1187, storyMapModel.js). **Viewer** (the pane, 27q3 §2): New | selector | Edit
+ * ‖ Show for | Refresh | Publish, and on the header of the pane List and Help; List shows the story maps of the database and the website pages of the selected
  * one (field 2-1204), Delete is there. **Editor** (full screen, ExplorerApplication.openStoryMapDesigner): header with
  * Close and the common toolbar of the presentations (presentationShell.js): New | selector | Properties | Save | Save as ‖
  * Show for | Refresh | Publish; the form is always open. Publish (both modes): a web page with the story map and the
@@ -17,10 +17,9 @@
  * story of the chosen record. Explorer's selection is not followed (a click on the Map or in Data does not change the
  * story). The story is HStoryMap, its current element on a map (StoryMapBinding over the Map public API): the editor
  * has its own map with a timeline under it (the direct entries of Map and Timeline, mounted by Explorer); the View
- * has them when *Own map* is on, else Explorer's Map module.
- * The editor has HCardinalLayout: the form on the west whatever the orientation of the stories, the story in the
- * center. The own map and timeline are beside vertical stories and under horizontal ones; the List hides them with the
- * story. Opened by the CMS designer with `?tool=storymap&preset=<id>`
+ * uses the Map and Timeline modules of Explorer (item 25, 2026-12-21: no own map there).
+ * The editor has HCardinalLayout whatever the orientation of the stories: the form on the west (it can be collapsed), the
+ * story in the center, the own map and timeline on the east. Opened by the CMS designer with `?tool=storymap&preset=<id>`
  * (ExplorerApplication.openStoryMap).
  *
  * @project     Heurist academic knowledge management system
@@ -64,8 +63,9 @@ import './StoryMapTool.css';
 /** Width of the pane below which the story is hidden while the form is open: side by side / one above the other. */
 const NARROW = Object.freeze({ side: 600, above: 400 });
 
-/** Width of the story part below which the own map and timeline go under the stories instead of beside them. */
-const NARROW_GEO = 600;
+/** Editor: start width of the form and least width of the own map (px). */
+const FORM_WIDTH = 420;
+const MIN_MAP_WIDTH = 280;
 
 // the ones of the tool and of the website element (27q3 §13): kept as exports of the tool
 export { RANGE_LIMIT, withType };
@@ -73,9 +73,8 @@ export { RANGE_LIMIT, withType };
 /** The choices of Show for (27q3 Story map review, 2026-11-25). */
 export const SHOW_FOR = Object.freeze(['current', 'own', 'any']);
 
-/** Session keys: Show for and the chosen topic per story map, the Own map toggle of the View. */
+/** Session key: Show for and the chosen topic per story map. */
 const SCOPE_KEY = 'h-storymap-scope';
-const OWN_MAP_KEY = 'h-storymap-own-map';
 
 /** Delay of the instant apply after a change of the form (ms). */
 const APPLY_DELAY = 300;
@@ -115,8 +114,8 @@ export class StoryMapTool extends HBaseWidget {
    * @param {function(object): Promise<*>} [options.publish] Publish the story map with a story topic as a web page:
    *        `{presetId, title, topic, presets, topicTitle, typeName, hasQuery, range, query}`; a single story:
    *        `{presetId, title, single: true, presets}`.
-   * @param {function(HTMLElement): Promise<object>} [options.mountOwnMap] Mount a Map of its own (its public API).
-   * @param {function(HTMLElement): Promise<object>} [options.mountOwnTimeline] Mount a Timeline of its own.
+   * @param {function(HTMLElement): Promise<object>} [options.mountOwnMap] Editor: mount a Map of its own (its public API).
+   * @param {function(HTMLElement): Promise<object>} [options.mountOwnTimeline] Editor: mount a Timeline of its own.
    * @param {function(HTMLElement): Promise<object>} [options.mountPlacesMap] Mount the Map of the story places editor
    *        (drawing mode, plan 27q5); none: no Edit places.
    * @param {object} options.runtime `{apiBaseUrl, database, requestHeaders, accessToken, language}`.
@@ -143,12 +142,12 @@ export class StoryMapTool extends HBaseWidget {
     this.scope = 'any';
     this.topicId = 0;
     this.rangeIds = null;
-    // the editor always has its own map and timeline; the View when Own map is on
-    this.ownMapOn = this.mode === 'editor' || readSession(OWN_MAP_KEY) === true;
+    // only the editor has its own map and timeline (item 25, 2026-12-21)
+    this.ownMapOn = this.mode === 'editor' && typeof options.mountOwnMap === 'function';
     this.ownMap = null;
     this.ownTimeline = null;
     this._timeline = storyTimelineSync(() => this.ownTimeline);
-    // Explorer's Timeline pane while the View has no own timeline: the story as a band "StoryMap: <name>"
+    // the View: Explorer's Timeline pane has the story as a band "StoryMap: <name>"
     this._hostTimeline = storyTimelineLayer(() => (this.ownMapOn ? null : this.tool.getTimeline?.() ?? null), () => this._layerTitle());
   }
 
@@ -177,39 +176,40 @@ export class StoryMapTool extends HBaseWidget {
     this.formPane = element('div', 'h-storymap-tool-form');
     this.formHost = element('div', 'h-storymap-tool-form-body');
     this.formFooter = element('div', 'h-storymap-tool-form-footer');
-    this.formPane.append(createFormSwitches(() => this.form), this.formHost, this.formFooter);
+    this.formSwitches = createFormSwitches(() => this.form);
+    this.formSwitches.classList.add('h-storymap-tool-form-switches');
+    this.formPane.append(this.formSwitches, this.formHost, this.formFooter);
     this.formPane.hidden = true;
     this.view = element('div', 'h-storymap-tool-view');
     // the editor: the form on the west of HCardinalLayout whatever the orientation of the stories (review 2026-11-25)
     if (this.mode === 'editor') this.main.append(this.view);
     else this.main.append(this.formPane, this.view);
-    // the own map above the own timeline (Story map review, 2026-11-25)
-    this.geo = element('div', 'h-storymap-tool-geo');
-    this.mapHost = element('div', 'h-storymap-tool-map');
-    this.timelineHost = element('div', 'h-storymap-tool-timeline');
-    this.geo.append(this.mapHost, this.timelineHost);
-    this.geo.hidden = true;
     this.content = element('div', 'h-storymap-tool-content');
-    this.content.append(this.main, this.geo);
+    this.content.append(this.main);
     if (this.mode === 'editor') {
       this.layoutHost = element('div', 'h-storymap-tool-layout');
       this.container.replaceChildren(this.header.element, this.toolbar, this.layoutHost);
-      this.layout = new HCardinalLayout(this.layoutHost, { westSize: 420, minWest: 300, minCenterWidth: 320 });
+      // the own map on the east takes a half of the place without the form
+      const width = this.layoutHost.getBoundingClientRect().width || globalThis.innerWidth || 0;
+      this.layout = new HCardinalLayout(this.layoutHost, {
+        westSize: FORM_WIDTH, minWest: 300, minCenterWidth: 320, keepCenter: true,
+        eastSize: Math.max(MIN_MAP_WIDTH, Math.round((width - FORM_WIDTH) / 2)), minEast: MIN_MAP_WIDTH
+      });
       this.layout.setContent('west', this.formPane);
       this.layout.setContent('center', this.content);
+      this._renderFormToggle();
       this._syncWest();
+      if (this.ownMapOn) this._renderGeo();
     } else {
       this.container.replaceChildren(...(this.header ? [this.header.element] : []), this.toolbar, this.content);
     }
     await Promise.all([this._loadPresets(), this._loadTemplates()]);
     this._renderToolbar();
     this._mountStory();
-    if (this.ownMapOn) void this._setOwnMap(true);
+    if (this.ownMapOn) void this._openOwnMap();
     if (typeof ResizeObserver === 'function') {
       this._resize = new ResizeObserver(() => this._layout());
       this._resize.observe(this.container);
-      // the divider of the editor changes the width of the story without a resize of the tool
-      if (this.layout) this._resize.observe(this.content);
     }
     this._layout();
     this.state = 'rendered';
@@ -332,7 +332,7 @@ export class StoryMapTool extends HBaseWidget {
       return;
     }
     if (this.list || this.mode !== 'viewer') return;
-    // the List only: no story, no own map or timeline (review 2026-11-25)
+    // the List only: no story (review 2026-11-25)
     this.toolbar.hidden = true;
     this.content.hidden = true;
     if (this._hiddenList) {
@@ -535,6 +535,8 @@ export class StoryMapTool extends HBaseWidget {
     const problems = this.form.validate();
     this._readForm();
     if (problems.length) {
+      // the marked fields are seen
+      if (this.layout?.state.west.collapsed) this.layout.expand('west');
       HMsg.showMsgFlash?.($HR('Fill in the required fields of the configuration'), { showDelay: 2500 });
       return false;
     }
@@ -668,6 +670,13 @@ export class StoryMapTool extends HBaseWidget {
     }));
     this.pickerHost = element('span', 'h-storymap-tool-picker');
     box.append(this.pickerHost);
+    this.topicButton = null;
+    if (this.mode === 'editor' && this.tool.editRecord) {
+      // the record of the story topic (item 25, 2026-12-21)
+      this.topicButton = presentationButton(box, {
+        icon: 'fa-pen', label: 'Edit the story topic', caption: false, disabled: !this.topicId, run: () => void this._editTopic()
+      });
+    }
     return box;
   }
 
@@ -711,10 +720,22 @@ export class StoryMapTool extends HBaseWidget {
    */
   async _showTopic(id) {
     this.topicId = Number(id) || 0;
+    if (this.topicButton) this.topicButton.disabled = !this.topicId;
     this._keepScope();
     if (this.picker && Number([this.picker.getValue()].flat()[0]) !== this.topicId) this.picker.setValue(this.topicId || null);
     await this.story?.setSelection(this.topicId ? [this.topicId] : []);
     this._syncTimeline(this.story?.items?.[this.story.current] || null);
+  }
+
+  /** @private Editor: the chosen story topic in the record editor; after a save its title and the story are read again. */
+  async _editTopic() {
+    const id = this.topicId;
+    if (!id || !this.tool.editRecord) return;
+    this.story?.stop();
+    const result = await this.tool.editRecord(id);
+    if (!result?.saved) return;
+    await this._reloadStory();
+    await this._refreshRange();
   }
 
   /** @private Refresh: the story again with fresh cards and places. */
@@ -727,33 +748,17 @@ export class StoryMapTool extends HBaseWidget {
   // ------------------------------------------------------------------ own map and timeline
 
   /**
-   * @private The own map and timeline on / off. Off: the story goes back to Explorer's Map module.
-   * @param {boolean} on
+   * @private Editor: mount the own map and timeline, then the background and the story on them.
    * @returns {Promise<void>}
    */
-  async _setOwnMap(on) {
-    const want = Boolean(on) && typeof this.tool.mountOwnMap === 'function';
-    if (this.mode === 'viewer') writeSession(OWN_MAP_KEY, Boolean(on));
-    await this.binding?.clearStory?.().catch(() => {});
-    if (!want) {
-      this.ownMapOn = false;
-      await this._destroyOwnMap();
-    } else {
-      this.ownMapOn = true;
-      this.geo.hidden = false;
-      if (!this.ownMap) {
-        this._ownMapReady = this._mountOwn();
-        await this._ownMapReady;
-      }
-    }
-    this.ownMapButton?.classList.toggle('is-active', this.ownMapOn);
-    this.ownMapButton?.setAttribute('aria-pressed', String(this.ownMapOn));
-    this._layout();
-    // the background and the story on the map now used
-    await this.story?.showBackground();
+  async _openOwnMap() {
+    this._ownMapReady = this._mountOwn();
+    await this._ownMapReady;
+    // closed while the map was loading
+    if (!this.story) return;
+    await this.story.showBackground();
     if (this.story?.story) await this.story.refresh();
     this._timeline.reset();
-    void this._hostTimeline.reset();
     this._syncTimeline();
   }
 
@@ -774,12 +779,24 @@ export class StoryMapTool extends HBaseWidget {
       }
     }
     this.timelineHost.hidden = !this.ownTimeline;
+    // the map draws the whole pane again when its size changes (Leaflet follows the window only)
+    if (this.ownMap && typeof ResizeObserver === 'function') {
+      this._mapResize = new ResizeObserver(() => {
+        cancelAnimationFrame(this._mapFrame);
+        this._mapFrame = requestAnimationFrame(() => {
+          void Promise.resolve(this.ownMap?.invalidateSize?.()).catch(() => {});
+        });
+      });
+      this._mapResize.observe(this.mapHost);
+    }
   }
 
   /** @private Destroy the own map and timeline. */
   async _destroyOwnMap() {
     const map = this.ownMap;
     const timeline = this.ownTimeline;
+    this._mapResize?.disconnect();
+    this._mapResize = null;
     this.ownMap = null;
     this.ownTimeline = null;
     this._ownMapReady = null;
@@ -787,10 +804,9 @@ export class StoryMapTool extends HBaseWidget {
     await Promise.resolve(map?.destroy?.()).catch(() => {});
     this.mapHost?.replaceChildren();
     this.timelineHost?.replaceChildren();
-    if (this.geo) this.geo.hidden = true;
   }
 
-  /** @private The map of the story: the own one (when on), else Explorer's Map module. */
+  /** @private The map of the story: the own one (the editor), else Explorer's Map module. */
   async _mapApi() {
     if (this.ownMapOn) {
       await this._ownMapReady;
@@ -875,6 +891,72 @@ export class StoryMapTool extends HBaseWidget {
     return editor.open(elementId);
   }
 
+  /**
+   * @private Remove a story element (item 25, 2026-12-21). Linked by one pointer field: *Yes* takes only the link away, *Yes
+   * and delete record* deletes the record. A single story or a complex rule finds the element by a query: only the
+   * record can be deleted.
+   *
+   * @param {number} elementId
+   * @returns {Promise<{removed: boolean}>}
+   */
+  async _removeElement(elementId) {
+    const id = Number(elementId) || 0;
+    const topicId = Number(this.story?.story?.source?.id) || 0;
+    const link = this._single() ? { reason: 'single' } : storyElementLink(this.applied?.story?.rule);
+    const linked = !link.reason && topicId > 0;
+    if (!(id > 0)) return { removed: false };
+    const answer = await askChoice(
+      linked ? 'Remove this element from story?' : 'This story element is found by a query. It can be removed only by deleting its record.',
+      $HR('Remove story element'),
+      linked ? [['remove', $HR('Yes')], ['delete', $HR('Yes and delete record')]] : [['delete', $HR('Delete record')]]
+    );
+    if (!answer) return { removed: false };
+    const client = new RecordEditClient({ apiClient: this.tool.apiClient });
+    try {
+      if (answer === 'delete') return { removed: await this._deleteElement(client, id, linked && link.side === 'topic' ? { topicId, field: link.field } : null) };
+      // the other values of the field stay
+      const [recordId, value] = link.side === 'topic' ? [topicId, id] : [id, topicId];
+      const result = await client.patch(recordId, { details: { [link.field]: [] }, detailsMatch: { [link.field]: `=${value}` } },
+        { fields: 'rec_ID,rec_Modified' });
+      if (Number(result.changed?.[link.field]) === 0) {
+        HMsg.showMsgErr?.($HR('The link between the story topic and this element was not found'));
+        return { removed: false };
+      }
+      return { removed: true };
+    } catch (error) {
+      HMsg.showMsgErr?.(`${$HR('The story element could not be removed')}: ${errorText(error)}`);
+      return { removed: false };
+    }
+  }
+
+  /**
+   * @private Delete the record of a story element; other records that refer to it: a second question. The link of the
+   * story topic itself is not one of them.
+   *
+   * @param {RecordEditClient} client
+   * @param {number} id
+   * @param {{topicId: number, field: number}|null} own The link of the topic.
+   * @returns {Promise<boolean>} Deleted.
+   */
+  async _deleteElement(client, id, own) {
+    try {
+      await client.remove(id);
+      return true;
+    } catch (error) {
+      if (!error?.hasReferences) throw error;
+      const pointers = (error.references?.pointers || [])
+        .filter((item) => !(own && Number(item.rec_ID) === own.topicId && Number(item.dty_ID) === own.field));
+      const total = pointers.length + (error.references?.relationships || []).length;
+      if (total > 0) {
+        const again = await askChoice(`${$HR('Other records refer to this story element')} (${total}). ${$HR('Delete it and remove these references?')}`,
+          $HR('Remove story element'), [['delete', $HR('Delete record')]]);
+        if (again !== 'delete') return false;
+      }
+      await client.remove(id, { force: true });
+      return true;
+    }
+  }
+
   /** @private The new element appended to the pointer field of the topic (PATCH `detailsAdd`, plan 32). */
   async _appendToTopic(topicId, fieldId, recordId) {
     const client = new RecordEditClient({ apiClient: this.tool.apiClient });
@@ -913,6 +995,8 @@ export class StoryMapTool extends HBaseWidget {
       onCurrent: (index, item) => this._syncTimeline(item),
       // the story elements can be edited (plan 27q4 §6), in the editor and in the View pane (§11)
       ...(this.tool.editRecord ? { editRecord: (id) => this.tool.editRecord(id) } : {}),
+      // the trash beside the pen: only in the editor (item 25, 2026-12-21)
+      ...(this.tool.editRecord && this.mode === 'editor' ? { removeElement: (id) => this._removeElement(id) } : {}),
       // Play, Go to and Add story element above the list (2026-12-10); Add only in the editor (review 9, 2026-12-12)
       toolbar: true,
       ...(this.tool.addRecord && this.mode === 'editor' ? { addElement: { check: () => this._addElementReason(), run: (topic, anchor) => this._addElement(topic, anchor),
@@ -973,8 +1057,8 @@ export class StoryMapTool extends HBaseWidget {
   // ------------------------------------------------------------------ toolbar and layout
 
   /**
-   * @private The toolbar: the viewer's New | selector | Edit | Own map ‖ Show for | Refresh (the slots of the editor, as
-   * the Crosstabs pane, 27q3 review 3; Show for and Own map: Story map review 2026-11-25), or the editor's.
+   * @private The toolbar: the viewer's New | selector | Edit ‖ Show for | Refresh (the slots of the editor, as the
+   * Crosstabs pane, 27q3 review 3; Show for: Story map review 2026-11-25), or the editor's.
    */
   _renderToolbar() {
     if (this.mode === 'editor') {
@@ -983,7 +1067,7 @@ export class StoryMapTool extends HBaseWidget {
     }
     // New and Edit: the editor over the whole screen (not on a website page)
     const design = Boolean(this.tool.openDesigner);
-    const made = renderPresentationToolbar(this.toolbar, {
+    renderPresentationToolbar(this.toolbar, {
       new: design ? { label: 'New story map', title: 'A new story map in the editor (full screen)', run: () => void this._design(0) } : null,
       selector: {
         icon: 'fa-book-open', label: this.preset?.title || $HR('Select story map'), title: 'Story map', disabled: !this.presets.length,
@@ -1002,19 +1086,6 @@ export class StoryMapTool extends HBaseWidget {
         run: () => void this._publish()
       } : null
     });
-    // Own map: the story on a map and timeline of its own (not Explorer's Map module)
-    this.ownMapButton = null;
-    if (typeof this.tool.mountOwnMap === 'function') {
-      const anchor = made.edit || made.selector;
-      const button = presentationButton(this.toolbar, {
-        icon: 'fa-map', label: 'Own map', title: 'Show the story on its own map and timeline', caption: false,
-        run: () => void this._setOwnMap(!this.ownMapOn)
-      });
-      button.classList.toggle('is-active', this.ownMapOn);
-      button.setAttribute('aria-pressed', String(this.ownMapOn));
-      anchor?.after(button);
-      this.ownMapButton = button;
-    }
     this._renderHeaderActions();
     if (this.preset) this._renderPicker();
   }
@@ -1069,8 +1140,8 @@ export class StoryMapTool extends HBaseWidget {
   }
 
   /**
-   * Viewer: Close and clear (27q3 §13, 2026-11-27): no story map chosen, no story, its layers off the map, the own
-   * map and timeline closed; the pane is minimised when the story map is alone in it.
+   * Viewer: Close and clear (27q3 §13, 2026-11-27): no story map chosen, no story, its layers off the map;
+   * the pane is minimised when the story map is alone in it.
    *
    * @returns {Promise<void>}
    */
@@ -1088,7 +1159,7 @@ export class StoryMapTool extends HBaseWidget {
     }
   }
 
-  /** @private Close and clear: no story map, no story, no own map and timeline. */
+  /** @private Close and clear: no story map, no story. */
   async _clearAll() {
     // the layers of the map and the band of the timeline first: an error below must not leave them (8a, 2026-12-03)
     await Promise.all([
@@ -1119,7 +1190,6 @@ export class StoryMapTool extends HBaseWidget {
     await this.binding?.clear?.().catch(() => {});
     this._timeline.reset();
     void this._hostTimeline.reset();
-    if (this.ownMapOn) await this._setOwnMap(false);
     this._renderToolbar();
     this._layout();
     await this._updateStory({ reload: true });
@@ -1209,6 +1279,42 @@ export class StoryMapTool extends HBaseWidget {
     else this.layout.show('west');
   }
 
+  /** @private Editor: « / » at the end of the switches collapses the form to a strip and opens it (item 25, 2026-12-21). */
+  _renderFormToggle() {
+    const toggle = element('button', 'heurist-icon-button h-storymap-tool-form-toggle');
+    toggle.type = 'button';
+    const icon = element('span');
+    icon.setAttribute('aria-hidden', 'true');
+    toggle.append(icon);
+    toggle.addEventListener('click', () => this.layout?.toggle('west'));
+    this.formSwitches.append(toggle);
+    const sync = () => {
+      const collapsed = this.layout.state.west.collapsed === true;
+      icon.className = `fa-solid ${collapsed ? 'fa-angles-right' : 'fa-angles-left'}`;
+      toggle.title = $HR(collapsed ? 'Show the configuration' : 'Hide the configuration');
+      toggle.setAttribute('aria-label', toggle.title);
+      toggle.setAttribute('aria-expanded', String(!collapsed));
+    };
+    this.layout.addEventListener('regioncollapsechange', (event) => {
+      sync();
+      // the form takes its place again: the map gives it, not the story
+      if (event.detail?.region === 'west' && !event.detail.collapsed && this.layout.state.east.visible) {
+        this.layout.setSize('east', this.layout.getSize('east'));
+      }
+    });
+    sync();
+  }
+
+  /** @private Editor: the hosts of the own map and, under it, the own timeline, on the east of the layout. */
+  _renderGeo() {
+    this.geo = element('div', 'h-storymap-tool-geo');
+    this.mapHost = element('div', 'h-storymap-tool-map');
+    this.timelineHost = element('div', 'h-storymap-tool-timeline');
+    this.geo.append(this.mapHost, this.timelineHost);
+    this.layout.setContent('east', this.geo);
+    this.layout.show('east');
+  }
+
   /**
    * @private The viewer: form and story side by side for vertical stories, one above the other for horizontal ones; the
    * story is hidden while the form is open in a narrow pane. The editor: the form is on the west of its layout.
@@ -1221,16 +1327,6 @@ export class StoryMapTool extends HBaseWidget {
     this.main.classList.toggle('is-above', above);
     this.main.classList.toggle('is-side', !above);
     this.view.hidden = !this.layout && !this.formPane.hidden && narrow;
-    // the own map and timeline follow the stories: beside vertical ones, under horizontal ones; under them too when the
-    // place of the story is too narrow for the map beside (review 2026-11-25)
-    if (this.geo) {
-      const room = this.layout ? (this.content.clientWidth || 0) : width;
-      const beside = !above && !(room > 0 && room < NARROW_GEO);
-      this.geo.hidden = !this.ownMapOn;
-      this.content.classList.toggle('has-geo', !this.geo.hidden);
-      this.content.classList.toggle('is-geo-beside', beside);
-      this.content.classList.toggle('is-geo-below', !beside);
-    }
   }
 
   // ------------------------------------------------------------------ form

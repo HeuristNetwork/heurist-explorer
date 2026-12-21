@@ -432,6 +432,57 @@ test('HStoryMap Play: the items one after another, the first one again when curr
   await widget.destroy();
 });
 
+test('HStoryMap Play: a press anywhere stops it, not the one on Play / Stop; no listener is left (item 25)', async () => {
+  const { host, widget } = await mount({ service: fakeService(), binding: fakeBinding(), toolbar: true, playPause: 20, settings: {} });
+  await widget.setSelection([153]);
+  await flush(5);
+  const added = [];
+  const original = { add: document.addEventListener, remove: document.removeEventListener };
+  document.addEventListener = (type, handler) => { added.push([type, handler]); };
+  document.removeEventListener = (type, handler) => { added.splice(added.findIndex((item) => item[1] === handler), 1); };
+  try {
+    let playing = widget.play();
+    assert.deepEqual(added.map(([type]) => type), ['pointerdown']);
+    added[0][1]({ target: host.querySelector('.h-storymap-play').querySelector('.fa-stop') });
+    assert.equal(widget.playing, true, 'the click of the button itself stops');
+    added[0][1]({ target: host });
+    assert.equal(widget.playing, false);
+    assert.equal(added.length, 0);
+    await playing;
+    playing = widget.play();
+    await playing;
+    assert.equal(added.length, 0, 'also after the end of the story');
+  } finally {
+    Object.assign(document, { addEventListener: original.add, removeEventListener: original.remove });
+  }
+  await widget.destroy();
+});
+
+test('HStoryMap: the trash removes an element; the next one becomes current, start / end are left out (item 25)', async () => {
+  let elements = [1, 2, 3].map((id) => ({ id, title: `E${id}`, rectype: 48, date: 1900 + id, fields: {}, places: { begin: [], transition: [], end: [] }, geo: [] }));
+  const service = fakeService();
+  service.loadStory = async (settings, id) => ({ source: { id, title: 'John' }, elements, fieldId: Number });
+  const removed = [];
+  let answer = { removed: false };
+  const { widget, lists } = await mount({ service, binding: fakeBinding(), settings: {},
+    removeElement: async (id) => { removed.push(id); if (answer.removed) elements = elements.filter((item) => item.id !== id); return answer; } });
+  await widget.setSelection([153]);
+  await flush(5);
+  assert.equal(lists.at(-1).options.interaction.deleteEnabled, true);
+  widget.goTo(2);
+  await widget._removeRecord(2);
+  assert.equal(widget.items.length, 3, 'cancelled');
+  answer = { removed: true };
+  await widget._removeRecord(-1);
+  await widget._removeRecord(2);
+  assert.deepEqual(removed, [2, 2]);
+  assert.deepEqual(widget.items.map((item) => item.element.id), [1, 3]);
+  assert.equal(widget.items[widget.current].element.id, 3, 'the next one');
+  await widget._removeRecord(1);
+  assert.equal(widget.items[widget.current].element.id, 3, 'the current one stays');
+  await widget.destroy();
+});
+
 test('HStoryMap: an element with Clear previous stories hides the places before it (review 9)', async () => {
   installFakeDom();
   const { keptBefore } = await import('../src/widgets/storymap/HStoryMap.js');

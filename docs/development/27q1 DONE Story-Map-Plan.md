@@ -462,3 +462,21 @@ single story; waits for *Apply*). `map.background: {mapDocument, timeFilter, fro
   *Browse*. `HValuePicker` option `actionsWithFilter`; `HInputResource` / form field `filterThreshold`.
 - **Go to story element** showed the start info of the story before: the label came from the old list (`HValuePicker.labelFor`
   of a stale list now asks the source first).
+
+## Change 2026-12-21: playback and editor (Artem, item 25)
+
+- **Explorer pane**: the button *Own map* is removed; the pane always uses the Map and Timeline modules of Explorer. The own
+  map and timeline are only in the editor. (Replaces that part of 27q3 §12.)
+- **Play** stops at the first press anywhere on the page (`pointerdown`, so dragging the map too; also a click in the Map
+  module in an iframe). As with *Stop*, the animation of the current element runs to its end.
+- **Editor, story topic**: a pen after the picker of *Show for* opens the record of the topic; after a save the story is read
+  again.
+- **Editor, trash on a story element** (HStoryMap option `removeElement`; not in the pane, not on websites):
+  - one pointer field (`storyElementLink`): *Remove this element from story?* Yes | Yes and delete record | Cancel. *Yes*: PATCH
+    `details: {F: []}` with `detailsMatch: {F: '=<id>'}`, on the topic for `lf:F`, on the element for `lt:F`;
+  - *Single story* or a complex rule: only *Delete record* | Cancel;
+  - other records that refer to the deleted one: a second question; the link of the topic itself is not counted.
+  - The trash icon also for *Yes* (only the link goes) is Artem's choice, an exception to the rule of the removal icons.
+- **Editor, layout**: « / » above the form collapses it. Map and timeline are in the east region of `HCardinalLayout`, resizable,
+  whatever the orientation of the stories (before: beside or under them). `HCardinalLayout` option `keepCenter`: the story keeps
+  its least width. The map is told about a new size (`invalidateSize`).

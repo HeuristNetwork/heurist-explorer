@@ -188,7 +188,7 @@
 /* the editor over the whole screen (host and header of presentationShell.css): the form is always open */
 .h-storymap-tool.is-editor { flex: 1 1 auto; min-height: 0; }
 
-/* the editor: HCardinalLayout, the form on the west, the story (and its own map) in the center; both fill their regions */
+/* the editor: HCardinalLayout, the form on the west, the story in the center, its own map on the east; all fill their regions */
 .h-storymap-tool-layout {
   position: relative;
   flex: 1 1 auto;
@@ -215,15 +215,16 @@
 .h-storymap-tool-picker { display: inline-flex; flex: 0 1 260px; min-width: 120px; }
 .h-storymap-tool-picker-input { flex: 1 1 auto; min-width: 0; }
 .h-storymap-tool-picker-input .h-form-input { margin: 0; }
+/* the pane: the picker beside the range of Show for, it takes the rest of the row; under it only when less than 110px are
+   left (pane under about 240px; the least pane has 164px inside). The record input has no width of its own (22em) here */
+.h-storymap-tool.is-viewer .h-presentation-toolbar-end { flex: 1 1 auto; }
+.h-storymap-tool.is-viewer .h-storymap-tool-scope { flex: 1 1 280px; max-width: 440px; }
+.h-storymap-tool.is-viewer .h-storymap-tool-picker { flex: 1 1 110px; min-width: 0; }
+.h-storymap-tool.is-viewer .h-storymap-tool-picker .h-storymap-tool-picker-input > .h-form-input-control > .h-form-input-control-wrap { flex: 1 1 auto; min-width: 0; }
+.h-storymap-tool.is-viewer .h-storymap-tool-picker-input .h-input-resource { flex: 1 1 auto; width: 100%; min-width: 0; }
 .h-storymap-tool-picker-note { color: var(--h-color-text-muted); font-size: var(--h-font-size-small); }
 
-/* Own map is a toggle */
-.h-storymap-tool-toolbar .h-presentation-btn.is-active {
-  border-color: var(--h-color-primary);
-  color: var(--h-color-primary);
-}
-
-/* the story with its own map and timeline: beside vertical stories, under horizontal ones (review 2026-11-25) */
+/* the story; in the editor its own map and timeline are on the east of the layout (item 25, 2026-12-21) */
 .h-storymap-tool-content {
   display: flex;
   flex: 1 1 auto;
@@ -232,19 +233,30 @@
 }
 
 .h-storymap-tool-content[hidden] { display: none; }
-.h-storymap-tool-content.is-geo-beside { flex-direction: row; }
-.h-storymap-tool-content.is-geo-below { flex-direction: column; }
 
 .h-storymap-tool-geo {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  height: 100%;
   min-height: 0;
 }
 
-.h-storymap-tool-geo[hidden] { display: none; }
-.h-storymap-tool-content.is-geo-beside .h-storymap-tool-geo { flex: 0 0 40%; border-left: 1px solid var(--h-color-border); }
-.h-storymap-tool-content.is-geo-below .h-storymap-tool-geo { flex: 0 0 50%; border-top: 1px solid var(--h-color-border); }
+/* « / » of the form: collapsed, only this button is left on the strip */
+.h-storymap-tool-form-switches { align-items: center; }
+
+.h-storymap-tool-layout .h-cardinal-region.is-collapsed > .h-storymap-tool-form {
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.h-storymap-tool-layout .h-cardinal-region.is-collapsed > .h-storymap-tool-form > :not(.h-storymap-tool-form-switches),
+.h-storymap-tool-layout .h-cardinal-region.is-collapsed .h-storymap-tool-form-switches > label { display: none; }
+
+.h-storymap-tool-layout .h-cardinal-region.is-collapsed .h-storymap-tool-form-switches {
+  justify-content: center;
+  padding: 4px 0;
+}
 
 .h-storymap-tool-map {
   position: relative;

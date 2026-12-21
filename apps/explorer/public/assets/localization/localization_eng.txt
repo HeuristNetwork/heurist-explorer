@@ -1753,8 +1753,6 @@
 #Any record#Any record
 #Story topic record type#Story topic record type
 #Reload the story#Reload the story
-#Own map#Own map
-#Show the story on its own map and timeline#Show the story on its own map and timeline
 #The records whose story can be chosen#The records whose story can be chosen
 #Choose the story topic record type in the configuration#Choose the story topic record type in the configuration
 #No records of this type in the chosen range#No records of this type in the chosen range
@@ -1884,6 +1882,17 @@
 #Edit places#Edit places
 #Edit the places of the current story element on the map#Edit the places of the current story element on the map
 #Go to a story element first#Go to a story element first
+#Edit the story topic#Edit the story topic
+#Remove this element from story?#Remove this element from story?
+#This story element is found by a query. It can be removed only by deleting its record.#This story element is found by a query. It can be removed only by deleting its record.
+#Remove story element#Remove story element
+#Yes and delete record#Yes and delete record
+#Delete record#Delete record
+#The link between the story topic and this element was not found#The link between the story topic and this element was not found
+#The story element could not be removed#The story element could not be removed
+#Other records refer to this story element#Other records refer to this story element
+#Show the configuration#Show the configuration
+#Hide the configuration#Hide the configuration
 #Story places editor#Story places editor
 #Close the places editor#Close the places editor
 #Story element#Story element

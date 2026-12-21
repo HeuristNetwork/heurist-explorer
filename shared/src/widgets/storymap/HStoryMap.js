@@ -63,6 +63,8 @@ export class HStoryMap extends HBaseWidget {
    * @param {(index: number, item: object) => void} [options.onCurrent] The current element changed.
    * @param {(recordId: number) => Promise<{saved?: boolean}|*>} [options.editRecord] Edit a story element (the Story map
    *        editor of Explorer, plan 27q4 §6): the pen and a double click on its card; the story is read again after a save.
+   * @param {(recordId: number) => Promise<{removed?: boolean}>} [options.removeElement] Remove a story element (the Story
+   *        map editor of Explorer, 2026-12-21): the trash beside the pen; the story is read again after a removal.
    * @param {() => object} [options.createList] The list widget (an HRecordList by default; tests give a stand-in).
    * @param {boolean} [options.toolbar] The bar above the list (the Story map tool of Explorer, 2026-12-10): Play / Stop
    *        (review 9, 2026-12-12), Go to an element at once (no animations of the elements between) and, with
@@ -287,7 +289,8 @@ export class HStoryMap extends HBaseWidget {
 
   /**
    * Play the story (review 9, 2026-12-12): from the next item (the first one again when it is current; from the start
-   * after the last one), each with its animation and one second after it; stops after the last item.
+   * after the last one), each with its animation and one second after it; stops after the last item, or when the user
+   * presses anywhere on the page (2026-12-21).
    *
    * @returns {Promise<void>} When the play ends or is stopped.
    */
@@ -295,6 +298,7 @@ export class HStoryMap extends HBaseWidget {
     if (this.playing || !this.items.length) return;
     const token = ++this._playToken;
     this.playing = true;
+    this._stopOnPress();
     this._syncToolbar();
     let index = this.current <= 0 ? 0 : this.current + 1;
     if (index >= this.items.length) index = 0;
@@ -314,9 +318,32 @@ export class HStoryMap extends HBaseWidget {
   stop() {
     this._playToken = (this._playToken || 0) + 1;
     clearTimeout(this._playTimer);
+    this._pressOff?.();
     if (!this.playing) return;
     this.playing = false;
     this._syncToolbar();
+  }
+
+  /**
+   * @private One press anywhere but on Play / Stop (its own click stops) ends the play; also a press in an iframe (the Map
+   * module), seen here only as the focus that goes into it.
+   */
+  _stopOnPress() {
+    this._pressOff?.();
+    const onPress = (event) => {
+      if (!this.playButton?.contains(event.target)) this.stop();
+    };
+    const onBlur = () => setTimeout(() => {
+      if (this._pressOff === off && document.activeElement?.tagName === 'IFRAME') this.stop();
+    }, 0);
+    const off = () => {
+      document.removeEventListener('pointerdown', onPress, true);
+      window.removeEventListener('blur', onBlur);
+      this._pressOff = null;
+    };
+    this._pressOff = off;
+    document.addEventListener('pointerdown', onPress, true);
+    window.addEventListener('blur', onBlur);
   }
 
   /** @returns {Promise<void>} */
@@ -594,7 +621,7 @@ export class HStoryMap extends HBaseWidget {
       viewTemplate: 'story',
       emptyResultMessage: '',
       controls: { pageSize: false, search: false, counter: false, pagination: false, viewMode: false, selectionActions: false },
-      interaction: { editEnabled: typeof this.options.editRecord === 'function', selectionEnabled: false, persistentSelectionEnabled: false, popupEnabled: false, adminInfoEnabled: false }
+      interaction: { editEnabled: typeof this.options.editRecord === 'function', deleteEnabled: typeof this.options.removeElement === 'function', selectionEnabled: false, persistentSelectionEnabled: false, popupEnabled: false, adminInfoEnabled: false }
     };
     if (this.list) {
       await this.list.applyConfiguration(options);
@@ -615,7 +642,8 @@ export class HStoryMap extends HBaseWidget {
         if (!this.playing) void this._setCurrent(index, { fromList: true });
       },
       // the editor (27q4 §6): a story element, not the start / end cards (ids -1 / -2)
-      onEditRecord: (id) => void this._editRecord(id)
+      onEditRecord: (id) => void this._editRecord(id),
+      onDeleteRecord: (id) => void this._removeRecord(id)
     });
     await this.list?.setData({ querySource: null, records });
     this._syncToolbar();
@@ -626,6 +654,22 @@ export class HStoryMap extends HBaseWidget {
     if (!(Number(id) > 0) || typeof this.options.editRecord !== 'function') return;
     const result = await this.options.editRecord(Number(id));
     if (result?.saved) await this.refresh();
+  }
+
+  /**
+   * @private Remove a story element; then the story is read again. The current element stays; when it was the removed one,
+   * the next one (else the one before) becomes current.
+   */
+  async _removeRecord(id) {
+    const recordId = Number(id);
+    if (!(recordId > 0) || typeof this.options.removeElement !== 'function') return;
+    this.stop();
+    const result = await this.options.removeElement(recordId);
+    if (!result?.removed) return;
+    const index = this.items.findIndex((item) => this._recordOf(item).rec_ID === recordId);
+    const near = index >= 0 && index === this.current ? this.items[index + 1] || this.items[index - 1] : null;
+    await this.refresh();
+    if (near) this.goTo(this._recordOf(near).rec_ID);
   }
 
   /** @private A record of the list: the element as found, the start (the topic) or the end. */

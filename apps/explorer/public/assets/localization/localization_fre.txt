@@ -1773,8 +1773,6 @@
 #Any record#Tout enregistrement
 #Story topic record type#Type d'enregistrement des sujets
 #Reload the story#Recharger l'histoire
-#Own map#Carte propre
-#Show the story on its own map and timeline#Afficher l'histoire sur sa propre carte et sa chronologie
 #The records whose story can be chosen#Les enregistrements dont l'histoire peut être choisie
 #Choose the story topic record type in the configuration#Choisissez le type d'enregistrement des sujets dans la configuration
 #No records of this type in the chosen range#Aucun enregistrement de ce type dans la plage choisie
@@ -1904,6 +1902,17 @@
 #Edit places#Modifier les lieux
 #Edit the places of the current story element on the map#Modifier sur la carte les lieux de l'élément courant du récit
 #Go to a story element first#Allez d'abord à un élément du récit
+#Edit the story topic#Modifier le sujet du récit
+#Remove this element from story?#Retirer cet élément du récit ?
+#This story element is found by a query. It can be removed only by deleting its record.#Cet élément du récit est trouvé par une requête. Il ne peut être retiré qu'en supprimant son enregistrement.
+#Remove story element#Retirer l'élément du récit
+#Yes and delete record#Oui, et supprimer l'enregistrement
+#Delete record#Supprimer l'enregistrement
+#The link between the story topic and this element was not found#Le lien entre le sujet du récit et cet élément n'a pas été trouvé
+#The story element could not be removed#L'élément du récit n'a pas pu être retiré
+#Other records refer to this story element#D'autres enregistrements font référence à cet élément du récit
+#Show the configuration#Afficher la configuration
+#Hide the configuration#Masquer la configuration
 #Story places editor#Éditeur des lieux du récit
 #Close the places editor#Fermer l'éditeur des lieux
 #Story element#Élément du récit

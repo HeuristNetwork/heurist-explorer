@@ -46,6 +46,8 @@ const DEFAULT_OPTIONS = {
   minSouth: 120,
   minCenterWidth: 240,
   minCenterHeight: 180,
+  // the center keeps its least size also when both opposite edges are shown
+  keepCenter: false,
   // narrow collapse/maximize buttons on the dividers (setSplitterButtons)
   splitterButtons: false
 };
@@ -965,7 +967,11 @@ export class HCardinalLayout extends EventTarget {
     const centerMinimum = horizontal
       ? this.options.minCenterWidth
       : this.options.minCenterHeight;
-    const maximum = Math.max(minimum, available - centerMinimum - this.options.splitterSize);
+    const opposite = OPPOSITE[region];
+    const taken = this.options.keepCenter && this.state[opposite].visible
+      ? this._effectiveSize(opposite) + this.options.splitterSize
+      : 0;
+    const maximum = Math.max(minimum, available - centerMinimum - this.options.splitterSize - taken);
 
     return Math.max(minimum, Math.min(value, maximum));
   }

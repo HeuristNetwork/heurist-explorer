@@ -116,3 +116,12 @@ test('getState/setState carry the maximized state', () => {
   other.setState(state);
   assert.equal(other.isMaximized('west'), true);
 });
+
+test('keepCenter: the center keeps its least width between west and east', () => {
+  const plain = layout();
+  assert.equal(plain.setSize('east', 900), 753, 'without it the opposite pane is not counted');
+  const cardinal = layout({ keepCenter: true });
+  assert.equal(cardinal.setSize('east', 900), 1000 - 240 - 7 - 300 - 7);
+  cardinal.collapse('west');
+  assert.equal(cardinal.setSize('east', 900), 1000 - 240 - 7 - 26 - 7, 'a collapsed pane takes its strip');
+});

@@ -4,6 +4,11 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-21: Story map, playback and editor** (Artem, item 25; `27q1`, last Change 2026-12-21): no own map in the Explorer pane;
+any click stops *Play*; editor: pen of the story topic, trash on a story element, form can be collapsed, map and timeline in a
+resizable east pane. Tests pass, editor and pane checked in a browser without a login; explorer and website built, not deployed, not
+committed. Next: check saving the topic and removing an element with a login.
+
 **2026-12-21: Record editor, owner and access** (Artem; plan `21`, Admin panel): changes count at once, without Apply; *Close* and
 *Restore*. Small pen in the Quick editor of a Query Source. Not committed.
 
