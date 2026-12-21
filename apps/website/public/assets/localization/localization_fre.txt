@@ -1032,3 +1032,4 @@
 #Parameterized#Paramétrée
 #Geo enabled#Géographique
 #Time enabled#Temporelle
+#Bring back the saved owner and access#Rétablir le propriétaire et l’accès enregistrés

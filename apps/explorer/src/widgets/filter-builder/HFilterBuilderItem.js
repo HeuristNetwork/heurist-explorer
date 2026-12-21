@@ -834,7 +834,7 @@ export class HFilterBuilderItem extends HBaseWidget {
     // owner: groups and users; creator / bookmarked by: users - all visible ones from
     // HDbDefs, no server request (V5); guests (nothing visible) type an ID instead
     if (['owner', 'addedby', 'user'].includes(this.row.dty)) {
-      const source = new UserGroupSource(this.dbdefs, { groups: this.row.dty === 'owner' });
+      const source = new UserGroupSource(this.dbdefs, { groups: this.row.dty === 'owner', everyone: this.row.dty === 'owner' });
       if (this.dbdefs?.hasUserGroups?.() && source.isAvailable()) {
         const host = document.createElement('div');
         host.className = 'h-fbitem-value-widget';

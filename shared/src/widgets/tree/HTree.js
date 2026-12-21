@@ -42,8 +42,8 @@ export class HTree extends HBaseWidget {
    * @param {Array<{id: string, label: string, icon?: string, title?: string, badge?: string, muted?: boolean,
    *        bold?: boolean, danger?: boolean, draggable?: boolean, children?: Array}>} [options.items] `bold`: the label in bold;
    *        `danger`: the label in the danger colour (an item with a problem).
-   * @param {(item: object) => Array<{action: string, icon: string, title: string, label?: string, always?: boolean}>} [options.tools]
-   *        Tools of an item; shown on hover and on the selected item, `always` ones all the time. `label`: a
+   * @param {(item: object) => Array<{action: string, icon: string, title: string, label?: string, always?: boolean, lead?: boolean}>} [options.tools]
+   *        Tools of an item (`lead`: before its icon, the others at the end); shown on hover and on the selected item, `always` ones all the time. `label`: a
    *        caption after the icon.
    * @param {(dragId: string, targetId: string, position: string) => boolean} [options.canDrop]
    * @param {(dragId: string, targetId: string, position: string) => void} [options.onDrop]
@@ -165,11 +165,16 @@ export class HTree extends HBaseWidget {
   /** Mark an item as selected (no onSelect). */
   select(id) {
     this.selectedId = id ?? null;
+    this._markSelected();
+    this._row(this.selectedId)?.scrollIntoView?.({ block: 'nearest' });
+  }
+
+  /** @private */
+  _markSelected() {
     for (const row of this.root?.querySelectorAll('.h-tree-row') || []) {
       row.classList.toggle('h-tree-selected', row.dataset.id === this.selectedId);
       row.setAttribute('aria-selected', String(row.dataset.id === this.selectedId));
     }
-    this._row(this.selectedId)?.scrollIntoView?.({ block: 'nearest' });
   }
 
   /** Mark an item as hovered from outside (the preview), or none. */
@@ -211,7 +216,18 @@ export class HTree extends HBaseWidget {
     return this._collapsed.has(item.id) && this._canCollapse(item);
   }
 
+  /** Draw the items in place: the list and its hosts stay scrolled where they are (`select` shows an item). */
   _draw() {
+    const scrolled = [];
+    for (let host = this.root; host; host = host.parentElement) {
+      if (host.scrollTop) scrolled.push([host, host.scrollTop]);
+    }
+    this._drawItems();
+    for (const [host, top] of scrolled) host.scrollTop = top;
+  }
+
+  /** @private */
+  _drawItems() {
     this.root.replaceChildren();
     if (!this.items.length) {
       const empty = document.createElement('div');
@@ -221,7 +237,7 @@ export class HTree extends HBaseWidget {
       return;
     }
     this.root.append(this._list(this.items, 0));
-    this.select(this.selectedId);
+    this._markSelected();
     this.highlight(this.highlightedId);
   }
 
@@ -267,6 +283,8 @@ export class HTree extends HBaseWidget {
       }
       row.append(toggle);
     }
+    const tools = this.options.tools?.(item) || [];
+    row.append(...tools.filter((tool) => tool.lead).map((tool) => this._toolButton(tool)));
     if (item.icon) {
       const icon = document.createElement('i');
       icon.className = `h-tree-icon fa-solid ${item.icon}`;
@@ -283,32 +301,35 @@ export class HTree extends HBaseWidget {
       badge.textContent = item.badge;
       row.append(badge);
     }
-    const tools = this.options.tools?.(item) || [];
-    if (tools.length) {
+    const endTools = tools.filter((tool) => !tool.lead);
+    if (endTools.length) {
       const box = document.createElement('span');
       box.className = 'h-tree-tools';
-      for (const tool of tools) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = tool.always ? 'h-tree-tool h-tree-tool-always' : 'h-tree-tool';
-        button.dataset.action = tool.action;
-        button.title = tool.title || tool.action;
-        button.setAttribute('aria-label', button.title);
-        const icon = document.createElement('i');
-        icon.className = `fa-solid ${tool.icon}`;
-        icon.setAttribute('aria-hidden', 'true');
-        button.append(icon);
-        if (tool.label) {
-          const caption = document.createElement('span');
-          caption.className = 'h-tree-tool-label';
-          caption.textContent = tool.label;
-          button.append(caption);
-        }
-        box.append(button);
-      }
+      box.append(...endTools.map((tool) => this._toolButton(tool)));
       row.append(box);
     }
     return row;
+  }
+
+  /** @private The button of a tool. */
+  _toolButton(tool) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `h-tree-tool${tool.always ? ' h-tree-tool-always' : ''}${tool.lead ? ' h-tree-tool-lead' : ''}`;
+    button.dataset.action = tool.action;
+    button.title = tool.title || tool.action;
+    button.setAttribute('aria-label', button.title);
+    const icon = document.createElement('i');
+    icon.className = `fa-solid ${tool.icon}`;
+    icon.setAttribute('aria-hidden', 'true');
+    button.append(icon);
+    if (tool.label) {
+      const caption = document.createElement('span');
+      caption.className = 'h-tree-tool-label';
+      caption.textContent = tool.label;
+      button.append(caption);
+    }
+    return button;
   }
 
   _choose(id) {

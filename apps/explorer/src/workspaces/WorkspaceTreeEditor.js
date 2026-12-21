@@ -15,7 +15,7 @@
 
 import { $HR } from '#shared/ui';
 import { cmsFilterItemKey } from '#shared/site/cmsFilterWidget.js';
-import { addNodes, canMoveNode, findNode, isFolder, moveNode, newFolderKey, removeNode, replaceNode, treeSources } from '#shared/data/workspaceTree.js';
+import { addNodes, canMoveNode, findNode, insertNodes, isFolder, moveNode, newFolderKey, removeNode, replaceNode, treeSources } from '#shared/data/workspaceTree.js';
 import { openEditFormDialog } from '#shared/widgets/edit-form/editFormDialog.js';
 import { HBaseWidget } from '#shared/widgets/HBaseWidget.js';
 import { HTree } from '#shared/widgets/tree/HTree.js';
@@ -30,6 +30,7 @@ export class WorkspaceTreeEditor extends HBaseWidget {
    * @param {(node: object) => string} options.label Caption of a query source.
    * @param {(sources: Array<object>) => Promise<void>|void} [options.onChange] The query sources of the list are others now;
    *        it is drawn again after it.
+   * @param {() => Promise<void>|void} [options.onFolder] A folder was added.
    * @returns {WorkspaceTreeEditor}
    */
   attach(container, options = {}) {
@@ -40,14 +41,15 @@ export class WorkspaceTreeEditor extends HBaseWidget {
 
   /** @returns {WorkspaceTreeEditor} */
   render() {
+    const folderBefore = { action: 'folder', icon: 'fa-plus', title: $HR('Add a new folder before this item'), lead: true };
     this.tree = new HTree().attach(this.container, {
       items: this._items(this.nodes),
       emptyText: $HR('No query sources'),
       collapsible: (item) => item.isFolder === true,
-      tools: (item) => (item.isFolder ? [
+      tools: (item) => [folderBefore, ...(item.isFolder ? [
         { action: 'rename', icon: 'fa-pen', title: $HR('Rename folder') },
         { action: 'remove', icon: 'fa-xmark', title: $HR('Remove the folder; its Query Sources stay in the list') }
-      ] : [{ action: 'remove', icon: 'fa-xmark', title: $HR('Remove from the list') }]),
+      ] : [{ action: 'remove', icon: 'fa-xmark', title: $HR('Remove from the list') }])],
       canDrop: (key, target, position) => canMoveNode(this.nodes, key, target, position),
       onDrop: (key, target, position) => {
         this.nodes = moveNode(this.nodes, key, target, position);
@@ -55,7 +57,11 @@ export class WorkspaceTreeEditor extends HBaseWidget {
         this.tree.expandTo(key);
       },
       onActivate: (key) => void this.renameFolder(key),
-      onTool: (action, key) => void (action === 'rename' ? this.renameFolder(key) : this.setNodes(removeNode(this.nodes, key)))
+      onTool: (action, key) => {
+        if (action === 'folder') void this.addFolder(key);
+        else if (action === 'rename') void this.renameFolder(key);
+        else void this.setNodes(removeNode(this.nodes, key));
+      }
     });
     this.tree.render();
     this.state = 'rendered';
@@ -95,18 +101,20 @@ export class WorkspaceTreeEditor extends HBaseWidget {
   }
 
   /**
-   * Ask for the name of a new folder and add it to the selected folder, or at the end of the list; it is selected then.
+   * Ask for the name of a new folder and add it before an item, or at the top of the list; it is selected then.
    *
+   * @param {string|null} [before] Key of the item; default: the selected one.
    * @returns {Promise<boolean>} False when cancelled.
    */
-  async addFolder() {
+  async addFolder(before = this.tree?.selectedId ?? null) {
     const folder = await this._askName('Add folder');
     if (!folder || !this.tree) return false;
     const key = newFolderKey(this.nodes);
-    this.nodes = addNodes(this.nodes, [{ key, folder, children: [] }], this.tree.selectedId);
+    this.nodes = insertNodes(this.nodes, [{ key, folder, children: [] }], before);
     this._draw();
     this.tree.expandTo(key);
     this.tree.select(key);
+    await this.options.onFolder?.();
     return true;
   }
 

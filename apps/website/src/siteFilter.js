@@ -30,7 +30,7 @@ import { savedFilterDataSource, savedFilterRecord } from '#shared/data/savedFilt
 import {
   availableFilterItems, cmsFilterItemKey, cmsFilterWidgetSettings, querySourceInfo, resolveCmsFilterItem
 } from '#shared/site/cmsFilterWidget.js';
-import { loadWorkspace } from '#shared/data/workspaces.js';
+import { WORKSPACE_SEARCH_MIN, loadWorkspace } from '#shared/data/workspaces.js';
 import { cmsFilterDataSourceRequest, cmsFilterFormValues } from '#shared/site/cmsSavedFilter.js';
 
 /** The definitions by database and language: read once for the widgets and saved filters of the page. */
@@ -138,7 +138,8 @@ export async function mountPageFilter(host, instance, config, { id, sync, pageRe
     // the folders of a workspace
     tree: settings.tree || null,
     group: settings.group,
-    search: settings.search,
+    // a workspace: only above a long list
+    search: settings.search && (!settings.preset || items.length > WORKSPACE_SEARCH_MIN),
     // by kind only a list of query sources: the kind of a saved filter is not known
     kindFilter: items.every((item) => item.kind === 'source'),
     dbdefs: definitions,

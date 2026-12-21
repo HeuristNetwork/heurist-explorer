@@ -2195,7 +2195,8 @@ export class MapApplication {
     const inWorkspace = stored?.mapLayer?.options?.workspaceEntry === true
       || this.host.isDataSourceInWorkspace(source);
     if (inWorkspace) await this.host.removeDataSourceFromWorkspace(source);
-    else await this.host.addDataSourceToWorkspace(this.dataSourceWithLayerState(source, layer));
+    // null: not added, "Selected" is full (Explorer shows a message)
+    else if (await this.host.addDataSourceToWorkspace(this.dataSourceWithLayerState(source, layer)) === null) return false;
     if (stored?.mapLayer?.options) stored.mapLayer.options.workspaceEntry = !inWorkspace;
     if (layer.options) layer.options.workspaceEntry = !inWorkspace;
     this.controlPanel?.refresh?.();

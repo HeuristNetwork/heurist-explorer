@@ -478,13 +478,13 @@ export class HFilterInlineHelper extends HBaseWidget {
     if (['owner', 'addedby', 'user'].includes(base) && this.dbdefs.hasUserGroups?.()) {
       const sign = /^-/.test(valTail) ? '-' : '';
       const typed = valTail.replace(/^-/, '');
-      const people = new UserGroupSource(this.dbdefs, { groups: base === 'owner' }).items();
+      const people = new UserGroupSource(this.dbdefs, { groups: base === 'owner', everyone: base === 'owner' }).items();
       // text operators do not apply: users and groups match by ID ("-" negates)
       items.length = 0;
       for (const person of people) {
         items.push({
           label: person.label,
-          sub: person.group === 'groups' ? $HR('group') : $HR('user'),
+          sub: person.group !== 'users' ? $HR('group') : $HR('user'),
           insert: `${keyPrefix}${sign}${person.value} `
         });
       }

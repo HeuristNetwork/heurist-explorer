@@ -124,6 +124,9 @@ test('UserGroupSource lists groups then users, alphabetically', async () => {
   assert.equal(items[0].role, 'admin');
   assert.deepEqual(labels((await new UserGroupSource(dbdefs, { groups: false }).load()).items), ['Alice', 'bob']);
   assert.equal(new UserGroupSource({}).isAvailable(), false);
+  const everyone = new UserGroupSource(dbdefs, { everyone: true });
+  assert.deepEqual((await everyone.load()).items[0], { value: 0, label: 'Everyone', group: 'everyone' });
+  assert.deepEqual([everyone.labelFor('0'), everyone.labelFor(0)], ['Everyone', 'Everyone']);
 });
 
 /** Fake API returning a fixed values payload and recording requests. */

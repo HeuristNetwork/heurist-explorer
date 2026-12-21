@@ -16,7 +16,8 @@
 import { $HR, applyI18n, HMsg, InlineHelp } from '#shared/ui';
 import { ownerSections } from '#shared/utils/ownerSections.js';
 import { HFilter } from '#shared/widgets/filter/HFilter.js';
-import { ALL_SOURCES } from '../workspaces/WorkspaceManager.js';
+import { WORKSPACE_SEARCH_MIN } from '#shared/data/workspaces.js';
+import { ALL_SOURCES, OTHER_USERS } from '../workspaces/WorkspaceManager.js';
 import { isModuleUsed, MODULE_TYPES, moduleTypesInOrder } from '../core/ExplorerUiConfig.js';
 import { ExplorerRail } from './ExplorerRail.js';
 import { ExplorerConfigurationDialog } from './config/ExplorerConfigurationDialog.js';
@@ -42,7 +43,7 @@ export class ExplorerControlPanel {
     this.pinnedPanels = new Map();
     this._savedFilterView = { text: '', type: '' };
     // owner sections the user collapsed, per list ('filters' | 'sources')
-    this._collapsedOwners = { filters: new Set(), sources: new Set() };
+    this._collapsedOwners = { filters: new Set(), sources: new Set(), workspaces: new Set() };
     this._recordTypeView = { sort: 'usage', groups: false };
     this._querySourceView = { text: '', kinds: [] };
     // the list of workspaces in place of the query sources (plan 21b)
@@ -1154,14 +1155,15 @@ export class ExplorerControlPanel {
     const panel = document.createElement('div');
     panel.className = 'h-explorer-source-panel h-explorer-query-sources';
     const { mode, group, search, tree } = this.application.workspaces.get(key).settings;
+    const items = this.application.workspaces.items(key);
     if (this._workspaceView?.key !== key) this._workspaceView = { key, text: '', kinds: [], collapsed: new Set() };
     const view = this._workspaceView;
     this._sourceFilter(panel, {
-      items: this.application.workspaces.items(key),
+      items,
       mode,
       tree,
       group,
-      search,
+      search: search && items.length > WORKSPACE_SEARCH_MIN,
       collapsed: view.collapsed,
       ...searchView(view)
     });
@@ -1185,7 +1187,7 @@ export class ExplorerControlPanel {
   }
 
   /**
-   * The list of workspaces (plan 21b): All Query Sources, Selected, then the saved ones.
+   * The list of workspaces (plan 21b): All Query Sources, Selected, then the saved ones by owner.
    *
    * @private
    * @returns {HTMLElement} The generated panel element.
@@ -1221,13 +1223,28 @@ export class ExplorerControlPanel {
       if (app.workspaces?.available) panel.append(this._emptyMessage('No saved workspaces'));
       return panel;
     }
-    const canEdit = app.canEditWorkspaces?.() === true;
-    const rows = list(saved.map((workspace) => row(String(workspace.id), workspace.title,
+    const workspaceRow = (workspace) => row(String(workspace.id), workspace.title,
       () => this._chooseWorkspace(String(workspace.id)), [
         this._headerButton('fa-copy', 'Copy to Selected: add its Query Sources to Map and Timeline as hidden layers',
           () => void app.copyWorkspaceToSelected(workspace.id)),
-        ...(canEdit ? [this._headerButton('fa-pen', 'Edit workspace', () => void app.openWorkspaceEditor(workspace.id))] : [])
-      ])));
+        ...(app.canEditWorkspace?.(workspace.id) === true
+          ? [this._headerButton('fa-pen', 'Edit workspace', () => void app.openWorkspaceEditor(workspace.id))] : [])
+      ]);
+    const sections = app.workspaces.sections();
+    const rows = list(sections ? [] : saved.map(workspaceRow));
+    if (sections) {
+      this._appendSections(rows, sections, this._collapsedOwners.workspaces, (workspace, section) => {
+        const element = workspaceRow(workspace);
+        if (section.key === OTHER_USERS && workspace.ownerName) {
+          const owner = document.createElement('span');
+          owner.className = 'h-explorer-workspace-owner';
+          owner.textContent = workspace.ownerName;
+          owner.title = workspace.ownerName;
+          element.querySelector('.h-explorer-source-select')?.append(owner);
+        }
+        return element;
+      });
+    }
     rows.classList.add('h-explorer-saved-workspaces');
     panel.append(rows);
     return panel;
@@ -1290,9 +1307,12 @@ export class ExplorerControlPanel {
    *
    * @private
    * @param {{id: number, title: string, parametrized?: boolean, hasRules?: boolean}} source List item.
+   * @param {object} [options]
+   * @param {Function} [options.activate] Run it (default: the Query Source as stored).
+   * @param {Function|null} [options.remove] A cross after the pen: take it off "Selected".
    * @returns {HTMLElement} The row.
    */
-  _querySourceRow(source) {
+  _querySourceRow(source, { activate = () => this._activateQuerySource(source.id), remove = null } = {}) {
     const reference = { type: 'source', id: source.id };
     const favorite = this.application.favorites?.has?.(reference) === true;
     const row = document.createElement('div');
@@ -1313,7 +1333,7 @@ export class ExplorerControlPanel {
     title.className = 'h-explorer-source-title';
     title.textContent = source.title;
     select.append(title, this._sourceMarks(source));
-    select.addEventListener('click', () => void this._activateQuerySource(source.id));
+    select.addEventListener('click', () => void activate());
     const edit = document.createElement('button');
     edit.type = 'button';
     edit.className = 'heurist-icon-button h-explorer-filter-edit';
@@ -1323,6 +1343,11 @@ export class ExplorerControlPanel {
     edit.addEventListener('click', () => void this._editQuerySource(source.id));
     row.append(star, select);
     if (this.application.canEditRecordType?.('RT_QUERY_SOURCE') === true) row.append(edit);
+    if (remove) {
+      const cross = this._headerButton('fa-xmark', 'Remove from Selected', remove);
+      cross.classList.add('h-explorer-filter-edit');
+      row.append(cross);
+    }
     return row;
   }
 
@@ -1364,8 +1389,23 @@ export class ExplorerControlPanel {
    */
   _appendOwnerSections(list, items, kind, renderRow) {
     const searching = Boolean(String((kind === 'filters' ? this._savedFilterView : this._querySourceView).text || '').trim());
-    const collapsed = this._collapsedOwners[kind];
-    for (const section of ownerSections(items, this.application.userGroups?.data || null)) {
+    this._appendSections(list, ownerSections(items, this.application.userGroups?.data || null), this._collapsedOwners[kind],
+      renderRow, searching);
+  }
+
+  /**
+   * Append collapsible sections with their rows.
+   *
+   * @private
+   * @param {HTMLElement} list List container.
+   * @param {Array<{key: string, label: string, items: Array<object>}>} sections
+   * @param {Set<string>} collapsed Keys of the collapsed sections, kept up to date.
+   * @param {Function} renderRow `(item, section) → HTMLElement`.
+   * @param {boolean} [searching=false] All sections open, their state is not kept.
+   * @returns {void}
+   */
+  _appendSections(list, sections, collapsed, renderRow, searching = false) {
+    for (const section of sections) {
       const details = document.createElement('details');
       details.className = 'h-explorer-owner-section';
       details.open = searching || !collapsed.has(section.key);
@@ -1378,7 +1418,7 @@ export class ExplorerControlPanel {
       count.className = 'h-explorer-owner-count';
       count.textContent = String(section.items.length);
       summary.append(name, count);
-      details.append(summary, ...section.items.map(renderRow));
+      details.append(summary, ...section.items.map((item) => renderRow(item, section)));
       details.addEventListener('toggle', () => {
         if (searching) return;
         if (details.open) collapsed.delete(section.key);
@@ -1456,8 +1496,10 @@ export class ExplorerControlPanel {
       if (filled && canEdit) buttons.push(this._headerButton('fa-floppy-disk', 'Save as workspace', () => void app.saveSelectedAsWorkspace()));
       if (filled) buttons.push(this._headerButton('fa-eraser', 'Clear Selected', () => void app.clearSelectedSources()));
     } else if (key !== ALL_SOURCES) {
-      if (canEdit && canAdd) buttons.push(add(key));
-      if (canEdit) buttons.push(this._headerButton('fa-pen', 'Edit workspace', () => void app.openWorkspaceEditor(Number(key))));
+      const canChange = app.canEditWorkspace?.(key) === true;
+      // without the right (Website filters of a group of others) it is only saved
+      if (canAdd) buttons.push(add(canChange ? key : null));
+      if (canChange) buttons.push(this._headerButton('fa-pen', 'Edit workspace', () => void app.openWorkspaceEditor(Number(key))));
     } else if (canAdd) {
       buttons.push(
         add(),
@@ -1504,44 +1546,48 @@ export class ExplorerControlPanel {
   }
 
   /**
-   * Build the content of "Selected", the per-browser workspace (shown on Map and Timeline).
+   * Build the content of "Selected", the per-browser workspace (shown on Map and Timeline): the same list as All Query
+   * Sources, without sections by owner, with a cross in the rows.
    *
    * @private
    * @returns {HTMLElement} The generated panel element.
    */
   _buildWorkspacePanel() {
     if (this._workspaceChooser) return this._buildWorkspaceChooser();
+    const app = this.application;
     const panel = document.createElement('div');
-    panel.className = 'h-explorer-source-panel';
-    const entries = this.application.workspace?.list?.() || [];
-    if (!entries.length) {
-      panel.append(this._emptyMessage('No workspace items'));
-      return panel;
-    }
-    const list = document.createElement('div');
-    list.className = 'h-explorer-source-list';
-    const currentSources = this.application.getQuerySources?.() || [];
-    for (const entry of entries) {
-      const reference = entry?.dataSource?.reference || entry?.reference || null;
-      const sourceId = reference?.type === 'source' ? Number(reference.id) : 0;
-      const current = sourceId > 0 ? currentSources.find((item) => Number(item.id) === sourceId) : null;
-      const displayEntry = current?.title ? { ...entry, title: current.title } : entry;
-      list.append(this._sourceRow(displayEntry, {
-        icon: 'fa-regular fa-object-group',
-        activate: async () => {
-          try {
-            const activated = await this.application.activateWorkspaceEntry(entry);
-            if (activated) this.closeToolPanel();
-          } catch (error) {
-            HMsg.showMsgErr(error?.message || String(error));
-          }
-        },
-        remove: () => this.application.removeDataSourceFromWorkspace(entry.key),
-        removeTitle: 'Remove from workspace'
-      }));
-    }
-    panel.append(list);
+    panel.className = 'h-explorer-source-panel h-explorer-query-sources';
+    const listed = new Map((app.getQuerySources?.() || []).map((source) => [Number(source.id), source]));
+    const items = (app.workspace?.list?.() || []).map((entry) => {
+      const reference = entry.dataSource?.reference || entry.reference;
+      const id = reference?.type === 'source' ? Number(reference.id) : 0;
+      return { title: entry.title, ...listed.get(id), key: entry.key, id, entry };
+    });
+    this._selectedView ??= { text: '', kinds: [] };
+    this._sourceFilter(panel, {
+      items,
+      mode: 'list',
+      search: items.length > WORKSPACE_SEARCH_MIN,
+      emptyText: 'No workspace items',
+      renderItem: ({ entry, ...item }) => {
+        const activate = () => this._activateSelected(entry);
+        const remove = () => app.removeDataSourceFromWorkspace(entry.key);
+        // an older entry that is not a Query Source: only its title
+        return item.id ? this._querySourceRow(item, { activate, remove })
+          : this._sourceRow(entry, { icon: 'fa-regular fa-object-group', activate, remove, removeTitle: 'Remove from Selected' });
+      },
+      ...searchView(this._selectedView)
+    });
     return panel;
+  }
+
+  /** @private Run an entry of "Selected" with its own presentation settings; the panel closes when it runs. */
+  async _activateSelected(entry) {
+    try {
+      if (await this.application.activateWorkspaceEntry(entry)) this.closeToolPanel();
+    } catch (error) {
+      HMsg.showMsgErr(error?.message || String(error));
+    }
   }
 
   /**

@@ -69,23 +69,33 @@
 
 .h-filter-controls {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
 
-.h-filter-search { min-width: 120px; }
+/* the search and the filter by kind in one line, also in a narrow pane */
+.h-filter-controls .h-filter-search {
+  flex: 1 1 60px;
+  width: 60px;
+  min-width: 60px;
+}
 
 /* the search as high as the filter by kind (.h-grow takes the minimum height of an input away) */
 .h-filter-controls .h-filter-search,
 .h-filter-controls .h-select { height: var(--h-control-height); }
 
 .h-filter-kinds {
-  flex: 0 1 140px;
-  min-width: 110px;
+  flex: 1 1 100px;
+  min-width: 90px;
+  max-width: 180px;
 }
 
 .h-filter-kinds .h-input-label { display: none; }
+
+/* not wider than its place */
+.h-filter-controls .h-filter-kinds .h-select { min-width: 0; }
+
+.h-filter-kinds .h-form-input-control-wrap { min-width: 0; }
 
 .h-filter-empty { margin: 8px; font-style: italic; }
 

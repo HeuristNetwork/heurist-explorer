@@ -1,6 +1,6 @@
 # 21b Query Source workspaces (item 24)
 
-**Status: agreed with Artem 2026-12-20; phases A-D implemented 2026-12-20 (see *Implementation notes*), not committed, explorer and website deployed; Explorer checked in a browser without a login with a simulated workspace; editor, manager and website page not checked live, because the term 2-10648 was not in the test databases then; review 1 (2026-12-20, see below) done, explorer, website and map deployed; review 2 and phase E (tree) done 2026-12-20, explorer and website deployed.**
+**Status: agreed with Artem 2026-12-20; phases A-D implemented 2026-12-20 (see *Implementation notes*), not committed, explorer and website deployed; Explorer checked in a browser without a login with a simulated workspace; editor, manager and website page not checked live, because the term 2-10648 was not in the test databases then; review 1 (2026-12-20, see below) done, explorer, website and map deployed; review 2 and phase E (tree) done 2026-12-20, explorer and website deployed; reviews 3 to 5 (2026-12-21, see the end) done.**
 
 ## Context
 
@@ -175,3 +175,47 @@ The term 2-10648 is now in `demo_4`.
 **Editing in the docked list of Explorer itself** (deferred, Artem 2026-12-20; proposal: button *Edit order* in the panel header, with Save and Cancel): the list of the editor is a separate widget,
 `WorkspaceTreeEditor`, which can be used there. Still needed: an edit mode of the panel, saving of each change, rights on the
 record, and a check that nobody else changed the workspace meanwhile.
+
+## Review 3 (2026-12-21): list by owner, edit rights
+
+Agreed with Artem:
+
+- **Owner and visibility stay as they are**: a new workspace belongs to the current user and is public; no ownership form in the
+  Workspace editor (*Properties* in the Workspace manager). A workspace that is not public does not work in the website Filter
+  for visitors: the page reads it as the visitor.
+- **The list in Explorer** has all workspaces the user can read: sections Mine, the user's groups, Website filters, Everyone (as
+  the Query Sources list), then one section *Other users* with the owner name in the row. A plain list for a guest, and when all
+  are the user's own. `WorkspaceManager.sections`; `listWorkspaces` gives `ownerGroupId`, `ownerName`.
+- **The pen** (and *Add new Query Source* above an open workspace) only with edit rights: `ExplorerApplication.canEditWorkspace`,
+  by the owner as `editableIds` on the server. Extra edit groups of a record (hidden in our editor) are not considered.
+  *Copy to Selected* is on every workspace. The Workspace manager and the website designer still show their pen on all; the
+  editor then refuses at once with a message, not on Save.
+- The French Explorer manual has no section *Workspace*, so only the English one is changed.
+
+## Review 4 (2026-12-21, Artem)
+
+- **Editor**: *Clear all* asks first. The folders are kept with every *Show as* (since phase E). Sources that were deleted or that
+  the user cannot read are taken off the list when the editor opens, with a line that names them; stored with Save.
+  A small *+* before each item adds a folder before it; *Add folder* adds it before the selected item, or on top
+  (`insertNodes`). The list keeps its scroll position after a drop (`HTree._draw`).
+- **Managers**: *Everyone* in the owner list of the filter form (`UserGroupSource`, option `everyone`), also in Filter Forms, the
+  Filter Builder and the inline helper.
+- **Query Sources list**: search and filter by kind in one line, also in a narrow pane.
+- **Workspaces of other users are not listed** (replaces the section *Other users* of review 3): the list is a personal setting.
+  Switched off by `SHOW_OTHER_USERS` in `WorkspaceManager.js`, the code stays. A guest sees those of Everyone and Website filters.
+- **Same names**: a warning below the name input while typing (`sameNameWarning.js`), for Query Sources (quick and full editor)
+  and workspaces. Chosen instead of a question on Save: it is seen in time and needs no extra click. Only the loaded list is
+  checked; it does not prevent the save.
+- ***Selected*** has the rows of *All Query Sources* (star, marks, pen) and a cross, without sections by owner. At most 21
+  entries (`SELECTED_LIMIT`); *Copy to Selected* adds the first ones that fit and tells how many were not added.
+- **Search and filter** of a workspace are shown only above more than 12 sources (`WORKSPACE_SEARCH_MIN`), in Explorer and on
+  website pages; the same for *Selected*.
+
+## Review 5 (2026-12-21, Artem)
+
+- The *+* (folder before an item) is shown on mouse over and on the selected item, as the cross; hidden it keeps its place.
+- **A new Query Source goes to the current workspace** (the one chosen in the Query Sources list): Save of the query editor, the
+  inline editor, and Save selection / collection as Query Source, as *Add new Query Source* already did
+  (`_addToCurrentWorkspace`). With *All Query Sources*, and after an update, nothing is added. If it cannot be added, it stays saved.
+- *Add new Query Source* is always above a saved workspace; for a workspace that the user cannot change (Website filters without
+  membership) the new one is only saved. *Add* in the Query Source manager does not add to a workspace.

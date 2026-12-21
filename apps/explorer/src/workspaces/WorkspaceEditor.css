@@ -21,4 +21,10 @@
   font-size: var(--h-font-size-small);
 }
 
+.h-workspace-editor-missing {
+  margin: 0 0 8px;
+  color: var(--h-color-warning);
+  font-size: var(--h-font-size-small);
+}
+
 .h-workspace-editor-hint:empty { display: none; }

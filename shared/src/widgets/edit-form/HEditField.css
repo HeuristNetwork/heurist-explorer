@@ -133,6 +133,9 @@
   color: var(--h-color-warning);
 }
 
+/* another item has this name (sameNameWarning.js): under the input, as the help text */
+.h-edit-field-issue.h-edit-same-name { padding-left: 20px; }
+
 .h-edit-field.has-error .h-edit-field-label {
   color: var(--h-color-danger);
 }

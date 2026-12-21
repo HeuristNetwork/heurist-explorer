@@ -15,7 +15,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hasWorkspaces, listWorkspaces, loadWorkspace, saveWorkspace, storedWorkspace, workspaceSettings } from '../src/data/workspaces.js';
-import { addNodes, canMoveNode, moveNode, removeNode, storedTree, workspaceTree } from '../src/data/workspaceTree.js';
+import { addNodes, insertNodes, canMoveNode, moveNode, removeNode, storedTree, workspaceTree } from '../src/data/workspaceTree.js';
 import { availableFilterItems, querySourceInfo, storedCmsFilterWidget } from '../src/site/cmsFilterWidget.js';
 
 const IDS = { RT_PRESENTATION_SET: 138, DT_NAME: 1, DT_CONFIGURATION: 1180, DT_PRESENTATION_TYPE: 1200, TRM_PRESENTATION_WORKSPACE: 900 };
@@ -40,11 +40,12 @@ test('list, one, and none without the term of the database', async () => {
   const apiClient = { get: async (path, { query }) => {
     calls.push(query.q);
     return { records: [
-      { rec_ID: '8', rec_Title: 'x', rec_NonOwnerVisibility: 'public', details: { 1: ['fre:Villes', 'Towns'], 1180: ['{"items":[{"kind":"source","id":12}]}'] } },
+      { rec_ID: '8', rec_Title: 'x', rec_NonOwnerVisibility: 'public', rec_OwnerUGrpID: '5', rec_OwnerName: 'Historians', details: { 1: ['fre:Villes', 'Towns'], 1180: ['{"items":[{"kind":"source","id":12}]}'] } },
       { rec_ID: '9', rec_Title: 'Archive', rec_NonOwnerVisibility: 'viewable', details: {} }] };
   } };
   const list = await listWorkspaces({ apiClient, dbdefs });
   assert.deepEqual(list.map((item) => [item.id, item.title, item.public, item.settings.items.length]), [[9, 'Archive', false, 0], [8, 'Towns', true, 1]]);
+  assert.deepEqual(list.map((item) => [item.ownerGroupId, item.ownerName]), [[null, ''], [5, 'Historians']]);
   assert.deepEqual(calls[0], [{ t: '138' }, { 'f:1200': '900' }]);
   assert.equal((await loadWorkspace(8, { apiClient, dbdefs })).title, 'Towns');
   assert.equal(await loadWorkspace(10, { apiClient, dbdefs }), null);
@@ -104,5 +105,8 @@ test('folders: move, remove and add', () => {
   assert.equal(canMoveNode(nodes, 'source:1', 'source:2', 'inside'), false, 'only a folder has content');
   assert.deepEqual(shape(removeNode(nodes, 'folder:2')), [{ A: [1] }, 2], 'the content stays');
   assert.deepEqual(shape(addNodes(nodes, workspaceTree([{ kind: 'source', id: 5 }]), 'folder:1')), [{ A: [{ B: [1] }, 5] }, 2]);
+  const folder = [{ key: 'folder:9', folder: 'N', children: [] }];
+  assert.deepEqual(shape(insertNodes(nodes, folder, 'source:1')), [{ A: [{ B: [{ N: [] }, 1] }] }, 2]);
+  assert.deepEqual(shape(insertNodes(nodes, folder)), [{ N: [] }, { A: [{ B: [1] }] }, 2], 'on top');
   assert.deepEqual(shape(nodes), [{ A: [{ B: [1] }] }, 2], 'the given nodes are not changed');
 });

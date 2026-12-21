@@ -100,7 +100,14 @@
   overflow-wrap: anywhere;
 }
 
+/* the editor without the Record summary (Quick editor of a Query Source): a small pen */
+.h-record-editor-body > .h-record-editor-ownership .h-record-editor-access-edit {
+  padding: 2px;
+  font-size: var(--h-font-size-small);
+}
+
 .h-record-editor-access-edit[hidden],
+.h-record-editor-access-buttons > [hidden],
 .h-record-editor-access-form[hidden] {
   display: none;
 }

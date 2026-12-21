@@ -4,6 +4,15 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-21: Record editor, owner and access** (Artem; plan `21`, Admin panel): changes count at once, without Apply; *Close* and
+*Restore*. Small pen in the Quick editor of a Query Source. Not committed.
+
+**2026-12-21: Workspaces, reviews 3 to 5** (Artem; plan `21b`, last sections): the list in Explorer by owner without other
+users, the pen only with edit rights; editor (*+* folder before an item, scroll kept, question before *Clear all*), *Selected* with
+the rows of the Query Sources list and at most 21, warning about the same name, *Everyone* in the owner filter, new Query Sources go to the
+current workspace. Not committed;
+check with logged-in users open.
+
 **2026-12-21: Default geographic and time fields, review 2** (Artem; plan `43`, last section): own fields are always used
 (checkbox removed), linked fields are added to them, *Use own fields* in the dialogs, expand / collapse of the field tree. Not
 committed.

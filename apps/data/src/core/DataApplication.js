@@ -1044,10 +1044,13 @@ export class DataApplication extends EventTarget {
       const inWorkspace = await this.host.isDataSourceInWorkspace(this.dataSource);
       if (inWorkspace)
         await this.host.removeDataSourceFromWorkspace(this.dataSource);
-      else
-        await this.host.addDataSourceToWorkspace(this.dataSource, {
+      else {
+        const entry = await this.host.addDataSourceToWorkspace(this.dataSource, {
           title: this.sourceTitle,
         });
+        // not added: "Selected" is full (Explorer shows a message)
+        if (entry === null) return false;
+      }
       await this._syncDataSourceActions();
       return !inWorkspace;
     }

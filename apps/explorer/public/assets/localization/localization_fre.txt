@@ -2013,6 +2013,8 @@
 #Delete this workspace? Its Query Sources are not deleted.#Supprimer cet espace de travail ? Ses sources de requête ne sont pas supprimées.
 #All Query Sources#Toutes les sources de requête
 #No saved workspaces#Aucun espace de travail enregistré
+#Other users#Autres utilisateurs
+#You can not edit this workspace: it belongs to another user or group#Vous ne pouvez pas modifier cet espace de travail : il appartient à un autre utilisateur ou groupe
 #Add new workspace#Ajouter un espace de travail
 #Workspace manager#Gestionnaire des espaces de travail
 #Manage workspaces#Gérer les espaces de travail
@@ -2033,6 +2035,17 @@
 #not available#non disponible
 #Add/remove this saved Query Source to Workspace "Selected"#Ajouter/retirer cette source de requête enregistrée de l’espace de travail « Sélectionnés »
 #Add folder#Ajouter un dossier
+#Add a new folder before this item#Ajouter un dossier avant cet élément
+#Remove all Query Sources and folders from the list?#Retirer toutes les sources de requête et tous les dossiers de la liste ?
+#Removed from the list, because deleted or not available to you:#Retirées de la liste, car supprimées ou non disponibles pour vous :
+#Shown when there are more than {n} Query Sources#Affiché quand il y a plus de {n} sources de requête
+#This name is already used in the list#Ce nom est déjà utilisé dans la liste
+#Remove from Selected#Retirer de la sélection
+#Not added:#Non ajoutées :
+#Added to workspace:#Ajoutée à l'espace de travail :
+#Selected can have at most {n} Query Sources. Remove some of them first.#La sélection peut contenir au plus {n} sources de requête. Retirez-en d'abord quelques-unes.
 #Rename folder#Renommer le dossier
 #Folders are shown only in Tree#Les dossiers n'apparaissent qu'avec « Arbre »
 #Remove the folder; its Query Sources stay in the list#Retirer le dossier ; ses sources de requête restent dans la liste
+#Close the form (the changes stay)#Fermer le formulaire (les modifications restent)
+#Bring back the saved owner and access#Rétablir le propriétaire et l’accès enregistrés

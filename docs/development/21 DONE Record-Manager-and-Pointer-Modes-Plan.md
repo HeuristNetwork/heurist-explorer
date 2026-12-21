@@ -804,6 +804,9 @@ HRecordEditor and HRecordAccess; the stored edit groups are kept on save).
 9. **Admin panel**: owner and access as read-only lines (`describeAccess()` in HRecordAccess.js)
    with a pen; the pen opens HRecordAccess inline with Apply / Cancel; Apply closes it, updates
    the lines and marks the record changed; nothing is saved there (the header goes with Save).
+   *Changed 2026-12-21 (Artem)*: no Apply / Cancel, they were forgotten and the change was lost. Each change counts at
+   once (lines, unsaved record); *Close* folds the form, *Restore* (while something differs) brings back the values as
+   loaded or last saved. Closing the record without saving drops them, after the usual question.
 - Dictionaries: new strings in Explorer, Data, Graph, Map, RecordView (eng + fre); the Data
   dictionary test also scans `fileMediaItem.js`.
 - Tests: `recordViewRenderer.test.js` (the media item in the fake DOM instead of source checks),

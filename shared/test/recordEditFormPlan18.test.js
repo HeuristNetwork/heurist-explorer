@@ -116,6 +116,29 @@ test('Record summary: Admin, Private, Tags, Linked records, Scratchpad; scratchp
   await editor.destroy();
 });
 
+test('owner and access: a change with the form open makes the record unsaved and is saved; then it is the saved value', async () => {
+  const { editor } = await openEditor();
+  assert.equal(editor.isDirty(), false);
+  editor.accessPen.click();
+  assert.equal(editor.isDirty(), false, 'opening the form changes nothing');
+  const choose = (choice) => {
+    for (const [value, { radio }] of editor.access.radios) radio.checked = value === choice;
+    editor.access.radios.get(choice).radio.dispatchEvent(new Event('change'));
+  };
+  choose('public');
+  assert.equal(editor.isDirty(), true);
+  assert.equal(editor.accessRestore.hidden, false);
+  assert.equal(await editor.save(), true);
+  assert.equal(editor.record.rec_NonOwnerVisibility, 'public');
+  assert.equal(editor.isDirty(), false);
+  assert.equal(editor.accessRestore.hidden, true, 'nothing to restore after a save');
+  choose('viewable');
+  await editor._restoreAccess();
+  assert.equal(editor._header().visibility, 'public');
+  assert.equal(editor.isDirty(), false);
+  await editor.destroy();
+});
+
 test('radios for a few terms without hierarchy; form layout classes', () => {
   assert.equal(isSmallFlatVocabulary([{ depth: 0 }, { depth: 0 }]), true);
   assert.equal(isSmallFlatVocabulary(Array.from({ length: 6 }, () => ({ depth: 0 }))), false);

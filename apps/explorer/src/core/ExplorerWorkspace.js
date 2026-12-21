@@ -15,6 +15,9 @@
 
 import { cloneDataSource, dataSourceKey, dataSourceTitle, normalizeDataSource } from '#shared/data/DataSource.js';
 
+/** Entries at most: all of them are layers of Map and Timeline. A longer stored list stays, only nothing can be added. */
+export const SELECTED_LIMIT = 21;
+
 const PERSISTENT_TYPES = new Set(['filter', 'recordtype', 'source']);
 
 /** Database-scoped collection of DataSources deliberately retained by the user. */
@@ -39,7 +42,7 @@ export class ExplorerWorkspace {
    * @param {object} value Datasource-like or reference-like value to add.
    * @param {{title?: string, hidden?: boolean}} [options] Explicit title override; `hidden`: its layers on Map and Timeline
    *        are off until the source is run or the user shows them (plan 21b).
-   * @returns {object|null} The stored entry, or `null` when `value` is invalid.
+   * @returns {object|null} The stored entry, or `null` when `value` is invalid or the workspace is full.
    */
   add(value, options = {}) {
     const normalized = normalizeWorkspaceValue(value);
@@ -61,10 +64,17 @@ export class ExplorerWorkspace {
     }
     // Only ad-hoc queries need their executable definition persisted locally.
     if (reference.type === 'query') entry.dataSource = cloneDataSource(dataSource);
-    const entries = this._read().filter((item) => item.key !== key);
+    const stored = this._read();
+    const entries = stored.filter((item) => item.key !== key);
+    if (entries.length === stored.length && entries.length >= SELECTED_LIMIT) return null;
     entries.push(entry);
     this._write(entries);
     return clone(entry);
+  }
+
+  /** @returns {number} How many entries can be added (SELECTED_LIMIT). */
+  room() {
+    return Math.max(0, SELECTED_LIMIT - this._read().length);
   }
 
   /**

@@ -1993,6 +1993,8 @@
 #Delete this workspace? Its Query Sources are not deleted.#Delete this workspace? Its Query Sources are not deleted.
 #All Query Sources#All Query Sources
 #No saved workspaces#No saved workspaces
+#Other users#Other users
+#You can not edit this workspace: it belongs to another user or group#You can not edit this workspace: it belongs to another user or group
 #Add new workspace#Add new workspace
 #Workspace manager#Workspace manager
 #Manage workspaces#Manage workspaces
@@ -2013,6 +2015,17 @@
 #not available#not available
 #Add/remove this saved Query Source to Workspace "Selected"#Add/remove this saved Query Source to Workspace "Selected"
 #Add folder#Add folder
+#Add a new folder before this item#Add a new folder before this item
+#Remove all Query Sources and folders from the list?#Remove all Query Sources and folders from the list?
+#Removed from the list, because deleted or not available to you:#Removed from the list, because deleted or not available to you:
+#Shown when there are more than {n} Query Sources#Shown when there are more than {n} Query Sources
+#This name is already used in the list#This name is already used in the list
+#Remove from Selected#Remove from Selected
+#Not added:#Not added:
+#Added to workspace:#Added to workspace:
+#Selected can have at most {n} Query Sources. Remove some of them first.#Selected can have at most {n} Query Sources. Remove some of them first.
 #Rename folder#Rename folder
 #Folders are shown only in Tree#Folders are shown only in Tree
 #Remove the folder; its Query Sources stay in the list#Remove the folder; its Query Sources stay in the list
+#Close the form (the changes stay)#Close the form (the changes stay)
+#Bring back the saved owner and access#Bring back the saved owner and access

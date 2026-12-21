@@ -410,6 +410,18 @@
     opacity: 1;
 }
 
+/* the owner of a workspace in the section "Other users" */
+.h-explorer-workspace-owner {
+    flex: 0 1 auto;
+    max-width: 40%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--h-color-text-muted);
+    font-size: var(--h-font-size-small);
+    font-weight: normal;
+}
+
 .h-explorer-saved-workspaces {
     margin-top: 10px;
 }

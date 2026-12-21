@@ -145,8 +145,8 @@ const HELPER_DBDEFS = {
 test('inline helper offers visible groups and users for owner, users only for addedby', () => {
   const helper = new HFilterInlineHelper({ vocabulary: VOCAB, dbdefs: HELPER_DBDEFS });
   const owner = helper._computeHints('owner:', 6);
-  assert.deepEqual(owner.items.map((item) => item.label), ['Editors', 'Test group', 'osmakov', 'timma']);
-  assert.equal(owner.items[1].insert, 'owner:6 ');
+  assert.deepEqual(owner.items.map((item) => item.label), ['Everyone', 'Editors', 'Test group', 'osmakov', 'timma']);
+  assert.deepEqual([owner.items[0].insert, owner.items[2].insert], ['owner:0 ', 'owner:6 ']);
   const creator = helper._computeHints('addedby:-tim', 12);
   assert.deepEqual(creator.items.map((item) => [item.label, item.insert]), [['timma', 'addedby:-5 ']]);
 });

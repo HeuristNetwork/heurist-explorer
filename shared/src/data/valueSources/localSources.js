@@ -18,6 +18,7 @@
  * @since       8.0
  */
 
+import { $HR } from '../../ui/i18n/HResource.js';
 import { sortItems } from './valueList.js';
 
 /** Base for sources whose whole list is known locally. */
@@ -255,11 +256,13 @@ function toMap(value) {
 export class UserGroupSource extends LocalSource {
   /**
    * @param {object} dbdefs HDbDefs with the users/groups overlay.
-   * @param {{groups?: boolean, users?: boolean}} [options] Which blocks to list.
+   * @param {{groups?: boolean, users?: boolean, everyone?: boolean}} [options] Which blocks to list; `everyone`: first
+   *        the owner 0 (a search by owner).
    */
-  constructor(dbdefs, { groups = true, users = true } = {}) {
+  constructor(dbdefs, { groups = true, users = true, everyone = false } = {}) {
     super();
     this.dbdefs = dbdefs;
+    this.includeEveryone = everyone;
     this.includeGroups = groups;
     this.includeUsers = users;
   }
@@ -277,7 +280,8 @@ export class UserGroupSource extends LocalSource {
         list.push({ value: user.id, label: user.name, group: 'users' });
       }
     }
-    return sortItems(list, 'label');
+    const sorted = sortItems(list, 'label');
+    return this.includeEveryone ? [{ value: 0, label: $HR('Everyone'), group: 'everyone' }, ...sorted] : sorted;
   }
 
   /** @returns {Promise<object>} The items, after the users are loaded (on first use). */
@@ -293,6 +297,7 @@ export class UserGroupSource extends LocalSource {
 
   /** @returns {string} User or group name from HDbDefs. */
   labelFor(value) {
+    if (this.includeEveryone && String(value) === '0') return $HR('Everyone');
     return this.dbdefs?.userGroupName?.(value) || '';
   }
 }

@@ -367,7 +367,7 @@ export class HFilterForm extends HBaseWidget {
     }
 
     if (parameter.type === 'text' && ['owner', 'addedby', 'user'].includes(parameter.predicate)) {
-      const people = custom || new UserGroupSource(this.options.dbdefs, { groups: parameter.predicate === 'owner' });
+      const people = custom || new UserGroupSource(this.options.dbdefs, { groups: parameter.predicate === 'owner', everyone: parameter.predicate === 'owner' });
       if (custom || (this.options.dbdefs?.hasUserGroups?.() && people.isAvailable())) {
         return { type: 'enum', options: { source: people, mode: config.mode || 'select', listThreshold } };
       }

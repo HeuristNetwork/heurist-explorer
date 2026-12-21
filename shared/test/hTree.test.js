@@ -113,3 +113,23 @@ test('a double click on an item calls onActivate, not on its tools', () => {
   row('p2').querySelector('.h-tree-tool').fire('dblclick');
   assert.deepEqual(activated, ['p1']);
 });
+
+test('a lead tool before the icon; other items keep the scroll position', () => {
+  const { tree, host, row } = treeOf({
+    tools: () => [{ action: 'add', icon: 'fa-plus', title: 'Add before', lead: true, always: true }, { action: 'edit', icon: 'fa-pen', title: 'Edit' }]
+  });
+  const header = row('header');
+  assert.ok(header.children[0].classList.contains('h-tree-tool-lead'));
+  assert.equal(header.querySelector('.h-tree-tools').children.length, 1);
+  assert.ok(header.children[0].classList.contains('h-tree-tool-always'));
+  const hover = treeOf({ tools: () => [{ action: 'add', icon: 'fa-plus', title: 'Add before', lead: true }] }).row('home').children[0];
+  assert.ok(hover.classList.contains('h-tree-tool-lead') && !hover.classList.contains('h-tree-tool-always'), 'on mouse over');
+  tree.select('p2');
+  let scrolls = 0;
+  globalThis.HTMLElement.prototype.scrollIntoView = () => { scrolls += 1; };
+  host.scrollTop = 40;
+  tree.setItems([...ITEMS]);
+  delete globalThis.HTMLElement.prototype.scrollIntoView;
+  assert.deepEqual([host.scrollTop, scrolls], [40, 0]);
+  assert.ok(row('p2').classList.contains('h-tree-selected'));
+});

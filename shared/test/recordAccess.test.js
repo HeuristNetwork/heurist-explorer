@@ -160,7 +160,7 @@ test('owner and access in words (Admin panel)', async () => {
   assert.equal(describeAccess({ owner: 5, visibility: 'pending' }, dbdefs()).access, 'Public, changes pending approval');
 });
 
-test('record editor Admin panel: read-only owner / access, the pen opens the form, Apply keeps it for Save', async () => {
+test('record editor Admin panel: read-only owner / access, the pen opens the form, a change counts at once, Restore', async () => {
   globalThis.Node ??= globalThis.HTMLElement;
   const { HRecordEditor } = await import('../src/widgets/record-editor/HRecordEditor.js');
   const editor = new HRecordEditor().attach(document.createElement('div'), { dbdefs: dbdefs(), apiClient: { get: async () => ({}), request: async () => ({}) } });
@@ -173,22 +173,33 @@ test('record editor Admin panel: read-only owner / access, the pen opens the for
   editor.accessPen.click();
   assert.equal(editor.accessFormHost.hidden, false, 'the form inline');
   assert.equal(editor.accessPen.hidden, true);
-  editor.access.radios.get('public').radio.checked = true;
-  editor.access.radios.get('viewable').radio.checked = false;
-  // Cancel: nothing changes
-  await editor._closeAccessForm(false);
-  assert.equal(editor.accessText.textContent, 'Any logged-in user');
-  assert.equal(changes, 0);
-  editor.accessPen.click();
-  editor.access.radios.get('public').radio.checked = true;
-  editor.access.radios.get('viewable').radio.checked = false;
-  const apply = editor.accessFormHost.querySelector('.h-btn-primary');
-  apply.click();
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  assert.equal(editor.accessFormHost.hidden, true, 'closed after Apply');
-  assert.equal(editor.accessText.textContent, 'Public');
+  const choose = (choice) => {
+    for (const [value, { radio }] of editor.access.radios) radio.checked = value === choice;
+    editor.access.radios.get(choice).radio.dispatchEvent(new Event('change'));
+  };
+  const buttons = () => editor.accessFormHost.querySelectorAll('button').filter((item) => ['Close', 'Restore'].includes(item.textContent));
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(buttons().map((item) => [item.textContent, item.hidden === true]), [['Close', false], ['Restore', true]]);
+  choose('public');
+  assert.equal(editor.accessText.textContent, 'Public', 'without Apply');
   assert.equal(changes, 1, 'the record has a change (saved with the record)');
   assert.deepEqual(editor._header(), { owner: 2, visibility: 'public', viewGroups: [], editGroups: [6] });
+  assert.equal(buttons()[1].hidden, false);
+  // Close keeps the change
+  buttons()[0].click();
+  await wait();
+  assert.equal(editor.accessFormHost.hidden, true);
+  assert.equal(editor._header().visibility, 'public');
+  // Restore: the saved values, the form stays open
+  editor.accessPen.click();
+  buttons()[1].click();
+  await wait();
+  assert.equal(editor._header().visibility, 'viewable');
+  assert.equal(editor.accessText.textContent, 'Any logged-in user');
+  assert.equal(editor.accessFormHost.hidden, false);
+  assert.equal(editor.access.radios.get('viewable').radio.checked, true);
+  assert.equal(buttons()[1].hidden, true);
+  assert.equal(changes, 2);
   assert.ok(pane.querySelector('.h-record-editor-access-lines'));
 });
 

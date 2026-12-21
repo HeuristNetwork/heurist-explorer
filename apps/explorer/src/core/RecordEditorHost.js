@@ -50,6 +50,7 @@ import { TranslationClient } from '#shared/data/TranslationClient.js';
 import { mediaTag } from '#shared/widgets/rich-text/mediaTag.js';
 import { querySourceAction } from '#shared/widgets/edit-form/querySourceChooser.js';
 import { listQueryChoices, queryChoiceDefinition } from '#shared/data/queryChoices.js';
+import { watchSameName } from '#shared/widgets/edit-form/sameNameWarning.js';
 import { workspaceFilter } from '#shared/data/recordManagerFilters.js';
 import { hasWorkspaces, workspaceIds } from '#shared/data/workspaces.js';
 import { STORY_STYLES_FIELD, storyStylesSpecial } from '../tools/storymap/storyStylesEditors.js';
@@ -484,6 +485,10 @@ export class RecordEditorHost {
       createRecordBrowser: (options) => this.createRecordBrowser(options),
       addRecord: (rectypeId, context) => this.addRecord(rectypeId, { parentContext: context }),
       specialEditors: this.specialEditors(dbdefs),
+      onFormReady: (made) => {
+        const names = isFile ? null : this.options.otherNames?.(made.rectypeId, Number(made.record?.rec_ID) || 0);
+        if (names?.length) watchSameName(made.editForm, dbdefs?.dbconst?.('DT_NAME'), names);
+      },
       prepareStructure: (structure, record) => this._templateSelector(structure, record, dbdefs),
       fileUrl: (file) => this._fileUrl(file),
       // Edit button of file fields (plan 20)

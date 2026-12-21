@@ -18,9 +18,11 @@
 
 import { $HR, HMsg } from '#shared/ui';
 import { QUERY_CHOICE_FILTER_THRESHOLD } from '#shared/data/queryChoices.js';
-import { storedTree } from '#shared/data/workspaceTree.js';
-import { WORKSPACE_TREE_MODE } from '#shared/data/workspaces.js';
+import { askChoice } from '#shared/ui/askChoice.js';
+import { removeNode, storedTree, treeSources } from '#shared/data/workspaceTree.js';
+import { WORKSPACE_SEARCH_MIN, WORKSPACE_TREE_MODE } from '#shared/data/workspaces.js';
 import { openEditFormDialog } from '#shared/widgets/edit-form/editFormDialog.js';
+import { watchSameName } from '#shared/widgets/edit-form/sameNameWarning.js';
 import { FORM_FIELD_CLASS, FORM_LABEL_CLASS } from '#shared/widgets/form/formLayout.js';
 import { WorkspaceTreeEditor } from './WorkspaceTreeEditor.js';
 import './WorkspaceEditor.css';
@@ -34,20 +36,22 @@ import './WorkspaceEditor.css';
  * @param {() => Promise<number[]|null>} [options.browseSources] The record manager: ids of the chosen query sources.
  * @param {(ids: number[]) => Promise<Map<number, object>>} options.readSources querySourceInfo: current names and visibility;
  *        a source that was deleted or can not be read is not in the result.
+ * @param {string[]} [options.otherNames] Names of the other workspaces: a warning when the name is one of them.
  * @param {(workspace: object) => Promise<number>} options.save Writes it; its record id. An error keeps the dialog open.
  * @returns {Promise<number|null>} The record id; null when cancelled.
  */
-export async function openWorkspaceEditor({ workspace, selected = [], browseSources = null, readSources, save }) {
+export async function openWorkspaceEditor({ workspace, selected = [], browseSources = null, readSources, otherNames = [], save }) {
   const settings = workspace.settings;
   const sourceIds = (sources) => sources.map((node) => node.id);
   let info = await readSources(sourceIds(settings.items));
+  // sources that were deleted or that the user can not read: off the list at once, stored with Save (review 4)
+  const missing = settings.items.filter((node) => !info.has(node.id));
+  const nodes = missing.reduce((kept, node) => removeNode(kept, node.key), settings.tree);
   let list = null;
   let hint = null;
   let savedId = null;
 
   const title = (node) => info.get(node.id)?.title || node.title;
-  // a stored source that this user can not read stays until it is taken off the list
-  const caption = (node) => (info.has(node.id) ? title(node) : `${title(node)} [${$HR('not available')}]`);
   const activeTerms = (sources) => sources.map((node) => ({ id: node.key, label: title(node) }));
 
   // other sources in the list: their names, the hint and "Active on start"
@@ -83,12 +87,13 @@ export async function openWorkspaceEditor({ workspace, selected = [], browseSour
   await openEditFormDialog({
     title: workspace.id ? 'Edit workspace' : 'New workspace',
     className: 'h-workspace-editor',
-    form: workspaceForm(activeTerms(settings.items)),
+    form: workspaceForm(activeTerms(treeSources(nodes))),
     values: {
       title: workspace.title || '', mode: settings.mode, group: settings.group, search: settings.search,
-      active: settings.active
+      active: missing.some((node) => node.key === settings.active) ? null : settings.active
     },
     onReady: (form) => {
+      watchSameName(form, 'title', otherNames);
       const row = document.createElement('div');
       row.className = `h-edit-field ${FORM_FIELD_CLASS} is-required`;
       const header = document.createElement('div');
@@ -103,11 +108,12 @@ export async function openWorkspaceEditor({ workspace, selected = [], browseSour
       if (typeof browseSources === 'function') {
         bar.append(actionButton('fa-table-list', 'Select Query Sources', async () => list.addSources(await browseSources() || [])));
       }
-      bar.append(actionButton('fa-xmark', 'Clear all', () => list.setNodes([])));
-      bar.append(actionButton('fa-folder-plus', 'Add folder', async () => {
-        // folders are shown only in a tree
-        if (await list.addFolder()) await form.setValue('mode', WORKSPACE_TREE_MODE);
+      bar.append(actionButton('fa-xmark', 'Clear all', async () => {
+        if (!list.nodes.length) return;
+        const answer = await askChoice('Remove all Query Sources and folders from the list?', $HR('Clear all'), [['clear', $HR('Clear all')]]);
+        if (answer === 'clear') await list.setNodes([]);
       }));
+      bar.append(actionButton('fa-folder-plus', 'Add folder', () => list.addFolder()));
       if (selected.length) {
         bar.append(actionButton('fa-object-group', 'Add from Selected', () => list.addSources(selected.map((item) => item.id))));
       }
@@ -115,13 +121,21 @@ export async function openWorkspaceEditor({ workspace, selected = [], browseSour
       host.className = 'h-workspace-editor-order';
       hint = document.createElement('p');
       hint.className = 'h-workspace-editor-hint h-muted';
-      hint.textContent = visibilityHint(sourceIds(settings.items), info);
+      hint.textContent = visibilityHint(sourceIds(treeSources(nodes)), info);
       content.append(bar, host, hint);
+      if (missing.length) {
+        const note = document.createElement('p');
+        note.className = 'h-workspace-editor-missing';
+        note.textContent = `${$HR('Removed from the list, because deleted or not available to you:')} ${missing.map((node) => node.title).join(', ')}`;
+        content.append(note);
+      }
       row.append(header, content);
       form.getSlot('order').append(row);
       list = new WorkspaceTreeEditor().attach(host, {
-        nodes: settings.tree,
-        label: caption,
+        nodes,
+        label: title,
+        // folders are shown only in a tree
+        onFolder: () => form.setValue('mode', WORKSPACE_TREE_MODE),
         onChange: (sources) => sourcesChanged(form, sources)
       }).render();
     },
@@ -197,6 +211,7 @@ function workspaceForm(activeTerms) {
         { name: 'group', type: 'boolean', label: 'Group by user groups', mode: 'checkbox', req: 'recommended',
           help: 'The order applies inside each group', showWhen: { mode: ['buttons', 'list', 'select'] } },
         { name: 'search', type: 'boolean', label: 'Search and filter above the list', mode: 'checkbox', req: 'recommended',
+          help: $HR('Shown when there are more than {n} Query Sources').replace('{n}', String(WORKSPACE_SEARCH_MIN)),
           showWhen: { mode: ['buttons', 'list', WORKSPACE_TREE_MODE] } },
         { name: 'active', type: 'enum', label: 'Active on start', mode: 'select', req: 'recommended', emptyLabel: 'None',
           terms: activeTerms, filterThreshold: QUERY_CHOICE_FILTER_THRESHOLD,

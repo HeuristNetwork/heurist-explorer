@@ -92,6 +92,25 @@
   cursor: pointer;
 }
 
+/* a small tool before the icon of the item */
+.h-tree-tool.h-tree-tool-lead {
+  flex: 0 0 auto;
+  padding: 0 2px;
+  color: var(--h-color-text-muted);
+  font-size: var(--h-font-size-tiny);
+}
+
+/* hidden it keeps its place: the row does not move under the mouse */
+.h-tree-tool.h-tree-tool-lead:not(.h-tree-tool-always) {
+  display: inline-block;
+  visibility: hidden;
+}
+
+.h-tree-row:hover .h-tree-tool.h-tree-tool-lead,
+.h-tree-selected .h-tree-tool.h-tree-tool-lead { visibility: visible; }
+
+.h-tree-tool.h-tree-tool-lead:hover { color: var(--h-color-primary); }
+
 .h-tree-tool-label {
   margin-left: 4px;
 }

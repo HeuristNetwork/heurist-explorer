@@ -25,6 +25,9 @@ import { storedTree, treeSources, workspaceTree } from './workspaceTree.js';
 /** The presentation with folders, only for workspaces (the others: CMS_FILTER_WIDGET_MODES). */
 export const WORKSPACE_TREE_MODE = 'tree';
 
+/** The search and the filter by kind (setting `search`) are shown above more than so many query sources. */
+export const WORKSPACE_SEARCH_MIN = 12;
+
 /** Workspaces read at most. */
 const WORKSPACE_LIMIT = 1000;
 
@@ -110,7 +113,8 @@ export function workspaceNames(title, names = []) {
  * @param {object|null} options.dbdefs HDbDefs.
  * @param {number|null} [options.id] Only this one.
  * @param {AbortSignal} [options.signal]
- * @returns {Promise<Array<{id: number, title: string, names: string[], public: boolean, settings: object}>>}
+ * @returns {Promise<Array<{id: number, title: string, names: string[], public: boolean, ownerGroupId: number|null,
+ *   ownerName: string, settings: object}>>}
  */
 export async function listWorkspaces({ apiClient, dbdefs, id = null, signal } = {}) {
   if (!hasWorkspaces(dbdefs)) return [];
@@ -120,7 +124,7 @@ export async function listWorkspaces({ apiClient, dbdefs, id = null, signal } = 
   const payload = await apiClient.get('/records/', {
     query: {
       q, limit: WORKSPACE_LIMIT,
-      fields: ['rec_ID', 'rec_Title', 'rec_NonOwnerVisibility', ids.name, ids.configuration].join(',')
+      fields: ['rec_ID', 'rec_Title', 'rec_NonOwnerVisibility', 'rec_OwnerUGrpID', 'rec_OwnerName', ids.name, ids.configuration].join(',')
     },
     signal
   });
@@ -133,6 +137,8 @@ export async function listWorkspaces({ apiClient, dbdefs, id = null, signal } = 
       title: valueInLanguage(names, '') || String(record.rec_Title || `#${record.rec_ID}`),
       names,
       public: record.rec_NonOwnerVisibility === 'public',
+      ownerGroupId: record.rec_OwnerUGrpID == null ? null : Number(record.rec_OwnerUGrpID),
+      ownerName: String(record.rec_OwnerName || ''),
       settings: workspaceSettings(values(record, ids.configuration)[0] ?? null)
     };
   }).sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));

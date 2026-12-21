@@ -164,6 +164,19 @@ export function addNodes(nodes, added, folder = null) {
 }
 
 /**
+ * Nodes added before a node, or at the top of the list.
+ *
+ * @param {Array<object>} nodes
+ * @param {Array<object>} added
+ * @param {string|null} [before] Key of the node.
+ * @returns {Array<object>}
+ */
+export function insertNodes(nodes, added, before = null) {
+  if (!findNode(nodes, before)) return [...added, ...nodes];
+  return replaceNode(nodes, before, (node) => [...added, node]);
+}
+
+/**
  * @param {Array<object>} nodes
  * @returns {string} A key for a new folder.
  */

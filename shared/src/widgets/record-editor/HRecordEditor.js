@@ -33,6 +33,7 @@
 import { HBaseWidget } from '../HBaseWidget.js';
 import { HEditForm } from '../edit-form/HEditForm.js';
 import { HRecordAccess, describeAccess, ownerChoices } from '../record-access/HRecordAccess.js';
+import { accessFormState, accessHeader } from '../../data/recordAccess.js';
 import { UserGroupSource } from '../../data/valueSources/localSources.js';
 import { RecordEditClient, RecordEditError } from '../../data/RecordEditClient.js';
 import { recordEntityPath } from '../../data/recordDomains.js';
@@ -118,6 +119,7 @@ export class HRecordEditor extends HBaseWidget {
    *        (see HEditField); `describe` and `edit` get `{field, record, getValue(dty), setValue(dty, value)}`.
    * @param {function(object, object|null): Promise<object>} [options.prepareStructure] Changes the edit structure of
    *        the record before the form is made: `(structure, record)`; returns a copy (the structure is cached).
+   * @param {(editor: HRecordEditor) => void} [options.onFormReady] The form was made (again after a change of the record).
    * @param {Function} [options.onSaved] Called after a save with `{record, issues, created}`.
    * @param {Function} [options.onClose] Called when the editor asks to close, with `{saved}`.
    * @param {Function} [options.onNew] New button of the footer: `({rectypeId, access, saved})`, called after the
@@ -518,6 +520,7 @@ export class HRecordEditor extends HBaseWidget {
       const result = created ? await this.client.insert(body) : await this.client.update(body, { force });
       this.record = result.record;
       this._saved = true;
+      if (this.accessValue) this._savedAccess = { ...this.accessValue };
       // the child is saved: a failed parent write is a partial success (plan 26)
       try {
         await this._savePendingParent();
@@ -736,6 +739,7 @@ export class HRecordEditor extends HBaseWidget {
     this.editForm = null;
     await this.access?.destroy();
     this.access = null;
+    this.accessRestore = null;
   }
 
   /** @returns {Promise<void>} Completion after the inputs are removed. */
@@ -1300,9 +1304,9 @@ export class HRecordEditor extends HBaseWidget {
 
   /**
    * Owner and access as read-only lines with a pen; the pen opens HRecordAccess (port of
-   * the legacy access form, plan 21 §6) inline, Apply closes it and shows the new values.
-   * Nothing is saved here: the header goes with the record on Save (plan 21 review
-   * 2026-10-19). The server issues of the header are shown below.
+   * the legacy access form, plan 21 §6) inline. Each change counts at once: the lines show it
+   * and the record is unsaved (2026-12-21); the header goes with the record on Save. The
+   * server issues of the header are shown below.
    */
   _renderOwnership(header, { legend: withLegend = true } = {}) {
     const pane = document.createElement('fieldset');
@@ -1314,6 +1318,8 @@ export class HRecordEditor extends HBaseWidget {
       pane.append(legend);
     }
     this.accessValue = { ...header };
+    // the values Restore brings back: as loaded, or as last saved
+    this._savedAccess = { ...header };
     const view = document.createElement('div');
     view.className = 'h-record-editor-access';
     const lines = document.createElement('dl');
@@ -1366,7 +1372,7 @@ export class HRecordEditor extends HBaseWidget {
     return types.includes(Number(this.rectypeId));
   }
 
-  /** The access form inline, with Apply and Cancel. */
+  /** The access form inline: its changes count at once; Close folds it, Restore brings the saved values back. */
   _openAccessForm() {
     if (this.access || !this.accessFormHost) return;
     const formHost = document.createElement('div');
@@ -1379,42 +1385,66 @@ export class HRecordEditor extends HBaseWidget {
       // Show it again with `editGroups: true`.
       editGroups: false,
       // websites and web pages: only database administrators change the owner (review 2026-11-08)
-      ownerLocked: this._ownerLocked()
+      ownerLocked: this._ownerLocked(),
+      onChange: (value) => this._setAccess(value)
     }).render();
     const buttons = document.createElement('div');
     buttons.className = 'h-record-editor-access-buttons';
-    const apply = document.createElement('button');
-    apply.type = 'button';
-    apply.className = 'h-btn h-btn-primary h-btn-small h-i18n';
-    apply.textContent = $HR('Apply');
-    const cancel = document.createElement('button');
-    cancel.type = 'button';
-    cancel.className = 'h-btn h-btn-small h-i18n';
-    cancel.textContent = $HR('Cancel');
-    this.listen(apply, 'click', () => void this._closeAccessForm(true));
-    this.listen(cancel, 'click', () => void this._closeAccessForm(false));
-    buttons.append(apply, cancel);
+    const button = (label, title, run) => {
+      const element = document.createElement('button');
+      element.type = 'button';
+      element.className = 'h-btn h-btn-small h-i18n';
+      element.textContent = $HR(label);
+      element.title = $HR(title);
+      this.listen(element, 'click', () => void run());
+      buttons.append(element);
+      return element;
+    };
+    button('Close', 'Close the form (the changes stay)', () => this._closeAccessForm());
+    this.accessRestore = button('Restore', 'Bring back the saved owner and access', () => this._restoreAccess());
+    this._syncAccessRestore();
     this.accessFormHost.replaceChildren(formHost, buttons);
     this.accessFormHost.hidden = false;
     if (this.accessPen) this.accessPen.hidden = true;
   }
 
+  /** New owner and access of the record, not saved yet. */
+  _setAccess(value) {
+    this.accessValue = { ...value };
+    this._syncAccessText();
+    this._syncAccessRestore();
+    this._onChange();
+  }
+
+  /** Restore is shown while owner and access differ from the saved ones. */
+  _syncAccessRestore() {
+    if (!this.accessRestore) return;
+    // compared as the form writes them (a public record has no view groups)
+    const text = (header) => JSON.stringify(accessHeader(accessFormState(header)));
+    this.accessRestore.hidden = text(this.accessValue) === text(this._savedAccess);
+  }
+
+  /** Bring back the owner and access as loaded or last saved; the form stays open. */
+  async _restoreAccess() {
+    await this._closeAccessForm();
+    this._setAccess(this._savedAccess);
+    this._openAccessForm();
+  }
+
   /**
-   * Close the inline access form; Apply keeps its values for the next Save.
+   * Close the inline access form; its changes stay for the next Save.
    *
-   * @param {boolean} apply Whether to take the form's values.
    * @returns {Promise<void>}
    */
-  async _closeAccessForm(apply) {
-    if (!this.access) return;
-    if (apply) this.accessValue = this.access.getValue();
-    await this.access.destroy();
+  async _closeAccessForm() {
+    const { access } = this;
+    if (!access) return;
     this.access = null;
+    this.accessRestore = null;
+    await access.destroy();
     this.accessFormHost.replaceChildren();
     this.accessFormHost.hidden = true;
     if (this.accessPen) this.accessPen.hidden = false;
-    this._syncAccessText();
-    if (apply) this._onChange();
   }
 
   /**
@@ -1508,6 +1538,7 @@ export class HRecordEditor extends HBaseWidget {
       valueLimit: this._limits().values
     }).render();
     this._renderParentWarning();
+    this.options.onFormReady?.(this);
     const preview = this.record && typeof this.options.preview === 'function' ? this.options.preview(this.record) : null;
     if (preview) {
       const box = document.createElement('div');
@@ -1748,6 +1779,7 @@ export class HRecordEditor extends HBaseWidget {
     this._renderTitle();
     this._showIssues(issues);
     this._initial = JSON.stringify(this.getRecord());
+    this._syncAccessRestore();
     this._syncButtons();
     const warnings = (issues || []).length;
     this._showMessages([{

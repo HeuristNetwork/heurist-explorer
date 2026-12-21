@@ -25,7 +25,7 @@ import {
 import { changesByKind, noteChanges, RecordChanges, resultDifference } from '#shared/sync/RecordChanges.js';
 import { DataSourceFavorites } from './DataSourceFavorites.js';
 import { DataSourceHistory } from './DataSourceHistory.js';
-import { ExplorerWorkspace } from './ExplorerWorkspace.js';
+import { ExplorerWorkspace, SELECTED_LIMIT } from './ExplorerWorkspace.js';
 import { WorkspaceManager } from '../workspaces/WorkspaceManager.js';
 import { SavedFilterManager } from './SavedFilterManager.js';
 import { LegacySavedFilterConverter } from '#shared/data/legacy/LegacySavedFilterConverter.js';
@@ -230,6 +230,8 @@ export class ExplorerApplication {
       recordLimits: this.config.recordLimits,
       // default geographic and time fields of a new Query Source (plan 43)
       sourceDefaults: () => this._sourceDefaults(),
+      // a warning when another Query Source or workspace of the lists has the same name (plan 21b, review 4)
+      otherNames: (rectypeId, recordId) => this._otherNames(rectypeId, recordId),
       // the record editor settings of the configuration (plan 25), read when an editor opens
       editorSettings: () => this.uiConfigSaved?.recordEditor || null
     });
@@ -245,7 +247,8 @@ export class ExplorerApplication {
       database: this.config.database,
       storage: this._storage,
       dbDefsProvider: () => this._ensureDbDefs(),
-      getSource: (id) => this.querySources.get(id)
+      getSource: (id) => this.querySources.get(id),
+      getUserData: () => this.userGroups?.data || null
     });
     // users/groups first: they decide which filters and sources are listed, and
     // feed the owner/creator pickers. A failure (or a guest) leaves the public scope.
@@ -765,7 +768,10 @@ export class ExplorerApplication {
     if (!queryDefined(prepared?.request?.q)) return { saved: false, reason: 'empty-query' };
     const result = await this.saveDatasourceAsSource(prepared, id ? { id } : {});
     const recordId = Number(result?.recordId ?? id);
-    if (result?.saved !== false && recordId > 0) await this._querySourceSaved(recordId);
+    if (result?.saved !== false && recordId > 0) {
+      await this._querySourceSaved(recordId);
+      if (!id && prepared.reference?.type !== 'source') await this._addToCurrentWorkspace(recordId);
+    }
     return result;
   }
 
@@ -829,6 +835,7 @@ export class ExplorerApplication {
         if (saved && !sameSearch(saved, draft)) {
           await this.activateDataSource(saved);
         } else if (saved) await this._adoptSavedSettings(saved, recordId);
+        if (!(sourceId > 0)) await this._addToCurrentWorkspace(recordId);
       }
       return { saved: result?.saved === true, recordId };
     } catch (error) {
@@ -1213,6 +1220,22 @@ export class ExplorerApplication {
   }
 
   /**
+   * Whether the user may change a saved workspace, by its owner as the server does (RecordRepository::editableIds):
+   * Everyone, the user, one of their groups; an administrator all. The extra edit groups of a record are not known here.
+   *
+   * @param {number|string} id
+   * @returns {boolean}
+   */
+  canEditWorkspace(id) {
+    const workspace = this.canEditWorkspaces() ? this.workspaces.get(id) : null;
+    const user = this.userGroups?.data;
+    if (!workspace || !(Number(user?.currentUserId) > 0)) return false;
+    const owner = workspace.ownerGroupId;
+    return user.isDbAdmin === true || owner === 0 || owner === Number(user.currentUserId)
+      || (user.groups || []).some((group) => Number(group.id) === owner && ['member', 'admin'].includes(group.role));
+  }
+
+  /**
    * Choose a workspace for the Query Sources list; its "Active on start" source runs (plan 21b, decision 4).
    *
    * @param {string|number} key `all` or the id of a saved workspace.
@@ -1246,6 +1269,8 @@ export class ExplorerApplication {
       if (Number(id) && !this.workspaces?.get(id)) await this._loadWorkspaces();
       const stored = Number(id) ? this.workspaces?.get(id) : null;
       if (Number(id) && !stored) throw new Error($HR('The workspace does not exist or you cannot see it'));
+      // not an error of the server after the work is done
+      if (stored && !this.canEditWorkspace(id)) throw new Error($HR('You can not edit this workspace: it belongs to another user or group'));
       const dbdefs = await this._ensureDbDefs();
       const selected = this.selectedSources();
       const { openWorkspaceEditor } = await import('../workspaces/WorkspaceEditor.js');
@@ -1258,6 +1283,7 @@ export class ExplorerApplication {
         browseSources: () => this.recordEditing.browseRecords({
           recordTypes: [Number(dbdefs?.dbconst?.('RT_QUERY_SOURCE'))], selectMode: 'select_multi', title: $HR('Select Query Sources')
         }),
+        otherNames: this.workspaces.list().filter((item) => item.id !== stored?.id).map((item) => item.title),
         save: (workspace) => saveWorkspace(workspace, { apiClient: this.apiClient, dbdefs })
       });
       if (!recordId) return null;
@@ -1311,15 +1337,18 @@ export class ExplorerApplication {
   /**
    * Add the query sources of a saved workspace to "Selected". A workspace can have dozens of them: their layers on Map and
    * Timeline are hidden (nothing is loaded) until the source is run or the user shows the layer. The ones already there keep
-   * their settings.
+   * their settings. Only the first ones when "Selected" gets full.
    *
    * @param {number|string} id
    * @returns {Promise<number>} How many were added.
    */
   async copyWorkspaceToSelected(id) {
-    const items = (this.workspaces?.items(id) || []).filter((item) => !this.workspace.has(item.key));
+    const all = (this.workspaces?.items(id) || []).filter((item) => !this.workspace.has(item.key));
+    const items = all.slice(0, this.workspace.room());
     for (const item of items) this.workspace.add({ type: 'source', id: item.id }, { title: item.title, hidden: true });
-    HMsg.showMsgFlash?.(`${$HR('Query Sources added to Selected:')} ${items.length}`, { showDelay: 2000 });
+    const added = `${$HR('Query Sources added to Selected:')} ${items.length}`;
+    if (items.length < all.length) HMsg.showMsgErr?.(`${added}. ${$HR('Not added:')} ${all.length - items.length}. ${selectedFullText()}`);
+    else HMsg.showMsgFlash?.(added, { showDelay: 2000 });
     if (items.length) {
       this.controlPanel?.refreshNavigationLists?.();
       await this._syncWorkspaceMap();
@@ -1371,6 +1400,32 @@ export class ExplorerApplication {
     }
   }
 
+  /** @private Names of the other items of the list a record belongs to: Query Sources or workspaces; null for other records. */
+  _otherNames(rectypeId, recordId = 0) {
+    const others = (list) => list.filter((item) => Number(item.id) !== Number(recordId)).map((item) => item.title);
+    if (Number(rectypeId) === Number(this._dbDefs?.dbconst?.('RT_QUERY_SOURCE'))) return others(this.querySources?.list?.() || []);
+    return this.workspaces?.get(recordId) ? others(this.workspaces.list()) : null;
+  }
+
+  /**
+   * A new Query Source goes to the workspace chosen in the Query Sources list (plan 21b, review 5); nothing for All Query
+   * Sources, or without the right to change it. It stays saved when it can not be added.
+   *
+   * @private
+   * @param {number|null} id Its record.
+   * @returns {Promise<void>}
+   */
+  async _addToCurrentWorkspace(id) {
+    const key = this.workspaces?.currentKey;
+    if (!(Number(id) > 0) || !this.canEditWorkspace(key)) return;
+    try {
+      await this._addSourceToWorkspace(Number(id), key);
+      HMsg.showMsgFlash?.(`${$HR('Added to workspace:')} ${this.workspaces.get(key)?.title || ''}`, { showDelay: 2000 });
+    } catch (error) {
+      HMsg.showMsgErr?.(error?.payload?.message || error?.message || String(error));
+    }
+  }
+
   /** @private Add a new Query Source at the end of "Selected" or of a saved workspace, and show the lists again. */
   async _addSourceToWorkspace(id, key) {
     await this._querySourcesChanged();
@@ -1382,6 +1437,7 @@ export class ExplorerApplication {
     // as it is stored now: just read again
     const workspace = this.workspaces?.get(key);
     if (!workspace) throw new Error($HR('The workspace does not exist or you cannot see it'));
+    if (workspace.settings.items.some((item) => item.id === id)) return;
     const settings = workspaceSettings({ ...workspace.settings, tree: [...workspace.settings.tree, { kind: 'source', id, title }] });
     await saveWorkspace({ ...workspace, settings }, { apiClient: this.apiClient, dbdefs: await this._ensureDbDefs() });
     await this._loadWorkspaces();
@@ -1409,7 +1465,10 @@ export class ExplorerApplication {
       if (name > 0 && title) values[name] = title;
       const result = await this.recordEditing.quickEditQuerySource(0, { values });
       const recordId = Number(result?.recordId) || null;
-      if (result?.saved) await this._querySourcesChanged();
+      if (result?.saved) {
+        await this._querySourcesChanged();
+        await this._addToCurrentWorkspace(recordId);
+      }
       return { saved: result?.saved === true, recordId };
     } catch (error) {
       HMsg.showMsgErr?.(error?.message || String(error));
@@ -1629,7 +1688,7 @@ export class ExplorerApplication {
    *
    * @param {object|null} [source] Datasource to add; defaults to `this.sync.dataSource`.
    * @param {object} [options] Options forwarded to `ExplorerWorkspace#add`.
-   * @returns {object|null} The stored workspace entry, or `null` when there was nothing to add.
+   * @returns {object|null} The stored workspace entry, or `null` when there was nothing to add or it is full (a message).
    */
   addDataSourceToWorkspace(source = null, options = {}) {
     const value = source || this.sync.dataSource;
@@ -1639,7 +1698,7 @@ export class ExplorerApplication {
     if (entry) {
       this.controlPanel?.refreshNavigationLists?.();
       void this._syncWorkspaceMap();
-    }
+    } else if (this.workspace.room?.() === 0) HMsg.showMsgErr?.(selectedFullText());
     return entry;
   }
 
@@ -4376,4 +4435,9 @@ function sameSettings(a, b) {
     return entries.length ? Object.fromEntries(entries.sort(([x], [y]) => (x < y ? -1 : 1))) : null;
   };
   return JSON.stringify(plain(a)) === JSON.stringify(plain(b));
+}
+
+/** @returns {string} Why nothing can be added to "Selected". */
+function selectedFullText() {
+  return $HR('Selected can have at most {n} Query Sources. Remove some of them first.').replace('{n}', String(SELECTED_LIMIT));
 }
