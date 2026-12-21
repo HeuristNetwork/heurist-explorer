@@ -88,6 +88,8 @@ export class MapApplication {
     this.restoredViewQuery = null;
     this.activeDataSourceKey = null;
     this.activeDataSourceLayerId = null;
+    // key and request of the current result: a new search switches the timeline filter off
+    this.currentResultRequest = null;
     this.dataSourceUpdateQueue = Promise.resolve();
     this.workspaceDataSources = [];
     this.hasExplorerDataSourceSnapshot = false;
@@ -569,6 +571,7 @@ export class MapApplication {
     this.cancelPendingRequests('MapDocument unloaded');
     this.cancelPendingLayerLoads('MapDocument unloaded');
     await this.clearLayers();
+    this.switchOffTimeFilter();
     const item = this.mapDocuments.get(id) || this.mapDocuments.get(Number(id));
     if (item) { item.active = false; item.activating = false; item.loadState = 'available'; item.error = null; }
     this.activeMapDocumentId = null;
@@ -733,12 +736,19 @@ export class MapApplication {
    * Filter the features by a time range (the visible range of a timeline, the time of a story element; plan 41 §4):
    * features whose record time does not overlap the range are hidden, features without a date stay. Runtime only.
    * Off when the configuration has `interaction.timeFilter: false` or the user paused it with the clock button.
+   * The range of a timeline is only offered: the user switches the filter on with the clock button (2026-12-21).
    *
    * @param {{start: Date|string|number, end: Date|string|number}|null} range null removes the filter.
+   * @param {{source?: string|null}} [options] `timeline`: the range of a timeline; otherwise the filter applies at once.
    * @returns {number} Number of hidden features.
    */
-  setTimeFilter(range) {
+  setTimeFilter(range, { source = null } = {}) {
     this.assertActive();
+    if (source !== this.timeFilterSource) {
+      this.timeFilterSource = source;
+      this.timeFilterPaused = source === 'timeline';
+    }
+
     this.timeRange = normalizeTimeRange(range);
     return this.applyTimeFilter();
   }
@@ -753,6 +763,20 @@ export class MapApplication {
       ? { start: new Date(this.timeRange.start).toISOString(), end: new Date(this.timeRange.end).toISOString() }
       : null;
     return { range, active: this.timeFilterActive === true, hidden: this.timeFilterHidden || 0 };
+  }
+
+  /**
+   * Switch the filter by the timeline off: the map shows other data (another document, a new search; 2026-12-21).
+   * The filter of a story map stays.
+   *
+   * @param {{apply?: boolean}} [options] `apply: false`: the map is created again and applies it then.
+   * @returns {void}
+   * @private
+   */
+  switchOffTimeFilter({ apply = true } = {}) {
+    if (this.timeFilterSource !== 'timeline' || this.timeFilterPaused) return;
+    this.timeFilterPaused = true;
+    if (apply) this.applyTimeFilter();
   }
 
   /**
@@ -1889,6 +1913,8 @@ export class MapApplication {
     const document = this.getDynamicDocumentEntry();
     if (!document) return null;
     let stored = findStoredLayer(document, layerId);
+    if (String(this.activeMapDocumentId) === this.dynamicDocumentId
+      && !sameJson(stored?.mapLayer.source?.query, normalizedQuery)) this.switchOffTimeFilter();
 
     if (!normalizedQuery) {
       if (!stored) return null;
@@ -1950,12 +1976,16 @@ export class MapApplication {
   async applyDynamicDataSources(value) {
     if (this.host.getHostContext?.()?.name !== 'heurist-explorer') return false;
     value = value || {};
+    let newResult = false;
     if (Object.hasOwn(value, 'workspaceDataSources')) {
       this.workspaceDataSources = uniqueDataSources(value.workspaceDataSources);
     }
     if (Object.hasOwn(value, 'currentDataSource')) {
       const source = normalizeRuntimeDataSource(value.currentDataSource);
       const key = source?.reference?.key || null;
+      const request = source ? { key, request: source.request } : null;
+      newResult = !sameJson(request, this.currentResultRequest);
+      this.currentResultRequest = clonePlain(request);
       const matching = key && this.getLayers().find((layer) =>
         layer.options?.dataSource?.reference?.key === key
         && (String(this.activeMapDocumentId) !== this.dynamicDocumentId || layer.id !== 'current-results'));
@@ -1989,6 +2019,7 @@ export class MapApplication {
       this.controlPanel?.refresh?.();
       return this.getDynamicDocument();
     }
+    if (newResult) this.switchOffTimeFilter();
     await this.reconcileDynamicDataSourceLayers();
     this.controlPanel?.refresh?.();
     if (Object.hasOwn(value, 'currentDataSource') && this.activeDataSourceKey) {
@@ -3727,6 +3758,11 @@ export class MapApplication {
   async beginMapEnvironment(mapDocument, environment) {
     await this.clearSelection();
     this.cancelPendingLayerLoads('MapDocument environment replaced');
+    // another document, not a reload (the document of the current result has no id)
+    if (String(mapDocument.id ?? this.dynamicDocumentId) !== String(this.activeMapDocumentId)) {
+      this.switchOffTimeFilter({ apply: false });
+    }
+
     // the geometry being drawn / edited survives the new map (2026-12-08: opening or refreshing a document lost it)
     let drawing = null;
     try {

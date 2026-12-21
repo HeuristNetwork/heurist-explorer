@@ -4,6 +4,9 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-21: Map, Filter by the timeline** (Artem; plan `41` §4.3): off by default, primary colour while on, goes off with
+another map document or a new search. Not committed, no browser check.
+
 **2026-12-20: Query Source workspaces** (Artem, item 24; plan `21b`): phases A-D. A Presentation set of kind Workspace
 (2-10648) keeps a chosen list of Query Sources, its order and presentation; list of workspaces, editor and manager in Explorer;
 website Filter element by a workspace (also `srv/`, heurist repo). Tests pass; Explorer checked in a browser without a login with a

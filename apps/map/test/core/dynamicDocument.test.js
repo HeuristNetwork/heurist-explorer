@@ -179,6 +179,31 @@ test('a query-only Current-result update keeps the layer definition identity, no
   assert.equal(after.mapLayer.source.query, 't:2');
 });
 
+test('a new search switches the filter by the timeline off only while the Workspace document is active', async () => {
+  const { application } = createApplication({ initiallyActive: true });
+  const search = (q, options) => application.setDynamicDataSources({ currentDataSource: dataSource('filter:7', 'Saved filter', q, 10, options) });
+  const switchOn = () => { application.timeFilterPaused = false; application.applyTimeFilter(); };
+  await search('t:1');
+  application.setTimeFilter({ start: '1900-01-01', end: '1999-12-31' }, { source: 'timeline' });
+  assert.equal(application.getTimeFilter().active, false);
+
+  switchOn();
+  await search('t:1');
+  await search('t:1', { geoFields: ['12:30'] });
+  assert.equal(application.getTimeFilter().active, true, 'the same search, other geographic fields');
+  await search('t:2');
+  assert.equal(application.getTimeFilter().active, false);
+
+  switchOn();
+  await application.setQuery('t:3');
+  assert.equal(application.getTimeFilter().active, false, 'the query of a website page');
+
+  switchOn();
+  application.activeMapDocumentId = 5;
+  await search('t:4');
+  assert.equal(application.getTimeFilter().active, true, 'another map document is shown');
+});
+
 test('incoming results load only in a visible current row; Workspace selection preserves it', async () => {
   const { application, rendered } = createApplication({ initiallyActive: true });
   const first = dataSource('query:1', 'First', 't:1', 10);

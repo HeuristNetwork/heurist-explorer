@@ -90,6 +90,10 @@ Not in scope: GIATAR (invasive species), Human Lineage age histogram.
   timeline*, tab Interaction). Clock button top left while a range is set: pressed = filtered (tooltip with the
   number hidden), a click shows all / filters again. Fixed 2026-12-16: the button was lost when a map document was
   opened (a new Leaflet map); it is now created again and the number hidden follows the loaded layers.
+- **Off by default** (Artem, 2026-12-21; Explorer and websites): a timeline only offers the filter, the user switches it
+  on with the clock button (primary colour while on). It goes off when another map document is opened (not on a reload)
+  and after a new search while the Workspace document is active. `setTimeFilter(range, {source: 'timeline'})`, sent by
+  `ModuleHandle`; without `source` (story map) the filter applies at once and stays, as before.
 - **Sync**: `ModuleHandle` turns `heurist-timeline-range-changed` into `timerangechange` (ISO dates) and
   `setTimeRange` → `api.setTimeFilter` for a map. Explorer: `IframeModuleAdapter` forwards it, `SyncEngine.setTimeRange`
   gives it to the other modules that take the results (a map registered later gets the current range). Website:

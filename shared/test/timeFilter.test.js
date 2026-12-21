@@ -83,6 +83,8 @@ test('ModuleHandle: timeline range event as ISO timerangechange; setTimeRange on
   }));
   assert.deepEqual(detail.range, { start: '1620-01-01T00:00:00.000Z', end: '1629-12-31T00:00:00.000Z' });
   assert.equal(await timeline.setTimeRange(detail.range), false);
-  const map = new ModuleHandle({ type: 'map', api: { setTimeFilter: (range) => (range ? 3 : 0) } });
+  let given = null;
+  const map = new ModuleHandle({ type: 'map', api: { setTimeFilter: (range, options) => { given = options; return range ? 3 : 0; } } });
   assert.equal(await map.setTimeRange(detail.range), 3);
+  assert.deepEqual(given, { source: 'timeline' }, 'offered by the clock button, not applied at once');
 });

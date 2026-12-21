@@ -253,6 +253,46 @@ test('the clock button of the time filter is set again on the new map of another
   assert.deepEqual(calls, ['destroy', 'initialize', 'clock true']);
 });
 
+test('the filter by the timeline starts off and goes off with another MapDocument, not with a reload (2026-12-21)', async () => {
+  let control = null;
+  const application = new MapApplication({
+    container: { dispatchEvent() {} },
+    config: { mapDocument: {}, baseMaps: [], readonly: true },
+    mapEngine: {
+      async initialize() {},
+      async destroy() {},
+      setTimeFilter(range) { return range ? 3 : 0; },
+      setTimeFilterControl(state) { control = state; },
+      getCapabilities() { return {}; }
+    },
+    host: { supportsEditing() { return false; } }
+  });
+  const environment = { initialView: { type: 'view', center: { latitude: 0, longitude: 0 }, zoom: 2 }, zoomLimits: {} };
+  const open = async (id) => {
+    await application.beginMapEnvironment({ id, title: String(id), layers: [] }, environment);
+    application.activeMapDocumentId = id;
+  };
+  const timeline = { source: 'timeline' };
+  await open(1);
+
+  assert.equal(application.setTimeFilter({ start: '1900-01-01', end: '1999-12-31' }, timeline), 0);
+  assert.equal(control.active, false, 'the button is offered, not pressed');
+  control.onToggle();
+  assert.equal(control.active, true);
+  assert.equal(application.setTimeFilter({ start: '1800-01-01', end: '1899-12-31' }, timeline), 3, 'follows the timeline');
+
+  await open(1);
+  assert.equal(control.active, true, 'a reload keeps it');
+  await open(2);
+  assert.equal(control.active, false);
+  assert.equal(application.getTimeFilter().hidden, 0);
+
+  // the filter of a story map applies at once and stays
+  assert.equal(application.setTimeFilter({ start: '1700-01-01', end: '1799-12-31' }), 3);
+  await open(3);
+  assert.equal(control.active, true);
+});
+
 test('refresh of the MapDocument list keeps the active document', async () => {
   const { application } = createApplication();
   let items = [{ id: 2, title: 'Two renamed' }, { id: 3, title: 'Three' }];

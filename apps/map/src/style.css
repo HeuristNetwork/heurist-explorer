@@ -242,6 +242,9 @@ html.heurist-map-configuration-mode .h-module-config-dialog::backdrop {
   font-size: var(--h-font-size);
 }
 :is(#heurist-map, .heurist-map-host) .heurist-map-time-filter-button.heurist-map-time-filter-active {
-  color: var(--h-color-primary, #285b82);
-  background: var(--h-color-selected, #dcecff);
+  color: var(--h-color-primary-text, #fff);
+  background: var(--h-color-primary, #285b82);
+}
+:is(#heurist-map, .heurist-map-host) .heurist-map-time-filter-button.heurist-map-time-filter-active:hover {
+  background: var(--h-color-primary-hover, #204968);
 }

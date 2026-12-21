@@ -574,9 +574,11 @@ export class HeuristMapPublicApi extends HeuristModulePublicApi {
    * Filter the features by a time range (timeline range, story element time; plan 41 §4). Features without a date stay.
    *
    * @param {{start: Date|string|number, end: Date|string|number}|null} range null removes the filter.
+   * @param {{source?: string|null}} [options] `timeline`: the filter is only offered, the user switches it on with the
+   *        clock button; otherwise it applies at once.
    * @returns {number} Number of hidden features.
    */
-  setTimeFilter(range) { return this.application.setTimeFilter(range); }
+  setTimeFilter(range, options = {}) { return this.application.setTimeFilter(range, options); }
 
   /**
    * The current time filter.

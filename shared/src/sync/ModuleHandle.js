@@ -244,14 +244,15 @@ export class ModuleHandle extends EventTarget {
   }
 
   /**
-   * The time range of the timeline (plan 41 §4): the Map hides the features out of it. Other modules ignore it.
+   * The time range of the timeline (plan 41 §4): the Map hides the features out of it when the
+   * user switched its clock button on. Other modules ignore it.
    *
    * @param {{start: string, end: string}|null} range ISO dates, null removes the filter.
    * @returns {Promise<number|false>} Number of hidden features, false for a module without the filter.
    */
   async setTimeRange(range) {
     if (this.type !== 'map' || typeof this.api?.setTimeFilter !== 'function') return false;
-    return this.api.setTimeFilter(range);
+    return this.api.setTimeFilter(range, { source: 'timeline' });
   }
 
   /** Listen to one event of the API. */

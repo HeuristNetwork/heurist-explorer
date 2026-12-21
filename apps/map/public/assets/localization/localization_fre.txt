@@ -131,7 +131,7 @@
 #Enable popups#Activer les fenêtres contextuelles
 #Zoom on selection#Zoomer sur la sélection
 #Filter by the timeline#Filtrer par la frise chronologique
-#Show only the features whose record time overlaps the visible range of the timeline. Features without a date are always shown. A clock button on the map switches the filter off and on.#N'afficher que les objets dont la date de l'enregistrement chevauche la période visible de la frise chronologique. Les objets sans date sont toujours affichés. Un bouton horloge sur la carte active et désactive le filtre.
+#Show only the features whose record time overlaps the visible range of the timeline. Features without a date are always shown. Switch the filter on with the clock button on the map; another map document or a new search switches it off.#N'afficher que les objets dont la date de l'enregistrement chevauche la période visible de la frise chronologique. Les objets sans date sont toujours affichés. Activez le filtre avec le bouton horloge sur la carte ; un autre document cartographique ou une nouvelle recherche le désactive.
 #Filtered by the timeline#Filtré par la frise chronologique
 #hidden#masqués
 #Click to show all#Cliquer pour tout afficher

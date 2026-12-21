@@ -1360,6 +1360,7 @@ export class LeafletMapAdapter extends MapEngineAdapter {
     control.state = state;
     control.button.title = state.title || '';
     control.button.setAttribute('aria-label', state.title || '');
+    control.button.setAttribute('aria-pressed', String(state.active === true));
     control.button.classList.toggle('heurist-map-time-filter-active', state.active === true);
   }
 
