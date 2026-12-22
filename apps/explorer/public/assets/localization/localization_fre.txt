@@ -2058,3 +2058,14 @@
 #Remove the folder; its Query Sources stay in the list#Retirer le dossier ; ses sources de requête restent dans la liste
 #Close the form (the changes stay)#Fermer le formulaire (les modifications restent)
 #Bring back the saved owner and access#Rétablir le propriétaire et l’accès enregistrés
+#The places in the current extent of the map (at most 500)#Les lieux dans l'étendue actuelle de la carte (500 au plus)
+#Read the neighbour places in the current extent again#Relire les lieux voisins dans l'étendue actuelle
+#Points#Points
+#Polylines#Polylignes
+#Polygons#Polygones
+#No places of this type in this extent#Aucun lieu de ce type dans cette étendue
+#Of the first {n} places of {total}#Parmi les {n} premiers lieux sur {total}
+#Play the animation of this story element#Jouer l'animation de cet élément du récit
+#Stop the animation#Arrêter l'animation
+#The story element has no places to play#L'élément du récit n'a aucun lieu à jouer
+#Find places from context#Trouver des lieux dans le contexte

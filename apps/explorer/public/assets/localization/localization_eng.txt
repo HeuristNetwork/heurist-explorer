@@ -2038,3 +2038,14 @@
 #Remove the folder; its Query Sources stay in the list#Remove the folder; its Query Sources stay in the list
 #Close the form (the changes stay)#Close the form (the changes stay)
 #Bring back the saved owner and access#Bring back the saved owner and access
+#The places in the current extent of the map (at most 500)#The places in the current extent of the map (at most 500)
+#Read the neighbour places in the current extent again#Read the neighbour places in the current extent again
+#Points#Points
+#Polylines#Polylines
+#Polygons#Polygons
+#No places of this type in this extent#No places of this type in this extent
+#Of the first {n} places of {total}#Of the first {n} places of {total}
+#Play the animation of this story element#Play the animation of this story element
+#Stop the animation#Stop the animation
+#The story element has no places to play#The story element has no places to play
+#Find places from context#Find places from context

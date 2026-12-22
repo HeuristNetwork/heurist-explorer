@@ -1,6 +1,6 @@
 # 27q4 Story map: place patterns, animation, test data
 
-**Status: proposal 2026-11-29; open points answered by Artem the same day (§8); phases A-E implemented 2026-11-29 (§9) and committed; review 2 (§10) committed; review 3 *Animation and styles* dialog implemented 2026-11-30 (§11), both repos, not committed, deployed (explorer, map, website), no browser check. Review 4 (§12, 2026-12-05): Thematic map button per role, story elements drawn with their 2-1090 in ordinary map layers, 2-1090 on the Map layer — implemented, deployed, not committed, no browser check. Review 5 (§13, 2026-12-07): current element kept after an edit, role thematic maps all in force, timeline years widen to the records, no flash before the animation — deployed, not committed. Review 6 (§14, 2026-12-08): connection by the numbers of places, five options, forks animated in stages — deployed, not committed, no browser check. Review 7 (§15, 2026-12-08): keep the places up to the current element in their own styles — deployed, not committed, no browser check. Review 8 (§16, 2026-12-09): a polyline transition place is the path — implemented, not committed, not deployed, no browser check. §17 (2026-12-11): route rules of the Slavs dataset (triplets, branches, no line for unequal pairs) — implemented, not committed, no browser check. Review 9 (§18, 2026-12-12): start/end cards at most 30 %, Start shows nothing / End = last element, no Add in the View pane, Play / Stop, Clear previous stories on map, help toggle in the element dialog — implemented, deployed (explorer, map, website), not committed, no browser check. §19 (2026-12-15): one begin with several polyline transitions = separate routes — implemented, deployed (explorer, map, website), not committed, no browser check. §20 (2026-12-15): AbortError of two background activations at the same time — deployed, not committed, no browser check. §24 (2026-12-17): network on map for any Query Source — implemented, both repos, not committed, not deployed, no browser check.** Phase F of `27q1 DONE Story-Map-Plan.md`
+**Status: proposal 2026-11-29; open points answered by Artem the same day (§8); phases A-E implemented 2026-11-29 (§9) and committed; review 2 (§10) committed; review 3 *Animation and styles* dialog implemented 2026-11-30 (§11), both repos, not committed, deployed (explorer, map, website), no browser check. Review 4 (§12, 2026-12-05): Thematic map button per role, story elements drawn with their 2-1090 in ordinary map layers, 2-1090 on the Map layer — implemented, deployed, not committed, no browser check. Review 5 (§13, 2026-12-07): current element kept after an edit, role thematic maps all in force, timeline years widen to the records, no flash before the animation — deployed, not committed. Review 6 (§14, 2026-12-08): connection by the numbers of places, five options, forks animated in stages — deployed, not committed, no browser check. Review 7 (§15, 2026-12-08): keep the places up to the current element in their own styles — deployed, not committed, no browser check. Review 8 (§16, 2026-12-09): a polyline transition place is the path — implemented, not committed, not deployed, no browser check. §17 (2026-12-11): route rules of the Slavs dataset (triplets, branches, no line for unequal pairs) — implemented, not committed, no browser check. Review 9 (§18, 2026-12-12): start/end cards at most 30 %, Start shows nothing / End = last element, no Add in the View pane, Play / Stop, Clear previous stories on map, help toggle in the element dialog — implemented, deployed (explorer, map, website), not committed, no browser check. §19 (2026-12-15): one begin with several polyline transitions = separate routes — implemented, deployed (explorer, map, website), not committed, no browser check. §20 (2026-12-15): AbortError of two background activations at the same time — deployed, not committed, no browser check. §24 (2026-12-17): network on map for any Query Source — implemented, both repos, not committed, not deployed, no browser check. §30 (2026-12-22): polyline places are part of the line, thematic line colours per route — implemented, deployed (map, explorer, website), not committed, no browser check.** Phase F of `27q1 DONE Story-Map-Plan.md`
 (§6.1 place patterns, §15.7 animation).
 
 ## 1. Context
@@ -756,3 +756,35 @@ The moving symbol of *Follow the path* was always a circle, and a value equal to
 `MapApplication.animateLayer` completes the symbol (as the style of a layer) and the adapter draws it with the same code as
 the points of a layer: image (file or URL), icon font, record type icon (of the story element) or circle with fill, stroke
 and opacities. No moving symbol set: the white circle with the colour of the line, as before.
+
+## 30. Polyline places on the line, thematic colours per route (Artem 2026-12-22, item 9) — implemented, not committed
+
+Example: demo_4, story element 13366 *Battle of Tours (Poitiers)*: begin paths 14034 (Franks) and 14033 (Arabs), each a
+Place with a pointer *Nation* 1216; *Connect the places* smooth, *Follow the path*; a thematic map of the Line symbology on
+`100:lt1087:12:lt1216:1118:1` (Arabs green, Franks pink).
+
+1. **Thematic map per route.** The lines are features of the element (rec_ID 13366), so both got both values (Franks,
+   Arabs) and the first range won. Now `StoryMapService` keeps for each place the path it was read through (`_path` and
+   `meta.paths` of `/map`: `{code: '100:lt1087:12', recordIDs: [13366, 14034]}`, `placeRecords[role][i].path`);
+   `elementFeatures` gives each line and arrow the paths of the places on it, each place its own
+   (`properties._placePaths`). The Map module (`thematicAttributes.matchPlacePaths`) keeps a value reached through a place
+   field only for the features of that place (the record chain of `/records resolveDetails`); values of direct fields
+   or through other fields apply to all. No new request, no server change.
+2. **Begin and end polylines are part of the line** (replaces §25): the line goes along a polyline begin place from its
+   first point and along a polyline end place to its last point, as along a polyline transition (§16). So *Smooth*
+   smooths them too, and *Follow the path* starts at the first point of the begin polyline and ends at the last point of
+   the end polyline. A fork still leaves a place at its last point and comes to a place at its first point; the whole
+   place is on its own line (e.g. B = 2, T = 0, E = 1 polyline: two forks to its first point, then the end polyline as
+   the main path). `storyMapPatterns.placeLines` works with references to the places (`connectLines` returns `places`).
+3. **Symbology of the places when connected**: points and polygons use the symbology of their role (B / T / E); a
+   polyline place on a line is drawn only as the line, in the line symbology (no patches in several styles; the smooth
+   copy of a polyline transition of §23 is gone). Without a line (*No line*, unequal pairs) a polyline is drawn as a
+   place in its role style, as before.
+4. Route rules unchanged (§17). For 13366 Artem confirmed (2026-12-22) that B = T = E gives the triplets (each army its
+   own way) and B = T = 2 with one end gives B1 → T1, B2 → T2, then T1 → T2 → E1, both correct.
+
+Not changed: story elements in an ordinary map layer and *Network on map* (`/map story=1`, `storyElementFeatures`) have no
+place records, so their lines still get the values of the whole record. Tests: `storyMapPatterns.test.js`,
+`hStoryMap.test.js` (service paths), `apps/map/test/thematic/attributes.test.js`, `storyElementFeatures.test.js`.
+Checked with the real `/map` and `/records` answers of 13366: Franks line `#e80294`, Arabs line `#6de708`. Browser check
+open.

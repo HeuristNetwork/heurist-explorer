@@ -61,8 +61,9 @@ export class HStoryMap extends HBaseWidget {
    * @param {string} [options.title] Name of the story map: `{title}` of a single story.
    * @param {string} [options.language] Language of the cards and texts.
    * @param {(index: number, item: object) => void} [options.onCurrent] The current element changed.
-   * @param {(recordId: number) => Promise<{saved?: boolean}|*>} [options.editRecord] Edit a story element (the Story map
-   *        editor of Explorer, plan 27q4 §6): the pen and a double click on its card; the story is read again after a save.
+   * @param {(recordId: number, options: {pageIds: number[]}) => Promise<{saved?: boolean}|*>} [options.editRecord] Edit a
+   *        story element (the Story map editor of Explorer, plan 27q4 §6): the pen and a double click on its card; `pageIds`
+   *        = the elements of the story (Prev / Next of the editor); the story is read again after a save.
    * @param {(recordId: number) => Promise<{removed?: boolean}>} [options.removeElement] Remove a story element (the Story
    *        map editor of Explorer, 2026-12-21): the trash beside the pen; the story is read again after a removal.
    * @param {() => object} [options.createList] The list widget (an HRecordList by default; tests give a stand-in).
@@ -649,10 +650,14 @@ export class HStoryMap extends HBaseWidget {
     this._syncToolbar();
   }
 
-  /** @private Edit a story element; after a save the story is read again with fresh cards. */
+  /**
+   * @private Edit a story element: the record editor steps through the elements of the story (Prev / Next, without the
+   * start and end cards, 2026-12-22); after a save the story is read again with fresh cards.
+   */
   async _editRecord(id) {
     if (!(Number(id) > 0) || typeof this.options.editRecord !== 'function') return;
-    const result = await this.options.editRecord(Number(id));
+    const pageIds = this.items.map((item) => Number(this._recordOf(item).rec_ID)).filter((value) => value > 0);
+    const result = await this.options.editRecord(Number(id), { pageIds });
     if (result?.saved) await this.refresh();
   }
 

@@ -128,7 +128,10 @@
     transition (ou au lieu de début unique) ; un lieu de début avec plusieurs transitions en polyligne et autant de
     lieux de fin : chaque polyligne est un itinéraire distinct du lieu de début vers son propre lieu de fin ; plusieurs
     lieux de début et de fin sans transition sont reliés par paires (si leurs nombres diffèrent, il n'y a pas de
-    ligne). Un polygone est relié par son centre. Les flèches ne sont dessinées que
+    ligne). Un polygone est relié par son centre. Un lieu en polyligne (début, transition ou fin) fait partie de la ligne,
+    de son premier à son dernier point, et n'est dessiné que comme la ligne, dans la symbologie de la ligne ; les points
+    et les polygones gardent la symbologie de leur rôle. Une carte thématique de la ligne par un champ des lieux (par
+    exemple la nation d'un chemin de début) donne à chaque itinéraire sa propre couleur. Les flèches ne sont dessinées que
     là où une ligne se termine sans qu'une autre continue. Un polygone qui devient un autre : <em>Pas de ligne</em> avec
     l'animation <em>Changement (morphose)</em>.</li>
     <li><strong>Animation</strong> quand un élément devient courant : <em>Aucune</em> (la carte saute), <em>Voler</em>,
@@ -153,7 +156,8 @@
     prennent les valeurs de la carte narrative ; les autres éléments utilisent celles de la carte narrative. Une ancienne
     valeur écrite en texte (<code>connect: arc; animation: draw_path</code>) est encore lue.</li>
     <li>Le crayon d'un élément du récit (ou un double clic), dans l'éditeur et dans le volet, l'ouvre dans l'éditeur
-    d'enregistrement ; après Enregistrer, le récit est affiché de nouveau.</li>
+    d'enregistrement ; les flèches en bas vont à l'élément précédent et suivant du récit. Après Enregistrer, le récit est
+    affiché de nouveau.</li>
     <li>Dans l'éditeur, la corbeille d'un élément demande <em>Retirer cet élément du récit ?</em> : <em>Oui</em> retire
     seulement son lien avec le sujet du récit, <em>Oui, et supprimer l'enregistrement</em> supprime l'enregistrement. Dans un
     <em>Récit unique</em>, ou quand la règle a plusieurs niveaux ou une relation, l'élément est trouvé par une requête et
@@ -164,16 +168,18 @@
     <li><strong>Lecture</strong> montre les éléments l'un après l'autre. Un clic n'importe où sur la page l'arrête.</li>
     <li><strong>Modifier les lieux</strong> (barre de l'éditeur) ouvre les lieux de l'élément courant en plein écran.
     À gauche : l'élément (choisissez-en un autre ; le crayon ouvre son enregistrement), ses <em>lieux de départ</em>,
-    <em>de passage</em> et <em>d'arrivée</em> (seulement les champs utilisés par la carte narrative), <em>Relier les
-    lieux</em> et <em>Animation</em> de cet élément, <em>Tout le récit</em> (les lieux des autres éléments en gris) et
-    <em>Lieux voisins</em> (jusqu'à 500 lieux dans l'étendue actuelle de la carte ; décochez et recochez pour relire la
-    nouvelle étendue). Les lieux voisins sont aussi listés dessous : choisissez-en un pour le sélectionner sur la carte.
+    <em>de passage</em> et <em>d'arrivée</em> (seulement les champs utilisés par la carte narrative), <em>Tout le
+    récit</em> (les lieux des autres éléments en gris), <em>Lieux voisins</em> (<em>Points</em>, <em>Polylignes</em> ou
+    <em>Polygones</em> dans l'étendue actuelle de la carte, 500 lus au plus ; les flèches rondes relisent la nouvelle
+    étendue), puis <em>Relier les lieux</em>, <em>Animation</em> et <em>Durée de l'animation (ms)</em> de cet élément
+    (vide : comme la carte narrative) ; ▶ après <em>Animation</em> la joue sur la carte (■ ou un clic l'arrête). Les lieux voisins sont aussi listés : un clic en sélectionne un sur la carte, un
+    double clic le met au centre de la carte.
     Cliquez sur un lieu pour déplacer ses sommets sur la carte ; les
     autres lieux de l'élément et sa ligne restent autour. Faites glisser les lieux pour changer leur ordre dans une
     liste. <strong>+</strong> ajoute un lieu : un nouvel enregistrement Lieu nommé « Départ pour le récit
     &lt;élément&gt; » ou une nouvelle localisation de l'élément ; dessinez-le sur la carte. <strong>−</strong> retire
     le lieu de l'élément (l'enregistrement Lieu reste) ; le crayon d'un lieu ouvre son enregistrement Lieu. La palette définit la symbologie des lieux de cette liste pour
-    cet élément. Dans la fenêtre d'un lieu sur la carte (un lieu voisin ou un lieu de tout le récit), <em>Utiliser comme lieu de départ / de passage /
+    cet élément, l'icône de graphique ses cartes thématiques. Dans la fenêtre d'un lieu sur la carte (un lieu voisin ou un lieu de tout le récit), <em>Utiliser comme lieu de départ / de passage /
     d'arrivée</em> l'ajoute à l'élément. Un lieu atteint par plus d'un lien se modifie dans l'éditeur d'enregistrement
     (<em>Trop complexe</em>). Rien n'est écrit avant <strong>Enregistrer</strong> ; <strong>Fermer</strong> demande
     quoi faire des changements non enregistrés. Déplacer un Lieu utilisé par d'autres enregistrements le déplace pour

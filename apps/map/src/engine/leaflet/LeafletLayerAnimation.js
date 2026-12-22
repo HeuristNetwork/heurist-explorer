@@ -18,6 +18,7 @@
 import L from 'leaflet';
 import { lineLength, pointAlong } from '#shared/widgets/storymap/storyMapPatterns.js';
 import { morphShapes, planMorph, polygonParts } from './polygonParts.js';
+import { tween } from './tween.js';
 
 /** Duration of a step without one (ms). */
 const DEFAULT_DURATION = 600;
@@ -54,48 +55,6 @@ function filterLayer(entry, ids) {
   setVisibility(leafLayers(group), 1);
 }
 
-/** @returns {number} Ease in and out. */
-const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2);
-
-/**
- * Run `update(t)` for t from 0 to 1 over the duration (requestAnimationFrame); an abort jumps to 1.
- *
- * @param {number} duration ms
- * @param {(t: number) => void} update
- * @param {AbortSignal|null} signal
- * @returns {Promise<void>}
- */
-function tween(duration, update, signal) {
-  return new Promise((resolve) => {
-    const ms = Math.max(0, Number(duration) || 0);
-    const raf = globalThis.requestAnimationFrame;
-    if (!ms || signal?.aborted || typeof raf !== 'function') {
-      update(1);
-      resolve();
-      return;
-    }
-    const start = globalThis.performance?.now?.() ?? Date.now();
-    let done = false;
-    const finish = () => {
-      if (done) return;
-      done = true;
-      update(1);
-      resolve();
-    };
-    signal?.addEventListener('abort', finish, { once: true });
-    const frame = (now) => {
-      if (done) return;
-      const t = Math.min(1, (now - start) / ms);
-      if (t >= 1) {
-        finish();
-        return;
-      }
-      update(ease(t));
-      raf(frame);
-    };
-    raf(frame);
-  });
-}
 
 /**
  * The leaf layers of a layer (markers, circle markers, paths): groups (GeoJSON, feature groups, clusters) are opened.

@@ -251,7 +251,10 @@
     transition place (or with the single end place), several end places with the last transition place (or with the
     single begin place); one begin place with several polyline transitions and as many end places: each polyline is a
     separate route from the begin place to its own end place; several begin and end places without transitions are
-    connected in pairs (when their numbers differ there is no line). A polygon is connected at its centre. Arrows are drawn only where a line ends and no other
+    connected in pairs (when their numbers differ there is no line). A polygon is connected at its centre. A polyline place
+    (begin, transition or end) is part of the line, from its first to its last point, and is drawn only as the line in the
+    line symbology; points and polygons keep the symbology of their role. A thematic map of the line through a field of the
+    places (e.g. the nation of a begin path) gives each route its own colour. Arrows are drawn only where a line ends and no other
     line goes on. A polygon that changes into another one: <em>No line</em> with the animation <em>Change (morph)</em>.</li>
     <li><strong>Animation</strong> when an element becomes current: <em>None</em> (the map jumps), <em>Fly</em>,
     <em>Fly and fade in</em> (the places and the line appear one after the other;
@@ -273,7 +276,7 @@
     map; the other elements use those of the story map. An older value written as text
     (<code>connect: arc; animation: draw_path</code>) is still read.</li>
     <li>The pen on a story element (or a double click on it), in the editor and in the pane, opens it in the record
-    editor; after Save the story is shown again.</li>
+    editor; the arrows at its bottom go to the previous and next element of the story. After Save the story is shown again.</li>
     <li>In the editor, the bin on a story element asks <em>Remove this element from story?</em>: <em>Yes</em> removes only
     its link with the story topic, <em>Yes and delete record</em> deletes the record. In a <em>Single story</em>, or when the
     rule has several levels or a relationship, the element is found by a query and only its record can be deleted.</li>
@@ -283,14 +286,16 @@
     <li><strong>Play</strong> shows the elements one after another. A click anywhere on the page stops it.</li>
     <li><strong>Edit places</strong> (editor toolbar) opens the places of the current element over the whole screen.
     On the left: the element (choose another one; the pen opens its record), its <em>Begin</em>, <em>Transition</em>
-    and <em>End places</em> (only the fields the story map uses), <em>Connect the places</em> and <em>Animation</em> of
-    this element, <em>The whole story</em> (the places of the other elements in grey) and <em>Neighbour places</em>
-    (up to 500 places in the current extent of the map; switch it off and on to read the new extent). The neighbour
-    places are also listed below: choose one to select it on the map. Click a place to move its vertices on the map; the other places of the element and its line stay around
+    and <em>End places</em> (only the fields the story map uses), <em>The whole story</em> (the places of the other
+    elements in grey), <em>Neighbour places</em> (<em>Points</em>, <em>Polylines</em> or <em>Polygons</em> in the current
+    extent of the map, up to 500 read; the round arrows read the new extent), then <em>Connect the places</em>,
+    <em>Animation</em> and <em>Animation duration (ms)</em> of this element (empty: as the story map); ▶ after
+    <em>Animation</em> plays it on the map (■ or a click stops it). The neighbour
+    places are also listed: a click selects one on the map, a double click puts it in the centre of the map. Click a place to move its vertices on the map; the other places of the element and its line stay around
     it. Drag places to change their order within a list. <strong>+</strong> adds a place: a new Place record named
     "Begin for story &lt;element&gt;" or a new location of the element; draw it on the map. <strong>−</strong> removes
     the place from the element (the Place record stays); the pen of a place opens its Place record. The palette sets the symbology of the places of that list for
-    this element. In the pop-up of a place on the map (a neighbour place or a place of the whole story), <em>Use as begin / transition / end place</em> adds it to the
+    this element, the chart icon its thematic maps. In the pop-up of a place on the map (a neighbour place or a place of the whole story), <em>Use as begin / transition / end place</em> adds it to the
     element. A place that the story map reaches through more than one link is edited in the record editor
     (<em>Too complex</em>). Nothing is written until <strong>Save</strong>; <strong>Close</strong> asks about unsaved
     changes. Moving a Place used by other records moves it for them too.</li>

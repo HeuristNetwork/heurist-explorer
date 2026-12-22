@@ -140,29 +140,120 @@ test('the pen of a place: its record is edited, the title and the location are r
   assert.equal(instance.saved, true, 'the story is read again after the editor is closed');
 });
 
-test('neighbour places: read for the list by title, a picked one is selected on the map; the list follows the map (review 1)', async () => {
+test('neighbour places of a type: read for the list by title, a picked one is selected on the map; the list follows the map (reviews 1, 4)', async () => {
   const { instance } = editor();
   instance.state = await instance._loadState(7);
   const selected = [];
+  const views = [];
   instance._render();
   instance.map = {
-    getViewState: () => ({ bounds: { west: 0, south: 0, east: 20, north: 60 } }),
+    getViewState: () => ({ zoom: 6, bounds: { west: 0, south: 0, east: 20, north: 60 } }),
     addLayer: async (definition) => { selected.push(['layer', definition.selectable, definition.options.aboveDrawing]); return { id: 'n1' }; },
     removeLayer: async () => {},
-    selectRecord: async (layerId, id) => { selected.push([layerId, id]); }
+    selectRecord: async (layerId, id) => { selected.push([layerId, id]); },
+    setView: async (center, zoom) => { views.push([center, zoom]); }
   };
   const place = (id, title) => ({ geometry: { type: 'Point', coordinates: [id, id] }, properties: { rec_ID: String(id), rec_Title: title, rec_RecTypeID: '12' } });
-  instance.service.get = async () => ({ features: [place(5, 'Trier'), place(6, 'Aachen')], meta: { totalRecords: 2 } });
-  await instance._toggleNeighbours(true);
+  const area = { geometry: { type: 'Polygon', coordinates: [[[1, 1], [3, 1], [3, 3], [1, 1]]] }, properties: { rec_ID: '8', rec_Title: 'Gaul', rec_RecTypeID: '12' } };
+  let reads = 0;
+  instance.service.get = async () => { reads++; return { features: [place(5, 'Trier'), place(6, 'Aachen'), area], meta: { totalRecords: 3 } }; };
+  await instance._setNeighbourType('point');
   assert.equal(instance.neighboursList.hidden, false);
-  assert.deepEqual(instance.neighboursPicker.getItems().map((item) => item.label), ['Aachen', 'Trier']);
+  assert.equal(instance.neighboursRefresh.disabled, false);
+  assert.deepEqual(instance.neighboursPicker.getItems().map((item) => item.label), ['Aachen', 'Trier'], 'points only');
   instance.neighboursPicker.pick(instance.neighboursPicker.getItems()[0]);
   assert.deepEqual(selected, [['layer', true, true], ['n1', 6]]);
+  // a double click: the place in the centre, the zoom kept
+  await instance._centreNeighbour(6);
+  assert.deepEqual(views, [[{ latitude: 6, longitude: 6 }, 6]]);
   instance._syncNeighbour({ layerId: 'n1', features: [{ featureId: '5', recordId: 5 }] });
   assert.equal(instance.neighboursPicker.getValue(), 5);
   instance._syncNeighbour(null);
   assert.equal(instance.neighboursPicker.getValue(), null);
-  await instance._toggleNeighbours(false);
+  // polygons: below the drawing; the refresh reads again
+  await instance._setNeighbourType('polygon');
+  assert.deepEqual(instance.neighboursPicker.getItems().map((item) => item.label), ['Gaul']);
+  assert.deepEqual(selected.at(-1), ['layer', true, undefined]);
+  await instance._readNeighbours();
+  assert.equal(reads, 3);
+  await instance._setNeighbourType(null);
   assert.equal(instance.neighboursList.hidden, true);
+  assert.equal(instance.neighboursRefresh.disabled, true);
   assert.equal(instance.layers.neighbours, null);
+});
+
+test('the thematic map of a role: the symbology editor of thematic maps over the records of the element type (review 4)', async () => {
+  const { instance } = editor();
+  instance.state = await instance._loadState(7);
+  instance._drawElement = async () => {};
+  const calls = [];
+  const theme = { symbol: { color: '#f00' }, thematic: [{ title: 'By year' }] };
+  instance.editSymbology = async (value, options) => { calls.push(options); return theme; };
+  await instance._editSymbology('begin', { thematic: true });
+  assert.deepEqual(calls, [{ kind: 'thematic', query: [{ t: '48' }] }]);
+  assert.deepEqual(instance.state.own.symbology.begin, theme);
+  assert.equal(instance.state.dirty, true);
+});
+
+test('playback: the animation of the element on the map, the drawing and the places come back after it (reviews 4, 5)', async () => {
+  const { instance } = editor();
+  // a background map document of the story map: not shown in this editor, the layers go into the document shown
+  instance.settings.map.background = { mapDocument: 25 };
+  instance.state = await instance._loadState(7);
+  instance.states.set(7, instance.state);
+  instance.host = {};
+  const steps = [];
+  let drawing = null;
+  instance.map = {
+    getDrawing: () => drawing, setDrawing: async (wkt) => { drawing = wkt ? { wkt } : null; steps.push(['draw', wkt]); },
+    clearDrawing: async () => { drawing = null; steps.push(['clear']); },
+    addLayer: async (definition, options) => { steps.push(['layer', definition.title, options?.documentId ?? null]); return { id: `l${steps.length}` }; },
+    getActiveMapDocument: () => null,
+    removeLayer: async () => {},
+    flyTo: async () => true,
+    animateLayer: async (id, step) => { steps.push(['animate', step.action]); }
+  };
+  instance.playButton = { title: '', setAttribute() {}, querySelector: () => null };
+  instance.listsHost = { querySelectorAll: () => [] };
+  instance._showUsed = async () => {};
+  instance.current = instance.state.roles.begin[0];
+  instance.current.drawnWkt = instance.current.wkt;
+  drawing = { wkt: instance.current.wkt };
+  await instance._togglePlay();
+  assert.ok(steps.some(([kind]) => kind === 'clear'), 'the drawing goes while it plays');
+  assert.ok(steps.some(([kind, title]) => kind === 'layer' && title === 'Animation'), 'the layers of the animation');
+  assert.ok(steps.filter(([kind]) => kind === 'layer').every((step) => step[2] == null), 'not into the background document');
+  assert.equal(instance._playing, null);
+  assert.deepEqual(steps.findLast(([kind]) => kind === 'draw'), ['draw', 'POINT(13 52)'], 'the selected place is the drawing again');
+  assert.equal(instance.current.changed, false, 'no change of the place by the playback');
+  assert.equal(instance.state.dirty, false);
+});
+
+test('the pen of the element: Prev / Next over the elements of the story; all are read again after a save (item 7)', async () => {
+  const { instance } = editor();
+  instance.story = { elements: [{ id: 7 }, { id: 8 }, { id: -1 }] };
+  instance.state = await instance._loadState(7);
+  instance.states.set(7, instance.state);
+  instance.states.set(8, { id: 8, dirty: false });
+  instance._capture = async () => {};
+  const selected = [];
+  instance._selectElement = async (id) => { selected.push(id); };
+  const calls = [];
+  instance.editRecord = async (id, options) => { calls.push([id, options.pageIds]); return { saved: true }; };
+  await instance._editElement();
+  assert.deepEqual(calls, [[7, [7, 8]]]);
+  assert.equal(instance.states.size, 0);
+  assert.deepEqual(selected, [7]);
+});
+
+test('the duration of the animation: the own value of the element, empty = as the story map (review 5)', async () => {
+  const { instance } = editor();
+  instance.state = await instance._loadState(7);
+  instance._drawElement = async () => {};
+  instance._setOwn('duration', 2500);
+  assert.equal(instance.state.own.duration, 2500);
+  assert.equal(instance._elementMap().duration, 2500);
+  instance._setOwn('duration', null);
+  assert.equal('duration' in instance.state.own, false);
+  assert.equal(instance.state.ownChanged, true);
 });

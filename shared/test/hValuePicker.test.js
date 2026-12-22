@@ -94,6 +94,18 @@ test('single pick replaces the value; multiple pick toggles', async () => {
   assert.equal(selected.length, 1);
 });
 
+test('onActivate: a double click on a row gives its item (after the pick of the click)', async () => {
+  const activated = [];
+  const picker = mount({ source: many(3), onActivate: (item) => activated.push(item.value) });
+  await picker.open();
+  const label = picker.list.querySelectorAll('.h-value-picker-item')[2].querySelector('.h-value-picker-label');
+  label.click();
+  // the click renders the rows again: the double click is on the new row
+  picker.list.querySelectorAll('.h-value-picker-item')[2].querySelector('.h-value-picker-label').fire('dblclick');
+  assert.equal(picker.getValue(), 3);
+  assert.deepEqual(activated, [3]);
+});
+
 test('keyboard: arrows move the highlight, Enter picks it', async () => {
   const picker = mount({ source: many(40) });
   await picker.open();

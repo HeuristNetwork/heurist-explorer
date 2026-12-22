@@ -72,6 +72,7 @@ export class HValuePicker extends HBaseWidget {
    * @param {boolean} [options.actionsWithFilter=false] The actions do not keep the filter row: a short list
    *        (`filterThreshold`) has neither the filter nor the actions (story topics, 2026-12-18).
    * @param {Function} [options.onPick] Called with the picked item.
+   * @param {Function} [options.onActivate] Called with the item of a double-clicked row (after its pick by the click).
    * @param {Function} [options.onChange] Called with the new value.
    * @returns {HValuePicker} This picker.
    */
@@ -137,6 +138,10 @@ export class HValuePicker extends HBaseWidget {
     this.delegate(this.list, 'click', '.h-value-picker-item', (_event, row) => {
       const item = this._rows[Number(row.dataset.index)];
       if (item) this.pick(item);
+    });
+    this.delegate(this.list, 'dblclick', '.h-value-picker-item', (_event, row) => {
+      const item = this._rows[Number(row.dataset.index)];
+      if (item && !item.disabled) this.options.onActivate?.(item);
     });
 
     this.state = 'rendered';

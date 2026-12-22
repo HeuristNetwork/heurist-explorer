@@ -178,16 +178,44 @@ test('element features: one line per fork with its stage, arrows at the final en
     'a multi-line: its parts one after another');
   assert.deepEqual(lineOf({ begin: [point(A)], transition: [square(4)], end: [point(C)] }), [A, [4.5, 0.5], C],
     'a polygon transition: its centre');
-  assert.deepEqual(lineOf({ begin: [route], transition: [], end: [point(C)] }), [[6, 0], C], 'a polyline begin: its last point (§25)');
-  assert.deepEqual(lineOf({ begin: [point(A)], transition: [], end: [route] }), [A, [2, 0]], 'a polyline end: its first point');
-  assert.deepEqual(lineOf({ begin: [parts], transition: [square(8)], end: [parts] }), [[6, 0], [8.5, 0.5], [2, 0]], 'multi-lines');
+  assert.deepEqual(lineOf({ begin: [route], transition: [], end: [point(C)] }), [[2, 0], [4, 3], [6, 0], C], 'a polyline begin: along it (§30)');
+  assert.deepEqual(lineOf({ begin: [point(A)], transition: [], end: [route] }), [A, [2, 0], [4, 3], [6, 0]], 'a polyline end: along it');
+  assert.deepEqual(lineOf({ begin: [parts], transition: [square(8)], end: [parts] }),
+    [[2, 0], [4, 3], [5, 3], [6, 0], [8.5, 0.5], [2, 0], [4, 3], [5, 3], [6, 0]], 'multi-lines');
   for (const connect of ['arc', 'smooth']) {
     const line = elementFeatures({ id: 9, places: { begin: [route], transition: [], end: [square(8)] } }, { connect })
       .find((feature) => feature.properties.role === 'line').geometry.coordinates;
-    assert.deepEqual([line[0], line.at(-1)], [[6, 0], [8.5, 0.5]], connect);
+    assert.deepEqual([line[0], line.at(-1)], [[2, 0], [8.5, 0.5]], connect);
   }
+  // the polylines on a line are drawn as the line only; points and polygons keep their role (§30)
+  assert.deepEqual(roles(elementFeatures({ id: 9, places: { begin: [route], transition: [route], end: [square(8)] } }, { connect: 'path' })),
+    ['end', 'line', 'arrow']);
   assert.deepEqual(roles(elementFeatures({ id: 9, places: { begin: [route], transition: [], end: [route] } }, { connect: 'none' })),
     ['begin', 'end'], 'No line: the places only');
+});
+
+test('element features: each line and place keeps the paths of its own places for the thematic maps (§30)', () => {
+  const line = (coordinates) => ({ type: 'LineString', coordinates });
+  const path = (field, id) => ({ code: `100:lt${field}:12`, recordIDs: ['5', String(id)] });
+  const element = {
+    id: 5,
+    places: { begin: [line([[0, 0], [1, 1]]), line([[0, 9], [1, 8]])], transition: [line([[2, 1], [3, 2]]), line([[2, 8], [3, 7]])],
+      end: [{ type: 'Point', coordinates: [5, 5] }, { type: 'Point', coordinates: [5, 5] }] },
+    placeRecords: {
+      begin: [{ id: 14034, path: path(1087, 14034) }, { id: 14033, path: path(1087, 14033) }],
+      transition: [{ id: 14038, path: path(1088, 14038) }, { id: 14039, path: path(1088, 14039) }],
+      end: [{ id: 13995, path: path(864, 13995) }, { id: 13995, path: path(864, 13995) }]
+    }
+  };
+  const features = elementFeatures(element, { connect: 'smooth' });
+  assert.deepEqual(features.map((feature) => feature.properties.role), ['end', 'end', 'line', 'line', 'arrow', 'arrow'],
+    'the polylines are the lines; the end points keep their role');
+  const ids = (feature) => feature.properties._placePaths.map((item) => item.recordIDs[1]);
+  const lines = features.filter((feature) => feature.properties.role === 'line');
+  assert.deepEqual(lines.map(ids), [['14034', '14038', '13995'], ['14033', '14039', '13995']], 'triplets');
+  assert.deepEqual(lines[0].geometry.coordinates[0], [0, 0], 'from the first point of the begin polyline');
+  assert.deepEqual(features.filter((feature) => feature.properties.role === 'arrow').map(ids), lines.map(ids));
+  assert.deepEqual(ids(features[0]), ['13995']);
 });
 
 test('binding: one layer per role, hidden scopes, the steps in order by animateLayer, morph to the end polygon', async () => {
@@ -319,15 +347,15 @@ test('smooth path: one curve exactly through the places, polylines too; two plac
   assert.equal(connectLines('smooth', [], [long], [])[0].coordinates.length, 900, 'a long digitised route stays');
   assert.deepEqual(connectLines('smooth', [A, B], [C], []).map((item) => item.stage), connectLines('path', [A, B], [C], []).map((item) => item.stage));
 
-  // the polyline place itself lies on the smooth line; the stored geometry is not changed
+  // the polyline place is drawn as the smooth line only (§30); the stored geometry is not changed
   const stored = { type: 'LineString', coordinates: [[5, 5], [8, 9], [12, 3]] };
   const element = { id: 1, places: { begin: [{ type: 'Point', coordinates: A }], transition: [stored], end: [{ type: 'Point', coordinates: [20, 5] }] } };
   const features = elementFeatures(element, { connect: 'smooth' });
-  const drawn = features.find((item) => item.properties.role === 'transition').geometry.coordinates;
+  assert.equal(features.find((item) => item.properties.role === 'transition'), undefined);
   const whole = features.find((item) => item.properties.role === 'line').geometry.coordinates;
-  assert.deepEqual(drawn, whole.slice(16, 49));
+  assert.deepEqual(whole.slice(16, 49).filter((point) => stored.coordinates.some((item) => item[0] === point[0] && item[1] === point[1])), stored.coordinates);
   assert.equal(stored.coordinates.length, 3);
-  assert.equal(elementFeatures(element, { connect: 'path' }).find((item) => item.properties.role === 'transition').geometry, stored);
+  assert.equal(elementFeatures(element, { connect: 'none' }).find((item) => item.properties.role === 'transition').geometry, stored, 'no line: the polyline as stored');
   assert.deepEqual(elementMapSettings('connect: smooth_noarrow'), { connect: 'smooth_noarrow' });
   assert.equal(normalizeConnect({ connect: 'smooth' }), 'smooth');
 });

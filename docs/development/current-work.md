@@ -4,6 +4,21 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-22: Story places editor, review 5** (Artem, item 8 f-i; `27q5` §16): title *Find places from context*; *Draw the
+path* / *Follow the path* work in the drawing-mode map (animation frames cancelled by Leaflet: a timer per frame, Map
+module) and the playback no longer uses the background map document; icon column of the selects; *Animation duration*.
+Tests pass; map, explorer and website deployed, not committed; the path animation checked in headless Edge.
+
+**2026-12-22: Story map, polyline places and thematic colours per route** (Artem, item 9; `27q4` §30): a thematic map of
+the line through a place pointer (e.g. Nation of the begin path) gives each route its own colour; begin and end polylines
+are part of the line (smooth, *Follow the path* from the first point), drawn only as the line; points and polygons keep their
+role symbology. Tests pass; map, explorer and website built and deployed, not committed, no browser check.
+
+**2026-12-22: Story map, Prev / Next and places editor review 4** (Artem, items 7 and 8; `27q1` Change 2026-12-22,
+`27q5` §15): the record editor of a story element steps through the elements of the story; places editor: thematic map
+button, neighbour places by geometry type with refresh, double click centres, Connect / Animation below the context, ▶ plays
+the animation of the element. Tests pass; explorer and website built and deployed, not committed, no browser check.
+
 **2026-12-21: Story map, playback and editor** (Artem, item 25; `27q1`, last Change 2026-12-21): no own map in the Explorer pane;
 any click stops *Play*; editor: pen of the story topic, trash on a story element, form can be collapsed, map and timeline in a
 resizable east pane. Tests pass, editor and pane checked in a browser without a login; explorer and website built, not deployed, not

@@ -183,6 +183,29 @@ test('linked thematic values match only features sharing the configured record-c
   ), false);
 });
 
+test('story element lines: a value through a place pointer only for the lines of that place (27q4 §30)', () => {
+  const code = '100:lt1087:12:lt1216:1118:1';
+  const line = (place, transition) => ({ type: 'Feature', geometry: null, properties: { rec_ID: 13366, role: 'line', _placePaths: [
+    { code: '100:lt1087:12', recordIDs: ['13366', place] }, { code: '100:lt1088:12', recordIDs: ['13366', transition] }] } });
+  const data = { type: 'FeatureCollection', features: [line('14034', '14038'), line('14033', '14039'),
+    { type: 'Feature', geometry: null, properties: { rec_ID: 13366, role: 'end' } }] };
+  applyThematicAttributes(data, {
+    records: [{ rec_ID: '13366', details: {
+      [code]: [
+        { value: 'Arabs', path: { id: '1', recordIDs: ['13366', '14033', '13270'] } },
+        { value: 'Franks', path: { id: '1', recordIDs: ['13366', '14034', '13276'] } }
+      ],
+      '100:1': [{ value: 'Battle' }]
+    } }],
+    meta: { paths: { 1: '100:lt1087:12:lt1216:1118' } }
+  });
+  const values = (feature) => (feature.properties.thematic[code] || []).map((item) => item.value);
+  assert.deepEqual(values(data.features[0]), ['Franks']);
+  assert.deepEqual(values(data.features[1]), ['Arabs']);
+  assert.deepEqual(values(data.features[2]), ['Arabs', 'Franks'], 'a feature without place paths: the whole record');
+  assert.deepEqual(data.features[0].properties.thematic['100:1'].map((item) => item.value), ['Battle'], 'a direct field: every line');
+});
+
 test('relationship types of a geographic path do not separate it from the fields of the same relationship', () => {
   assert.equal(pathOccurrencesMatch('10:r155.3001:14', ['101', '900', '501'], '10:r155:14', ['101', '900', '501']), true);
   assert.equal(pathOccurrencesMatch('10:r155.3001:14', ['101', '900', '501'], '10:r155:14', ['101', '901', '502']), false);

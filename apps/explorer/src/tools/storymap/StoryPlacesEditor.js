@@ -1,8 +1,9 @@
 /**
  * @file StoryPlacesEditor.js
  * @brief Story places editor (plan 27q5): the begin, transition and end places of the story elements in one full screen
- *        dialog — on the left the element, its places in three lists (drag to reorder, + / −, palette per role),
- *        Connect, Animation and the context (the whole story, neighbour places); on the right a Map in drawing mode for
+ *        dialog — on the left the element, its places in three lists (drag to reorder, + / −, palette and thematic map
+ *        per role), the context (the whole story, neighbour places by geometry type), Connect and Animation (with a
+ *        playback of the element's animation); on the right a Map in drawing mode for
  *        the selected place, with the other places of the element around it. Everything stays in memory until Save:
  *        new Place records, changed locations, order, removed values, the element's own styles (field 2-1090).
  *
@@ -32,15 +33,38 @@ import {
 import { PATH_ROLES, elementFeatures, featureBounds, storyPlaceFields } from '#shared/widgets/storymap/storyMapModel.js';
 import { ELEMENT_MAP_FIELD, effectiveMap, elementMapSettings } from '#shared/widgets/storymap/storyMapPatterns.js';
 import { ANIMATION_TERMS, CONNECT_TERMS, elementStylesValue } from '#shared/widgets/storymap/storyMapStyles.js';
-import { DEFAULT_ELEMENT_STYLE, STORY_STYLE, roleStyle, turnedArrows } from '#shared/widgets/storymap/storyMapBinding.js';
+import { DEFAULT_ELEMENT_STYLE, STORY_STYLE, StoryMapBinding, roleStyle, turnedArrows } from '#shared/widgets/storymap/storyMapBinding.js';
 import './StoryPlacesEditor.css';
 
 /** Captions of the roles: the lists and the names of new Place records. */
 const ROLE_LABELS = Object.freeze({ begin: 'Begin', transition: 'Transition', end: 'End' });
 const ROLE_NAMES = Object.freeze({ begin: 'Begin', transition: 'Path', end: 'End' });
 
-/** Most neighbour places shown. */
+/** Most neighbour places read. */
 const NEIGHBOURS_LIMIT = 500;
+
+/** The geometry types of the neighbour places selector (review 4, 2026-12-22): the places of one type are shown. */
+const NEIGHBOUR_TYPES = Object.freeze({
+  point: ['Point', 'MultiPoint'], line: ['LineString', 'MultiLineString'], polygon: ['Polygon', 'MultiPolygon']
+});
+const NEIGHBOUR_TERMS = Object.freeze([
+  { id: 'point', label: 'Points' }, { id: 'line', label: 'Polylines' }, { id: 'polygon', label: 'Polygons' }
+]);
+
+/** The last picture of a played animation stays this long (ms) before the places come back. */
+const PLAY_END_PAUSE = 1000;
+
+/** @returns {Promise<void>} After `ms`, or at once when the signal is aborted. */
+function pause(ms, signal) {
+  return new Promise((resolve) => {
+    if (signal?.aborted) return resolve();
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener?.('abort', () => {
+      clearTimeout(timer);
+      resolve();
+    }, { once: true });
+  });
+}
 
 /** Longest title of a place in a list (the rest in its tip). */
 const TITLE_LENGTH = 40;
@@ -182,11 +206,17 @@ export class StoryPlacesEditor {
     this.neighbours = new Map();
     this.storyPlaces = new Map();
     this.showStory = false;
+    // the geometry type of the neighbour places shown (null: none)
+    this.neighbourType = null;
+    // the playback of the element's animation (review 4): its binding over the map, whether it runs
+    this.player = null;
+    this._playing = null;
     this.saved = false;
     this._keys = 0;
     this._turn = 0;
     this._elementTurn = 0;
     this._storyTurn = 0;
+    this._neighboursTurn = 0;
   }
 
   /**
@@ -260,13 +290,11 @@ export class StoryPlacesEditor {
 
     this.listsHost = element('div', 'h-storyplaces-lists', this.panel);
 
-    // Connect the places and Animation: the element's own (empty = as the story map)
-    this.stylesHost = element('div', 'h-storyplaces-styles', this.panel);
-    this.connectInput = this._enumInput('Connect the places', CONNECT_TERMS, (value) => this._setOwn('connect', value));
-    this.animationInput = this._enumInput('Animation', ANIMATION_TERMS, (value) => this._setOwn('animation', value));
-
-    // the context: the whole story, the neighbour places
+    // the context: the whole story, the neighbour places (review 4: above Connect and Animation)
     const context = element('div', 'h-storyplaces-context', this.panel);
+    // its title (review 5, 2026-12-22), as the titles of the lists
+    const contextHead = element('div', 'h-storyplaces-role-head', context);
+    element('span', 'h-storyplaces-role-title h-i18n', contextHead).textContent = $HR('Find places from context');
     const checks = element('div', 'h-storyplaces-checks', context);
     const wholeLabel = element('label', 'h-storyplaces-check', checks);
     this.wholeStory = element('input', '', wholeLabel);
@@ -277,12 +305,13 @@ export class StoryPlacesEditor {
       this.showStory = this.wholeStory.checked;
       void this._drawStory();
     });
-    const neighboursLabel = element('label', 'h-storyplaces-check', checks);
-    this.neighboursCheck = element('input', '', neighboursLabel);
-    this.neighboursCheck.type = 'checkbox';
-    element('span', 'h-i18n', neighboursLabel).textContent = $HR('Neighbour places');
-    neighboursLabel.title = $HR('The places in the current extent of the map (points, at most 500)');
-    this.neighboursCheck.addEventListener('change', () => void this._toggleNeighbours(this.neighboursCheck.checked));
+    // the neighbour places of a geometry type (review 4: a selector, was a checkbox of points) and the refresh
+    this.neighboursInput = this._enumInput('Neighbour places', NEIGHBOUR_TERMS, (value) => void this._setNeighbourType(value), {
+      parent: context, emptyLabel: 'None', title: 'The places in the current extent of the map (at most 500)'
+    });
+    this.neighboursRefresh = iconButton('fa-arrows-rotate', 'Read the neighbour places in the current extent again',
+      () => this._readNeighbours(), this.neighboursInput.row);
+    this.neighboursRefresh.disabled = true;
     this.neighboursNote = element('div', 'h-storyplaces-note', context);
     // the neighbour places as a list: the picked one is selected on the map
     this.neighboursList = element('div', 'h-storyplaces-neighbours', context);
@@ -296,8 +325,17 @@ export class StoryPlacesEditor {
       },
       filterThreshold: 10,
       maxRows: NEIGHBOURS_LIMIT,
-      onPick: (item) => void this._pickNeighbour(item.value)
+      onPick: (item) => void this._pickNeighbour(item.value),
+      // a double click: the place in the centre of the map (review 4)
+      onActivate: (item) => void this._centreNeighbour(item.value)
     }).render();
+
+    // Connect the places and Animation: the element's own (empty = as the story map); ▶ plays the animation
+    this.stylesHost = element('div', 'h-storyplaces-styles', this.panel);
+    this.connectInput = this._enumInput('Connect the places', CONNECT_TERMS, (value) => this._setOwn('connect', value));
+    this.animationInput = this._enumInput('Animation', ANIMATION_TERMS, (value) => this._setOwn('animation', value));
+    this.playButton = iconButton('fa-play', 'Play the animation of this story element', () => this._togglePlay(), this.animationInput.row);
+    this.durationInput = this._durationInput();
 
     const footer = element('div', 'h-storyplaces-footer', this.panel);
     this.saveButton = element('button', 'h-btn h-btn-primary', footer);
@@ -311,15 +349,16 @@ export class StoryPlacesEditor {
   }
 
   /** @private A select of the panel (createHInput enum, plan 27q5 §6: no new inputs). */
-  _enumInput(label, terms, onChange) {
-    const row = element('div', 'h-storyplaces-style-row', this.stylesHost);
+  _enumInput(label, terms, onChange, { parent = this.stylesHost, emptyLabel = '(as the story map)', title = '' } = {}) {
+    const row = element('div', 'h-storyplaces-style-row', parent);
+    if (title) row.title = $HR(title);
     element('span', 'h-storyplaces-style-label h-i18n', row).textContent = $HR(label);
     const host = element('div', 'h-storyplaces-style-input', row);
     const input = createHInput('enum', host, {
       suppressLabel: true,
       multiple: false,
       numeric: false,
-      emptyLabel: $HR('(as the story map)'),
+      emptyLabel: $HR(emptyLabel),
       terms: terms.map((term) => ({ id: term.id, label: $HR(term.label), depth: 1 }))
     });
     host.addEventListener('h-input-change', () => {
@@ -329,10 +368,39 @@ export class StoryPlacesEditor {
     return { row, input };
   }
 
+  /**
+   * @private Animation duration of the element (review 5, 2026-12-22): createHInput integer, as the field of the
+   * Animation and Styles form (0–20000 ms); empty = as the story map.
+   */
+  _durationInput() {
+    const row = element('div', 'h-storyplaces-style-row', this.stylesHost);
+    element('span', 'h-storyplaces-style-label h-i18n', row).textContent = $HR('Animation duration (ms)');
+    const host = element('div', 'h-storyplaces-style-input', row);
+    const input = createHInput('integer', host, { suppressLabel: true, integer: true });
+    const control = host.querySelector('input');
+    if (control) {
+      control.placeholder = $HR('(as the story map)');
+      control.min = '0';
+      control.max = '20000';
+      control.step = '100';
+    }
+    host.addEventListener('h-input-change', () => {
+      if (this._syncing) return;
+      const value = Number(input.getValue());
+      this._setOwn('duration', input.getValue() == null || !Number.isFinite(value) ? null : Math.min(20000, Math.max(0, Math.round(value))));
+    });
+    return { row, input };
+  }
+
   /** @private The map events: a click on a place of the element selects it, the popup actions, drawing changes. */
   _listen() {
     this.map.addEventListener('heurist-map-feature-click', (event) => {
       const detail = event.detail || {};
+      // a click stops the playback (as Play of the story)
+      if (this._playing) {
+        void this._stopPlay();
+        return;
+      }
       // the feature of the popup opened next (its action gives the record only)
       this._clicked = detail;
       if (detail.layerId === this.layers.element?.id) {
@@ -345,7 +413,7 @@ export class StoryPlacesEditor {
     this.map.addEventListener('heurist-map-popup-action', (event) => void this._usePlace(event.detail || {}));
     // a shape drawn, edited (Save of the edit toolbar) or deleted: the line and the lists follow
     this.map.addEventListener('heurist-map-drawing-changed', (event) => {
-      if (this._loading || !['created', 'edited', 'deleted', 'cleared'].includes(event.detail?.reason)) return;
+      if (this._loading || this._playing || !['created', 'edited', 'deleted', 'cleared'].includes(event.detail?.reason)) return;
       void this._capture().then(() => this._drawElement());
     });
   }
@@ -360,6 +428,7 @@ export class StoryPlacesEditor {
 
   /** @private Show an element: read it when it was not read, its places in the lists, the first begin place selected. */
   async _selectElement(id) {
+    await this._stopPlay({ restore: false });
     await this._capture();
     const turn = ++this._turn;
     let state = this.states.get(id);
@@ -502,8 +571,12 @@ export class StoryPlacesEditor {
       if (fields.length) {
         iconButton('fa-plus', 'Add a place', (button) => this._addPlace(role, button), head);
         const palette = iconButton('fa-palette', 'Symbology of these places (this story element)', () => this._editSymbology(role), head);
-        palette.disabled = !state.ownField || typeof this.editSymbology !== 'function';
-        if (!state.ownField) palette.title = $HR('The record type of the story element has no field Animation and Styles');
+        // the thematic maps of the role (review 4), as the field Animation and Styles in the record editor
+        const thematic = iconButton('fa-chart-simple', 'Open thematic maps editor', () => this._editSymbology(role, { thematic: true }), head);
+        for (const button of [palette, thematic]) {
+          button.disabled = !state.ownField || typeof this.editSymbology !== 'function';
+          if (!state.ownField) button.title = $HR('The record type of the story element has no field Animation and Styles');
+        }
       }
       if (complex) {
         element('div', 'h-storyplaces-note', box).textContent = $HR('Too complex - edit in the record editor');
@@ -575,6 +648,11 @@ export class StoryPlacesEditor {
 
   /** @private The selected place: the one in the drawing. */
   async _selectItem(item, { force = false } = {}) {
+    // a click on a place while the animation plays: it stops, the places come back with this one selected
+    if (this._playing) {
+      await this._stopPlay({ restore: false });
+      force = true;
+    }
     if (!force && item === this.current) return;
     await this._capture();
     this.current = item;
@@ -690,22 +768,24 @@ export class StoryPlacesEditor {
     try {
       this.connectInput.input.setValue(this.state.own.connect ?? null);
       this.animationInput.input.setValue(this.state.own.animation?.preset ?? null);
+      this.durationInput.input.setValue(this.state.own.duration ?? null);
     } finally {
       this._syncing = false;
     }
-    for (const { row, input } of [this.connectInput, this.animationInput]) {
+    for (const { row, input } of [this.connectInput, this.animationInput, this.durationInput]) {
       input.setReadOnly?.(!this.state.ownField);
       row.title = this.state.ownField ? '' : $HR('The record type of the story element has no field Animation and Styles');
     }
   }
 
-  /** @private Connect or Animation changed: the element's own value (empty = as the story map). */
+  /** @private Connect, Animation or its duration changed: the element's own value (empty = as the story map). */
   _setOwn(key, value) {
     const own = this.state?.own;
     if (!own || !this.state.ownField) return;
-    if (key === 'connect') {
-      if (value) own.connect = value;
-      else delete own.connect;
+    void this._stopPlay();
+    if (key === 'connect' || key === 'duration') {
+      if (value != null && value !== '') own[key] = value;
+      else delete own[key];
     } else if (value) {
       own.animation = elementMapSettings({ animation: value }).animation || own.animation;
     } else {
@@ -716,11 +796,17 @@ export class StoryPlacesEditor {
     void this._drawElement();
   }
 
-  /** @private The palette of a list: the symbology of the role for this element. */
-  async _editSymbology(role) {
+  /**
+   * @private The palette of a list: the symbology of the role for this element; `thematic`: its thematic maps (their
+   * renderers use fields of the story element type: the query = all records of the type). The places of this editor
+   * show the basic style only (no record fields here); the story map draws the thematic maps.
+   */
+  async _editSymbology(role, { thematic = false } = {}) {
     const own = this.state?.own;
     if (!own || !this.state.ownField || !this.editSymbology) return;
-    const value = await this.editSymbology(own.symbology?.[role] || null, { complete: true });
+    await this._stopPlay();
+    const options = thematic ? { kind: 'thematic', query: [{ t: String(this.state.rectype) }] } : { complete: true };
+    const value = await this.editSymbology(own.symbology?.[role] || null, options);
     if (value == null) return;
     const symbology = { ...(own.symbology || {}) };
     if (Object.keys(value).length) symbology[role] = value;
@@ -803,54 +889,65 @@ export class StoryPlacesEditor {
     await this._drawElement();
   }
 
-  /** @private Neighbour places: on = read in the current extent, shown on the map and in the list; off = hidden. */
-  async _toggleNeighbours(shown) {
+  /** @private The geometry type of the neighbour places chosen (null: None, they go). */
+  async _setNeighbourType(type) {
+    this.neighbourType = NEIGHBOUR_TYPES[type] ? type : null;
+    this.neighboursRefresh.disabled = !this.neighbourType;
+    await this._readNeighbours();
+  }
+
+  /**
+   * @private Neighbour places of the chosen geometry type: read in the current extent, shown on the map and in the
+   * list (refresh: again in the new extent); None: hidden. The places of other types are left out after the read.
+   */
+  async _readNeighbours() {
+    const turn = ++this._neighboursTurn;
     this.neighboursNote.textContent = '';
-    if (!shown) {
+    const geometries = NEIGHBOUR_TYPES[this.neighbourType] || null;
+    const bounds = geometries ? this.map?.getViewState?.()?.bounds : null;
+    const types = geometries ? this._placeTypes() : [];
+    if (!geometries || !bounds || !types.length) {
       this.neighbours = new Map();
       this.neighboursList.hidden = true;
       await this._drawNeighbours();
       return;
     }
-    const bounds = this.map.getViewState?.()?.bounds;
-    const types = this._placeTypes();
-    if (!bounds || !types.length) {
-      this.neighboursCheck.checked = false;
-      return;
-    }
-    this.neighboursCheck.disabled = true;
+    this.neighboursRefresh.disabled = true;
     try {
       const answer = await this.service.get('/map', {
         q: [{ t: types.join(',') }, { geo: { west: bounds.west, south: bounds.south, east: bounds.east, north: bounds.north } }],
         limit: NEIGHBOURS_LIMIT
       });
-      if (!this.host) return;
-      const features = (answer?.features || []).filter((feature) => feature?.geometry?.type === 'Point');
+      if (!this.host || turn !== this._neighboursTurn) return;
+      const read = answer?.features || [];
+      const features = read.filter((feature) => geometries.includes(feature?.geometry?.type));
       this.neighbours = new Map(features.map((feature) => [Number(feature.properties?.rec_ID), feature]));
       await this._drawNeighbours();
       this.neighboursList.hidden = !features.length;
       await this.neighboursPicker.setValue(null).refresh();
-      const total = Number(answer?.meta?.totalRecords) || features.length;
-      this.neighboursNote.textContent = !features.length ? $HR('No places in this extent')
-        : (total > features.length ? $HR('The first {n} places of {total}').replace('{n}', String(features.length)).replace('{total}', String(total)) : '');
+      const total = Number(answer?.meta?.totalRecords) || read.length;
+      this.neighboursNote.textContent = !features.length ? $HR('No places of this type in this extent')
+        : (total > read.length ? $HR('Of the first {n} places of {total}').replace('{n}', String(read.length)).replace('{total}', String(total)) : '');
     } catch (error) {
-      this.neighboursCheck.checked = false;
       HMsg.showMsgFlash?.(`${$HR('The neighbour places could not be read')}: ${error?.message || error}`, { showDelay: 3000 });
     } finally {
-      this.neighboursCheck.disabled = false;
+      if (this.neighboursRefresh) this.neighboursRefresh.disabled = !this.neighbourType;
     }
   }
 
   /**
-   * @private The layer of the neighbour places read (none: the layer goes). It is above all others and the drawing:
-   * a polygon of the element would take their clicks.
+   * @private The layer of the neighbour places read (none: the layer goes). Points and lines are above all others and
+   * the drawing (a polygon of the element would take their clicks); polygons below the drawing (they would cover it).
    */
   async _drawNeighbours() {
     const old = this.layers.neighbours;
     this.layers.neighbours = null;
     await this._removeLayer(old);
     const features = [...this.neighbours.values()];
-    if (features.length) this.layers.neighbours = await this._addLayer($HR('Neighbour places'), features, {}, { selectable: true, onTop: true });
+    if (features.length) {
+      this.layers.neighbours = await this._addLayer($HR('Neighbour places'), features, {},
+        { selectable: true, onTop: this.neighbourType !== 'polygon' });
+    }
   }
 
   /** @private The neighbour places as items of their list, by title. */
@@ -866,6 +963,25 @@ export class StoryPlacesEditor {
     if (!feature || !layer) return;
     await Promise.resolve(this.map.selectRecord(layer.id, Number(id))).catch((error) => console.warn('Story places: select', error));
     await this._showGeometry(feature.geometry);
+  }
+
+  /**
+   * @private A double click in the list: the place in the centre of the map at its zoom now (a place larger than the
+   * view: the map shows it whole).
+   */
+  async _centreNeighbour(id) {
+    const feature = this.neighbours.get(Number(id));
+    const bounds = feature ? featureBounds([feature]) : null;
+    const view = this.map?.getViewState?.();
+    if (!bounds || !view?.bounds) return;
+    const fits = bounds.east - bounds.west <= view.bounds.east - view.bounds.west
+      && bounds.north - bounds.south <= view.bounds.north - view.bounds.south;
+    if (!fits || typeof this.map.setView !== 'function') {
+      await this._fly(bounds);
+      return;
+    }
+    const center = { latitude: (bounds.south + bounds.north) / 2, longitude: (bounds.west + bounds.east) / 2 };
+    await Promise.resolve(this.map.setView(center, view.zoom, { animate: false })).catch(() => {});
   }
 
   /** @private The list follows the selection of the map: the neighbour place selected there, else none. */
@@ -981,19 +1097,89 @@ export class StoryPlacesEditor {
     await Promise.resolve(this.map?.flyTo?.(padded, { duration: 0, maxZoom: 12 })).catch(() => {});
   }
 
+  // ------------------------------------------------------------------ playback
+
+  /** @private ▶ / ■ after Animation: play the animation of the element shown, or stop it. */
+  async _togglePlay() {
+    if (this._playing) {
+      await this._stopPlay();
+      return;
+    }
+    if (!this.state || !this.map) return;
+    await this._capture();
+    const map = this._elementMap();
+    const places = Object.fromEntries(PATH_ROLES.map((role) => [role, this.state.roles[role].map((item) => item.geometry).filter(Boolean)]));
+    const features = elementFeatures({ id: this.state.id, title: this.state.title, rectype: this.state.rectype, places }, { connect: map.connect });
+    if (!features.length) {
+      HMsg.showMsgFlash?.($HR('The story element has no places to play'), { showDelay: 2000 });
+      return;
+    }
+    const playing = new AbortController();
+    this._playing = playing;
+    this._syncPlayButton();
+    // the drawing and the layer of the element go while it plays (the places as the story map shows them)
+    this._loading = true;
+    await Promise.resolve(this.map.clearDrawing?.()).catch(() => {});
+    this._loading = false;
+    if (this.current) this.current.drawnWkt = null;
+    ++this._elementTurn;
+    await this._removeLayer(this.layers.element);
+    this.layers.element = null;
+    // the layers go into the map document shown, not into the background of the story map (it is not shown here)
+    this.player ||= new StoryMapBinding({ getMap: () => this.map, settings: { ...this.settings, map: { ...(this.settings?.map || {}), background: null } },
+      title: () => $HR('Animation') });
+    try {
+      await this.player.showElement(features, { map });
+      await pause(PLAY_END_PAUSE, playing.signal);
+    } catch (error) {
+      console.warn('Story places: animation', error);
+    }
+    if (this._playing === playing) await this._stopPlay();
+  }
+
+  /**
+   * @private Stop the playback: its layers go; with `restore` the places of the element and the drawing come back
+   * (not when the caller draws them itself).
+   */
+  async _stopPlay({ restore = true } = {}) {
+    const playing = this._playing;
+    if (!playing) return;
+    this._playing = null;
+    playing.abort();
+    this._syncPlayButton();
+    await Promise.resolve(this.player?.clearStory?.()).catch(() => {});
+    if (restore && this.map && this.host) await this._selectItem(this.current, { force: true });
+  }
+
+  /** @private ▶ while stopped, ■ while it plays. */
+  _syncPlayButton() {
+    const button = this.playButton;
+    if (!button) return;
+    const title = $HR(this._playing ? 'Stop the animation' : 'Play the animation of this story element');
+    button.title = title;
+    button.setAttribute('aria-label', title);
+    button.querySelector('i')?.setAttribute('class', `fa-solid ${this._playing ? 'fa-stop' : 'fa-play'}`);
+  }
+
   // ------------------------------------------------------------------ record editor, save
 
-  /** @private The pen: the record editor of the element; its changes here are saved (or discarded) first. */
+  /**
+   * @private The pen: the record editor of the element, with Prev / Next over the elements of the story (item 7,
+   * 2026-12-22). Any element may be edited there: the changes of all elements here are saved (or discarded) first, and
+   * all are read again after a save.
+   */
   async _editElement() {
     const state = this.state;
     if (!state || typeof this.editRecord !== 'function') return;
+    await this._stopPlay();
     await this._capture();
-    if (state.dirty && !(await confirmLeave({ dirty: true, save: () => this.save(), message: 'The places have been changed. Save changes?' }))) return;
-    const result = await this.editRecord(state.id);
+    if (this._dirty() && !(await confirmLeave({ dirty: true, save: () => this.save(), message: 'The places have been changed. Save changes?' }))) return;
+    const pageIds = (this.story?.elements || []).map((item) => Number(item.id)).filter((id) => id > 0);
+    const result = await this.editRecord(state.id, { pageIds });
     if (!result?.saved) return;
     this.saved = true;
-    // read again with the changes of the record editor
-    this.states.delete(state.id);
+    // read again with the changes of the record editor (a discarded change is gone too)
+    this.states.clear();
     await this._selectElement(state.id);
   }
 
@@ -1053,6 +1239,7 @@ export class StoryPlacesEditor {
    * @returns {Promise<boolean>} False when something could not be saved.
    */
   async save() {
+    await this._stopPlay();
     await this._capture();
     const changed = [...this.states.values()].filter((state) => state.dirty);
     if (!changed.length) return true;
@@ -1130,6 +1317,9 @@ export class StoryPlacesEditor {
 
   /** @private Remove the map and the dialog; resolve `open`. */
   async _destroy() {
+    this._playing?.abort();
+    this._playing = null;
+    await Promise.resolve(this.player?.clearStory?.()).catch(() => {});
     const map = this.map;
     this.map = null;
     await Promise.resolve(map?.destroy?.()).catch(() => {});

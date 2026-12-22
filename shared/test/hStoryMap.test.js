@@ -187,8 +187,8 @@ test('service: preset and elements from /records answers; places per role from /
       : { records: [{ rec_ID: '153', rec_Title: 'John' }] }),
     // the features of the elements: rec_ID = the element (top record), one per geometry
     '/map': (params) => (params.get('geofields') === '48:lt134:12:28'
-      ? { meta: { records: [{ rec_ID: '96', rec_RecTypeID: '12', rec_Title: 'Berlin' }] },
-        features: [{ id: '1:1:96:28:1', properties: { rec_ID: '1', _geoRecordID: '96', _geoRecordTypeID: '12' }, geometry: PLACES.get(96) },
+      ? { meta: { records: [{ rec_ID: '96', rec_RecTypeID: '12', rec_Title: 'Berlin' }], paths: { 1: '48:lt134:12' } },
+        features: [{ id: '1:1:96:28:1', properties: { rec_ID: '1', _geoRecordID: '96', _geoRecordTypeID: '12', _path: { id: '1', recordIDs: ['1', '96'] } }, geometry: PLACES.get(96) },
         { id: '2:1:74:28:1', properties: { rec_ID: '2' }, geometry: PLACES.get(74) }] }
       : { features: [{ id: '2', properties: { rec_ID: '2' }, geometry: PLACES.get(96) }] })
   };
@@ -206,7 +206,8 @@ test('service: preset and elements from /records answers; places per role from /
   assert.equal(story.source.title, 'John');
   assert.deepEqual(story.elements[0].places.begin, [PLACES.get(96)]);
   assert.deepEqual(story.elements[1].places.begin, [PLACES.get(74)]);
-  assert.deepEqual(story.elements[0].placeRecords.begin, [{ id: 96, title: 'Berlin', rectype: 12 }], 'the Place holding the geometry');
+  assert.deepEqual(story.elements[0].placeRecords.begin, [{ id: 96, title: 'Berlin', rectype: 12, path: { code: '48:lt134:12', recordIDs: ['1', '96'] } }],
+    'the Place holding the geometry and the path to it (27q4 §30)');
   assert.equal(story.elements[1].placeRecords.begin[0].id, 2, 'an own location: the element');
   const map = requests.filter((url) => url.pathname.endsWith('/map'));
   assert.equal(map.length, 1, 'one call per role with fields');
@@ -318,13 +319,15 @@ test('HStoryMap: after a save of an element the story is read again and its curr
   const service = fakeService();
   const binding = fakeBinding();
   const edited = [];
-  const { widget, lists } = await mount({ service, binding, settings: {}, editRecord: async (id) => { edited.push(id); return { saved: true }; } });
+  const pages = [];
+  const { widget, lists } = await mount({ service, binding, settings: {}, editRecord: async (id, options) => { edited.push(id); pages.push(options?.pageIds); return { saved: true }; } });
   await widget.setSelection([153]);
   lists[0].context.onCurrentRecordChange(2, 1);
   assert.equal(widget.current, 1);
   lists[0].context.onEditRecord(2);
   await flush(10);
   assert.deepEqual(edited, [2]);
+  assert.ok(pages[0].length > 1 && pages[0].includes(2) && pages[0].every((id) => id > 0), 'Prev / Next over the elements');
   assert.deepEqual(service.calls.stories, [153, 153], 'read again');
   assert.equal(service.calls.cleared, true);
   assert.equal(widget.current, 1, 'not the first element again');

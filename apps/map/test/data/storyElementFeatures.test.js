@@ -46,22 +46,22 @@ test('the own text of 2-1090 gives the line and its arrows', () => {
   assert.ok(arrow.properties._style, 'arrows get the arrow icon style');
 });
 
-test('a polyline transition place: the line follows it (27q4 §16)', () => {
+test('a polyline transition place: the line follows it, drawn only as the line (27q4 §16, §30)', () => {
   const feature = element(12, 'connect: path');
   feature.properties.story.transition = [{ type: 'LineString', coordinates: [[2, 0], [4, 3], [6, 0]] }];
   const result = expandStoryFeatures(collection(feature));
-  assert.deepEqual(roles(result).filter((role) => role !== 'arrow'), ['begin', 'transition', 'end', 'line']);
+  assert.deepEqual(roles(result).filter((role) => role !== 'arrow'), ['begin', 'end', 'line']);
   const line = result.features.find((item) => item.properties.role === 'line');
   assert.deepEqual(line.geometry.coordinates, [[0, 0], [2, 0], [4, 3], [6, 0], [10, 5]]);
 });
 
-test('network: polyline begin and end places connect by their last and first point (27q4 §25)', () => {
+test('network: polyline begin and end places are part of the line (27q4 §30, was §25)', () => {
   const feature = element(13, '');
   feature.properties.story.begin = [{ type: 'LineString', coordinates: [[0, 0], [1, 4]] }];
   feature.properties.story.end = [{ type: 'LineString', coordinates: [[8, 2], [9, 9]] }];
   const line = (connect) => expandStoryFeatures(collection(feature), { network: { enabled: true, connect } })
     .features.find((item) => item.properties.role === 'line');
-  assert.deepEqual(line('path').geometry.coordinates, [[1, 4], [8, 2]]);
+  assert.deepEqual(line('path').geometry.coordinates, [[0, 0], [1, 4], [8, 2], [9, 9]]);
   assert.equal(line('none'), undefined);
 });
 

@@ -480,3 +480,11 @@ single story; waits for *Apply*). `map.background: {mapDocument, timeFilter, fro
 - **Editor, layout**: « / » above the form collapses it. Map and timeline are in the east region of `HCardinalLayout`, resizable,
   whatever the orientation of the stories (before: beside or under them). `HCardinalLayout` option `keepCenter`: the story keeps
   its least width. The map is told about a new size (`invalidateSize`).
+
+## Change 2026-12-22: Prev / Next of a story element (Artem, item 7)
+
+The record editor of a story element steps through the elements of the story (◀ n/N ▶, *Step through current page*, as in
+the Data module): `HStoryMap._editRecord` gives `{pageIds}` (the element ids in story order, without the start / end cards)
+to `editRecord`; StoryMapTool and Explorer pass the options through to `RecordEditorHost.editRecord`. The same for the pen
+of the element in the places editor (27q5 §15). After a save of any of them the story is read again. Tests pass; not
+committed, no browser check.

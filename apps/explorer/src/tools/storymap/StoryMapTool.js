@@ -994,7 +994,7 @@ export class StoryMapTool extends HBaseWidget {
       language: this.language,
       onCurrent: (index, item) => this._syncTimeline(item),
       // the story elements can be edited (plan 27q4 §6), in the editor and in the View pane (§11)
-      ...(this.tool.editRecord ? { editRecord: (id) => this.tool.editRecord(id) } : {}),
+      ...(this.tool.editRecord ? { editRecord: (id, options) => this.tool.editRecord(id, options) } : {}),
       // the trash beside the pen: only in the editor (item 25, 2026-12-21)
       ...(this.tool.editRecord && this.mode === 'editor' ? { removeElement: (id) => this._removeElement(id) } : {}),
       // Play, Go to and Add story element above the list (2026-12-10); Add only in the editor (review 9, 2026-12-12)

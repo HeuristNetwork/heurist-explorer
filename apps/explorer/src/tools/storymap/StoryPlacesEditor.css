@@ -142,7 +142,7 @@
 
 .h-storyplaces-used { color: var(--h-color-warning, #a15c00); }
 
-/* Connect the places, Animation */
+/* Connect the places, Animation (▶ plays it): below the context (review 4) */
 .h-storyplaces-styles {
   display: flex;
   flex-direction: column;
@@ -151,20 +151,27 @@
   border-top: 1px solid var(--h-color-border, #ddd);
 }
 
+/* label, input, a column for the icon after it (refresh, play): the inputs have the same width and their clear
+   cross does not touch the icon (review 5) */
 .h-storyplaces-style-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr) 24px;
   align-items: center;
-  gap: 6px;
-}
-
-.h-storyplaces-style-label {
-  flex: 0 0 90px;
+  column-gap: 6px;
 }
 
 .h-storyplaces-style-input {
-  flex: 1 1 auto;
   min-width: 0;
 }
+
+/* a narrow pane: the combobox gives up its minimum width (10em, HValuePicker.css / HInputEnum.css), so the clear
+   cross stays inside the input column and does not cover the icon after it (2026-12-22) */
+.h-storyplaces-style-row > .h-storyplaces-style-input .h-form-input-control-wrap,
+.h-storyplaces-style-row > .h-storyplaces-style-input .h-value-combo {
+  min-width: 0;
+}
+
+.h-storyplaces-style-row > .h-btn-icon { justify-self: start; }
 
 /* the whole story, neighbour places */
 .h-storyplaces-context {
@@ -187,6 +194,10 @@
   flex-wrap: wrap;
   gap: 4px 12px;
 }
+
+/* the title and the selector of the neighbour places with its refresh (reviews 4, 5) */
+.h-storyplaces-context .h-storyplaces-style-row,
+.h-storyplaces-context .h-storyplaces-role-head { align-self: stretch; }
 
 /* the list of the neighbour places (HValuePicker): scrolls in itself */
 .h-storyplaces-neighbours {

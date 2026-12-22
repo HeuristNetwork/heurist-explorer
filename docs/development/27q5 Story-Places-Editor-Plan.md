@@ -1,7 +1,7 @@
 # 27q5 Story map: places editor (map editor mode "story element")
 
 **Status: proposal 2026-12-14 (Artem, item 4 "Story Map - map editor"); agreed the same day with the answers of §12;
-phases A-E implemented 2026-12-14 (§13), committed, no browser check. Review 1 (§14, 2026-12-15): pen of a place, places of the whole story selectable, neighbour places as a checkbox with a list — implemented, tests pass, deployed (explorer, website), not committed, no browser check.**
+phases A-E implemented 2026-12-14 (§13), committed, no browser check. Review 1 (§14, 2026-12-15): pen of a place, places of the whole story selectable, neighbour places as a checkbox with a list — implemented, tests pass, deployed (explorer, website), not committed, no browser check. Review 4 (§15, 2026-12-22): thematic map button, neighbour places by geometry type, double click centres, Connect / Animation below the context, playback — implemented, tests pass, deployed (explorer, website), not committed, no browser check. Review 5 (§16, 2026-12-22): context title, path animations in drawing mode, icon column, Animation duration — implemented, deployed (map, explorer, website), not committed; the path animation checked in headless Edge.**
 Follows `27q4 Story-Map-Patterns-and-Animation-Plan.md`.
 
 ## 1. Context
@@ -197,3 +197,52 @@ bottom of the panel, the panel scrolls behind them. CSS only.
 Review 3 (Artem 2026-12-17), not committed: the layer *Neighbour places* is always on top. It was below the polygons of the
 element (other places and the selected one, which is the drawing), so its places could not be clicked. New layer option
 `aboveDrawing` of the Map: pane `heurist-map-top-layers` (460), above the drawing (450), below the edit handles (600).
+
+## 15. Review 4 (Artem, 2026-12-22) — implemented, not committed
+
+Answers of the same day: Connect and Animation go **below** the context; the neighbour selector shows **only** the places
+of the chosen geometry type.
+
+1. **Thematic map** (`fa-chart-simple`) beside the palette of each list: the symbology editor of thematic maps
+   (`kind: 'thematic'`, query = all records of the element type, as `storyStylesSpecials`), stored in the element's
+   symbology of the role (2-1090). The places of this editor keep the basic style (its features have no record fields);
+   the story map draws the thematic maps.
+2. **Neighbour places**: a select (createHInput enum) *None / Points / Polylines / Polygons* and a refresh icon
+   (`fa-arrows-rotate`: read again in the current extent; disabled with None). `/map` as before (limit 500), then only the
+   geometries of the type (Multi… included); the note says *Of the first N places of T* when the read was cut. Points and
+   lines are above the drawing (`aboveDrawing`), polygons below it, so they do not cover the element.
+3. **Double click** in the list of the neighbour places: the place in the centre of the map at the zoom of now (a place
+   larger than the view: the map shows it whole). New generic option `onActivate(item)` of `HValuePicker` (dblclick of a
+   row).
+4. **Order of the panel**: element, lists, context (the whole story, neighbour places and their list), Connect and
+   Animation, Save / Close.
+5. **Playback**: ▶ after *Animation* plays the animation of the element shown (■ stops it) with a `StoryMapBinding` over
+   the editor's map (`showElement` with the element's effective map settings, changes not saved yet included). While it
+   plays the drawing and the layer of the element are hidden; at the end (after 1 s), on ■, a click on the map or on a
+   place, another element, the palette, Save or Close, its layers go and the drawing comes back. No change of a place
+   is recorded by the playback.
+6. **Pen of the element** (item 7, 27q1 Change 2026-12-22): Prev / Next over the elements of the story. Since any element
+   can be edited there, the changes of all elements are saved (or discarded) first, and all are read again after a save.
+
+Browser check (open): thematic map saved with Save; the selector and refresh after a pan; double click (Chrome / Firefox:
+the click renders the rows again before the double click); playback of a *Draw the line* and a *Morph* element; the
+editor ◀ ▶.
+
+## 16. Review 5 (Artem, 2026-12-22) — implemented, not committed
+
+1. **Title of the context section**: *Find places from context* (as the titles of the lists).
+2. **Path animations did not run** (*Draw the path*, *Follow the path*; *Fly* and *Fly and fade in* did). Two causes:
+   - The Map in drawing mode: Leaflet cancels its animation frames by their number, which hit the next frame of the
+     step; the step stopped after one frame and never ended (reproduced in headless Edge with the map bundle:
+     `viewerMode: 'draw'`, `beginDrawing`, an inline line, `animateLayer draw_line`). Each frame of a step now also has
+     a timer (50 ms): `apps/map/src/engine/leaflet/tween.js` (moved out of `LeafletLayerAnimation.js`), test
+     `apps/map/test/engine/tween.test.js`. After the fix *Draw the path* and *Follow the path* end in their time in the
+     drawing mode. This also covers any other page where something cancels animation frames.
+   - The playback used the settings of the story map with its background map document: the layers went into that
+     document, which this editor does not show. Now the playback layers go into the map document shown, as the other
+     layers of the editor.
+3. **Icon column**: the rows of the selects are a grid (label, input, a 24 px column for the icon): the refresh of the
+   neighbour places and ▶ no longer touch the clear cross of their select; *Connect the places* has the width of the
+   others.
+4. **Animation duration (ms)** below *Animation* (createHInput integer, 0–20000, empty = as the story map): the element's
+   own `duration` in 2-1090; the playback uses it.

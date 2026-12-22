@@ -3321,8 +3321,9 @@ export class ExplorerApplication {
       },
       showRecords: (query, title) => this.showDatasource({ reference: { type: 'query' }, title, request: { q: query } }),
       selectRecords: (ids) => this.sync?.setSelection(ids),
-      // story elements are edited in the View pane too (plan 27q4 §11); not in a published Explorer
-      editRecord: this.config.published ? null : (id) => this.editRecord(id),
+      // story elements are edited in the View pane too (plan 27q4 §11); not in a published Explorer; `pageIds`: the
+      // elements of the story (Prev / Next of the record editor, 2026-12-22)
+      editRecord: this.config.published ? null : (id, options) => this.editRecord(id, options),
       // Add story element of the toolbar of the story (2026-12-10)
       addRecord: this.config.published ? null : (type, options) => this.addRecord(type, options),
       // the special editors and pointer services of the record editor (plan 27q1 §15: no new inputs)

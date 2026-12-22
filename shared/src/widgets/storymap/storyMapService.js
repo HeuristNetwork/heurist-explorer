@@ -99,7 +99,8 @@ export function presetFromRecords(payload) {
  * @param {Map<number, string>} types Field types.
  * @returns {{id: number, title: string, rectype: number, date: number|null, time: {start: string, end: string}|null,
  *           fields: object, places: object, placeRecords: object, geo: Array, record: object}} `record`: the record as found (HRecordList);
- *           `placeRecords`: the record holding each geometry of `places` (`{id, title, rectype}`, the same order);
+ *           `placeRecords`: the record holding each geometry of `places` (`{id, title, rectype, path?}`, the same order;
+ *           `path`: `{code, recordIDs}`, the geo field path from the element to it, for the thematic maps);
  *           `time`: from the first to the last date of all its date fields (time filter of the background map).
  */
 export function storyElement(record, types) {
@@ -260,6 +261,8 @@ export class StoryMapService {
     const byId = new Map(elements.map((element) => [element.id, element]));
     const roles = PATH_ROLES.filter((role) => places[role]?.length);
     const titles = new Map();
+    // the paths of the geo fields read (`meta.paths` of /map: id → `rty:lt<ptr>:<type>`)
+    const codes = new Map();
     const read = async (geofields) => {
       const payload = await this.get('/map', { q: ids, geofields, geoOutputMode: geofields ? 'features' : null, limit: elements.length })
         .catch((error) => {
@@ -267,7 +270,13 @@ export class StoryMapService {
           return null;
         });
       for (const record of payload?.meta?.records || []) titles.set(Number(record.rec_ID), String(record.rec_Title ?? ''));
-      return (payload?.features || []).filter((feature) => feature?.geometry);
+      const paths = payload?.meta?.paths || {};
+      return (payload?.features || []).filter((feature) => feature?.geometry).map((feature) => {
+        const path = feature.properties?._path;
+        const code = path ? paths[path.id] ?? paths[String(path.id)] : null;
+        if (code && Array.isArray(path.recordIDs)) codes.set(feature, { code: String(code), recordIDs: path.recordIDs.map(String) });
+        return feature;
+      });
     };
     if (!roles.length) {
       for (const feature of await read(null)) {
@@ -282,11 +291,16 @@ export class StoryMapService {
         const element = byId.get(Number(feature.properties?.rec_ID ?? String(feature.id).split(':')[0]));
         if (!element) continue;
         (element.places[role] ||= []).push(feature.geometry);
-        // the record holding the geometry: a Place, or the element itself (its own geo field)
+        // the record holding the geometry: a Place, or the element itself (its own geo field); `path`: the records from
+        // the element to it, so a thematic map through the place gives the value of this place (27q4 §30)
         const holder = Number(feature.properties?._geoRecordID) || element.id;
-        element.placeRecords[role].push(holder === element.id
-          ? { id: element.id, title: element.title, rectype: element.rectype }
-          : { id: holder, title: titles.get(holder) || '', rectype: Number(feature.properties?._geoRecordTypeID) || 0 });
+        const path = codes.get(feature);
+        element.placeRecords[role].push({
+          ...(holder === element.id
+            ? { id: element.id, title: element.title, rectype: element.rectype }
+            : { id: holder, title: titles.get(holder) || '', rectype: Number(feature.properties?._geoRecordTypeID) || 0 }),
+          ...(path ? { path } : {})
+        });
       }
     });
   }

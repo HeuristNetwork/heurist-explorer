@@ -195,6 +195,10 @@ export function matchDetailsToFeature(
   const featurePath = isObject(feature?.properties?._path)
     ? feature.properties._path
     : null;
+  const placePaths = Array.isArray(feature?.properties?._placePaths)
+    ? feature.properties._placePaths.filter((item) => isObject(item) && item.code)
+    : [];
+  if (!featurePath && placePaths.length) return matchPlacePaths(details, placePaths, thematicPaths);
   // Records mode and direct geometry represent the top record as a whole.
   if (!featurePath) return cloneDetails(details);
 
@@ -217,6 +221,35 @@ export function matchDetailsToFeature(
         thematicCode,
         thematicRecordIds
       );
+    });
+    if (accepted.length) matched[fieldCode] = cloneDetails(accepted);
+  }
+  return matched;
+}
+
+/**
+ * Keep the thematic occurrences of the places a story element feature is made of (plan 27q4 §30): a line goes through
+ * several places, each with its path from the element (`[{code, recordIDs}]`). An occurrence reached through one of
+ * these place fields must come from one of the places of the feature; other occurrences (direct fields of the element,
+ * or through other fields) apply to every feature of the element.
+ *
+ * @param {object} details Raw thematic details for the feature's record.
+ * @param {Array<{code: string, recordIDs: Array}>} placePaths Paths of the places of the feature.
+ * @param {object} [thematicPaths] Compact-path definitions for the thematic fields.
+ * @returns {object} Field-path-keyed thematic values of the feature.
+ */
+function matchPlacePaths(details, placePaths, thematicPaths = {}) {
+  const matched = {};
+  for (const [fieldCode, rawValues] of Object.entries(details)) {
+    const accepted = detailOccurrences(rawValues).filter((item) => {
+      const thematicPath = isObject(item?.path) ? item.path : null;
+      if (!thematicPath) return true;
+      const thematicCode = pathDefinition(thematicPaths, thematicPath.id) || traversalFromFieldCode(fieldCode);
+      const thematicRecordIds = normalizePathRecordIds(thematicPath.recordIDs);
+      // the place paths that share a link with the thematic field
+      const sharing = placePaths.filter((place) => commonPathRecordLength(place.code, thematicCode) > 1);
+      if (!sharing.length) return true;
+      return sharing.some((place) => pathOccurrencesMatch(place.code, normalizePathRecordIds(place.recordIDs), thematicCode, thematicRecordIds));
     });
     if (accepted.length) matched[fieldCode] = cloneDetails(accepted);
   }

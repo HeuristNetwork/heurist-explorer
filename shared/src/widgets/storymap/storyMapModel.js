@@ -446,12 +446,10 @@ export function pathGeometry(begin = [], transition = [], end = []) {
 }
 
 /**
- * The point a connection starts or ends at: a point; the last point of a polyline begin place, the first point of a
- * polyline end place (27q4 §25); the centre of the bounds of a polygon.
+ * The point a connection starts or ends at: a point; the centre of the bounds of a polygon (a polyline is a path of
+ * its own, `pathOf`).
  */
-function anchorOf(geometry, role) {
-  const path = pathOf(geometry);
-  if (path) return role === 'end' ? path[0] : path[path.length - 1];
+function anchorOf(geometry) {
   if (geometry?.type === 'Point') return geometry.coordinates;
   if (geometry?.type === 'MultiPoint') return geometry.coordinates?.[0] ?? null;
   const bounds = featureBounds([{ geometry }]);
@@ -459,8 +457,8 @@ function anchorOf(geometry, role) {
 }
 
 /**
- * The path of a polyline place (review 8 of 27q4, §16; a transition place is followed along it): its points in their stored order, the parts of a
- * multi-line one after another; null for other geometries.
+ * The path of a polyline place (review 8 of 27q4, §16; a polyline place is followed along it, §30): its points in
+ * their stored order, the parts of a multi-line one after another; null for other geometries.
  */
 function pathOf(geometry) {
   const points = geometry?.type === 'LineString' ? geometry.coordinates
@@ -469,34 +467,20 @@ function pathOf(geometry) {
 }
 
 /**
- * The part of a smooth line along a polyline transition (27q4 §23): the smooth line has every point of the polyline,
- * in their order.
- *
- * @param {Array<number[]>} line Coordinates of the smooth line.
- * @param {Array<number[]>} path Points of the polyline.
- * @returns {Array<number[]>|null} Null when the polyline is not on this line.
- */
-function smoothSection(line, path) {
-  let first = -1;
-  let at = 0;
-  for (const point of path) {
-    at = line.findIndex((item, index) => index >= at && item[0] === point[0] && item[1] === point[1]);
-    if (at < 0) return null;
-    if (first < 0) first = at;
-  }
-  return at > first ? line.slice(first, at + 1) : null;
-}
-
-/**
  * GeoJSON features of one story element: its places by role (`begin`, `transition`, `end`; `place` for the element's
  * own geometry when no place was found), its lines (`role: 'line'`, one LineString each with its `stage`: begin forks
  * 0, main path or pairs 1, end forks 2; plan 27q4 §4, §14) and arrows (`role: 'arrow'`, points with the `bearing` of
- * the last segment) at the final ends for path and arc. A line starts and ends at the centre of a polygon, at
- * the last point of a polyline begin place and the first point of a polyline end place (§25); a polyline
- * transition is part of the path, from its first to its last point (review 8 §16); for a smooth path it is drawn smooth
- * as well, else its corners would be seen beside the line (§23). Every feature has `rec_ID` = `story_ID` = the element.
+ * the last segment) at the final ends for path and arc. A line starts and ends at a point place or the centre of a
+ * polygon; a polyline place of any role is part of the line, from its first to its last point (§16, §30), smooth for a
+ * smooth path. Such a polyline is drawn only as the line, in the line symbology (§30: else the path is made of
+ * patches in several styles); points and polygons keep the symbology of their role. Every feature has `rec_ID` =
+ * `story_ID` = the element.
  *
- * @param {object} element `{id, places: {begin: [geometry], transition, end}, geo: [geometry]}`.
+ * The place records of the element (`placeRecords[role][index].path`: `{code, recordIDs}` of the geo field path,
+ * StoryMapService) go into `properties._placePaths` of a place and of each line and arrow (the places on it), so
+ * a thematic map through a place pointer gives each line the value of its own places (§30).
+ *
+ * @param {object} element `{id, places: {begin: [geometry], transition, end}, placeRecords?, geo: [geometry]}`.
  * @param {{connect?: string|boolean}} [options] One of STORY_CONNECTS (older values converted; `true` = path).
  * @returns {Array<object>} Features.
  */
@@ -505,47 +489,56 @@ export function elementFeatures(element, { connect = 'none' } = {}) {
   // the title for the popup of the map (8c, 2026-12-03: it showed rec_ID, story_ID and role); formatting tags removed
   const title = String(element?.title ?? '').replace(/<[^>]*>/g, '').trim();
   const rectype = Number(element?.rectype) || null;
-  const feature = (geometry, role) => ({ type: 'Feature', geometry, properties: {
-    rec_ID: storyId, ...(title ? { rec_Title: title } : {}), ...(rectype ? { rec_RecTypeID: rectype } : {}), story_ID: storyId, role } });
-  const features = [];
-  const anchors = {};
+  const feature = (geometry, role, paths = []) => ({ type: 'Feature', geometry, properties: {
+    rec_ID: storyId, ...(title ? { rec_Title: title } : {}), ...(rectype ? { rec_RecTypeID: rectype } : {}), story_ID: storyId, role,
+    ...(paths.length ? { _placePaths: paths } : {}) } });
+  const pathOfPlace = (role, index) => {
+    const path = element?.placeRecords?.[role]?.[index]?.path;
+    return path?.code && Array.isArray(path.recordIDs) ? [path] : [];
+  };
+  const places = [];
+  const nodes = {};
   for (const role of PATH_ROLES) {
-    anchors[role] = [];
-    for (const geometry of element?.places?.[role] || []) {
-      if (!geometry) continue;
-      features.push(feature(geometry, role));
-      // a polyline transition is part of the path; other places give one point
-      const point = (role === 'transition' && pathOf(geometry)) || anchorOf(geometry, role);
-      if (point) anchors[role].push(point);
-    }
+    nodes[role] = [];
+    (element?.places?.[role] || []).forEach((geometry, index) => {
+      if (!geometry) return;
+      const path = pathOf(geometry);
+      const node = path || anchorOf(geometry);
+      const item = { role, path, paths: pathOfPlace(role, index), feature: feature(geometry, role, pathOfPlace(role, index)) };
+      places.push(item);
+      if (node) nodes[role].push({ node, item });
+    });
   }
-  if (!features.length) {
+  const features = [];
+  if (!places.length) {
     for (const geometry of element?.geo || []) if (geometry) features.push(feature(geometry, 'place'));
   }
   const type = connectValue(connect) ?? 'none';
   // one feature per line, so each is drawn on its own; `stage` orders the animation (review 6 §14)
-  const lines = connectLines(type, anchors.begin, anchors.transition, anchors.end);
-  if (type.startsWith('smooth')) {
-    for (const item of features) {
-      const path = item.properties.role === 'transition' ? pathOf(item.geometry) : null;
-      const section = path && lines.map((line) => smoothSection(line.coordinates, path)).find(Boolean);
-      if (section) item.geometry = { type: 'LineString', coordinates: section };
-    }
-  }
+  const lines = connectLines(type, ...PATH_ROLES.map((role) => nodes[role].map((entry) => entry.node)));
+  const onLine = new Set();
+  const lineFeatures = [];
   for (const line of lines) {
-    const item = feature({ type: 'LineString', coordinates: line.coordinates }, 'line');
+    const items = line.places.map(({ role, index, whole }) => ({ entry: nodes[role][index], whole })).filter(({ entry }) => entry);
+    for (const { entry, whole } of items) if (whole && entry.item.path) onLine.add(entry.item);
+    const item = feature({ type: 'LineString', coordinates: line.coordinates }, 'line', items.flatMap(({ entry }) => entry.item.paths));
     item.properties.stage = line.stage;
-    features.push(item);
+    lineFeatures.push({ item, coordinates: line.coordinates });
   }
+  // the places first (a polyline on a line: only the line), then the lines
+  for (const item of places) if (!onLine.has(item)) features.push(item.feature);
+  for (const { item } of lineFeatures) features.push(item);
   // an arrow icon where a line ends and no other goes on, turned by the last segment (review 2026-11-30, §14)
   if (ARROW_CONNECTS.includes(type)) {
-    for (const line of finalLines(lines)) {
+    const final = new Set(finalLines(lines));
+    lines.forEach((line, index) => {
+      if (!final.has(line)) return;
       for (const arrow of arrowPoints({ type: 'LineString', coordinates: line.coordinates })) {
-        const item = feature({ type: 'Point', coordinates: arrow.coordinates }, 'arrow');
+        const item = feature({ type: 'Point', coordinates: arrow.coordinates }, 'arrow', lineFeatures[index].item.properties._placePaths || []);
         item.properties.bearing = arrow.bearing;
         features.push(item);
       }
-    }
+    });
   }
   return features;
 }
