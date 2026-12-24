@@ -198,8 +198,6 @@ export function storyStylesSpecials({ dbdefs, rectypeId, editSymbology = null, q
  */
 export async function editStoryElementStyles(value, { dbdefs, rectypeId, editSymbology = null, services = null, layer = false }) {
   const own = elementMapSettings(value);
-  // shown at first when there are own values besides the begin places
-  const optional = Object.keys(own).some((key) => key !== 'places') || Boolean(own.places?.transition.length || own.places?.end.length);
   const host = document.createElement('div');
   host.className = 'h-storymap-styles-dialog';
   const note = document.createElement('div');
@@ -216,7 +214,8 @@ export async function editStoryElementStyles(value, { dbdefs, rectypeId, editSym
       { id: 'animation', type: 'group', inner: true, label: 'Animation', children: storyAnimationFields({ inherit: true, element: !layer }) }
     ] },
     values: stylesFormValues(own),
-    showOptional: optional,
+    // all fields always: no Optional properties switch here (2026-12-24)
+    showOptional: true,
     keepOptional: true,
     labelPos: 'inline',
     specialEditors: storyStylesSpecials({ dbdefs, rectypeId: () => rectypeId, editSymbology })
@@ -231,11 +230,6 @@ export async function editStoryElementStyles(value, { dbdefs, rectypeId, editSym
       preventClose: true,
       // Help: the hints of the fields
       headerButtons: [{
-        checkbox: true,
-        label: 'Optional properties',
-        checked: optional,
-        onChange: (on) => form.setShowOptional(on)
-      }, {
         icon: 'fa-circle-question',
         title: 'Show or hide the hints',
         pressed: hintsShown,
