@@ -161,6 +161,14 @@ export class StoryMapTool extends HBaseWidget {
     // Browse of the record picker of Show for
     this._services = (await this.tool.formServices?.().catch(() => null)) || null;
     this.container.classList.add('h-storymap-tool', `is-${this.mode}`);
+    // the browser asks before the window or tab with unsaved changes is closed or reloaded (2026-12-24)
+    if (this.mode === 'editor' && globalThis.window) {
+      this.listen(globalThis.window, 'beforeunload', (event) => {
+        if (!this._dirty) return;
+        event.preventDefault();
+        event.returnValue = '';
+      });
+    }
     // the editor: the header with Help | Close (27q3 §2.3, review 3)
     this.header = this.mode === 'editor'
       ? createSourceHeader({
@@ -514,6 +522,7 @@ export class StoryMapTool extends HBaseWidget {
         : await this.tool.apiClient.post('/presentation/0', { body: { rec_RecTypeID: ids.rectype, rec_NonOwnerVisibility: 'public', details } });
       const saved = Number((answer?.data ?? answer)?.records?.[0]?.rec_ID ?? (answer?.data ?? answer)?.recordId ?? id) || 0;
       this._dirty = false;
+      this._syncApply();
       await this._loadPresets();
       if (saved) await this.openPreset(saved);
       HMsg.showMsgFlash?.($HR('Saved'), { showDelay: 1500 });
@@ -1026,34 +1035,6 @@ export class StoryMapTool extends HBaseWidget {
     }, APPLY_DELAY);
   }
 
-  /** @private Apply: the query, the rule and the background map after a question. */
-  async _apply() {
-    clearTimeout(this._applyTimer);
-    if (!(await this._checkForm())) return;
-    const queries = [MANUAL_APPLY.query, MANUAL_APPLY.rules, MANUAL_APPLY.single, MANUAL_APPLY.elements].some((name) => this.pending.has(name));
-    const map = this.pending.has(MANUAL_APPLY.background);
-    if (queries || map) {
-      const question = [queries ? 'Apply new queries?' : '', map ? 'Apply new map document?' : ''].filter(Boolean).map((text) => $HR(text)).join(' ');
-      if ((await askChoice(question, $HR('Apply'), [['apply', $HR('Apply')]])) !== 'apply') return;
-    }
-    const newQuery = this.pending.has(MANUAL_APPLY.query) || this.pending.has(MANUAL_APPLY.single);
-    this.pending.clear();
-    this._syncApply();
-    this._takeApplied();
-    this._layout();
-    await this._updateStory({ reload: queries });
-    // a new query of the story topics: Show for offers it (Run is gone, Story map review 2026-11-25)
-    if (newQuery) {
-      // the topics of the new query are the ones to choose from (item 20f, 2026-12-18)
-      if (!this._single() && this._hasQuery()) {
-        this.scope = 'own';
-        this._keepScope();
-      }
-      this._renderToolbar();
-      await this._refreshRange();
-    }
-  }
-
   // ------------------------------------------------------------------ toolbar and layout
 
   /**
@@ -1106,7 +1087,7 @@ export class StoryMapTool extends HBaseWidget {
         })
       },
       properties: { title: 'Name, owner and visibility of the story map', disabled: !this.preset?.id || !this.tool.editRecord, run: () => void this._editRecord() },
-      save: { title: 'Save the story map', disabled: !active, run: () => void this._save() },
+      save: { title: 'Save the story map', disabled: !active, run: () => void this._saveForm() },
       saveAs: { title: 'Save the changes as a new story map', disabled: !this.preset?.id, run: () => void this._save({ asNew: true }) },
       // Show for and Refresh as in the View (Run is gone, Story map review 2026-11-25)
       scope: active && !this._single() ? this._scopeBox() : null,
@@ -1354,10 +1335,12 @@ export class StoryMapTool extends HBaseWidget {
     });
     this.form.render();
     this.form.setFieldHelpVisible(formSwitchState().help);
+    // Save (was Apply, 2026-12-24): the changes are applied to the story at once, the query, rule and map when saved
     const apply = element('button', 'h-btn h-storymap-tool-apply');
     apply.type = 'button';
-    apply.textContent = $HR('Apply');
-    apply.addEventListener('click', () => void this._apply());
+    apply.textContent = $HR('Save');
+    apply.title = $HR('Save the story map');
+    apply.addEventListener('click', () => void this._saveForm());
     this.applyButton = apply;
     this.formFooter.replaceChildren(apply);
     this._syncApply();
@@ -1373,6 +1356,7 @@ export class StoryMapTool extends HBaseWidget {
   _changed(name) {
     if (name == null) return;
     this._dirty = true;
+    this._syncApply();
     // another topic type: Show for offers its records, the topic chosen before goes
     if (name === 'topicType') {
       this._readForm();
@@ -1405,9 +1389,26 @@ export class StoryMapTool extends HBaseWidget {
     this._applyInstant();
   }
 
-  /** @private Apply is primary while a query, the rule or the background map waits. */
+  /** @private Save of the form is primary while there are unsaved changes (or a query, the rule or the map waits). */
   _syncApply() {
-    this.applyButton?.classList.toggle('h-btn-primary', this.pending.size > 0);
+    this.applyButton?.classList.toggle('h-btn-primary', this._dirty === true || this.pending.size > 0);
+  }
+
+  /**
+   * @private Save of the form: saved and opened again, so the waiting query, rule and map are applied too; a new query
+   * of the topics is offered in Show for (as Apply did).
+   * @returns {Promise<void>}
+   */
+  async _saveForm() {
+    clearTimeout(this._applyTimer);
+    const newQuery = this.pending.has(MANUAL_APPLY.query) || this.pending.has(MANUAL_APPLY.single);
+    if (!(await this._save())) return;
+    if (newQuery && !this._single() && this._hasQuery()) {
+      this.scope = 'own';
+      this._keepScope();
+      this._renderToolbar();
+      await this._refreshRange();
+    }
   }
 
   /** @private Date fields of the element type (the Order choices). */

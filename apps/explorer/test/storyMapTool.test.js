@@ -489,3 +489,25 @@ test('a new story map is a single story; an opened one is not changed', async ()
   assert.equal(tool.values.settings.story.single, undefined);
   await tool.destroy();
 });
+
+test('editor: Save under the form, primary with changes; the browser asks before leaving (2026-12-24)', async (t) => {
+  const fakeWindow = globalThis.window;
+  globalThis.window = new EventTarget();
+  t.after(() => { globalThis.window = fakeWindow; });
+  const { tool, host } = await mountTool({ mode: 'editor' });
+  await tool.openPreset(1);
+  const button = host.querySelector('.h-storymap-tool-apply');
+  assert.equal(button.textContent, 'Save');
+  assert.equal(button.classList.contains('h-btn-primary'), false);
+  const leave = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    globalThis.window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  assert.equal(leave(), false, 'no question without changes');
+  tool._changed('title');
+  assert.equal(button.classList.contains('h-btn-primary'), true);
+  assert.equal(leave(), true, 'unsaved changes: the browser asks');
+  await tool.destroy();
+  assert.equal(leave(), false, 'no listener after destroy');
+});
