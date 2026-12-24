@@ -192,13 +192,22 @@ export class HStoryMap extends HBaseWidget {
    * The story again with fresh cards (after a change of a template or a save of an element); the current element
    * stays current (2026-12-07: not the first one again).
    *
+   * @param {{reloadBackground?: boolean}} [options] `reloadBackground`: the map document is read again too (Reload the
+   *        story, 2026-12-24).
    * @returns {Promise<void>}
    */
-  async refresh() {
+  async refresh({ reloadBackground = false } = {}) {
     this.options.service?.clearCache?.();
-    const id = this.story?.source?.id;
-    if (id) await this.showStory(id, { force: true, keepCurrent: true });
-    else if (this._single()) await this._showSource({ force: true });
+    // the map document before the places go into it; the one of the topic when its story is shown (showStory)
+    this._reloadBackground = reloadBackground;
+    try {
+      if (reloadBackground && !this._backgroundByStory()) await this.reloadBackground();
+      const id = this.story?.source?.id;
+      if (id) await this.showStory(id, { force: true, keepCurrent: true });
+      else if (this._single()) await this._showSource({ force: true });
+    } finally {
+      this._reloadBackground = false;
+    }
   }
 
   /**
@@ -391,7 +400,21 @@ export class HStoryMap extends HBaseWidget {
   async showBackground() {
     const background = this.settings.map.background;
     const own = this._topicBackground() ? this.story?.mapDocument : null;
-    await this.options.binding?.showBackground?.(own ? { ...background, mapDocument: own } : background, { story: Boolean(this.story) }).catch((error) => console.warn('Story map: background', error));
+    // once per Reload the story (refresh)
+    const reload = this._reloadBackground === true;
+    this._reloadBackground = false;
+    await this.options.binding?.showBackground?.(own ? { ...background, mapDocument: own } : background, { story: Boolean(this.story), reload })
+      .catch((error) => console.warn('Story map: background', error));
+  }
+
+  /**
+   * The background map read again (Reload the story, 2026-12-24): a changed map document (layers, symbology) is shown.
+   *
+   * @returns {Promise<void>}
+   */
+  reloadBackground() {
+    this._reloadBackground = true;
+    return this.showBackground();
   }
 
   /** @private @returns {boolean} A single story: no topic, the elements are found by the query of the story map. */

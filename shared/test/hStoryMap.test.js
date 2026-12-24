@@ -42,7 +42,10 @@ function fakeBinding() {
   return {
     calls,
     map: {},
-    async showBackground(background) { calls.push(['background', background?.mapDocument ?? null]); },
+    async showBackground(background, options = {}) {
+      calls.push(['background', background?.mapDocument ?? null]);
+      if (options.reload) calls.push(['reload', background?.mapDocument ?? null]);
+    },
     async showStory(features) { calls.push(['story', features.length]); },
     async showElement(features, options = {}) {
       calls.push(['element', features.map((feature) => feature.properties.rec_ID)]);
@@ -110,6 +113,14 @@ test('HStoryMap: intro message, then the story of the last selected record in an
   assert.deepEqual(list.current, [1], 'not sent back to the list');
   await widget.setSelection([153]);
   assert.equal(service.calls.stories.length, 1, 'the same story is not loaded again');
+  // Reload the story (2026-12-24): the story and its map document again, the document before the places
+  binding.calls.length = 0;
+  await widget.refresh({ reloadBackground: true });
+  assert.deepEqual(binding.calls.slice(0, 2), [['background', 25], ['reload', 25]]);
+  assert.equal(service.calls.stories.length, 2, 'the story is loaded again');
+  binding.calls.length = 0;
+  await widget.refresh();
+  assert.equal(binding.calls.some((call) => call[0] === 'reload'), false, 'a plain refresh keeps the document');
   await widget.destroy();
 });
 
@@ -254,6 +265,10 @@ test('binding: element places and lines as inline GeoJSON layers in the active d
   calls.length = 0;
   await binding.showBackground({ mapDocument: 25 });
   assert.deepEqual(calls, [], 'active already');
+  // Reload the story (2026-12-24): the active document is read again
+  api.activateMapDocument = async (id, options) => { calls.push(['activate', id, options?.force]); active = id; };
+  await binding.showBackground({ mapDocument: 25 }, { reload: true });
+  assert.deepEqual(calls.at(-1), ['activate', 25, true]);
   await binding.showBackground(null);
   await binding.clear();
   const nothing = new StoryMapBinding({ getMap: () => null });

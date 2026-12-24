@@ -747,11 +747,15 @@ export class StoryMapTool extends HBaseWidget {
     await this._refreshRange();
   }
 
-  /** @private Refresh: the story again with fresh cards and places. */
+  /** @private Refresh: the story again with fresh cards and places, and its map document read again (2026-12-24). */
   async _reloadStory() {
     if (this.mode === 'editor') this._readForm();
-    if (this.topicId || this._single()) await this.story?.refresh();
-    else await this._refreshRange();
+    if (this.topicId || this._single()) {
+      await this.story?.refresh({ reloadBackground: true });
+      return;
+    }
+    await this.story?.reloadBackground();
+    await this._refreshRange();
   }
 
   // ------------------------------------------------------------------ own map and timeline

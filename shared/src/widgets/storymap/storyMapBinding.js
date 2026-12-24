@@ -179,10 +179,11 @@ export class StoryMapBinding {
    * story they are on again.
    *
    * @param {{mapDocument: number|null}|null} background `map.background` of the settings.
-   * @param {{story?: boolean}} [options] `story`: a story is shown (else a map without a background stays as it is).
+   * @param {{story?: boolean, reload?: boolean}} [options] `story`: a story is shown (else a map without a background
+   *        stays as it is); `reload`: the document is read again also when it is active (Reload the story, 2026-12-24).
    * @returns {Promise<void>}
    */
-  async showBackground(background, { story = true } = {}) {
+  async showBackground(background, { story = true, reload = false } = {}) {
     const id = Number(background?.mapDocument) || 0;
     this._documentId = id || null;
     const api = await this._api();
@@ -194,17 +195,17 @@ export class StoryMapBinding {
       return;
     }
     const running = this._background?.api === api ? this._background : null;
-    if (running?.id === id) {
+    if (running?.id === id && !reload) {
       await running.promise;
       return;
     }
-    if (!running && Number(api.getActiveMapDocument?.()?.id) === id) {
+    if (!running && !reload && Number(api.getActiveMapDocument?.()?.id) === id) {
       await this._switchOff(api, false);
       return;
     }
     const own = { api, id, promise: null };
     this._background = own;
-    own.promise = this._activateBackground(own, { force: Boolean(running) });
+    own.promise = this._activateBackground(own, { force: Boolean(running) || reload });
     try {
       await own.promise;
     } finally {

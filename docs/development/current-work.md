@@ -4,6 +4,9 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-24: Story map, Reload the story reads the map document again** (Artem, item 5; `27q4` §33). Tests pass;
+explorer and website deployed, not committed, no browser check.
+
 **2026-12-24: Story map editor, Save instead of Apply** (Artem, item 4; `27q4` §32): the button under the form saves
 (highlighted with unsaved changes); the browser asks before a window with unsaved changes is closed or reloaded; no
 auto-save. Tests pass; explorer deployed, not committed, no browser check.
