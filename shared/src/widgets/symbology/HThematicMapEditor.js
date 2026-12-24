@@ -29,7 +29,7 @@ import { HValueCombo } from '../picker/HValueCombo.js';
 import { RectypeSource } from '../../data/valueSources/localSources.js';
 import { HMsg } from '../../ui/HMsg.js';
 import { $HR } from '../../ui/i18n/HResource.js';
-import { fieldPathCode, fieldCodeLabel } from '../../data/fieldPathCodes.js';
+import { fieldPathCode, fieldCodeLabel, fieldPathTitle } from '../../data/fieldPathCodes.js';
 import { formatRange, isIntervalType, isTextType, parseRange } from '../../data/ranges/rangeDefinitions.js';
 import { DEFAULT_MAP_SYMBOL } from '../../symbology/normalizeMapSymbol.js';
 import {
@@ -44,6 +44,12 @@ import { openRangeGenerator } from './HRangeGenerator.js';
 import { HRangeList } from './HRangeList.js';
 import { createRecordRangeField } from './recordRangeField.js';
 import './HThematicMapEditor.css';
+
+/** Storage key of the copied field (Copy / Paste of a field section, 2026-12-24); shared by all frames of one origin. */
+const CLIPBOARD_KEY = 'heurist.thematicFieldClipboard';
+
+/** The copied field when the browser storage is not available. */
+let clipboardFallback = null;
 
 /** Editor of the thematic renderers of one map layer. */
 export class HThematicMapEditor extends HBaseWidget {
@@ -324,7 +330,13 @@ export class HThematicMapEditor extends HBaseWidget {
     const renderer = this.renderers[this.current];
     this.fieldsPane.hidden = !renderer;
     if (!renderer) return;
-    const heading = sectionHeading('Fields', 'Add field', () => this._showFieldSelection(true));
+    // copy / paste of the ranges of a field: Begin, Transition, End and Line maps often share them (2026-12-24)
+    const copy = linkButton('', $HR('Copy field ranges'), () => this._copyField(), 'fa-copy');
+    copy.disabled = !this._field();
+    const paste = linkButton('', $HR('Paste field ranges'), () => this._pasteField(), 'fa-paste');
+    paste.disabled = !readClipboard();
+    this.pasteButton = paste;
+    const heading = sectionHeading('Fields', 'Add field', () => this._showFieldSelection(true), [copy, paste]);
     this.fieldList = element('div', 'h-thematic-list');
     this.fieldList.replaceChildren(...renderer.fields.map((field, index) => listItem(
       field.title || fieldCodeLabel(field.code, this.options.dbdefs), index === this.currentField,
@@ -455,6 +467,63 @@ export class HThematicMapEditor extends HBaseWidget {
     this._renderRanges();
   }
 
+  /** Copy the selected field (code, label, ranges as stored) for Paste in this or another thematic map. */
+  _copyField() {
+    const field = this._field();
+    if (!field) return;
+    writeClipboard({ code: field.code, title: field.title || '', ranges: this._finalRanges(field) });
+    if (this.pasteButton) this.pasteButton.disabled = false;
+  }
+
+  /**
+   * Paste the copied field into the selected renderer: a new field, or the ranges of a field with the same code
+   * (Replace) or with a code that ends with the other one (Replace or Add new).
+   */
+  _pasteField() {
+    const renderer = this.renderers[this.current];
+    const copied = readClipboard();
+    if (!renderer || !copied) return;
+    const match = matchClipboardField(renderer.fields, copied);
+    if (!match) {
+      this._putPastedField(-1, copied);
+      return;
+    }
+    const target = renderer.fields[match.index];
+    const name = target.title || fieldCodeLabel(target.code, this.options.dbdefs);
+    const close = () => HMsg.closeMsgDlg('h-thematic-confirm');
+    const buttons = [
+      { label: 'Replace', class: 'h-btn h-btn-primary', onClick: () => { close(); this._putPastedField(match.index, copied); } },
+      ...(match.exact ? [] : [{ label: 'Add new', class: 'h-btn', onClick: () => { close(); this._putPastedField(-1, copied); } }]),
+      { label: 'Cancel', class: 'h-btn', onClick: close }
+    ];
+    const text = match.exact
+      ? `${$HR('Replace ranges of')} "${name}"?`
+      : `${$HR('Replace')} "${name}" ${$HR('or add new?')}`;
+    HMsg.showMsgDlg(text, { dialogId: 'h-thematic-confirm', title: $HR('Paste field ranges'), buttons });
+  }
+
+  /**
+   * Put the copied ranges into a field (index ≥ 0: it keeps its code and label) or into a new field, and select it.
+   *
+   * @param {number} index Field of the selected renderer, or -1 for a new one.
+   * @param {object} copied The copied field.
+   */
+  _putPastedField(index, copied) {
+    const renderer = this.renderers[this.current];
+    if (!renderer) return;
+    const ranges = normalizeRenderer({ fields: [structuredClone(copied)] }).fields[0].ranges;
+    if (index >= 0 && renderer.fields[index]) {
+      renderer.fields[index].ranges = ranges;
+      this.currentField = index;
+    } else {
+      renderer.fields.push({ code: String(copied.code), title: String(copied.title || ''), ranges });
+      this.currentField = renderer.fields.length - 1;
+    }
+    this._renderFields();
+    this._showFieldSelection(false);
+    this._renderRanges();
+  }
+
   // ------------------------------------------------------------------- ranges ---
 
   /** The ranges/categories of the selected field, with the toolbar. */
@@ -474,7 +543,7 @@ export class HThematicMapEditor extends HBaseWidget {
       return;
     }
     const title = element('h3', 'h-thematic-field-title');
-    title.textContent = fieldCodeLabel(field.code, this.options.dbdefs);
+    title.textContent = fieldHeading(field.code, this.options.dbdefs);
     title.title = field.code;
     const label = document.createElement('input');
     label.type = 'text';
@@ -798,6 +867,65 @@ function normalizeRenderer(renderer) {
   };
 }
 
+/**
+ * The whole path of a field code in words, its record type first (2026-12-24):
+ * `100:lf1089:1118:1213` → `Nation > « Story element · Story element list > Origin`.
+ *
+ * @param {string} code Field code.
+ * @param {object} [dbdefs] Database definitions.
+ * @returns {string} The heading of the field.
+ */
+export function fieldHeading(code, dbdefs) {
+  const path = fieldPathTitle(code, dbdefs);
+  const root = String(code ?? '').split(':');
+  const type = root.length > 1 && /^\d+$/.test(root[0]) ? dbdefs?.rectypeName?.(Number(root[0])) : '';
+  return type ? `${type} > ${path}` : path;
+}
+
+/**
+ * The field of a renderer that matches a copied field: the same code, or one code ends with the other
+ * (`100:lf1089:1118:1213` and `1118:1213`).
+ *
+ * @param {Array<object>} fields Fields of the renderer.
+ * @param {object} copied The copied field.
+ * @returns {{index: number, exact: boolean}|null} The first match, an equal code first.
+ */
+export function matchClipboardField(fields, copied) {
+  const code = String(copied?.code ?? '');
+  if (!code || !Array.isArray(fields)) return null;
+  const exact = fields.findIndex((field) => String(field?.code ?? '') === code);
+  if (exact >= 0) return { index: exact, exact: true };
+  const index = fields.findIndex((field) => {
+    const other = String(field?.code ?? '');
+    return Boolean(other) && (code.endsWith(`:${other}`) || other.endsWith(`:${code}`));
+  });
+  return index >= 0 ? { index, exact: false } : null;
+}
+
+/** The copied field, or null. */
+function readClipboard() {
+  try {
+    const text = globalThis.localStorage?.getItem(CLIPBOARD_KEY);
+    if (text) {
+      const value = JSON.parse(text);
+      return value?.code && Array.isArray(value.ranges) ? value : null;
+    }
+  } catch {
+    // storage not available: the copy of this frame
+  }
+  return clipboardFallback;
+}
+
+/** Keep the copied field. */
+function writeClipboard(value) {
+  clipboardFallback = value;
+  try {
+    globalThis.localStorage?.setItem(CLIPBOARD_KEY, JSON.stringify(value));
+  } catch {
+    // storage not available or full: the copy of this frame only
+  }
+}
+
 /** The ids of a category range. */
 function rangeIds(value) {
   const parsed = parseRange(value);
@@ -827,8 +955,8 @@ function element(tag, className) {
   return node;
 }
 
-/** Section heading with an "add" action. */
-function sectionHeading(title, addLabel, onAdd) {
+/** Section heading with an "add" action and optional more buttons after it. */
+function sectionHeading(title, addLabel, onAdd, extras = []) {
   const heading = element('div', 'h-thematic-heading');
   const text = element('strong', 'h-i18n');
   text.textContent = $HR(title);
@@ -838,7 +966,13 @@ function sectionHeading(title, addLabel, onAdd) {
   add.innerHTML = '<span class="fa-solid fa-circle-plus" aria-hidden="true"></span>';
   add.append(` ${$HR(addLabel)}`);
   add.addEventListener('click', onAdd);
-  heading.append(text, add);
+  if (!extras.length) {
+    heading.append(text, add);
+    return heading;
+  }
+  const actions = element('span', 'h-thematic-heading-actions');
+  actions.append(add, ...extras);
+  heading.append(text, actions);
   return heading;
 }
 

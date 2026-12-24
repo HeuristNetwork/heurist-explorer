@@ -406,3 +406,9 @@
 #Collapse#Replier
 #Layer is not visible at this zoom#La couche n’est pas visible à ce niveau de zoom
 #Edit geographic fields#Modifier les champs géographiques
+#Copy field ranges#Copier les plages du champ
+#Paste field ranges#Coller les plages du champ
+#Replace#Remplacer
+#Add new#Ajouter
+#Replace ranges of#Remplacer les plages de
+#or add new?#ou ajouter un nouveau ?

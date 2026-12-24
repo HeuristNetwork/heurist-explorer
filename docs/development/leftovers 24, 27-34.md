@@ -100,6 +100,8 @@ rounds). 27i-27m and 34: reviewed by Artem in rounds; a separate browser check i
 - §19.3, consumers left: `apps/reports/src/ui/formDialog.js` (*Save as* in `ReportEditorPanel`), plain sections of the
   Explorer configuration dialog, crosstab settings (with the crosstabs port).
 - The test tool *Test edit form* stays in the Options menu for a while.
+- 2026-12-22: the buttons of special fields with an icon (Select, Edit, Style, Thematic maps…) show only the icon when
+  the field box is under 360px (container query in `HEditField.css`, class `has-icon`, `aria-label` = title).
 
 ## 8. Relationship manager (24)
 

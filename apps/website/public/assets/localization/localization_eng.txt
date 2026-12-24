@@ -1017,3 +1017,9 @@
 #Geo enabled#Geo enabled
 #Time enabled#Time enabled
 #Bring back the saved owner and access#Bring back the saved owner and access
+#Copy field ranges#Copy field ranges
+#Paste field ranges#Paste field ranges
+#Replace#Replace
+#Add new#Add new
+#Replace ranges of#Replace ranges of
+#or add new?#or add new?

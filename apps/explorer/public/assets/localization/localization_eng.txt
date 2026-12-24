@@ -2049,3 +2049,7 @@
 #Stop the animation#Stop the animation
 #The story element has no places to play#The story element has no places to play
 #Find places from context#Find places from context
+#Copy field ranges#Copy field ranges
+#Paste field ranges#Paste field ranges
+#Replace ranges of#Replace ranges of
+#or add new?#or add new?

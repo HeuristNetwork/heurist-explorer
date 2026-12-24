@@ -226,6 +226,47 @@ test('HThematicMapEditor: Hide in legend is stored, also with Active by default 
   await editor.destroy();
 });
 
+test('HThematicMapEditor: full path heading; Copy / Paste of field ranges (2026-12-24)', async () => {
+  const { fieldHeading, matchClipboardField } = await import('../src/widgets/symbology/HThematicMapEditor.js');
+  const names = { 1089: 'Story element list', 1213: 'Origin', 1216: 'Nation' };
+  const dbdefs = {
+    fieldGlobal: (dty) => (names[dty] ? { type: 'enum', name: names[dty], targetTypes: [100] } : null),
+    fieldName: (rty, dty) => names[dty] || '', rectypeName: (id) => ({ 100: 'Nation', 1118: 'Story element' })[id] || '',
+    vocabRoot: () => 0, termLabel: () => '', rectypes: () => [], field: () => null, dbconst: () => 0
+  };
+  assert.equal(fieldHeading('100:lf1089:1118:1213', dbdefs), 'Nation > « Story element · Story element list > Origin');
+  assert.equal(fieldHeading('rec_Title', dbdefs), 'Title');
+
+  const fields = [{ code: '100:1216' }, { code: '1118:1213' }, { code: '100:lf1089:1118:1213' }];
+  assert.deepEqual(matchClipboardField(fields, { code: '100:lf1089:1118:1213' }), { index: 2, exact: true });
+  assert.deepEqual(matchClipboardField(fields.slice(0, 2), { code: '100:lf1089:1118:1213' }), { index: 1, exact: false });
+  assert.deepEqual(matchClipboardField([{ code: '100:lf1089:1118:1213' }], { code: '1118:1213' }), { index: 0, exact: false });
+  assert.equal(matchClipboardField([{ code: '100:1216' }, { code: '11213' }], { code: '1213' }), null);
+
+  const ranges = [{ value: '13276', symbol: { color: '#e80294', legendLabel: 'Franks' } }];
+  const value = { thematic: [
+    { title: 'Begin', fields: [{ code: '100:lf1089:1118:1213', title: 'Nation', ranges }] },
+    { title: 'End', fields: [] }
+  ] };
+  const editor = new HThematicMapEditor().attach(document.createElement('div'), { value, dbdefs });
+  editor.render();
+  await flush();
+  assert.equal(editor.rangesPane.querySelector('.h-thematic-field-title').title, '100:lf1089:1118:1213');
+  editor._copyField();
+  assert.equal(editor.pasteButton.disabled, false);
+  editor._selectRenderer(1);
+  editor._pasteField();
+  const pasted = editor.renderers[1].fields;
+  assert.deepEqual(pasted.map((field) => [field.code, field.title, field.ranges[0].value]), [['100:lf1089:1118:1213', 'Nation', '13276']]);
+  pasted[0].ranges[0].symbol.color = '#000000';
+  assert.equal(editor.renderers[0].fields[0].ranges[0].symbol.color, '#e80294', 'a copy, not the same ranges');
+  // Replace: the field keeps its code and label
+  editor.renderers[1].fields = [{ code: '1118:1213', title: 'Origin', ranges: [] }];
+  editor._putPastedField(0, { code: '100:lf1089:1118:1213', title: 'Nation', ranges });
+  assert.deepEqual(editor.renderers[1].fields.map((field) => [field.code, field.title, field.ranges.length]), [['1118:1213', 'Origin', 1]]);
+  await editor.destroy();
+});
+
 test('HThematicMapEditor: ranges by record for pointer fields and the Record ID (2026-12-17)', async () => {
   const dbdefs = {
     fieldGlobal: (dty) => (Number(dty) === 134 ? { type: 'resource', name: 'Place', targetTypes: [12] } : null),

@@ -2069,3 +2069,7 @@
 #Stop the animation#Arrêter l'animation
 #The story element has no places to play#L'élément du récit n'a aucun lieu à jouer
 #Find places from context#Trouver des lieux dans le contexte
+#Copy field ranges#Copier les plages du champ
+#Paste field ranges#Coller les plages du champ
+#Replace ranges of#Remplacer les plages de
+#or add new?#ou ajouter un nouveau ?

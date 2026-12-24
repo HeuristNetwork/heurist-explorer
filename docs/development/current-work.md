@@ -4,6 +4,15 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-24: Thematic map editor: full path heading, Copy / Paste of field ranges** (Artem; plan 17, Change
+2026-12-24): the field heading shows the whole path with record types (code as tooltip); Copy / Paste icons next to
+*Add field*, with *Replace or add new?* when a field with the same or a shorter path exists. Tests pass; map, explorer and
+website deployed, not committed, no browser check.
+
+**2026-12-22: Special field buttons as icons in a narrow form** (Artem; `leftovers 24, 27-34.md` §7): Select, Edit, Style,
+Thematic maps… of all special fields show only their icon when the field is under 360px. Tests pass; explorer and website
+deployed, not committed, no browser check.
+
 **2026-12-22: Story places editor, review 5** (Artem, item 8 f-i; `27q5` §16): title *Find places from context*; *Draw the
 path* / *Follow the path* work in the drawing-mode map (animation frames cancelled by Leaflet: a timer per frame, Map
 module) and the playback no longer uses the background map document; icon column of the selects; *Animation duration*.

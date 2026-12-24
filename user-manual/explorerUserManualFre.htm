@@ -62,6 +62,8 @@
   montre une explication en haut ; le bouton point d'interrogation la masque ou l'affiche. <strong>Liste</strong> donne les
   champs jusqu'à deux liens avec leur chemin complet ; <strong>Arbre</strong> suit les liens du type d'enregistrement,
   aussi vers des champs plus éloignés et des enregistrements qui pointent vers celui-ci.</p>
+  <p>Dans un formulaire étroit, les boutons de ces champs (Choisir, Modifier, Style, Cartes thématiques…) ne montrent que
+  leur icône ; l'infobulle les nomme.</p>
   <p><strong>Champs par défaut.</strong> Tant que rien n'est choisi, les champs des enregistrements eux-mêmes sont utilisés,
   et en plus les champs des enregistrements liés choisis dans la configuration (<strong>Options &gt; Configuration</strong>, section <strong>Sources de
   requête</strong>). Les champs choisis les remplacent ; quand tous sont retirés, les champs par défaut reviennent. Dans la
@@ -131,7 +133,10 @@
     ligne). Un polygone est relié par son centre. Un lieu en polyligne (début, transition ou fin) fait partie de la ligne,
     de son premier à son dernier point, et n'est dessiné que comme la ligne, dans la symbologie de la ligne ; les points
     et les polygones gardent la symbologie de leur rôle. Une carte thématique de la ligne par un champ des lieux (par
-    exemple la nation d'un chemin de début) donne à chaque itinéraire sa propre couleur. Les flèches ne sont dessinées que
+    exemple la nation d'un chemin de début) donne à chaque itinéraire sa propre couleur. Les symbologies de début, de transition, de fin et de
+    ligne partagent souvent les mêmes plages : dans l'éditeur de carte thématique, l'icône copier à côté d'<em>Ajouter un
+    champ</em> copie les plages du champ sélectionné, et l'icône coller les place dans une autre carte thématique (elle demande
+    s'il faut remplacer un champ au chemin identique ou plus court, ou en ajouter un nouveau). Les flèches ne sont dessinées que
     là où une ligne se termine sans qu'une autre continue. Un polygone qui devient un autre : <em>Pas de ligne</em> avec
     l'animation <em>Changement (morphose)</em>.</li>
     <li><strong>Animation</strong> quand un élément devient courant : <em>Aucune</em> (la carte saute), <em>Voler</em>,

@@ -343,6 +343,19 @@ Implemented (client and `heurist/srv`), not committed, no browser check.
   `prepareStructure`); a Map Layer also has the popup modes. Stored: the record id of the report; CMS Home: the file name
   (`x.tpl`), because the legacy website reads it. A stored name keeps its form until another template is chosen.
 
+## Change 2026-12-24: full path heading, Copy / Paste of field ranges (Artem)
+
+- The heading of the selected field shows the whole path: the root record type, then `fieldPathTitle`
+  (`100:lf1089:1118:1213` → `Nation > « Story element · Story element list > Origin`); the raw code is the tooltip.
+  `fieldHeading()` in `HThematicMapEditor.js`.
+- Copy and Paste icons next to *Add field*: Copy keeps `{code, title, ranges}` of the selected field (the ranges as
+  stored) in `localStorage` `heurist.thematicFieldClipboard` (so it works between the dialogs of different layers and
+  between frames; a module variable without storage). Paste is enabled once something was copied. A field of the renderer
+  matches when its code is the same or one code ends with the other (`100:lf1089:1118:1213` and `1118:1213`;
+  `matchClipboardField()`): the same code → *Replace* / *Cancel*; a suffix → *Replace* / *Add new* / *Cancel*; no match →
+  added as a new field. Replace keeps the code and label of the field and takes a copy of the ranges.
+  Reason: Begin, Transition, End and Line thematic maps of a story map often have the same ranges.
+
 ## Leftovers (@todo)
 
 Collected 2026-10-18.

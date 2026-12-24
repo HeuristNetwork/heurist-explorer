@@ -146,6 +146,8 @@
   align-items: flex-start;
   gap: var(--h-gap);
   min-width: 0;
+  /* the width of the field decides whether the buttons show their captions (below) */
+  container-type: inline-size;
   /* after the actions slot of the inputs and its gap (HInput.css), so it aligns (plan 29) */
   margin-left: calc(var(--h-form-input-actions-width, 16px) + 4px);
 }
@@ -191,6 +193,12 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+/* a narrow field (360px: the readable value and two captions, Style + Thematic maps, no longer fit): the buttons
+   with an icon show only the icon, the tooltip names them (2026-12-22) */
+@container (max-width: 360px) {
+  .h-edit-field-special-edit.has-icon > .h-edit-field-special-caption { display: none; }
 }
 
 /* clear, visibility and Show raw on mouse over or focus, as the value tools (HInput.css) */

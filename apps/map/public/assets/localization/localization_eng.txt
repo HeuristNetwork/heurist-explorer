@@ -406,3 +406,9 @@
 #Collapse#Collapse
 #Layer is not visible at this zoom#Layer is not visible at this zoom
 #Edit geographic fields#Edit geographic fields
+#Copy field ranges#Copy field ranges
+#Paste field ranges#Paste field ranges
+#Replace#Replace
+#Add new#Add new
+#Replace ranges of#Replace ranges of
+#or add new?#or add new?

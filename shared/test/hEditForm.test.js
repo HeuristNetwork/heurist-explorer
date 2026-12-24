@@ -286,6 +286,23 @@ test('a field marked `managed`: not shown, kept in the values, known to the spec
   await form.destroy();
 });
 
+test('special buttons with an icon: marked for the narrow field, named by their title (2026-12-22)', async () => {
+  const { form } = makeForm({
+    form: { groups: [{ children: [{ name: 'sym', type: 'freetext', special: 'sym' }] }] },
+    values: { sym: '' },
+    specialEditors: { sym: { describe: () => '', actions: [
+      { label: 'Style', icon: 'fa-palette', title: 'Open symbology editor', run: async () => undefined },
+      { label: 'Plain', run: async () => undefined }
+    ] } }
+  });
+  const [style, plain] = form.getFieldWidget('sym').container.querySelectorAll('.h-edit-field-special-edit');
+  assert.equal(style.classList.contains('has-icon'), true);
+  assert.equal(style.getAttribute('aria-label'), 'Open symbology editor');
+  assert.equal(style.querySelector('.h-edit-field-special-caption').textContent, 'Style');
+  assert.equal(plain.classList.contains('has-icon'), false, 'without an icon the caption stays');
+  await form.destroy();
+});
+
 test('a list special field: one box, one value per line, arrays in and out', async () => {
   const { form } = makeForm({
     form: { groups: [{ children: [{ name: 'geo', type: 'freetext', max: 0, special: 'codes', req: 'required' }] }] },

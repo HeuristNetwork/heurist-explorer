@@ -19,6 +19,8 @@
 
 .h-thematic-heading { display:flex; align-items:center; justify-content:space-between; gap:6px; margin:5px; }
 .h-thematic-add .fa-solid { color:var(--h-color-primary); }
+.h-thematic-heading-actions { display:inline-flex; align-items:center; gap:4px; }
+.h-thematic-heading-actions .h-thematic-link:disabled { opacity:.35; cursor:default; }
 .h-thematic-list { margin:0 5px 5px; min-height:52px; max-height:96px; overflow-y:auto; border:1px solid var(--h-color-border); background:var(--h-color-bg); }
 .h-thematic-fields > .h-thematic-list { flex:0 0 auto; max-height:140px; }
 .h-thematic-item { display:flex; align-items:center; min-height:25px; padding:1px 3px 1px 6px; cursor:pointer; }

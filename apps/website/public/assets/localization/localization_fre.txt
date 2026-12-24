@@ -1033,3 +1033,9 @@
 #Geo enabled#Géographique
 #Time enabled#Temporelle
 #Bring back the saved owner and access#Rétablir le propriétaire et l’accès enregistrés
+#Copy field ranges#Copier les plages du champ
+#Paste field ranges#Coller les plages du champ
+#Replace#Remplacer
+#Add new#Ajouter
+#Replace ranges of#Remplacer les plages de
+#or add new?#ou ajouter un nouveau ?

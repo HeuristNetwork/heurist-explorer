@@ -693,17 +693,22 @@ export class HEditField extends HBaseWidget {
         const edit = document.createElement('button');
         edit.type = 'button';
         edit.className = `h-btn h-btn-small h-edit-field-special-edit${action.primary ? ' h-btn-primary' : ''}`;
-        if (action.icon) edit.append(iconElement(action.icon));
+        // with an icon: in a narrow field only the icon is shown (HEditField.css, 2026-12-22)
+        if (action.icon) {
+          edit.classList.add('has-icon');
+          edit.append(iconElement(action.icon));
+        }
         // an icon only (the ▾ of a query field, plan 27n1 §4)
         if (!action.iconOnly) {
           const caption = document.createElement('span');
-          caption.className = 'h-i18n';
+          caption.className = 'h-edit-field-special-caption h-i18n';
           caption.textContent = $HR(action.label || 'Edit');
           edit.append(caption);
         }
         if (action.title) {
           edit.title = $HR(action.title);
-          if (action.iconOnly) edit.setAttribute('aria-label', edit.title);
+          // the name of a button whose caption may be hidden
+          if (action.iconOnly || action.icon) edit.setAttribute('aria-label', edit.title);
         }
         const run = async (target) => {
           try {
