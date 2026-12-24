@@ -4,6 +4,10 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-24: Story map, polygons only on the current element** (Artem, item 4; `27q4` §31): the kept earlier places
+leave out polygons (they came back after a morph and got opaque when one polygon begins several elements);
+`keepLastPolygons` deferred. Tests pass; map, explorer and website deployed, not committed, no browser check.
+
 **2026-12-24: Thematic map editor: full path heading, Copy / Paste of field ranges** (Artem; plan 17, Change
 2026-12-24): the field heading shows the whole path with record types (code as tooltip); Copy / Paste icons next to
 *Add field*, with *Replace or add new?* when a field with the same or a shorter path exists. Tests pass; map, explorer and

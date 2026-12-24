@@ -480,4 +480,21 @@ test('binding: keep up to the current element — one story layer in own styles,
   assert.equal(all.source.data.features[0].properties._symbology, undefined);
   await binding.keepUpTo([1]);
   assert.equal(calls.some((call) => call[0] === 'filter'), false, 'no filter for the whole story');
+
+  // polygons only while their element is current (27q4 §31, 2026-12-24)
+  const square = [[A, B, C, A]];
+  const polygons = [
+    feature(1, 'begin', { type: 'Polygon', coordinates: square }),
+    feature(2, 'end', { type: 'MultiPolygon', coordinates: [square] })
+  ];
+  for (const keep of ['past', 'all']) {
+    calls.length = 0;
+    binding.map = { keep };
+    await binding.showStory([...features, ...polygons]);
+    const added = calls.find((call) => call[0] === 'add')[2].source.data.features;
+    assert.equal(added.length, features.length, `no polygons kept (${keep})`);
+    calls.length = 0;
+    await binding.showStory(polygons);
+    assert.equal(calls.some((call) => call[0] === 'add'), false, `no layer for polygons only (${keep})`);
+  }
 });

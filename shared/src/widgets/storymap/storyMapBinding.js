@@ -108,8 +108,11 @@ export function roleStyle(role, symbology) {
   return combinedThematicSymbology(symbology?.[role === 'place' ? 'begin' : role]) || DEFAULT_ELEMENT_STYLE;
 }
 
+/** Whether a feature is a polygon (Polygon, MultiPolygon). */
+const isPolygon = (feature) => /Polygon$/.test(feature?.geometry?.type || '');
+
 /** Whether a feature is a polygon of a role. */
-const isPolygonOf = (feature, role) => feature?.properties?.role === role && /Polygon$/.test(feature.geometry?.type || '');
+const isPolygonOf = (feature, role) => feature?.properties?.role === role && isPolygon(feature);
 
 /**
  * The shapes the begin polygons take in a morph, in their order (27q4 §26, §27): each polygon transition, then all end
@@ -305,9 +308,12 @@ export class StoryMapBinding {
     if (!api || turn !== this._storyTurn) return;
     await this._remove(api, 'story');
     const mode = this.keepMode;
-    if (mode === 'none' || !features?.length) return;
+    // polygons only while their element is current (27q4 §31): kept ones came back after a morph, and a polygon that
+    // begins several elements was drawn once per element until its fill was opaque
+    const kept = (features || []).filter((feature) => !isPolygon(feature));
+    if (mode === 'none' || !kept.length) return;
     const past = mode === 'past';
-    const source = past ? inline(this._styledFeatures(features, symbologyOf)) : inline(features);
+    const source = past ? inline(this._styledFeatures(kept, symbologyOf)) : inline(kept);
     const layer = await this._add(api, `${this._title()} (${$HR(past ? 'earlier places' : 'all places')})`, source,
       past ? DEFAULT_ELEMENT_STYLE : STORY_STYLE, { startHidden: past });
     // a newer story while it was added: this one goes (as showElement)
