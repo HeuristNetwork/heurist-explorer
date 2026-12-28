@@ -56,6 +56,8 @@ export const HEURIST_GRAPH_CONFIG_DEFAULTS = Object.freeze({
     labelLength: 40,
     popupDelay: 1,
     popupTemplate: null,
+    // a website page: every rule to the deepest level, at start and for every page search (2026-12-24)
+    expandWhole: true,
   }),
 });
 

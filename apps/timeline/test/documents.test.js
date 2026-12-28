@@ -159,3 +159,14 @@ test('changed records in a hidden band or a document not shown now: loaded when 
   await app.activateMapDocument('dynamic');
   assert.deepEqual([...calls].sort(), ['t:1', 't:10', 't:2']);
 });
+
+test('a new current result is zoomed to with Zoom to extent, the same result again is not (2026-12-24)', async () => {
+  const { app, renders } = fixture();
+  await app.setDynamicDataSources({ currentDataSource: source(1) });
+  assert.equal(renders.at(-1).fit, true);
+  await app.setDynamicDataSources({ currentDataSource: source(1), workspaceDataSources: [] });
+  assert.equal(renders.at(-1).fit, false);
+  app.config.behaviour = { zoomToExtent: false };
+  await app.setDynamicDataSources({ currentDataSource: source(2) });
+  assert.equal(renders.at(-1).fit, false);
+});

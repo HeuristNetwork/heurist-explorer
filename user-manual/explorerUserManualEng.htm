@@ -254,7 +254,7 @@
     transition place (or with the single end place), several end places with the last transition place (or with the
     single begin place); one begin place with several polyline transitions and as many end places: each polyline is a
     separate route from the begin place to its own end place; several begin and end places without transitions are
-    connected in pairs (when their numbers differ there is no line). A polygon is connected at its centre. A polyline place
+    connected in pairs (when their numbers differ there is no line); several begin places only, without transition and end places: each polyline is a separate line. A polygon is connected at its centre. A polyline place
     (begin, transition or end) is part of the line, from its first to its last point, and is drawn only as the line in the
     line symbology; points and polygons keep the symbology of their role. A thematic map of the line through a field of the
     places (e.g. the nation of a begin path) gives each route its own colour. The begin, transition, end and line
@@ -298,7 +298,7 @@
     <em>Animation</em> and <em>Animation duration (ms)</em> of this element (empty: as the story map); ▶ after
     <em>Animation</em> plays it on the map (■ or a click stops it). The neighbour
     places are also listed: a click selects one on the map, a double click puts it in the centre of the map. Click a place to move its vertices on the map; the other places of the element and its line stay around
-    it. Drag places to change their order within a list. <strong>+</strong> adds a place: a new Place record named
+    it. Drag places to change their order within a list, or to another list (<em>Begin</em>, <em>Transition</em>, <em>End</em>): drop it on a place to put it before that place, or on the title of the list to put it at the end. <strong>+</strong> adds a place: a new Place record named
     "Begin for story &lt;element&gt;" or a new location of the element; draw it on the map. <strong>−</strong> removes
     the place from the element (the Place record stays); the pen of a place opens its Place record. The palette sets the symbology of the places of that list for
     this element, the chart icon its thematic maps. In the pop-up of a place on the map (a neighbour place or a place of the whole story), <em>Use as begin / transition / end place</em> adds it to the

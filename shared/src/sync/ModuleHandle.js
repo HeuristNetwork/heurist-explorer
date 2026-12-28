@@ -137,7 +137,8 @@ export class ModuleHandle extends EventTarget {
           // false: the module is not in Explorer (Map on a website page): the query of its Filtered Result layer
           if (result !== false) return result;
         }
-        return await api.setQuery?.(query, { reload: true, title: source?.title || 'Current result' });
+        // with the DataSource: a page Map takes its place fields (2-1161) and connections (2-1090) as well
+        return await api.setQuery?.(query, { reload: true, title: source?.title || 'Current result', dataSource: source });
       }
       return false;
     } catch (error) {

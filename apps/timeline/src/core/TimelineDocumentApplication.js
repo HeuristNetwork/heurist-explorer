@@ -302,9 +302,14 @@ export class TimelineDocumentApplication extends TimelineApplication {
    */
   async setDynamicDataSources(value = {}) {
     if (Object.hasOwn(value, 'workspaceDataSources')) this.workspaceDataSources = uniqueDataSources(value.workspaceDataSources);
+    // a new current result (a search of Explorer or of the website page) is zoomed to, with *Zoom to extent*
+    let newResult = false;
     if (Object.hasOwn(value, 'currentDataSource')) {
       const source = normalizeRuntimeDataSource(value.currentDataSource);
       const key = source?.reference.key || null;
+      const request = source ? JSON.stringify({ key, request: source.request }) : null;
+      newResult = Boolean(source) && request !== this.currentResultRequest;
+      this.currentResultRequest = request;
       const matching = key && this.contexts.find((band) => band.id !== 'current-results' && band.options?.dataSource?.reference.key === key);
       const workspaceIndex = key ? this.workspaceDataSources.findIndex((item) => item.reference.key === key) : -1;
       const workspace = workspaceIndex >= 0;
@@ -339,7 +344,7 @@ export class TimelineDocumentApplication extends TimelineApplication {
     this.dispatch('heurist-timeline-documents-changed', {});
     if (this.activeDocumentId === 'dynamic') {
       await this.renderBands();
-      await this.loadVisibleBands();
+      await this.loadVisibleBands({ fit: newResult && this.config.behaviour?.zoomToExtent !== false });
     }
     return this.getDynamicDocument();
   }

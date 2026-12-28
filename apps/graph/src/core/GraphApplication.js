@@ -180,12 +180,16 @@ export class GraphApplication extends EventTarget {
   }
 
   /**
-   * A graph without the control panel (2026-12-18): the visitor can not expand it, so it shows every rule to the
-   * deepest level. A level that can not be loaded (too many source records) leaves the levels above it.
+   * A graph without the control panel (2026-12-18), or on a website page with *Expand to the deepest level*
+   * (2026-12-24): it shows every rule to the deepest level. A level that can not be loaded (too many source records)
+   * leaves the levels above it.
    */
   async #expandWhole() {
     const state = this.expansions;
-    if (this.config.ui?.enabled !== false || !state?.rules.length) return;
+    // a page of the website (runtimeMode `published` from PageRenderer)
+    const website = ["website", "publish", "published"].includes(this.config.runtimeMode)
+      && this.config.persistedSettings?.config?.defaults?.expandWhole !== false;
+    if ((this.config.ui?.enabled !== false && !website) || !state?.rules.length) return;
     for (const rule of state.rules) rule.enabled = true;
     let problem = null;
     for (let depth = this.getExpansionState().maxDepth; depth > 0; depth -= 1) {

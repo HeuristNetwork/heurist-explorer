@@ -512,3 +512,26 @@ test('new geographic fields of the current source reach its Workspace layer; its
   assert.equal(layer.style.symbol.color, '#123456');
   assert.equal(layer.opacity, 0.4);
 });
+
+test('the query of a website page takes the place fields and connections of its DataSource (2026-12-24)', async () => {
+  const { application, rendered } = createApplication({ initiallyActive: true });
+  await application.activateMapDocument('dynamic');
+  const network = { places: { end: ['10:lt241:12:28'] }, connect: 'smooth_noarrow' };
+  const page = { title: 'Artists', request: { q: 't:10' },
+    presentation: { map: { geoFields: ['10:lt134:12:28'], geoOutputMode: 'records', network } } };
+  await application.setQuery('t:10', { dataSource: page });
+  const layer = () => application.getDynamicDocumentEntry().layerDefinitions.find((item) => item.reference.id === 'current-results');
+  assert.deepEqual(layer().mapLayer.source.geoFields, ['10:lt134:12:28']);
+  assert.ok(layer().mapLayer.source.network);
+  assert.deepEqual(rendered.at(-1).source.geoFields, ['10:lt134:12:28']);
+
+  // the next search: its own fields; without connections none are kept
+  await application.setQuery('t:11', { dataSource: { request: { q: 't:11' }, presentation: { map: { geoFields: ['11:28'] } } } });
+  assert.deepEqual(layer().mapLayer.source.geoFields, ['11:28']);
+  assert.equal(layer().mapLayer.source.network, undefined);
+  assert.equal(layer().mapLayer.source.query, 't:11');
+
+  // a query without a DataSource keeps the fields
+  await application.setQuery('t:12');
+  assert.deepEqual(layer().mapLayer.source.geoFields, ['11:28']);
+});

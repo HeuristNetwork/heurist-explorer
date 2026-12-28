@@ -224,6 +224,20 @@
       ],
       "children": [
         {
+          "name": "config.defaults.expandWhole",
+          "type": "boolean",
+          "label": "Expand to the deepest level",
+          "req": "recommended",
+          "default": true,
+          "mode": "checkbox",
+          "clearable": false,
+          "modes": [
+            "website",
+            "publication"
+          ],
+          "help": "Every expansion rule to the deepest level that can be loaded, at start and for every new search of the page"
+        },
+        {
           "name": "config.defaults.maxNodes",
           "type": "enum",
           "label": "Nodes limit",

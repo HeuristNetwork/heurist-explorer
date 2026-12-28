@@ -370,6 +370,7 @@ const nodeTail = (node) => (isPathNode(node) ? node[node.length - 1] : node);
  *   route of its own begin → transition[i] → end[i], the other ends branch as well. Otherwise one shared path: every
  *   begin into the first transition, the transitions in order, the last one to every end (a single begin and a single
  *   end are on the main path).
+ * - Only begins or only ends, several of them (§35): each polyline is a line of its own; points get no line.
  * Without begins or ends (other story maps) the transitions alone are the path. A fork starts at the last point of the
  * place it leaves and ends at the first point of the place it goes to; the whole place is on its own line.
  *
@@ -385,6 +386,12 @@ function placeLines(begin, transition, end) {
   if (!transition.length && begin.length > 1 && end.length > 1) {
     // pairs; unequal numbers are not supported (no line)
     if (begin.length === end.length) begin.forEach((node, index) => add([ref('begin', index), ref('end', index)], LINE_STAGES.main));
+    return lines;
+  }
+  if (!transition.length && (!begin.length || !end.length) && begin.length + end.length > 1) {
+    // nothing to connect: each polyline is a line of its own (a point is not a line, connectLines leaves it out)
+    begin.forEach((node, index) => add([ref('begin', index)], LINE_STAGES.main));
+    end.forEach((node, index) => add([ref('end', index)], LINE_STAGES.main));
     return lines;
   }
   const last = transition.length - 1;

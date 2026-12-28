@@ -169,6 +169,7 @@ function normalizeConfig(source, defaults) {
       // heurist-graph's node popup mode: "none", "builtin", a Heurist report
       // template name, or null for Built-in (vis basic).
       popupTemplate: migratedTemplate,
+      expandWhole: boolean(configured.expandWhole, defaults.defaults.expandWhole),
     },
   };
 }

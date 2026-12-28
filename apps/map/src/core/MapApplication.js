@@ -1912,6 +1912,8 @@ export class MapApplication {
     const normalizedQuery = query == null || query === '' ? null : query;
     const document = this.getDynamicDocumentEntry();
     if (!document) return null;
+    // a website page gives the DataSource: its place fields and connections go with the query
+    const sourceFields = options.dataSource ? dataSourceLayerFields(options.dataSource) : null;
     let stored = findStoredLayer(document, layerId);
     if (String(this.activeMapDocumentId) === this.dynamicDocumentId
       && !sameJson(stored?.mapLayer.source?.query, normalizedQuery)) this.switchOffTimeFilter();
@@ -1938,7 +1940,7 @@ export class MapApplication {
         title: options.title || 'Filtered Result',
         visible: true,
         selectable: true,
-        source: { type: 'heurist-query', query: normalizedQuery },
+        source: { type: 'heurist-query', query: normalizedQuery, ...(sourceFields || {}) },
         style: {},
         options: { runtimeId: layerId }
       }, { documentId: this.dynamicDocumentId, signal: options.signal });
@@ -1948,6 +1950,7 @@ export class MapApplication {
 
     const layer = await this.setQueryForLayer(layerId, normalizedQuery, {
       ...options,
+      ...(sourceFields ? { source: sourceFields } : {}),
       reload: options.reload !== false
     });
     await this.zoomToResult({ query: normalizedQuery });
@@ -2313,6 +2316,8 @@ export class MapApplication {
    * @param {Object} [options={}] Options.
    * @param {boolean} [options.reload=true] Whether to reload the layer immediately when visible.
    * @param {AbortSignal} [options.signal] Abort signal used when recreating the runtime layer.
+   * @param {Object} [options.source] Other source fields that replace those of the layer (`geoFields`,
+   *        `geoOutputMode`, `network` of a page DataSource).
    * @returns {Promise<Object>} Resolves with the updated public layer description.
    * @throws {Error} When the dynamic MapDocument is disabled, the layer is not found in it,
    *          or the layer is not a query layer.
@@ -2325,7 +2330,8 @@ export class MapApplication {
     if (stored.mapLayer.source?.type !== 'heurist-query') {
       throw new Error(`Layer "${layerId}" is not a query layer`);
     }
-    stored.mapLayer.source = { ...stored.mapLayer.source, query };
+    stored.mapLayer.source = { ...stored.mapLayer.source, ...(options.source || {}), query };
+    if (options.source && !Object.hasOwn(options.source, 'network')) delete stored.mapLayer.source.network;
     this.dynamicRequestKeys.delete(String(layerId));
     const wasVisible = this.layers.get(layerId)?.visible ?? stored.mapLayer.visible !== false;
     if (this.isDynamicQueryLayer(stored.mapLayer)
@@ -4131,6 +4137,22 @@ function normalizeGeoPaths(values) {
 function geoPathsOrDefault(map) {
   const selected = normalizeGeoPaths(map.geoFields ?? map.geofields);
   return selected.length || activeNetwork(map.network) ? selected : normalizeGeoPaths(map.defaultGeoFields);
+}
+
+/**
+ * The source fields of the Filtered Result layer from a DataSource given with the query (a website page, 2026-12-24):
+ * its place fields (2-1161), output mode and connections (2-1090), as for a Workspace layer in Explorer.
+ *
+ * @param {Object} dataSource DataSource with `presentation.map`.
+ * @returns {{geoFields: Array<string>, geoOutputMode: string, network?: Object}}
+ */
+function dataSourceLayerFields(dataSource) {
+  const map = dataSource?.presentation?.map || {};
+  return {
+    geoFields: geoPathsOrDefault(map),
+    geoOutputMode: map.geoOutputMode || 'records',
+    ...(activeNetwork(map.network) ? { network: clonePlain(map.network) } : {})
+  };
 }
 
 /**

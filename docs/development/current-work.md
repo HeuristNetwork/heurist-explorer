@@ -4,6 +4,17 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-28: Story map, several begin polylines alone are separate lines** (Artem, record 13518; `27q4` §35). Tests pass;
+not built, not committed, no browser check.
+
+**2026-12-28: Story places editor, places dragged between Begin / Transition / End** (Artem; `27q5` §17). Tests pass; not
+built, not committed, no browser check.
+
+**2026-12-24: Website page modules: Map, Timeline, Graph** (Artem; plan `41` §14, page *Life paths* 12852/12859):
+the Map of a page takes the place fields and connections of the page search (it got only the query); the Timeline zooms to
+every new result with *Zoom to extent*; Graph option *Expand to the deepest level* (website / publication, on by default).
+Tests pass; map / timeline / graph / website deployed, checked in headless Edge; not committed.
+
 **2026-12-24: Animation and styles dialog shows all fields** (Artem, item 6; `27q4` §34): no *Optional properties*
 checkbox. Explorer deployed, not committed, no browser check.
 

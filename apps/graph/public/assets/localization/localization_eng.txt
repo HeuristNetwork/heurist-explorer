@@ -271,3 +271,5 @@
 #levels#levels
 #Zoom to selection#Zoom to selection
 #Zoom to the records selected in another module#Zoom to the records selected in another module
+#Expand to the deepest level#Expand to the deepest level
+#Every expansion rule to the deepest level that can be loaded, at start and for every new search of the page#Every expansion rule to the deepest level that can be loaded, at start and for every new search of the page

@@ -107,11 +107,11 @@ test("no panel: every rule to the deepest level, also for records that come late
   assert.deepEqual(app.graph.recordIds, [1, 2, 3]);
 });
 
-test("no panel: a saved state is kept; with the panel nothing is expanded by itself", async () => {
+test("no panel: a saved state is kept; with the panel and without Expand to the deepest level nothing is expanded by itself", async () => {
   const saved = makeApp(pageConfig({ enabled: false }, { query: "t:10", expansions: { rules, enabled: [true], depth: 1 } })).app;
   await saved.initialize({ hidden: false });
   assert.deepEqual(saved.graph.recordIds, [1, 2]);
-  const panel = makeApp(pageConfig({}, { query: "t:10", expansions: { rules } })).app;
+  const panel = makeApp(pageConfig({}, { query: "t:10", expansions: { rules } }, { expandWhole: false })).app;
   await panel.initialize({ hidden: false });
   assert.deepEqual(panel.graph.recordIds, [1]);
 });
@@ -164,4 +164,26 @@ test("control panel: sections by options, layout selector for more than one layo
   await app.setLayout("grid");
   assert.equal(panel.layoutSelector.value, "grid");
   assert.deepEqual(applied, [["grid", { fit: true }]]);
+});
+
+test("website page with the panel: Expand to the deepest level for every page search, unless switched off (2026-12-24)", async () => {
+  // website pages run with runtimeMode "published" (PageRenderer)
+  const website = (defaults) => createHeuristGraphConfig({ runtime: { runtimeMode: "published" }, settings: settingsOf({}, defaults) });
+  const { app } = makeApp(website());
+  await app.initialize({ hidden: false });
+  await app.setDataSource({ request: { q: "t:10", rules } });
+  assert.deepEqual(app.graph.recordIds, [1, 2, 3, 4]);
+  const off = makeApp(website({ expandWhole: false })).app;
+  await off.initialize({ hidden: false });
+  await off.setDataSource({ request: { q: "t:10", rules } });
+  assert.deepEqual(off.graph.recordIds, [1]);
+  const field = describeConfigurationForm(graphConfiguration.form, { mode: "website" })
+    .find((row) => row.key === "config.defaults.expandWhole");
+  assert.equal(field.shown, true);
+  const main = makeApp(createHeuristGraphConfig({ runtime: { runtimeMode: "main" }, settings: settingsOf() })).app;
+  await main.initialize({ hidden: false });
+  await main.setDataSource({ request: { q: "t:10", rules } });
+  assert.deepEqual(main.graph.recordIds, [1]);
+  assert.equal(describeConfigurationForm(graphConfiguration.form, { mode: "configuration" })
+    .find((row) => row.key === "config.defaults.expandWhole")?.shown ?? false, false);
 });

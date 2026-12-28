@@ -31,10 +31,12 @@ test('ModuleHandle gives a DataSource by type, with the loading state around it'
   const pageMap = new ModuleHandle({ type: 'map', api: {
     activateMapDocument: async () => {},
     setDynamicDataSources: async () => false,
-    setQuery: async (query, options) => { queries.push([query, options.title]); return 'layer'; }
+    setQuery: async (query, options) => { queries.push([query, options.title, options.dataSource?.presentation?.map?.geoFields]); return 'layer'; }
   } });
-  assert.equal(await pageMap.setDataSource({ title: 'People', request: { q: 't:5' } }, { showDynamic: true }), 'layer');
-  assert.deepEqual(queries, [['t:5', 'People']]);
+  // with the DataSource: its place fields go to the layer (2026-12-24)
+  const people = { title: 'People', request: { q: 't:5' }, presentation: { map: { geoFields: ['10:lt134:12:28'] } } };
+  assert.equal(await pageMap.setDataSource(people, { showDynamic: true }), 'layer');
+  assert.deepEqual(queries, [['t:5', 'People', ['10:lt134:12:28']]]);
 
   assert.equal(await new ModuleHandle({ type: 'recordview', api: {} }).setDataSource({ request: { q: 't:4' } }), false);
 });

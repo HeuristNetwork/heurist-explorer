@@ -6,7 +6,7 @@ Timeline range (§4.3), both repos, map / timeline / explorer / website deployed
 Phases B–E done 2026-12-01 (§10): database `Demo_Presentation` with 12,788 records of 8 datasets, first versions of
 the presentations by script; D2 and D8 from Wikidata instead of the planned sources (§10.1). Next: browser check of the
 presentations, map documents in Explorer (§10.5), then phase F (website).** **Map documents by script and story map
-limit 1000 (§10.6); website built by script 2026-12-01 (§11.1), validated on the server, no browser check.** **2026-12-04 (§12): new database `demo_4`; datasets corrected in Demo_Presentation and ported with the same record ids — done, all counts equal, website validates; no browser check.** **2026-12-05 (§13): barbarian migrations — Nation type and the Magyars test dataset (25 records) with the story map *Barbarian migrations* in Demo_Presentation; the full dataset (27 nations, 254 elements, 203 places + 55 route waypoints) and its story map in demo_4 (§13.3); no browser check.** Roadmap stage A, item *Demo database and website*.
+limit 1000 (§10.6); website built by script 2026-12-01 (§11.1), validated on the server, no browser check.** **2026-12-04 (§12): new database `demo_4`; datasets corrected in Demo_Presentation and ported with the same record ids — done, all counts equal, website validates; no browser check.** **2026-12-05 (§13): barbarian migrations — Nation type and the Magyars test dataset (25 records) with the story map *Barbarian migrations* in Demo_Presentation; the full dataset (27 nations, 254 elements, 203 places + 55 route waypoints) and its story map in demo_4 (§13.3); no browser check.** Roadmap stage A, item *Demo database and website*. **2026-12-24 (§14): page modules — Map takes the place fields of the page search, Timeline zooms to each new result, Graph option *Expand to the deepest level*; checked in headless Edge, not committed.**
 
 ## 1. Context
 
@@ -779,3 +779,26 @@ Thuringia, Bavarians, Gwynedd, Alba, Brittany.
   DemoPort rewrote definition ids only in JSON (text was only listed for a check). Fixed in demo_4 by
   `tests/DemoFixTextQueries.php` (`t:1114`, `t:1115`); DemoPort now also rewrites the query field (2-12) as a
   text query (`t:N`, `f:N`, `lt:N` ...).
+
+## 14. Page modules on the website: Map, Timeline, Graph (Artem, 2026-12-24)
+
+Page *Life paths* (http://127.0.0.1/demo_4/site/12852/12859): Graph, Map, Timeline and a Filter widget with the Query
+Source *Artists* (14011: place fields 2-1161, connections 2-1090, expansion rules 2-1163).
+
+1. **Map did not show the search.** Outside Explorer the Map takes the page search by `setQuery`, and only the query came
+   (`ModuleHandle`). Persons have no geometry of their own, so the *Filtered Result* layer was empty. Now `setQuery` gets
+   the DataSource too (`options.dataSource`) and the layer takes its `presentation.map`: place fields, output mode,
+   connections (`dataSourceLayerFields` in `MapApplication`; `setQueryForLayer` has `options.source`). The map zooms to
+   the result only with *Zoom to result* (`interaction.zoomToResult`, off on this page).
+2. **Timeline did not zoom to the result.** *Zoom to extent* (`behaviour.zoomToExtent`) was used only at start. Now every
+   new current result (another query or source; also in Explorer) is fitted; the same result again is not.
+3. **Graph showed level 0 only.** Agreed: option *Expand to the deepest level* (`config.defaults.expandWhole`, on by
+   default; form: website and publication modes). On a website page (`runtimeMode` `published`) every rule is expanded
+   to the deepest level that can be loaded, at start and for every new search of the page, as a graph without the
+   control panel did already. A publication with its saved state keeps that state at start. Explorer is not changed.
+   Note: the website bundle includes the graph code (`apps/graph/src/direct.js`): rebuild the website after graph changes.
+
+Tests: `shared/test/moduleHandle.test.js`, `apps/map/test/core/dynamicDocument.test.js`,
+`apps/timeline/test/documents.test.js`, `apps/graph/test/panelOptions.test.js`; `npm test` passes. Checked in headless
+Edge: the map shows the places with their connections, the timeline the ten artists, the graph all rules at level 2
+(Person 10, Place 65, Life event 120). Not committed.

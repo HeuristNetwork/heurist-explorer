@@ -1931,6 +1931,7 @@
 #Use as end place#Use as end place
 #Add this place to the story element#Add this place to the story element
 #This place can not be used here: its record type is not a target of the field#This place can not be used here: its record type is not a target of the field
+#This place can not be moved to this list: the list has no field for it#This place can not be moved to this list: the list has no field for it
 #The places have been changed. Save changes?#The places have been changed. Save changes?
 #The places could not be saved#The places could not be saved
 #{n} new places without a location were not added#{n} new places without a location were not added
