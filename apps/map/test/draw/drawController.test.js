@@ -45,6 +45,31 @@ test('multi geometries load as single editable parts and save back as they were 
   assert.deepEqual(singleParts(collection).map((part) => part.geometry.type), ['Point', 'LineString', 'LineString']);
 });
 
+test('WKT written on several lines is accepted (Add Geometry)', () => {
+  const service = new DrawGeometryService();
+  const line = service.parse(`LINESTRING (
+  30.517 50.458,
+  35.046 48.464,
+  35.125 48.080,
+  35.073 47.836,
+  32.620 46.620,
+  31.409 46.601,
+  30.476 46.077,
+  29.680 45.160,
+  27.734 42.659,
+  28.978 41.009
+)`);
+  assert.equal(line.type, 'LineString');
+  assert.equal(line.coordinates.length, 10);
+  assert.deepEqual(line.coordinates[0], [30.517, 50.458]);
+  assert.deepEqual(line.coordinates[9], [28.978, 41.009]);
+  assert.deepEqual(service.parse('POINT (\r\n 1 \t 2\r\n)'), { type: 'Point', coordinates: [1, 2] });
+  assert.deepEqual(service.parse('POLYGON (\n (\n 0 0,\n 2 0,\n 2 2,\n 0 0\n )\n)').coordinates, [[[0, 0], [2, 0], [2, 2], [0, 0]]]);
+  const collection = service.parse('GEOMETRYCOLLECTION (\n POINT (\n 1 2\n ),\n LINESTRING (\n 0 0,\n 1 1\n )\n)');
+  assert.deepEqual(collection.geometries.map((geometry) => geometry.type), ['Point', 'LineString']);
+  assert.throws(() => service.parse('LINESTRING (abc)'), /not valid WKT/);
+});
+
 test('rectangle mode converts two simple coordinate pairs into a polygon', () => {
   const service = new DrawGeometryService();
   const geometry = service.parse('10,20 30,40', { mode: 'rectangle' });

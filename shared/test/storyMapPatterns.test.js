@@ -44,7 +44,7 @@ test('lines by the numbers of places (review 6 §14): path, forks, pairs, stages
   assert.deepEqual(lines([A, B], [], [D, C, E]), [], 'unequal begins and ends: not supported (§17)');
   assert.deepEqual(lines([], [A, B], []), [[1, [A, B]]], 'transitions only');
   assert.deepEqual(lines([A], [], []), [], 'one place: no line');
-  assert.deepEqual(lines([A, B], [], []), [], 'begins only: no line');
+  assert.deepEqual(lines([A, B], [], []), [], 'begin points only: no line');
   assert.deepEqual(connectLines('arc_noarrow', [A, B], [C], []).map((line) => line.stage), [0, 0], 'arc keeps the stages');
 });
 
@@ -327,6 +327,22 @@ test('binding: no wait when the map already shows the place (the Map module says
   await binding.showElement(line(5.1));
   assert.ok(Date.now() - start < 1000);
   assert.deepEqual(calls.at(-1), ['draw', 6000]);
+});
+
+test('several begin polylines without transitions and ends: each is a line of its own (27q4 §35, record 13518)', () => {
+  const first = [[0, 0], [5, 5], [10, 0]];
+  const second = [[20, 0], [25, 5], [30, 0], [35, 5]];
+  const lines = (begin, transition, end) => connectLines('path', begin, transition, end).map((line) => [line.stage, line.coordinates]);
+  assert.deepEqual(lines([first, second], [], []), [[1, first], [1, second]]);
+  assert.deepEqual(lines([], [], [first, second]), [[1, first], [1, second]], 'ends only: the same');
+  assert.deepEqual(lines([first, A, second], [], []), [[1, first], [1, second]], 'a point is not a line');
+  assert.deepEqual(connectLines('smooth', [first, second], [], []).map((line) => line.coordinates.length), [33, 49], 'two smooth curves');
+
+  const line = (coordinates) => ({ type: 'LineString', coordinates });
+  const element = { id: 13518, places: { begin: [line(first), line(second), { type: 'Point', coordinates: A }] } };
+  assert.deepEqual(elementFeatures(element, { connect: 'smooth' }).map((item) => item.properties.role), ['begin', 'line', 'line', 'arrow', 'arrow'],
+    'the polylines are drawn only as their smooth lines, the point as a place');
+  assert.deepEqual(elementFeatures(element, { connect: 'none' }).map((item) => item.properties.role), ['begin', 'begin', 'begin']);
 });
 
 test('smooth path: one curve exactly through the places, polylines too; two places stay straight (27q4 §23)', () => {

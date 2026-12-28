@@ -1,7 +1,7 @@
 /**
  * @file StoryPlacesEditor.js
  * @brief Story places editor (plan 27q5): the begin, transition and end places of the story elements in one full screen
- *        dialog — on the left the element, its places in three lists (drag to reorder, + / −, palette and thematic map
+ *        dialog — on the left the element, its places in three lists (drag to reorder or to another list, + / −, palette and thematic map
  *        per role), the context (the whole story, neighbour places by geometry type), Connect and Animation (with a
  *        playback of the element's animation); on the right a Map in drawing mode for
  *        the selected place, with the other places of the element around it. Everything stays in memory until Save:
@@ -583,6 +583,7 @@ export class StoryPlacesEditor {
       }
       const list = element('ul', 'h-storyplaces-list', box);
       list.dataset.role = role;
+      if (fields.length) this._acceptPlaces(box, role);
       for (const item of state.roles[role]) list.append(this._itemRow(item));
       if (!state.roles[role].length && fields.length) element('li', 'h-storyplaces-empty h-i18n', list).textContent = $HR('No places');
     }
@@ -592,7 +593,38 @@ export class StoryPlacesEditor {
     this._syncStyles();
   }
 
-  /** @private One place of a list: drag to reorder within the list, the pen opens its Place record, − removes it. */
+  /**
+   * @private A list accepts the places of the other lists (2026-12-28): dropped on a place = before it, elsewhere in
+   * the list (its title, the space below) = at the end.
+   */
+  _acceptPlaces(box, role) {
+    const accepts = () => this._dragged && this._dragged.role !== role;
+    const mark = (row, on) => {
+      for (const node of box.querySelectorAll('.is-drop-before')) node.classList.remove('is-drop-before');
+      row?.classList.add('is-drop-before');
+      box.classList.toggle('is-drop', on);
+    };
+    box.addEventListener('dragover', (event) => {
+      if (!accepts()) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      mark(event.target.closest('.h-storyplaces-item'), true);
+    });
+    box.addEventListener('dragleave', (event) => {
+      if (!box.contains(event.relatedTarget)) mark(null, false);
+    });
+    box.addEventListener('drop', (event) => {
+      if (!accepts()) return;
+      event.preventDefault();
+      mark(null, false);
+      const key = event.target.closest('.h-storyplaces-item')?.dataset.key;
+      const dragged = this._dragged;
+      this._dragged = null;
+      void this._moveToRole(dragged, role, this.state.roles[role].find((item) => item.key === key) || null);
+    });
+  }
+
+  /** @private One place of a list: drag to reorder or to another list, the pen opens its Place record, − removes it. */
   _itemRow(item) {
     const row = element('li', 'h-storyplaces-item');
     row.dataset.key = item.key;
@@ -619,7 +651,7 @@ export class StoryPlacesEditor {
       this._dragged = null;
       row.classList.remove('is-dragged');
     });
-    // within its own list only (27q5 §12)
+    // within its own list; from another list: _acceptPlaces
     row.addEventListener('dragover', (event) => {
       if (this._dragged?.role !== item.role || this._dragged === item) return;
       event.preventDefault();
@@ -644,6 +676,45 @@ export class StoryPlacesEditor {
     for (const item of list) this._markDirty(item.field);
     this._renderLists();
     void this._drawElement();
+  }
+
+  /**
+   * @private Move a place to another list, before `target` or at the end. The list needs a field of the same kind: a
+   * pointer to the same type of place, or an own location of the element; a place is never converted.
+   */
+  async _moveToRole(item, role, target = null) {
+    const state = this.state;
+    const field = state.fields[role].fields.find((entry) => entry.kind === item.kind && entry.field !== item.field
+      && entry.placeType === item.placeType && entry.geoField === item.geoField);
+    if (!field) {
+      HMsg.showMsgFlash?.($HR('This place can not be moved to this list: the list has no field for it'), { showDelay: 3000 });
+      return;
+    }
+    await this._stopPlay();
+    await this._capture();
+    const from = state.roles[item.role];
+    const index = from.indexOf(item);
+    if (index < 0 || state !== this.state) return;
+    from.splice(index, 1);
+    this._markDirty(item.field);
+    // a place not named by the user gets the name of its new list
+    if (item.kind === 'geo') {
+      state.numbers[role] = (state.numbers[role] || 0) + 1;
+      item.title = item.label = `${$HR('Place')} ${state.numbers[role]}`;
+    } else if (item.isNew && item.title === this._newPlaceName(item.role)) {
+      item.title = this._newPlaceName(role);
+      item.label = shortTitle(item.title);
+    }
+    item.role = role;
+    item.field = field.field;
+    item.path = field.path;
+    const list = state.roles[role];
+    const at = target ? list.indexOf(target) : -1;
+    list.splice(at < 0 ? list.length : at, 0, item);
+    this._markDirty(item.field);
+    this._renderLists();
+    void this._showUsed(this.current);
+    await this._drawElement();
   }
 
   /** @private The selected place: the one in the drawing. */
@@ -706,13 +777,18 @@ export class StoryPlacesEditor {
     if (!this.current?.wkt) HMsg.showMsgFlash?.($HR('Draw the location of the new place on the map'), { showDelay: 2000 });
   }
 
+  /** @private The name of a new Place record of a role. */
+  _newPlaceName(role) {
+    return `${$HR(ROLE_NAMES[role])} ${$HR('for story')} ${String(this.state.title).replace(/<[^>]*>/g, '')}`;
+  }
+
   /** @private A new place of a role: a new Place record (made on Save) or a new value of a geo field. */
   _newItem(role, field, { title = '', placeId = 0, wkt = null } = {}) {
     if (field.kind === 'geo') {
       this.state.numbers[role] = (this.state.numbers[role] || 0) + 1;
       return this._item({ role, field, label: `${$HR('Place')} ${this.state.numbers[role]}`, wkt });
     }
-    const name = title || `${$HR(ROLE_NAMES[role])} ${$HR('for story')} ${String(this.state.title).replace(/<[^>]*>/g, '')}`;
+    const name = title || this._newPlaceName(role);
     const item = this._item({ role, field, label: shortTitle(name), wkt, placeId, isNew: !placeId });
     item.title = name;
     return item;

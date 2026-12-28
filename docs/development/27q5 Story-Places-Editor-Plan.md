@@ -1,7 +1,7 @@
 # 27q5 Story map: places editor (map editor mode "story element")
 
 **Status: proposal 2026-12-14 (Artem, item 4 "Story Map - map editor"); agreed the same day with the answers of §12;
-phases A-E implemented 2026-12-14 (§13), committed, no browser check. Review 1 (§14, 2026-12-15): pen of a place, places of the whole story selectable, neighbour places as a checkbox with a list — implemented, tests pass, deployed (explorer, website), not committed, no browser check. Review 4 (§15, 2026-12-22): thematic map button, neighbour places by geometry type, double click centres, Connect / Animation below the context, playback — implemented, tests pass, deployed (explorer, website), not committed, no browser check. Review 5 (§16, 2026-12-22): context title, path animations in drawing mode, icon column, Animation duration — implemented, deployed (map, explorer, website), not committed; the path animation checked in headless Edge.**
+phases A-E implemented 2026-12-14 (§13), committed, no browser check. Review 1 (§14, 2026-12-15): pen of a place, places of the whole story selectable, neighbour places as a checkbox with a list — implemented, tests pass, deployed (explorer, website), not committed, no browser check. Review 4 (§15, 2026-12-22): thematic map button, neighbour places by geometry type, double click centres, Connect / Animation below the context, playback — implemented, tests pass, deployed (explorer, website), not committed, no browser check. Review 5 (§16, 2026-12-22): context title, path animations in drawing mode, icon column, Animation duration — implemented, deployed (map, explorer, website), not committed; the path animation checked in headless Edge. Change §17 (2026-12-28): places dragged between the lists — implemented, tests pass, not built, not committed, no browser check.**
 Follows `27q4 Story-Map-Patterns-and-Animation-Plan.md`.
 
 ## 1. Context
@@ -72,7 +72,7 @@ Left panel, top to bottom:
 - **Story element** selector (as Go to, without the start / end info) and a pen: the record editor of the element.
 - **Begin**, **Transition**, **End** lists (not input fields). An item: a pointer shows the truncated title of the
   Place; a geo value shows *Place N* (numbered when opened, not renamed after a reorder). Items are dragged to
-  reorder within their list. Each item has **−** (remove the pointer from the element / clear the geo value; the
+  reorder within their list, or to another list (§17). Each item has **−** (remove the pointer from the element / clear the geo value; the
   Place record stays). Each list has **+** and **palette** (symbology of the role).
 - One selection over the three lists; the first begin place is selected when opened.
 - **Connect the places** and **Animation** selects.
@@ -137,7 +137,7 @@ the whole value lists of the changed pointer and geo fields (their order is the 
 
 ## 12. Open questions — answered (Artem, 2026-12-14)
 
-1. Drag between the lists? **Only within a list.**
+1. Drag between the lists? **Only within a list.** Changed 2026-12-28: also between the lists (§17).
 2. Connect / Animation / palette change the story map too? **Only the element** (its field 2-1090).
 
 Artem: implement all phases at once.
@@ -246,3 +246,12 @@ editor ◀ ▶.
    others.
 4. **Animation duration (ms)** below *Animation* (createHInput integer, 0–20000, empty = as the story map): the element's
    own `duration` in 2-1090; the playback uses it.
+
+## 17. Change 2026-12-28 (Artem): drag places between Begin, Transition and End — implemented, not committed
+
+- A place dragged to another list: dropped on a place = before it; elsewhere in the list (title, empty list) = at the end.
+  Reordering within a list is as before.
+- The list needs a field of the same kind: a pointer to the same place type and geo field, or an own geo field of the
+  element. Else a message; a place is not converted (a Place record to an own location or back).
+- Save writes both fields of the element; the Place record itself does not change. A new place not saved yet gets the
+  default name of its new list (*End for story …*); an own location gets the next number of the list.

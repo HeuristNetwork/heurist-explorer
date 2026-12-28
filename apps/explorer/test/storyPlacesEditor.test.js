@@ -14,6 +14,7 @@ import { installFakeDom } from '../../../shared/test/helpers/fakeDom.js';
 
 installFakeDom();
 const { StoryPlacesEditor, storyPlaceFeatures } = await import('../src/tools/storymap/StoryPlacesEditor.js');
+const { HMsg } = await import('#shared/ui');
 
 /** Element 7 (type 48): begin = pointer 134 to Place 12 (geo 28), transition = its own geo field 1201. */
 const ELEMENT = {
@@ -93,6 +94,69 @@ test('Save: a new Place first, a moved Place keeps its other values, the fields 
   assert.deepEqual(writes[1][1].details[28], [{ geo: { wkt: 'POINT(5 5)' } }]);
   assert.deepEqual(writes[2], ['patch', 7, { details: { 134: ['97', '96', '500'], 1090: ['{"connect":"path"}'] } }]);
   assert.equal(state.dirty, false);
+});
+
+test('a place dragged to another list: before the place it was dropped on or at the end; both fields are saved (2026-12-28)', async () => {
+  const { instance, writes } = editor();
+  instance.settings.map.places = { begin: ['48:lt134:12:28'], transition: ['48:lt135:12:28', '48:1201'], end: ['48:lt136:12:28'] };
+  const state = await instance._loadState(7);
+  instance.state = state;
+  instance._renderLists = () => {};
+  instance._drawElement = async () => {};
+  const [berlin, paris] = state.roles.begin;
+  const own = state.roles.transition[0];
+  await instance._moveToRole(paris, 'transition', own);
+  assert.deepEqual(state.roles.transition, [paris, own]);
+  assert.deepEqual([paris.role, paris.field], ['transition', 135]);
+  const added = instance._newItem('begin', state.fields.begin.fields[0]);
+  added.wkt = 'POINT(5 5)';
+  state.roles.begin.push(added);
+  await instance._moveToRole(added, 'end');
+  assert.match(added.title, /^End for story Campaign$/);
+  // an own location: the list End has only a pointer, nothing changes
+  const showMsgFlash = HMsg.showMsgFlash;
+  const messages = [];
+  HMsg.showMsgFlash = (text) => { messages.push(text); };
+  try {
+    await instance._moveToRole(own, 'end');
+  } finally {
+    HMsg.showMsgFlash = showMsgFlash;
+  }
+  assert.equal(messages.length, 1);
+  assert.deepEqual([own.role, state.roles.end.length], ['transition', 1]);
+  assert.deepEqual(state.roles.begin, [berlin]);
+  await instance._saveState(state);
+  assert.deepEqual(writes.at(-1), ['patch', 7, { details: { 134: ['96'], 135: ['97'], 136: ['500'] } }]);
+});
+
+test('drag and drop events: a list accepts the places of other lists only, before a place or at the end (2026-12-28)', async () => {
+  const { instance } = editor();
+  instance.state = await instance._loadState(7);
+  const [berlin, paris] = instance.state.roles.begin;
+  const own = instance.state.roles.transition[0];
+  const moves = [];
+  instance._moveToRole = async (...args) => { moves.push(args); };
+  const box = document.createElement('div');
+  const row = document.createElement('li');
+  row.className = 'h-storyplaces-item';
+  row.dataset.key = paris.key;
+  box.append(row);
+  instance._acceptPlaces(box, 'begin');
+  const fire = (type, target) => {
+    const event = { type, target, dataTransfer: {}, prevented: false, preventDefault() { this.prevented = true; } };
+    for (const handler of box._listeners[type] || []) handler(event);
+    return event.prevented;
+  };
+  instance._dragged = berlin;
+  assert.equal(fire('dragover', row), false, 'its own list: the rows reorder');
+  instance._dragged = own;
+  assert.equal(fire('dragover', row), true);
+  assert.equal(row.classList.contains('is-drop-before'), true);
+  fire('drop', row);
+  assert.equal(box.classList.contains('is-drop'), false);
+  instance._dragged = own;
+  fire('drop', box);
+  assert.deepEqual(moves, [[own, 'begin', paris], [own, 'begin', null]]);
 });
 
 test('the whole story: places as features of their records, each once, large ones first; used as a place (review 1)', async () => {

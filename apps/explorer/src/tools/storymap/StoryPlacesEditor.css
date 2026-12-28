@@ -107,6 +107,14 @@
 
 .h-storyplaces-item.is-dragged { opacity: 0.5; }
 
+/* a place of another list is dragged over this list: at the end, or before the marked place */
+.h-storyplaces-role.is-drop {
+  outline: 1px dashed var(--h-color-primary, #285b82);
+  outline-offset: 2px;
+}
+
+.h-storyplaces-item.is-drop-before { box-shadow: 0 -2px 0 var(--h-color-primary, #285b82); }
+
 /* a place without a location yet */
 .h-storyplaces-item.is-empty .h-storyplaces-item-label { font-style: italic; color: var(--h-color-text-muted, #888); }
 

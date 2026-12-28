@@ -37,7 +37,7 @@ export class DrawGeometryService {
     if (match && LEGACY_PREFIXES.has(match[1].toLowerCase())) text = match[2];
     const simple = parseSimpleCoordinates(text, options.mode);
     if (simple) return simple;
-    const geometry = wellknown.parse(text);
+    const geometry = wellknown.parse(normalizeWkt(text));
     if (!geometry) throw new Error('The supplied geometry is not valid WKT or GeoJSON');
     return geometry;
   }
@@ -60,6 +60,17 @@ export class DrawGeometryService {
       geojson: clone(geojson)
     };
   }
+}
+
+/**
+ * Normalize the white space of a WKT written on several lines (2026-12-28): wellknown refuses a space or line break
+ * after "(" in POINT and LINESTRING, and more than one space between the numbers of a pair.
+ *
+ * @param {string} text WKT string.
+ * @returns {string} The same WKT on one line.
+ */
+function normalizeWkt(text) {
+  return text.replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')');
 }
 
 /** Parse a whitespace/comma-separated list of bare numeric coordinates into a Point/Polygon/MultiPoint geometry. */

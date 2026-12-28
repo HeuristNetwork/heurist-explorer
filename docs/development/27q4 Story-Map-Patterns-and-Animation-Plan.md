@@ -838,3 +838,13 @@ Tests: `hStoryMap.test.js`.
 The *Animation and styles of the story element* dialog (and the same dialog of a Map layer, *Story elements of this
 layer*) always shows all fields; the *Optional properties* checkbox in its header is removed (`editStoryElementStyles`,
 `showOptional: true`). The Help button stays.
+
+## 35. Several begin polylines without transitions and ends (Artem 2026-12-28) — implemented, not committed
+
+Problem (record 13518 of demo_4, *Smooth path*): two begin polylines, no transition and no end place gave no line, so
+they were drawn as stored, not smooth and without the *Draw the path* animation.
+
+Rule (`placeLines`): only begins or only ends, several of them → each polyline is a line of its own (stage 1, animated
+together), with its arrow for the options with arrows. Points and polygons there get no line, as before. Unchanged:
+several transitions alone are one shared path (§17); unequal begins and ends without transitions give no line.
+Test: `storyMapPatterns.test.js`. Browser check open.
