@@ -515,6 +515,7 @@ recommended, but two forms are now allowed:
   `schedule` → `output`, §5 refreshed, §9.7 revised, §9.8 added. Work goes to plans 28a and 30.
 - 2026-11-07 — §11: open tasks of plan 20 moved here (plan 20 marked DONE). Plans 28a and 31 marked DONE.
 - 2026-11-18 — roadmap: the table part (§7, §11.1-11.2) becomes plan 28b, after plan 35; switch per database (§8 item 4).
+- 2026-12-29 — §11.1: the folder tree of Query Sources is closed (workspaces, plan 21b).
 
 ## 11. Tasks moved from plan 20 (2026-11-07)
 
@@ -528,10 +529,10 @@ own planning session. Section numbers in brackets are plan 20.
 - Definitions first: the Saved filter record type and its filter-type vocabulary (§10.3 "Later").
 - HEditForm editor on a hard-coded structure (as `systemEntities.js`); the legacy query formats → request + filter form
   (memory note *saved filter legacy conversion*).
-- **Folder tree of Query Sources and saved filters** (plan 21a §5, deferred by Artem 2026-11-30 until all system
-  record types have their own `sysRecords` / `sysRecDetails` pair): folders per user and per group, kept with the user
-  / group records; carry the legacy `ugr_NavigationTree` trees over in the conversion; decide where the tree of
-  Everyone (owner 0, no `sysUGrps` row) is kept.
+- ~~Folder tree of Query Sources and saved filters~~ (plan 21a §5): **closed by Artem, 2026-12-29.** Workspaces (plan
+  `21b DONE Query-Source-Workspaces-Plan.md`) show Query Sources as a list or a tree with folders, without `sysUGrps`.
+  Left for the conversion: what to do with the legacy `ugr_NavigationTree` trees (e.g. a workspace per user or group), and
+  with the tree of Everyone (owner 0, no `sysUGrps` row).
 
 ### 11.2 The switch to the new tables (plan 20 §2.1, §7 "end")
 

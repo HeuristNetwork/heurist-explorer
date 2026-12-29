@@ -1,5 +1,7 @@
 # 42 Refresh data after editing
 
+**DONE 2026-12-29** (Artem): all phases and reviews committed (explorer `b731490`, heurist `2491dc543`) and checked by Artem in the browser. Status lines below that say *not committed*, *not deployed* or *no browser check* are older.
+
 *Status: agreed with Artem 2026-12-19; phases A-D implemented 2026-12-19. Tests pass. Built (explorer, data, map, timeline,
 graph, recordview, website), not deployed, not committed. Checked in a browser without a login, with simulated changes; not
 yet with real edits (Verification 1-3, 8-11), see "Implementation" at the end.*

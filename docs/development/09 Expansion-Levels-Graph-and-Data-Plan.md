@@ -293,7 +293,7 @@ main result shows a rotating loading indicator instead of "No records" while it 
 
 ## 13. Open items (2026-10-03)
 
-- Phase 4: level query as a Map layer / Timeline group (postponed, E9).
+- Phase 4: level query as a Map layer / Timeline group (postponed, E9) — moved to `ideas.md` (2026-12-29).
 - D6: sync level and enabled rules between Data and Graph through the host — meaning to be
   agreed first (Graph levels are cumulative, its enabled rules are local).
 - D7 (optional): highlight level records in the main list instead of filtering.

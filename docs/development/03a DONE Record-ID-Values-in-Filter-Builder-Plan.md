@@ -1,5 +1,7 @@
 # 03a. Record IDs in the Filter Builder (and the place of a new value)
 
+**DONE 2026-12-29** (Artem): all phases and reviews committed (explorer `b731490`, heurist `2491dc543`) and checked by Artem in the browser. Status lines below that say *not committed*, *not deployed* or *no browser check* are older.
+
 **Status:** agreed and implemented 2026-12-14 (§5, §6). Tests pass; Explorer deployed, not committed, no browser check.
 
 Addition to plan 03 (Filter Builder) and plan 14a (edit form, item f only).

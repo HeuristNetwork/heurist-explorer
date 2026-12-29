@@ -1,5 +1,8 @@
 # 41 Demo database and website
 
+**Current state 2026-12-29:** phases A-F done and committed. Open: the final content of the website in `demo_4` (Artem) and
+the transfer to the server (phase G), both in §15.
+
 **Status: proposal 2026-12-01; scope, datasets, MySQL transfer, one website, the import rule, §4.1 and the schedule
 agreed with Artem the same day (§2). Phase A implemented 2026-12-01: heat map (§4.2) and map filter by the
 Timeline range (§4.3), both repos, map / timeline / explorer / website deployed, not committed, no browser check.
@@ -802,3 +805,67 @@ Tests: `shared/test/moduleHandle.test.js`, `apps/map/test/core/dynamicDocument.t
 `apps/timeline/test/documents.test.js`, `apps/graph/test/panelOptions.test.js`; `npm test` passes. Checked in headless
 Edge: the map shows the places with their connections, the timeline the ten artists, the graph all rules at level 2
 (Person 10, Place 65, Life event 120). Not committed.
+
+## 15. Final content of the website and transfer (Artem, 2026-12-29)
+
+The content is changed by Artem in the designer, directly in `demo_4` (website 12852). **`DemoPort.php --clear` and
+`DemoWebsite.php --write` must not be run on `demo_4` any more:** they delete these edits.
+
+| Page | Content | State |
+|---|---|---|
+| Great Migration (14027) | story map *Barbarian migrations* (13603), needs a better name; story map for the selected nations (below) | Artem, to do |
+| Royal family (12853) | Graph, Timeline, Story map | done |
+| Mammals (12858) | Graph, faceted search; Crosstabs that show the selected records on click | Crosstabs: Artem, to do |
+| Empires (12856) | morphing animation; demo story with the various types of paths and animations | morphing done; demo story: Artem, to do |
+| Charts (12860) | Crosstabs; Plague outbreaks and Migration merged into it, without map and timeline | to do |
+| Artists (*Life paths*, 12859) | table, map with network, graph (!), 2 timelines, 3 tables: shows how the widgets are linked | Artem, to do |
+| Explore (12861) | selected queries | to do |
+| Expedition (12855), Plague outbreaks (12854), Migration (12857) | separate pages are removed | to do |
+
+**Selected nations:** Franks, Arabs, Anglo-Saxons, Slavs · Germans: Burgundians, Vandals, Suebi, Visigoths, Ostrogoths,
+Lombards · Normans: Vikings, Varangians · Steppe: Alans, Huns, Avars, Bulgars, Magyars.
+
+**Open for Artem**
+1. Name of the first page and story map. Proposal: *Age of Migrations, 300–1000* (*Great Migration* usually means the
+   migration of African Americans in the 20th century).
+2. *ONE MAP* (12865) and *About the data* (12862) are not in the list. *About the data* should stay, the CC BY licences
+   require the sources; its texts must follow the final content. *ONE MAP*: keep or remove?
+3. Remove the three pages after Charts is ready; their Crosstabs (12825-12827) stay. The cards of the home page that
+   link to them go too.
+
+### 15.1 Transfer
+
+Changed from §8: the package has the format of Heurist's own database archive (a ZIP of the file store with one SQL dump), so
+the server restores it with *Restore database*; no separate SQL steps. The dump has the table structure with the constraints,
+the data, and the functions and triggers from `admin/setup/dbcreate`.
+
+`heurist/tests/DemoDbTransfer.php` (written and tried 2026-12-29; reads `demo_4` only):
+
+| Command (in the `heurist` folder) | Result |
+|---|---|
+| `php tests/DemoDbTransfer.php --out=D:/xampp/demo_4_transfer --backup` | full backup, nothing changed |
+| `php tests/DemoDbTransfer.php --out=D:/xampp/demo_4_transfer --base-url=https://<server>/heurist/` | package for the server |
+| `php tests/DemoDbTransfer.php --trial=<zip> --drop` | restore as `demo_4_check`, compare the counts, delete it |
+
+- Table names are corrected only in the statements (`CREATE`, `DROP`, `INSERT`, `REFERENCES`), never in the data; an unknown
+  table stops the script. Work tables of CSV imports are left out, the edit history (`sysArchive`) is empty.
+- Local addresses in the data are changed to `--base-url`: now 5, in the website header / footer (12852) and in the
+  symbols of three story elements (13485, 13487, 13495).
+- Left out of the files: logs, caches, backup and temporary files.
+- **Trial 2026-12-29:** restored with `DbUtils::databaseRestoreFromArchive` in 143 s; records (11,954), details (58,780), links,
+  dates, files, definitions, triggers and functions are equal; home and six pages give the same HTML as in `demo_4`. The
+  trial can not show wrong table names (local MySQL ignores the case); the names in the dump were checked against the
+  setup script.
+- Backup before the last changes: `D:/xampp/demo_4_transfer/demo_4_backup_2026-12-29_1458.zip`.
+
+**Upload steps (Artem)**
+1. The server has the current code of `h7dev` with the bundles of 2026-12-28 or later.
+2. Copy the ZIP into `_DBS_TO_RESTORE` in the file store root of the server.
+3. *Restore database* with the name **demo_4**: the file addresses in the data contain this name.
+4. Open `/demo_4/site/12852` as a guest and check the pages.
+
+**Before the final package**
+- The package holds one user account (`osmakov`, with e-mail and password hash): keep the ZIP private, change the
+  password on the server if it should differ.
+- 17 unsaved drafts (temporary records) are in the database; they are not shown to visitors.
+

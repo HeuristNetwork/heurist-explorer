@@ -1,5 +1,7 @@
 # 27n2 Preview actions and record editing on website pages
 
+**DONE 2026-12-29** (Artem): all phases and reviews committed (explorer `b731490`, heurist `2491dc543`) and checked by Artem in the browser. Status lines below that say *not committed*, *not deployed* or *no browser check* are older.
+
 **Status:** agreed with Artem 2026-12-01 (review item 3 of the CMS editor, answers below); implemented 2026-12-01 (§4),
 tests pass, website and explorer deployed, not committed, no browser check.
 

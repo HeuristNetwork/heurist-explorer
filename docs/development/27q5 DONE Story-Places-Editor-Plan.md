@@ -1,8 +1,10 @@
 # 27q5 Story map: places editor (map editor mode "story element")
 
+**DONE 2026-12-29** (Artem): all phases and reviews committed (explorer `b731490`, heurist `2491dc543`) and checked by Artem in the browser. Status lines below that say *not committed*, *not deployed* or *no browser check* are older.
+
 **Status: proposal 2026-12-14 (Artem, item 4 "Story Map - map editor"); agreed the same day with the answers of §12;
 phases A-E implemented 2026-12-14 (§13), committed, no browser check. Review 1 (§14, 2026-12-15): pen of a place, places of the whole story selectable, neighbour places as a checkbox with a list — implemented, tests pass, deployed (explorer, website), not committed, no browser check. Review 4 (§15, 2026-12-22): thematic map button, neighbour places by geometry type, double click centres, Connect / Animation below the context, playback — implemented, tests pass, deployed (explorer, website), not committed, no browser check. Review 5 (§16, 2026-12-22): context title, path animations in drawing mode, icon column, Animation duration — implemented, deployed (map, explorer, website), not committed; the path animation checked in headless Edge. Change §17 (2026-12-28): places dragged between the lists — implemented, tests pass, not built, not committed, no browser check.**
-Follows `27q4 Story-Map-Patterns-and-Animation-Plan.md`.
+Follows `27q4 DONE Story-Map-Patterns-and-Animation-Plan.md`.
 
 ## 1. Context
 

@@ -1,5 +1,7 @@
 # 21a Query Source manager and Quick editor
 
+**DONE 2026-12-29** (Artem): all phases and reviews committed (explorer `b731490`, heurist `2491dc543`) and checked by Artem in the browser. The folder tree (§5) is closed: workspaces (plan 21b) show Query Sources as a tree. Status lines below that say *not committed*, *not deployed* or *no browser check* are older.
+
 **Status: agreed with Artem 2026-11-30 (§2); phases A-B implemented 2026-11-30 (§6), not committed, explorer, website and reports deployed, no browser check; review 1 (§7, website Filter element) done 2026-11-30, explorer and website deployed; tree presentation deferred (§5); §8 (presentation settings from the modules) implemented 2026-12-17, not committed, no browser check.**
 Roadmap stage A row *Saved filters manager*. Builds on `21 DONE Record-Manager-and-Pointer-Modes-Plan.md` (HRecordManager,
 built-in filter forms) and `14 DONE Record-Editing-Plan.md` (Query Sources in HRecordEditor).
@@ -64,6 +66,9 @@ in plan 28 §11). Notes from 2026-11-30:
 - Everyone (owner 0) has no `sysUGrps` row: where its tree is kept is still to decide;
 - the 28b saved filter conversion can carry the legacy trees over;
 - client parts to reuse: `shared/src/widgets/tree/HTree.js` (drag and drop, tools), `shared/src/utils/ownerSections.js`.
+
+**Closed 2026-12-29 (Artem):** workspaces (plan `21b`) show Query Sources as a tree; the notes above only matter for the
+conversion of the legacy trees (plan 28 §11.1).
 
 No List / Tree toggle until then.
 

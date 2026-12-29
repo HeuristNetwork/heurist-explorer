@@ -1,5 +1,7 @@
 # 21b Query Source workspaces (item 24)
 
+**DONE 2026-12-29** (Artem): all phases and reviews committed (explorer `b731490`, heurist `2491dc543`) and checked by Artem in the browser. *Edit order* in the docked list is in `ideas.md`. Status lines below that say *not committed*, *not deployed* or *no browser check* are older.
+
 **Status: agreed with Artem 2026-12-20; phases A-D implemented 2026-12-20 (see *Implementation notes*), not committed, explorer and website deployed; Explorer checked in a browser without a login with a simulated workspace; editor, manager and website page not checked live, because the term 2-10648 was not in the test databases then; review 1 (2026-12-20, see below) done, explorer, website and map deployed; review 2 and phase E (tree) done 2026-12-20, explorer and website deployed; reviews 3 to 5 (2026-12-21, see the end) done.**
 
 ## Context
@@ -93,7 +95,7 @@ With grouping on, the order applies inside each group. Save through `RecordEditC
 
 ## Documentation
 
-First step of the work: this plan as `docs/development/21b Query-Source-Workspaces-Plan.md`. Then `roadmap.md`, `current-work.md`, `docs/integration.md` (bridge method), `heurist-openapi.yaml` (the new kind), user manuals of Explorer and website editor (eng, fre), localization eng + fre.
+First step of the work: this plan as `docs/development/21b DONE Query-Source-Workspaces-Plan.md`. Then `roadmap.md`, `current-work.md`, `docs/integration.md` (bridge method), `heurist-openapi.yaml` (the new kind), user manuals of Explorer and website editor (eng, fre), localization eng + fre.
 
 ## Verification
 

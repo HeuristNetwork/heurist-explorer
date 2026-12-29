@@ -1,5 +1,7 @@
 # Plan 43: Query Source, default geographic and time fields, simpler field dialogs
 
+**DONE 2026-12-29** (Artem): all phases and reviews committed (explorer `b731490`, heurist `2491dc543`) and checked by Artem in the browser. Status lines below that say *not committed*, *not deployed* or *no browser check* are older.
+
 *Status: agreed with Artem 2026-12-20 (item 23). Phases A-C implemented 2026-12-20 in both repositories, manuals updated. Unit
 and server tests pass; dialogs, run-time defaults and relationship types checked in a browser without a login (English, French).
 Not checked yet: saving a new Query Source (needs a login), Workspace and back, a website page. Built, not deployed, not
@@ -117,7 +119,7 @@ decided against; the path code simply has no place for them.
 
 ## Order of work
 
-1. Write `docs/development/43 Query-Source-Default-Fields-Plan.md` from this plan (with Artem's decisions), update
+1. Write `docs/development/43 DONE Query-Source-Default-Fields-Plan.md` from this plan (with Artem's decisions), update
    `current-work.md` and `roadmap.md`. 2. Phase A. 3. Phase B. 4. Phase C. Manuals and localization with each phase.
 Commit only when asked.
 

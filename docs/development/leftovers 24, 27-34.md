@@ -1,4 +1,8 @@
-# Leftovers of plans 14a, 24, 27a-27n, 27n1, 27q1-27q3, 27l1, 29, 30, 32, 33, 34
+# Leftovers of plans 03a, 09, 11, 14a, 21a, 21b, 24, 27a-27q5, 29, 30, 32-34, 41-43
+
+2026-12-29: plans 03a, 21a, 21b, 27n2, 27q4, 27q5, 42 and 43 are DONE (files renamed; committed, explorer `b731490`, heurist
+`2491dc543`; checked by Artem in the browser). Their open items, and those of the open plans 09, 11 and 41, are in §9.
+Ideas without a date moved to `ideas.md`. The order of the next plans is only in `roadmap.md`.
 
 2026-11-29: plans 27n1, 27q1, 27q2, 27q3 and 27l1 are DONE (files renamed; committed, explorer `3faca23`, heurist
 `8b675b53b`). Two items moved here (rows 27q1 §15.8 and 27q2 §16.4 below); story map animation and place patterns
@@ -38,6 +42,11 @@ rounds). 27i-27m and 34: reviewed by Artem in rounds; a separate browser check i
 | 11-18 | 27c §27 inline TinyMCE in the preview | Closed (Artem). |
 | 11-18 | 27n phase E (gap, orientation, grey for media; badges width) and the advanced module fields in Explorer | Closed (Artem). |
 | 11-18 | User manual for websites (27f §10) | Started: *Website Editor Manual* (`user-manual/websiteEditorManualEng.htm` / `Fre`), opened by Help of the designer. To be completed. |
+| 11-30 | 27c §27 Blog template | Done (27i1). |
+| 11-30 | Next step 1: multilevel layout | Done (27o). |
+| 12-01 | 27q1 §15.8 time filter of the background map; 27q2 §16.4 Heat map chart | Done (plan 41 §4.2, §4.3). |
+| 12-29 | 21a §5 folder tree of Query Sources per user and group | Closed (Artem): workspaces show Query Sources as a tree (21b). |
+| 12-29 | Browser checks of 03a, 21a, 21b, 27n2, 27q4, 27q5, 42, 43 | Done (Artem). |
 
 ## 1. Common to all plans
 
@@ -45,14 +54,14 @@ rounds). 27i-27m and 34: reviewed by Artem in rounds; a separate browser check i
 - **User manual.** The Website Editor Manual has the first sections only (site, page, panel).
 - **OpenAPI.** `/website`: not written in 27a; 27d added the entity paths. `/external/email` and the file endpoints:
   written (heurist `6d046e956`).
-- **Deploy.** The website bundle is built, not deployed (27m, 34).
+- **Deploy.** The bundles are deployed locally (`heurist/hclient/bundles`, 2026-12-28); the server gets them with the demo
+  website (plan 41, phase G).
 
 ## 2. CMS (27a-27n)
 
 | Plan | Open item | Kind |
 |---|---|---|
 | 27c §27 | Module selector in *Add page*. | later |
-| 27c §27 | Widgets still missing: story map, crosstabs. Blog template (`pending`). | Done: story map, crosstabs (27q1, 27q2); Blog in 27i1 (2026-11-30) |
 | 27d | `RecordEditAllTypesTest`: 2 failures for CMS pages. The random test value for *Page translations* has no language code. | test bug |
 | 27f §10 | Login / logout and admin actions in the action menu. | later |
 | 27g Phase 4 | HTTP caching, RecordView element, field popup source *Record of the page URL*. | later |
@@ -62,10 +71,7 @@ rounds). 27i-27m and 34: reviewed by Artem in rounds; a separate browser check i
 | 27m §6 | Slugs with redirects, language in the path, browse pages with pagination, filter landing pages, crawler check, Open Graph, structured data, rebuild after save. | later |
 | 27m §9 | The records of a record page are not rebuilt when a record changes (Generate again). Documentation of the `"site"` mapping for server admins. | later / docs |
 | 27q3 §12.1 | ~~Story map element: a *Select* action (any record of the story topic record type)~~ — done 2026-11-27 as the topic list of the element (27q3 §13 items 4B, 8). Open: *Selection by Action* as a topic range. | later |
-| 27q3 §12 review 3 | ~~Story map element form: *Own map* and a fixed *topic*~~ — done 2026-11-27 (27q3 §13 item 8: Map / Timeline selectors, Selected topic). | done |
 | 27q3 §13 | ~~Separate Map / Timeline elements written by Publish (4A)~~ — done 2026-11-27 (27q3 §15). Open: the Report editor opened from the CMS (10). | later |
-| 27q1 §15.8 | Time filter of the background map of a story map: the new Map has no time filter. Proposal: Map public API `setTimeFilter({start, end} \| null)`; the checkbox is stored now, the filter is done when agreed. | **done 2026-12-01** (plan 41 §4.3) |
-| 27q2 §16.4 | Heat map chart for Crosstabs (Chart.js plugin `chartjs-chart-matrix`); removed from the allowed chart types on both sides until then. | **done 2026-12-01** (plan 41 §4.2) |
 | 27 §9 | Phase 7: API for an AI agent. Phase 8: legacy conversion of old websites (the last step). | later phases |
 
 ## 3. Reports (30)
@@ -111,8 +117,18 @@ rounds). 27i-27m and 34: reviewed by Artem in rounds; a separate browser check i
 - Many new relationships are saved one by one with a progress dialog (≈ 0.1-0.3 s each); a batch insert endpoint for
   relationship records only if needed.
 
-## 9. Next steps (Artem, 2026-11-18; estimates in `docs/progress-report.md`)
+## 9. Plans closed 2026-12-29, and the open plans 09, 11, 41
 
-1. Multilevel layout for CMS: Map or another module as the background of a page (19 Nov).
-2. Conversion of the websites MapOfTheAbsentees, PFC and DigitalHarlem (20-22 Nov).
-3. Later: other Actions (33), other CMS widgets (story map, crosstabs, Blog), use cases on the largest databases.
+| Plan | Open item | Kind |
+|---|---|---|
+| 21b | The term 2-10648 *Workspace* is in `osmak_mapping` and `demo_4`, not in `Demo_Presentation`. Other databases need it before they can use workspaces. | definitions |
+| 17 | The term 2-10647 *Hide layer in legend - always* is only in `demo_4` (checked: `osmak_mapping`, `Demo_Presentation`). | definitions |
+| 27q4 §24 | Field 2-1090 on Query Source (3-1021) is in `osmak_mapping` and `demo_4`; other databases need it for *Network on map*. | definitions |
+| 21b | The French Explorer manual has no section *Workspace*. | docs |
+| 27n2 | Editing on a published page opens the legacy record editor in a new tab, until the new editor is used there. | later |
+| 42 | More than 200 changed records, or a filter in the old text format: only the new total is compared, not single records. | limit |
+| 41 §12.6 | Title masks of the CMS types and of Presentation set to be corrected in Heurist_Core_Definitions. | definitions |
+| 41 §13.3 | Review by Artem of the 55 route waypoints of the migrations dataset. | data |
+| 41 | Content of the demo website and its transfer to the server (§15). | stage A |
+| 09 §13 | Level and rules shared between Data and Graph (meaning to be agreed); several level panes at once; highlight instead of filter; localized text "Partial load" of the Timeline band; one missing test. | later |
+| 11 | Phase 3: texts of *Tools* and *Publication*, recordings (Artem), French translations. | content |

@@ -4,6 +4,12 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-29: stage A is finished except plan 41.** Plans 03a, 21a, 21b, 27n2, 27q4, 27q5, 42 and 43 are DONE: committed (explorer
+`b731490`, heurist `2491dc543`), deployed locally, checked by Artem in the browser. **The notes *not committed*, *not deployed*
+and *no browser check* in the entries of 2026-12-28 and earlier are out of date.** Open: the content of the demo website
+in `demo_4` (Artem) and its upload to the server (plan `41` §15). Next: plan 35 srv bootstrap and authorisation (5 January).
+Open items: `leftovers 24, 27-34.md`; ideas without a date: `ideas.md`; new dates: `roadmap.md`.
+
 **2026-12-28: Story map, several begin polylines alone are separate lines** (Artem, record 13518; `27q4` §35). Tests pass;
 not built, not committed, no browser check.
 
@@ -342,14 +348,14 @@ Lewis and Clark limit (§10.5), phase F website. **2026-12-01 later:** story map
 (§10.6), **website 12852 built by script** (`heurist/tests/DemoWebsite.php`, §11.1), validated on the server, no browser
 check.
 
-**2026-12-01: `27n2 Preview-Actions-and-Page-Editing-Plan.md`** (agreed 2026-12-01, CMS editor review item 3): the
+**2026-12-01: `27n2 DONE Preview-Actions-and-Page-Editing-Plan.md`** (agreed 2026-12-01, CMS editor review item 3): the
 preview follows every link to a page of the website (record page, Saved filter, search box), Back and popup buttons;
 other links: note "Action is blocked in CMS editor"; highlight 3px in `--h-color-attention-selected`, also on mouse over
 in the preview; edit pen and Add record on website pages (designer editor in the preview, legacy recordEdit in a new
 tab for a logged-in user on a published page); cosmetics (Overlays, Module links icon, sticky overlay caption, Map with
 panels after Tabs). Implemented, website and explorer deployed, not committed, no browser check.
 
-**2026-11-30: `21a Query-Source-Manager-Plan.md`** (agreed 2026-11-30; roadmap stage A *Saved filters manager*):
+**2026-11-30: `21a DONE Query-Source-Manager-Plan.md`** (agreed 2026-11-30; roadmap stage A *Saved filters manager*):
 Query Source manager on HRecordManager (filter form, Sort / Show owners, Filter Builder at once, full editor, delete),
 Quick editor (short HRecordEditor) for Add / pen in the Explorer list, kind filter, header buttons. Tree presentation
 deferred to 28b (plan 28 §11.1). Phases A-B implemented 2026-11-30 (§6), not committed, explorer, website and reports deployed, no browser check.
@@ -365,7 +371,7 @@ check.
 
 **2026-11-29: plans 27n1, 27q1, 27q2, 27q3 and 27l1 are DONE** (all committed, explorer `3faca23`, heurist `8b675b53b`;
 files renamed). Moved to `leftovers 24, 27-34.md`: Heat map chart (27q2), time filter of the background map (27q1
-§15.8). Next: `27q4 Story-Map-Patterns-and-Animation-Plan.md` (agreed 2026-11-29; phases A-E implemented 2026-11-29, §9, not committed, no browser check; test data: six "Story map test: …" story maps in osmak_mapping). The entries below keep their
+§15.8). Next: `27q4 DONE Story-Map-Patterns-and-Animation-Plan.md` (agreed 2026-11-29; phases A-E implemented 2026-11-29, §9, not committed, no browser check; test data: six "Story map test: …" story maps in osmak_mapping). The entries below keep their
 older status lines.
 
 **`docs/development/27l1 DONE Page-Module-Links-Plan.md`** (agreed 2026-11-28; **phases A-D implemented 2026-11-28 (§9),
@@ -459,9 +465,9 @@ record (also for crosstabs and export), designed in an Explorer tool pane, chose
 Refresh); source query + expansion rule; layouts list / horizontal / tabs / carousel / slideshow (tabs also in Record
 cards); map patterns per element, only points and path now. Entity name `presentation` agreed.
 
-**Next plans, order and dates: `roadmap.md`** (agreed 2026-11-18, updated 2026-12-01): demo database and website, 27p conversion of three
-websites; then 35 srv bootstrap and authorisation, 36 login / logout, 28b
-database structure, 27r AI agent API, 27s legacy website conversion.
+**Next plans, order and dates: `roadmap.md`** (agreed 2026-11-18, updated 2026-12-29): demo website (41); then 35 srv bootstrap
+and authorisation, 36 login / logout, 28b database structure, 33a other actions, 27r AI agent API, 27p conversion of three
+websites, 27s legacy website conversion.
 
 **2026-11-18: plans 14a, 24, 27a-27n, 28a, 29, 30, 32, 33 and 34 are DONE** (all committed, explorer `e1d54de`, heurist
 `97008004b`; files renamed). Their open items: `docs/development/leftovers 24, 27-34.md`. The entries below keep their
