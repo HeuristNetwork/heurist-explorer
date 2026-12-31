@@ -139,9 +139,12 @@ export class StoryMapBinding {
    * @param {object} [options.settings] Normalised story map settings (`map`).
    * @param {string|function(): string} [options.title] Title of the layers ("StoryMap: <name>", 27q3 review 6); a
    *        function is read when a layer is added.
+   * @param {boolean} [options.lockControls] The panel of the map is disabled while a story is shown (a website page,
+   *        plan 44; the author in Explorer needs it).
    */
-  constructor({ getMap, settings = null, title = 'Story' }) {
+  constructor({ getMap, settings = null, title = 'Story', lockControls = false }) {
     this.getMap = getMap;
+    this.lockControls = lockControls === true;
     this.map = settings?.map || {};
     this.title = title;
     this.layers = { story: null, line: null, arrow: null, begin: null, transition: null, end: null, place: null };
@@ -248,7 +251,7 @@ export class StoryMapBinding {
       return;
     }
     // the layers of the story stay in the document they were added to
-    await this.clearStory();
+    await this._removeStory(api);
     if (!replaced()) {
       try {
         await api.activateMapDocument(id, { force });
@@ -376,6 +379,7 @@ export class StoryMapBinding {
     this._animation = animation;
     const api = await this._api();
     if (!api) return;
+    if (!animation.signal.aborted) this._lock(api, true);
     await Promise.all(ELEMENT_LAYERS.map((key) => this._remove(api, key)));
     if (animation.signal.aborted) return;
     const animated = typeof api.animateLayer === 'function';
@@ -469,6 +473,7 @@ export class StoryMapBinding {
     this._animation?.abort();
     const api = await this._api();
     if (!api) return;
+    this._lock(api, false);
     await this._restoreHidden(api);
     await this._switchOff(api, false);
     if (this._timeFiltered) {
@@ -484,6 +489,26 @@ export class StoryMapBinding {
     this._animation?.abort();
     const api = await this._api();
     if (!api) return;
+    this._lock(api, false);
+    await this._removeStory(api, { stopped: true });
+  }
+
+  /** @private The panel of the map is disabled while a story is shown (option lockControls). */
+  _lock(api, locked) {
+    if (this.lockControls) api.setControlsLocked?.(locked);
+  }
+
+  /**
+   * @private The layers of the story off the map, the hidden background shown again.
+   *
+   * @param {object} api
+   * @param {{stopped?: boolean}} [options] `stopped`: the animation is stopped already.
+   */
+  async _removeStory(api, { stopped = false } = {}) {
+    if (!stopped) {
+      this._clears += 1;
+      this._animation?.abort();
+    }
     await this._restoreHidden(api);
     await Promise.all(['story', ...ELEMENT_LAYERS].map((key) => this._remove(api, key)));
   }

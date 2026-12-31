@@ -19,6 +19,8 @@
  * @since       8.0
  */
 
+import { strictTextToJson } from '../../data/legacy/legacyQuery.js';
+import { readQuery } from '../../data/presentationSource.js';
 import { parseRange } from '../../data/ranges/rangeDefinitions.js';
 
 export const CROSSTAB_DIMENSIONS = Object.freeze(['rows', 'columns', 'pages']);
@@ -345,14 +347,17 @@ export function crosstabCellClick(value, fallback = 'none') {
  * The query of a cell (or of a row / column header: pass null for the other): the base query AND the conditions of the
  * buckets, so it finds the counted records. Terms are exact (`=id`: the crosstab counts the stored term, plan 27q2 §15).
  *
- * @param {Array|object} baseQuery The query of the crosstab (JSON).
+ * @param {Array|object|string} baseQuery The query of the crosstab: JSON, or a plain `key:value` text (`t:10`).
  * @param {object} answer The answer of op=crosstab.
  * @param {{row?: number|null, column?: number|null, page?: number|null}} cell Bucket indexes.
- * @returns {Array|null} null when a bucket can not be searched (other values, a text query, a header field).
+ * @returns {Array|null} null when a bucket can not be searched (other values, a header field) or the text query
+ *          can not be converted safely (OR, brackets, bare words, links).
  */
 export function crosstabCellQuery(baseQuery, answer, { row = null, column = null, page = null } = {}) {
-  if (baseQuery == null || typeof baseQuery === 'string') return null;
-  const query = Array.isArray(baseQuery) ? [...baseQuery] : [baseQuery];
+  let base = readQuery(baseQuery);
+  if (typeof base === 'string') base = strictTextToJson(base);
+  if (base == null) return null;
+  const query = Array.isArray(base) ? [...base] : [base];
   for (const [name, index] of [['rows', row], ['columns', column], ['pages', page]]) {
     if (index == null || !answer?.[name]) continue;
     const dimension = answer[name];

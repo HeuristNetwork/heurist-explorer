@@ -151,6 +151,8 @@
 #Top#Top
 #Bottom#Bottom
 #Stack overlapping items#Stack overlapping items
+#Merge close items#Merge close items
+#On: items of a band that are close to each other at the current zoom are shown as one item with their number. Zoom in to see them separately.#On: items of a band that are close to each other at the current zoom are shown as one item with their number. Zoom in to see them separately.
 #Show record type icon#Show record type icon
 #Off: the items have no icon before the label.#Off: the items have no icon before the label.
 #Hide band labels#Hide band labels
@@ -234,3 +236,13 @@
 #Use strict century#Use strict century
 #On: the 20th century is 1901-2000. Off: 1900-1999. The same for millennia; also for the map filter by the timeline.#On: the 20th century is 1901-2000. Off: 1900-1999. The same for millennia; also for the map filter by the timeline.
 #Edit time fields#Edit time fields
+#Controlled by the story map#Controlled by the story map
+#Map documents#Map documents
+#Allowed map documents#Allowed map documents
+#None: all map documents#None: all map documents
+#Default document#Default document
+#Workspace/Filtered Result#Workspace/Filtered Result
+#Show the same map document as the map#Show the same map document as the map
+#The timeline follows the map document of the Map element of the page, and the map follows the timeline.#The timeline follows the map document of the Map element of the page, and the map follows the timeline.
+#Show the current result over the map document#Show the current result over the map document
+#A search of the page is shown together with the map document. Off: it replaces the map document.#A search of the page is shown together with the map document. Off: it replaces the map document.

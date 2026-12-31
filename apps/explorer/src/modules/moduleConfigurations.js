@@ -74,9 +74,13 @@ export async function openModuleConfiguration(request = {}, context = {}) {
   const target = client ? await publishTarget(client, configuration.type, context) : null;
   let publication = null;
   const services = (await context.formServices?.().catch?.(() => null)) || {};
+  // the lists of the module (the timeline: map documents) when it sends none (plan 44)
+  const lists = !request.terms && configuration.formLists
+    ? await configuration.formLists({ apiClient: context.apiClient || services.apiClient || null }).catch(() => null)
+    : null;
   const settings = await new ModuleConfigurationDialog({
     form: patchFormFields(target ? { ...configuration.form, groups: [...configuration.form.groups, ...target.groups] }
-      : configuration.form, request.fields),
+      : configuration.form, request.fields || lists?.fields),
     formId: configuration.type,
     mode,
     title: request.title,
@@ -84,7 +88,7 @@ export async function openModuleConfiguration(request = {}, context = {}) {
     defaults: configuration.defaults,
     normalize: configuration.normalize,
     simplified: request.simplified === true,
-    termsProviders: { smartyTemplates: smartyTemplateTerms(templates), ...termsOf(request.terms) },
+    termsProviders: { smartyTemplates: smartyTemplateTerms(templates), ...termsOf(request.terms || lists?.terms) },
     formOptions: {
       ...services,
       specialEditors: specialEditors(context),

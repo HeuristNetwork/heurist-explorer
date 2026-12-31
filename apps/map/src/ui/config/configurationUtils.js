@@ -38,6 +38,24 @@ export const CONFIGURATION_FORMAT = 'heurist-map-settings';
 /** Supported map configuration dialog modes. */
 export const CONFIGURATION_MODES = Object.freeze(['preferences', 'website', 'publish']);
 
+/** Filter by the timeline (plan 44): never; offered and reset by a new result; on from the start. */
+export const TIME_FILTER_MODES = Object.freeze(['off', 'reset', 'permanent']);
+
+/**
+ * The mode of the filter by the timeline; the older checkbox: true = reset, false = off.
+ *
+ * @param {*} value Stored value.
+ * @param {string} [fallback] Value used when nothing usable is stored.
+ * @returns {string} One of TIME_FILTER_MODES.
+ */
+export function timeFilterMode(value, fallback = 'reset') {
+  const item = Array.isArray(value) ? value[0] : value;
+  if (TIME_FILTER_MODES.includes(item)) return item;
+  if (item === false || item === 'false' || item === 0 || item === '0') return 'off';
+  if (item === true || item === 'true' || item === 1 || item === '1') return 'reset';
+  return fallback;
+}
+
 /**
  * Produce a versioned JSON-safe settings envelope tagged with the map's format string.
  *

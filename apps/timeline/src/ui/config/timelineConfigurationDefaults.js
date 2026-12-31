@@ -38,6 +38,9 @@ export const HEURIST_TIMELINE_OPTIONS_DEFAULTS = Object.freeze({
     enabled: true,
     initiallyExpanded: false,
     showSourceHeader: false,
+    // the documents listed in the control panel (plan 44, as in the map)
+    showCurrentDocument: true,
+    showMapDocuments: true,
     showOptions: true,
     showPublish: true,
     showHelp: true,
@@ -48,6 +51,8 @@ export const HEURIST_TIMELINE_OPTIONS_DEFAULTS = Object.freeze({
     labelPosition: "bar",
     orientation: "both",
     stack: true,
+    // items close at the current zoom are drawn as one item with their number (plan 44)
+    compact: false,
     showToolbar: true,
     // date beside the toolbar: "center" (with a line in the centre of the timeline) or "range" (2026-12-16)
     dateMode: "center",
@@ -68,7 +73,11 @@ export const HEURIST_TIMELINE_OPTIONS_DEFAULTS = Object.freeze({
   }),
   mapDocuments: Object.freeze({
     allowed: null,
-    initiallyActive: "dynamic",
+    // null: the Workspace / Filtered Result
+    initiallyActive: null,
+    // website page: the same map document as the map; the current result as one more band of the document (plan 44)
+    syncWithMap: true,
+    resultOverlay: false,
   }),
   behaviour: Object.freeze({
     // fit the items into the view when the timeline starts

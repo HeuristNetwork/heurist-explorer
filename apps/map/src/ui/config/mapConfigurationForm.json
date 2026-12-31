@@ -613,6 +613,19 @@
           "mode": "select",
           "termsSource": "mapDocuments",
           "emptyLabel": "Workspace/Filtered Result"
+        },
+        {
+          "name": "options.mapDocuments.resultOverlay",
+          "type": "boolean",
+          "label": "Show the current result over the map document",
+          "help": "A search of the page is shown together with the map document. Off: it replaces the map document.",
+          "req": "recommended",
+          "default": false,
+          "mode": "checkbox",
+          "clearable": false,
+          "modes": [
+            "website"
+          ]
         }
       ]
     },
@@ -723,13 +736,27 @@
         },
         {
           "name": "options.interaction.timeFilter",
-          "type": "boolean",
+          "type": "enum",
           "label": "Filter by the timeline",
           "req": "recommended",
-          "default": true,
-          "mode": "checkbox",
+          "default": "reset",
+          "mode": "select",
           "clearable": false,
-          "help": "Show only the features whose record time overlaps the visible range of the timeline. Features without a date are always shown. Switch the filter on with the clock button on the map; another map document or a new search switches it off."
+          "terms": [
+            {
+              "id": "off",
+              "label": "Off"
+            },
+            {
+              "id": "reset",
+              "label": "Reset by a new result"
+            },
+            {
+              "id": "permanent",
+              "label": "Permanent"
+            }
+          ],
+          "help": "Show only the features whose record time overlaps the visible range of the timeline. Features without a date are always shown. Reset by a new result: the clock button on the map switches the filter on; another map document or a new search switches it off. Permanent: the filter is on from the start and stays on; the clock button switches it off."
         }
       ]
     },

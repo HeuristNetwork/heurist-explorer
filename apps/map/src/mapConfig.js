@@ -151,7 +151,8 @@ export function applyPersistedSettings(config, rawSettings) {
     // standalone ?doc= URL parameter remains a convenient explicit startup filter.
     documents: {
       query: settings.options.mapDocuments.allowed ?? config.documentQuery ?? null,
-      initiallyActive: defaultDocumentId
+      initiallyActive: defaultDocumentId,
+      resultOverlay: settings.options.mapDocuments.resultOverlay
     },
 
     defaults: settings.config.defaults,

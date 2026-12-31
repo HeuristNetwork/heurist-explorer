@@ -33,9 +33,13 @@ export class HeuristTimelinePublicApi extends HeuristModulePublicApi {
   async zoomToMapDocument(id) { await this.activateMapDocument(id); return this.zoomToAll(); }
   setDynamicDataSources(value) { return this.application.setDynamicDataSources(value); }
   getLayers() { return this.application.getLayers(); }
-  // a band of the host in the Workspace document (27q3 review 6: the story of a Story map); not in the published page
+  // a band of the host in whichever document is shown (27q3 review 6, plan 44: the story of a Story map); not in the
+  // published page
   addLayer(layer) { return this.application.addLayer?.(layer) ?? null; }
   removeLayer(id) { return this.application.removeLayer?.(id) ?? false; }
+  // a story map leads the timeline (plan 44): the choice of the document and of the bands is disabled
+  setControlsLocked(locked) { return this.application.setControlsLocked?.(locked) ?? false; }
+  areControlsLocked() { return this.application.controlsLocked === true; }
   setLayerVisibility(id, visible) { return this.application.setLayerVisibility(id, visible); }
   showLayerDataSource(id) { return this.application.showLayerDataSource(id); }
   reloadLayer(id) { return this.application.reloadLayer(id); }
@@ -78,7 +82,8 @@ export class HeuristTimelinePublicApi extends HeuristModulePublicApi {
       options: {
         ui: config.ui,
         timeline: config.settings,
-        mapDocuments: { allowed: config.documents?.query ?? null, initiallyActive: config.documents?.initiallyActive ?? 'dynamic' },
+        mapDocuments: { allowed: config.documents?.query ?? null, initiallyActive: config.documents?.initiallyActive ?? null,
+          syncWithMap: config.documents?.syncWithMap, resultOverlay: config.documents?.resultOverlay },
         behaviour: config.behaviour,
         interaction: config.interaction,
       },
@@ -104,7 +109,8 @@ export class HeuristTimelinePublicApi extends HeuristModulePublicApi {
     config.interaction = value.options.interaction;
     config.behaviour = value.options.behaviour;
     config.documents = { ...(config.documents || {}), query: value.options.mapDocuments.allowed,
-      initiallyActive: value.options.mapDocuments.initiallyActive };
+      initiallyActive: value.options.mapDocuments.initiallyActive, syncWithMap: value.options.mapDocuments.syncWithMap,
+      resultOverlay: value.options.mapDocuments.resultOverlay };
     // the maps filter by the central date (its century, strict or not) or by the visible range
     if (filterChanged) this.application.notifyRange?.();
     // the panel is made again: icons, Enable edit
@@ -142,12 +148,17 @@ export class HeuristTimelinePublicApi extends HeuristModulePublicApi {
     }
     // without Explorer: no publication (the page is written by Explorer's form)
     if (publication) return null;
-    const [{ ModuleConfigurationDialog }, { timelineConfiguration }] = await Promise.all([
+    const [{ ModuleConfigurationDialog }, { timelineConfiguration }, { termsOf }, { patchFormFields }] = await Promise.all([
       import('#shared/ui/config/ModuleConfigurationDialog.js'),
       import('../configuration.js'),
+      import('#shared/ui/config/moduleConfigurationDialogFactory.js'),
+      import('#shared/data/moduleConfigurationForm.js'),
     ]);
+    // the map documents of the section Map documents
+    const lists = await timelineConfiguration.formLists({ apiClient: this.application.apiClient });
     return new ModuleConfigurationDialog({
-      form: timelineConfiguration.form,
+      form: patchFormFields(timelineConfiguration.form, lists.fields),
+      termsProviders: termsOf(lists.terms),
       formId: 'timeline',
       mode,
       title,
@@ -186,7 +197,7 @@ export class HeuristTimelinePublicApi extends HeuristModulePublicApi {
       // "auto" is the visitor's language in a published page: the language of now (as the other modules)
       ui: { ...value.options.ui, language: value.options.ui.language === 'auto'
         ? (this.application.config?.language || 'eng') : value.options.ui.language },
-      mapDocuments: { allowed: value.options.mapDocuments.allowed, initiallyActive: this.application.activeDocumentId },
+      mapDocuments: { ...value.options.mapDocuments, initiallyActive: this.application.activeDocumentId },
       // a published timeline does not edit (plan 29)
       interaction: { ...value.options.interaction, editEnabled: false },
     };
@@ -339,7 +350,7 @@ export class HeuristTimelinePublicApi extends HeuristModulePublicApi {
   /**
    * Validates and applies partial display option changes to the engine and configuration.
    *
-   * @param {{labelMode?: string, labelPosition?: string, orientation?: string, dateMode?: string, stack?: boolean}} [options={}] - Partial option changes.
+   * @param {{labelMode?: string, labelPosition?: string, orientation?: string, dateMode?: string, stack?: boolean, compact?: boolean}} [options={}] - Partial option changes.
    * @returns {object} The fully resolved settings after applying the changes.
    * @throws {Error} When an option value is not one of its supported choices.
    */
@@ -352,6 +363,7 @@ export class HeuristTimelinePublicApi extends HeuristModulePublicApi {
       }
     }
     if ('stack' in options) settings.stack = options.stack !== false;
+    if ('compact' in options) settings.compact = options.compact === true;
     this.application.engine.setOptions(settings);
     const dateModeChanged = this.application.config.settings?.dateMode !== settings.dateMode;
     this.application.config.settings = settings;

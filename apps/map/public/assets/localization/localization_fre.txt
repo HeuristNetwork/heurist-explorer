@@ -131,7 +131,9 @@
 #Enable popups#Activer les fenêtres contextuelles
 #Zoom on selection#Zoomer sur la sélection
 #Filter by the timeline#Filtrer par la frise chronologique
-#Show only the features whose record time overlaps the visible range of the timeline. Features without a date are always shown. Switch the filter on with the clock button on the map; another map document or a new search switches it off.#N'afficher que les objets dont la date de l'enregistrement chevauche la période visible de la frise chronologique. Les objets sans date sont toujours affichés. Activez le filtre avec le bouton horloge sur la carte ; un autre document cartographique ou une nouvelle recherche le désactive.
+#Show only the features whose record time overlaps the visible range of the timeline. Features without a date are always shown. Reset by a new result: the clock button on the map switches the filter on; another map document or a new search switches it off. Permanent: the filter is on from the start and stays on; the clock button switches it off.#N'afficher que les objets dont la date de l'enregistrement chevauche la période visible de la frise chronologique. Les objets sans date sont toujours affichés. Réinitialisé par un nouveau résultat : le bouton horloge sur la carte active le filtre ; un autre document cartographique ou une nouvelle recherche le désactive. Permanent : le filtre est actif dès le début et le reste ; le bouton horloge le désactive.
+#Reset by a new result#Réinitialisé par un nouveau résultat
+#Permanent#Permanent
 #Filtered by the timeline#Filtré par la frise chronologique
 #hidden#masqués
 #Click to show all#Cliquer pour tout afficher
@@ -412,3 +414,6 @@
 #Add new#Ajouter
 #Replace ranges of#Remplacer les plages de
 #or add new?#ou ajouter un nouveau ?
+#Controlled by the story map#Géré par la carte narrative
+#Show the current result over the map document#Afficher le résultat courant par-dessus le document cartographique
+#A search of the page is shown together with the map document. Off: it replaces the map document.#Une recherche de la page est affichée avec le document cartographique. Désactivé : elle le remplace.

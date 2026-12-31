@@ -20,6 +20,7 @@ Estimates are working days, Monday to Friday.
 | | Story map *Animation and styles* dialog, routes, morph, places editor (27q5) | in the story map editor and in the record editor of a story element | 27q4 | done 1–28 Dec |
 | | 21a Query Source manager | like the managers of the other system record types (files, users); Quick editor, kind filter in the list | 21, 20 | done 30 Nov, 17 Dec |
 | | **41 Demo database and website** | database `demo_4` with open data and one website: the content of the pages (Artem, plan 41 §15), then the upload to the server | 27q1-27q4, 27l1 | **29 Dec – 4 Jan** |
+| | 44 Story map, Map and Timeline on websites | story navigation, locked controls, map document options and sync, result over a map document, compact timeline | 27q3, 27l1 | done 31 Dec, check by Artem open |
 | | 21b Query Source workspaces | a chosen list of Query Sources with its order and presentation, in Explorer and the website Filter element, also as a tree of folders | 21a | done 20–21 Dec |
 | | 43 Query Source default fields | default geographic and time fields, simpler field dialogs, relationship types | 21a | done 20–21 Dec |
 | | 42 Refresh after editing; 03a record IDs in the Filter Builder; 27n2 page editing in the preview | | | done 1–19 Dec |

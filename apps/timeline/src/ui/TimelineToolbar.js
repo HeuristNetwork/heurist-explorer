@@ -68,15 +68,19 @@ export class TimelineToolbar {
       button.addEventListener("click", () => {
         Promise.resolve().then(handler).catch(error => showTimelineMessage(error, { error: true }));
       });
-      bar.appendChild(button);
-      if (icon === "fa-tag") this.labelButton = button;
       if (icon === "fa-grip-lines-vertical") this.dateButton = button;
+      else bar.appendChild(button);
+      if (icon === "fa-tag") this.labelButton = button;
     }
 
+    // the date button and the date in one box (plan 44)
+    const dateBox = document.createElement("span");
+    dateBox.className = "htl-date-box";
     this.dateButton.classList.add("htl-date-mode");
     this.dateLabel = document.createElement("span");
     this.dateLabel.className = "htl-date";
-    bar.appendChild(this.dateLabel);
+    dateBox.append(this.dateButton, this.dateLabel);
+    bar.appendChild(dateBox);
 
     this._syncLabelButton(this.settings.labelMode || "full");
     this._syncDateMode(this.settings.dateMode);

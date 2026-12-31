@@ -25,3 +25,21 @@ test('Hide in legend (2026-12-17): the radio button stays, the symbols are not s
   assert.ok(legend(false, true));
   assert.ok(legend(true, false), 'the default symbology is active: shown');
 });
+
+test('a field of a hidden thematic map in a joined one is not listed (story map, plan 44)', () => {
+  const field = (title, hideInLegend) => ({ title, hideInLegend, ranges: [{ value: '1', symbol: {} }] });
+  const legend = createLayerLegend({
+    loadState: 'loaded', geometryTypes: { point: true },
+    style: { symbol: {}, thematic: [{ title: 'Nation', active: true, symbol: {}, fields: [field('Movement', true), field('Nation')] }] }
+  });
+  assert.deepEqual(legend.querySelectorAll('.heurist-map-legend-field-title').map((node) => node.textContent), ['Nation']);
+});
+
+test('controls locked by a story map: visibility and thematic map disabled (plan 44)', () => {
+  const layer = { id: 'a', title: 'A', type: 'geojson', loadState: 'loaded', visible: true, source: { type: 'heurist-query' },
+    geometryTypes: { point: true }, style: { symbol: {}, thematic: [{ title: 'T', fields: [] }] } };
+  const inputs = (locked) => new LayerPanelItem({ layer, api: { areControlsLocked: () => locked } }).element
+    .querySelectorAll('input').map((input) => input.disabled === true);
+  assert.deepEqual(inputs(false), [false, false, false]);
+  assert.deepEqual(inputs(true), [true, true, true]);
+});

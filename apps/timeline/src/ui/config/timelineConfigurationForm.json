@@ -40,6 +40,36 @@
           }
         },
         {
+          "name": "options.ui.showCurrentDocument",
+          "type": "boolean",
+          "label": "Workspace/Filtered Result",
+          "req": "recommended",
+          "default": true,
+          "mode": "checkbox",
+          "clearable": false,
+          "showWhen": {
+            "options.ui.enabled": true
+          },
+          "simplified": {
+            "hidden": true
+          }
+        },
+        {
+          "name": "options.ui.showMapDocuments",
+          "type": "boolean",
+          "label": "Map documents",
+          "req": "recommended",
+          "default": true,
+          "mode": "checkbox",
+          "clearable": false,
+          "showWhen": {
+            "options.ui.enabled": true
+          },
+          "simplified": {
+            "hidden": true
+          }
+        },
+        {
           "name": "options.ui.showOptions",
           "type": "boolean",
           "req": "forbidden",
@@ -182,6 +212,16 @@
           "label": "Stack overlapping items",
           "req": "recommended",
           "default": true,
+          "mode": "checkbox",
+          "clearable": false
+        },
+        {
+          "name": "options.timeline.compact",
+          "type": "boolean",
+          "label": "Merge close items",
+          "help": "On: items of a band that are close to each other at the current zoom are shown as one item with their number. Zoom in to see them separately.",
+          "req": "recommended",
+          "default": false,
           "mode": "checkbox",
           "clearable": false
         },
@@ -364,18 +404,73 @@
           "type": "float",
           "req": "forbidden",
           "default": 630720000000000
+        }
+      ]
+    },
+    {
+      "id": "mapDocuments",
+      "label": "Map documents",
+      "req": "optional",
+      "modes": [
+        "configuration",
+        "website"
+      ],
+      "children": [
+        {
+          "name": "options.mapDocuments.syncWithMap",
+          "type": "boolean",
+          "label": "Show the same map document as the map",
+          "help": "The timeline follows the map document of the Map element of the page, and the map follows the timeline.",
+          "req": "recommended",
+          "default": true,
+          "mode": "checkbox",
+          "clearable": false,
+          "modes": [
+            "website"
+          ]
         },
         {
           "name": "options.mapDocuments.allowed",
-          "type": "json",
-          "req": "forbidden",
-          "default": null
+          "type": "resource",
+          "label": "Allowed map documents",
+          "req": "recommended",
+          "max": 0,
+          "nullWhenEmpty": true,
+          "help": "None: all map documents",
+          "showWhen": {
+            "options.mapDocuments.syncWithMap": [
+              false,
+              ""
+            ]
+          }
         },
         {
           "name": "options.mapDocuments.initiallyActive",
-          "type": "freetext",
-          "req": "forbidden",
-          "default": "dynamic"
+          "type": "enum",
+          "label": "Default document",
+          "req": "recommended",
+          "mode": "select",
+          "termsSource": "mapDocuments",
+          "emptyLabel": "Workspace/Filtered Result",
+          "showWhen": {
+            "options.mapDocuments.syncWithMap": [
+              false,
+              ""
+            ]
+          }
+        },
+        {
+          "name": "options.mapDocuments.resultOverlay",
+          "type": "boolean",
+          "label": "Show the current result over the map document",
+          "help": "A search of the page is shown together with the map document. Off: it replaces the map document.",
+          "req": "recommended",
+          "default": false,
+          "mode": "checkbox",
+          "clearable": false,
+          "modes": [
+            "website"
+          ]
         }
       ]
     },

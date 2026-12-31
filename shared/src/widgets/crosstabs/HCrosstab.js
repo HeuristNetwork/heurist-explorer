@@ -495,17 +495,24 @@ export class HCrosstab extends HBaseWidget {
       return;
     }
     const data = crosstabChartData(table, this.tables, this._valueCaption());
+    // the cell of a chart element (a slice of a pie: the row); null without records, as in the table
+    const cellOf = (index, datasetIndex) => {
+      const row = table.rows[index];
+      const byColumn = this.tables.hasColumns && !['pie', 'doughnut'].includes(this.chartType);
+      const records = byColumn ? row?.cells[datasetIndex]?.records : row?.total.records;
+      return records > 0 ? { row: row.index, column: byColumn ? table.columns[datasetIndex].index : null } : null;
+    };
+    this.canvas.style.cursor = '';
     const config = crosstabChartConfig(this.chartType, data, {
       title: table.page.label || '',
       totals: table.rows.map((row) => row.total.value),
       totalsLabel: this._valueCaption(),
       colors: chartColors(this.container),
-      onClick: this._cellAction()
-        ? (index, datasetIndex) => {
-          const row = table.rows[index];
-          const column = this.tables.hasColumns && !['pie', 'doughnut'].includes(this.chartType) ? table.columns[datasetIndex] : null;
-          if (row) void this._clickCell({ row: row.index, column: column ? column.index : null }, table);
-        } : null
+      onClick: this._cellAction() ? (index, datasetIndex) => void this._clickCell(cellOf(index, datasetIndex), table) : null,
+      canClick: (index, datasetIndex) => {
+        const cell = cellOf(index, datasetIndex);
+        return Boolean(cell && this._cellQuery(cell, table));
+      }
     });
     const draw = async () => {
       if (this._chart) this._chart.update(config);

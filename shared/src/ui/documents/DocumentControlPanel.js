@@ -271,6 +271,7 @@ export class DocumentControlPanel {
       }).render(this.api.getLayers(), { loading: documentActivating });
       return container;
     }, {
+      locked: this.api.areControlsLocked?.() === true,
       onSwitchOff: switchOff ? () => this.api.setMapDocumentHidden(true) : null,
       editingEnabled,
       onEditDocument: (documentId) => this.editMapDocument(documentId),

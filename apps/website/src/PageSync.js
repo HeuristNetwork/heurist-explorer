@@ -46,11 +46,22 @@ export const SELECT_DELAY = 300;
  *
  * @param {object|null} instance Instance configuration.
  * @param {object} [instances] The instances of the page.
- * @returns {{from: string[], selection: boolean, own: object|null, select: object, topicFrom?: string}} A story map:
- *          `topicFrom` — its topic follows the selection of that module, or of any (`any`), 27l1 §11.
+ * @returns {{from: string[], selection: boolean, own: object|null, select: object, topicFrom?: string,
+ *          syncDocument?: boolean, resultOverlay?: boolean}} A story map: `topicFrom` — its topic follows the selection
+ *          of that module, or of any (`any`), 27l1 §11. `syncDocument` false: a timeline with its own map document;
+ *          `resultOverlay`: a search does not replace the map document (plan 44).
  */
 export function instanceLinks(instance, instances = {}) {
   const links = cmsInstanceRecords(instance || {}, instances);
+  if (['map', 'timeline'].includes(instance?.type)) {
+    // plan 44: only what differs from the default
+    const documents = instance.settings?.options?.mapDocuments || {};
+    return {
+      ...links,
+      ...(instance.type === 'timeline' && documents.syncWithMap === false ? { syncDocument: false } : {}),
+      ...(documents.resultOverlay === true ? { resultOverlay: true } : {})
+    };
+  }
   if (instance?.type !== 'storymap') return links;
   return { ...links, topicFrom: String(instance.settings?.topicFrom ?? '').trim() };
 }
@@ -99,6 +110,8 @@ export class PageSync extends EventTarget {
     this._selectTimers = new Map();
     // visible range of the page timeline {start, end} (ISO): every map of the page filters by it (plan 41 §4.1)
     this._timeRange = null;
+    // the map document shown by the map of the page, for its timelines (plan 44); null: no map yet
+    this._mapDocument = null;
   }
 
   /**
@@ -165,11 +178,12 @@ export class PageSync extends EventTarget {
    * @param {string} instanceId
    * @param {string} type Module type.
    * @param {object} api Its public API.
-   * @param {{from?: string[], selection?: boolean}} [links] Its sources and whether it shares the selection.
+   * @param {{from?: string[], selection?: boolean}} [links] Its sources and whether it shares the selection
+   *        (instanceLinks).
    * @param {object|null} [start] The search it started with (sent on to the modules that take from it).
    * @returns {object|null} The member, null for a module that does not take part.
    */
-  register(instanceId, type, api, { from = [], selection = true, select = {}, topicFrom = '' } = {}, start = null) {
+  register(instanceId, type, api, { from = [], selection = true, select = {}, topicFrom = '', syncDocument = true, resultOverlay = false } = {}, start = null) {
     this.unregister(instanceId);
     if (!api) return null;
     let member = null;
@@ -180,7 +194,7 @@ export class PageSync extends EventTarget {
     } else if (type === 'crosstabs') {
       member = new CrosstabsMember(instanceId, api, from);
     } else if (SYNC_MODULE_TYPES.includes(type)) {
-      member = new ModuleMember(instanceId, type, api, from, selection, select);
+      member = new ModuleMember(instanceId, type, api, from, selection, select, { syncDocument, resultOverlay });
       // On selection (plan 27l1 §3.7): its selection goes to the modules that run a query on it, shared or not
       member._onSelect = (event) => this._selectionChanged(instanceId, event.detail?.selection);
       member.addEventListener('selectionchange', member._onSelect);
@@ -188,6 +202,8 @@ export class PageSync extends EventTarget {
       member._onTimeRange = (event) => this._timeRangeChanged(instanceId, event.detail?.range ?? null);
       member.addEventListener('timerangechange', member._onTimeRange);
       if (this._timeRange) void member.setTimeRange({ ...this._timeRange });
+      member._onDocument = (event) => this._documentChanged(member, event.detail?.documentId);
+      member.addEventListener('mapdocumentchange', member._onDocument);
     }
     if (!member) return null;
     this._members.set(instanceId, member);
@@ -209,7 +225,58 @@ export class PageSync extends EventTarget {
     // a search sent while it was mounting (modules mount side by side): the newest one of its sources
     const missed = this.latest(member.from);
     if (missed && missed !== start) void this._deliver(member, missed, []);
+    this._startDocument(member, Boolean(missed));
     return member;
+  }
+
+  /**
+   * The map document at the start (plan 44): the map decides. Its timelines get the document it shows, also those mounted
+   * later; a timeline that shows a result of its own keeps it, unless it shows results over the document.
+   *
+   * @private
+   * @param {object} member The module mounted now.
+   * @param {boolean} hasRecords It just got records of the page.
+   */
+  _startDocument(member, hasRecords) {
+    const give = (timeline, waiting = false) => {
+      if (timeline.syncDocument && (timeline.resultOverlay || !(waiting || timeline.showsResult()))) {
+        this._setDocument(timeline, this._mapDocument);
+      }
+    };
+    if (member.type === 'map' && this._mapDocument == null) {
+      this._mapDocument = member.documentId();
+      if (this._mapDocument == null) return;
+      for (const other of this._members.values()) if (other.type === 'timeline') give(other);
+    } else if (member.type === 'timeline' && this._mapDocument != null) give(member, hasRecords);
+  }
+
+  /**
+   * A module shows another map document (plan 44). Map and timeline: the option of the timeline *Show the same map
+   * document as the map*. Two maps: when both share the selection. A document changed by a search is not given to a
+   * module that shows results over its document.
+   *
+   * @private
+   * @param {object} source
+   * @param {string} documentId
+   */
+  _documentChanged(source, documentId) {
+    if (documentId == null || !source.syncDocument) return;
+    if (source.type === 'map') this._mapDocument = String(documentId);
+    for (const target of this._members.values()) {
+      if (target === source || !target.hasDocuments || !target.syncDocument) continue;
+      if (source.type === target.type && !(source.selection && target.selection)) continue;
+      if (source.searching && target.resultOverlay) continue;
+      // both got the search: each one goes to the current result by itself, a second change at the same time breaks it
+      if (source.searching && target.searching) continue;
+      if (target.type === 'map') this._mapDocument = String(documentId);
+      this._setDocument(target, documentId);
+    }
+  }
+
+  /** @private A module that fails does not stop the others: logged. */
+  _setDocument(member, documentId) {
+    void Promise.resolve(member.setActiveMapDocument(documentId)).catch((error) =>
+      console.warn(`Page map document: ${member.type} (${member.id}) did not take it`, error));
   }
 
   /** Remove a module (its part of the page was removed). */
@@ -219,6 +286,7 @@ export class PageSync extends EventTarget {
     if (member.selection) this.engine.unregister(instanceId);
     if (member._onSelect) member.removeEventListener('selectionchange', member._onSelect);
     if (member._onTimeRange) member.removeEventListener('timerangechange', member._onTimeRange);
+    if (member._onDocument) member.removeEventListener('mapdocumentchange', member._onDocument);
     clearTimeout(this._selectTimers.get(instanceId));
     this._selectTimers.delete(instanceId);
     member.destroy();
@@ -397,7 +465,7 @@ export class PageSync extends EventTarget {
 
 /** A record module of the page (a ModuleHandle with an id, its sources and whether it shares the selection). */
 class ModuleMember extends EventTarget {
-  constructor(id, type, api, from, selection, select = {}) {
+  constructor(id, type, api, from, selection, select = {}, { syncDocument = true, resultOverlay = false } = {}) {
     super();
     this.id = id;
     this.type = type;
@@ -405,8 +473,13 @@ class ModuleMember extends EventTarget {
     this.selection = Boolean(selection);
     // source module id => its action on the selection there (plan 27l1 §3.5)
     this.select = select && typeof select === 'object' ? select : {};
-    // the SyncEngine of the page gives it selection and map document only (PageSync gives the records)
-    this.syncMode = 'all';
+    // the map document (plan 44): shared with the other modules; a search is shown over it
+    this.syncDocument = syncDocument !== false;
+    this.resultOverlay = resultOverlay === true;
+    // counts the searches it is given now
+    this._searches = 0;
+    // the SyncEngine of the page gives it the selection only (PageSync gives the records, the map document and the time)
+    this.syncMode = 'selection';
     this.handle = new ModuleHandle({ type, api }).bind();
     this._forward = (event) => this.dispatchEvent(new CustomEvent(event.type, { detail: event.detail }));
     this.handle.addEventListener('selectionchange', this._forward);
@@ -415,18 +488,45 @@ class ModuleMember extends EventTarget {
   }
 
   /**
-   * Map / Timeline show the document of the current result with it (as the Saved filter of the URL). A module that
-   * fails does not stop the others: logged.
+   * Map / Timeline show the document of the current result with it (as the Saved filter of the URL), unless they show
+   * results over a map document (plan 44). A module that fails does not stop the others: logged.
    *
    * @returns {Promise<*>} False when it did not take the records.
    */
   async setDataSource(source) {
+    this._searches += 1;
     try {
-      return await this.handle.setDataSource(source, { showDynamic: true });
+      const over = this.resultOverlay && !['dynamic', null].includes(this.documentId());
+      return await this.handle.setDataSource(source, { showDynamic: !over });
     } catch (error) {
       console.warn(`Page result: ${this.type} (${this.id}) did not take the records`, error);
       return false;
+    } finally {
+      this._searches -= 1;
     }
+  }
+
+  /** @returns {boolean} Whether it is given a search now. */
+  get searching() {
+    return this._searches > 0;
+  }
+
+  /** @returns {boolean} Whether it has map documents. */
+  get hasDocuments() {
+    return this.handle.hasDocuments;
+  }
+
+  /** @returns {string|null} The map document it shows: its id, `dynamic` for the current result, null for none. */
+  documentId() {
+    const document = this.hasDocuments ? this.handle.api?.getActiveMapDocument?.() : null;
+    if (!document) return null;
+    return document.persistent === false ? 'dynamic' : String(document.id);
+  }
+
+  /** @returns {boolean} Whether a timeline shows records of its own, not of a map document. */
+  showsResult() {
+    return this.documentId() === 'dynamic'
+      && (this.handle.api?.getLayers?.() || []).some((layer) => !layer.emptyStub && !layer.hostLayer);
   }
 
   setSelection(ids) {

@@ -64,6 +64,8 @@ export function createLayerLegend(layer) {
 
   const fields = Array.isArray(activeTheme.fields) ? activeTheme.fields : [];
   for (const field of fields) {
+    // a field of a hidden thematic map joined into this one (the layers of a story map, plan 44)
+    if (field?.hideInLegend === true) continue;
     const ranges = Array.isArray(field?.ranges) ? field.ranges : [];
     if (!ranges.length) continue;
 

@@ -535,3 +535,38 @@ test('the query of a website page takes the place fields and connections of its 
   await application.setQuery('t:12');
   assert.deepEqual(layer().mapLayer.source.geoFields, ['11:28']);
 });
+
+test('resultOverlay: the result of a page is one more layer of the map document, its visibility stays (plan 44)', async () => {
+  const { application, rendered } = createApplication({ interaction: { timeFilter: 'reset' } });
+  application.host.getHostContext = () => null;
+  application.config.documents = { resultOverlay: true };
+  Object.assign(application.config, { apiBaseUrl: '/api', database: 'db' });
+  application.providers.queryGeoData = {};
+  application.providers.mapDocument = { getById: async (id) => ({ id, title: `Document ${id}`, layers: [{ id: `l${id}`, recordId: id }] }) };
+  for (const id of [41, 42]) application.mapDocuments.set(id, { id, title: `Document ${id}`, layerDefinitions: [] });
+  await application.activateMapDocument(41);
+  assert.equal(application.getLayer('current-results'), null);
+
+  await application.setQuery('t:1');
+  assert.equal(application.activeMapDocumentId, 41);
+  assert.equal(application.getLayers().length, 2);
+  assert.equal(rendered.at(-1).source.query, 't:1');
+  // two searches at once: the last one
+  await Promise.all([application.setQuery('t:2'), application.setQuery('t:3')]);
+  assert.equal(application.getLayer('current-results').source.query, 't:3');
+
+  await application.setLayerVisibility('current-results', false);
+  await application.activateMapDocument(42);
+  assert.equal(application.getLayer('current-results').visible, false);
+  assert.equal(application.mapDocuments.get(41).layerDefinitions.some((item) => item.reference.id === 'current-results'), false);
+  await application.setLayerVisibility('current-results', true);
+  assert.equal(application.getLayer('current-results').source.query, 't:3');
+
+  await application.setQuery(null);
+  assert.equal(application.getLayer('current-results'), null);
+
+  // off: the result waits in its own document
+  application.config.documents = {};
+  await application.setQuery('t:4');
+  assert.equal(application.getLayer('current-results'), null);
+});

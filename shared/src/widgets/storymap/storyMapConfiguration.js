@@ -132,7 +132,9 @@ function normalize(value) {
     topicRange: STORYMAP_TOPIC_RANGES.includes(range) ? range : 'story',
     ...(topicFrom ? { topicFrom } : {}),
     map,
-    timeline
+    timeline,
+    // Go to, Play and Stop above the story (plan 44, 2026-12-31)
+    ...(one(input.navigation) === true ? { navigation: true } : {})
   };
   if (input.query != null && input.query !== '') settings.query = input.query;
   // the checkboxes of the publication form (Add a Map / Timeline element): kept for preparePublication, not stored
@@ -161,6 +163,7 @@ function serialize(settings) {
     ...(value.query != null ? { query: value.query } : {}),
     ...(value.map !== GEO_NONE ? { map: value.map } : {}),
     ...(value.timeline !== GEO_NONE ? { timeline: value.timeline } : {}),
+    ...(value.navigation ? { navigation: true } : {}),
     ...(value.ui?.showSourceHeader || (value.ui?.language && value.ui.language !== 'auto') ? {
       ui: {
         ...(value.ui.showSourceHeader ? { showSourceHeader: true } : {}),

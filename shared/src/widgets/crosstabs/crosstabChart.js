@@ -50,10 +50,13 @@ function loadChart() {
  * @param {{text?: string, grid?: string}} [options.colors] Colours of texts and grid.
  * @param {(index: number, datasetIndex: number) => void} [options.onClick] A bar / point / slice / cell: row index,
  *        dataset (= column) index.
+ * @param {(index: number, datasetIndex: number) => boolean} [options.canClick] Whether a click on it does something:
+ *        only there the cursor is a pointer.
  * @returns {object}
  */
-export function crosstabChartConfig(type, data, { title = '', totals = null, totalsLabel = '', colors = {}, onClick = null } = {}) {
-  if (type === 'heatmap') return heatmapConfig(data, { title, colors, onClick });
+export function crosstabChartConfig(type, data, { title = '', totals = null, totalsLabel = '', colors = {}, onClick = null,
+  canClick = () => true } = {}) {
+  if (type === 'heatmap') return heatmapConfig(data, { title, colors, onClick, canClick });
   const round = type === 'pie' || type === 'doughnut';
   const datasets = round
     ? [{ label: totalsLabel, data: totals || data.datasets[0]?.data || [],
@@ -82,12 +85,34 @@ export function crosstabChartConfig(type, data, { title = '', totals = null, tot
         canvasBackground: { color: colors.background || '#fff' }
       },
       ...(round ? {} : { scales: { x: axis(stacked), y: { ...axis(stacked), beginAtZero: true } } }),
-      onClick: onClick ? (event, elements) => {
-        const [first] = elements || [];
-        if (first) onClick(first.index, first.datasetIndex);
-      } : undefined
+      ...clickHandlers(onClick, canClick, (item) => [item.index, item.datasetIndex])
     },
     plugins: [CANVAS_BACKGROUND]
+  };
+}
+
+/**
+ * The click of a chart and the pointer cursor over what can be clicked.
+ *
+ * @param {Function|null} onClick (row, column).
+ * @param {Function} canClick (row, column).
+ * @param {(item: object) => number[]|null} cellOf Row and column of a chart element.
+ * @returns {{onClick?: Function, onHover?: Function}}
+ */
+function clickHandlers(onClick, canClick, cellOf) {
+  if (!onClick) return {};
+  const target = (elements) => {
+    const cell = elements?.[0] ? cellOf(elements[0]) : null;
+    return cell && canClick(...cell) ? cell : null;
+  };
+  return {
+    onClick: (event, elements) => {
+      const cell = target(elements);
+      if (cell) onClick(...cell);
+    },
+    onHover: (event, elements, chart) => {
+      if (chart?.canvas) chart.canvas.style.cursor = target(elements) ? 'pointer' : '';
+    }
   };
 }
 
@@ -128,10 +153,11 @@ export function heatColor(value, max) {
  * a gradient legend 0 … max above the grid.
  *
  * @param {{labels: string[], datasets: Array<{label: string, data: Array<number|null>}>}} data crosstabChartData.
- * @param {{title?: string, colors?: {text?: string, grid?: string}, onClick?: Function|null}} options
+ * @param {{title?: string, colors?: {text?: string, grid?: string}, onClick?: Function|null,
+ *        canClick?: Function}} options
  * @returns {object}
  */
-function heatmapConfig(data, { title = '', colors = {}, onClick = null }) {
+function heatmapConfig(data, { title = '', colors = {}, onClick = null, canClick = () => true }) {
   const columns = data.datasets.map((dataset) => dataset.label || '');
   const cells = [];
   data.datasets.forEach((dataset, c) => {
@@ -177,10 +203,10 @@ function heatmapConfig(data, { title = '', colors = {}, onClick = null }) {
         x: { type: 'category', labels: columns, position: 'top', offset: true, ticks: { color: text }, grid: { display: false } },
         y: { type: 'category', labels: data.labels, offset: true, ticks: { color: text }, grid: { display: false } }
       },
-      onClick: onClick ? (event, elements) => {
-        const raw = cells[elements?.[0]?.index];
-        if (raw) onClick(raw.r, raw.c);
-      } : undefined
+      ...clickHandlers(onClick, canClick, (item) => {
+        const raw = cells[item.index];
+        return raw ? [raw.r, raw.c] : null;
+      })
     },
     plugins: [HEAT_LEGEND, CANVAS_BACKGROUND]
   };

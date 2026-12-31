@@ -134,3 +134,9 @@ test('publication of a single story: no topic and no choice of it', () => {
   assert.equal('topic' in settings || 'topicSelect' in settings || 'query' in settings, false);
   assert.equal(settings.preset, 5);
 });
+
+test('story map element: navigation and playback is stored only when on (plan 44)', () => {
+  assert.equal(storyMapConfiguration.serialize({ preset: 1, navigation: [true] }).navigation, true);
+  assert.equal('navigation' in storyMapConfiguration.serialize({ preset: 1, navigation: false }), false);
+  assert.equal(storyMapConfiguration.normalize({ preset: 1, navigation: true }).navigation, true);
+});

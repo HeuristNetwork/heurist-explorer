@@ -169,7 +169,10 @@ test('the query of a cell: exact terms, blank, through links, other values', () 
     [{ t: '12' }, { 'f:133': '=5321' }, { 'lt:5': [{ t: '7' }, { 'f:26': '=108' }] }]);
   assert.deepEqual(crosstabCellQuery(base, ANSWER, { row: 2 }), [{ t: '12' }, { 'f:133': 'NULL' }]);
   assert.equal(crosstabCellQuery(base, ANSWER, { row: 0, column: 2 }), null);
-  assert.equal(crosstabCellQuery('t:12', ANSWER, { row: 0 }), null);
+  // a plain text query is converted, other texts are not searched by cell
+  assert.deepEqual(crosstabCellQuery('t:12', ANSWER, { row: 0, column: 0 }), crosstabCellQuery([{ t: '12' }], ANSWER, { row: 0, column: 0 }));
+  assert.deepEqual(crosstabCellQuery('[{"t":"12"}]', ANSWER, { row: 0 }), crosstabCellQuery([{ t: '12' }], ANSWER, { row: 0 }));
+  for (const text of ['', 't:12 OR t:10', 't:12 London', 'lt134(t:12)']) assert.equal(crosstabCellQuery(text, ANSWER, { row: 0 }), null, text);
   const ranges = { rows: { code: '10:10', fieldType: 'date', buckets: [{ from: '1900', to: '1909' }, { value: '1,2' }] } };
   assert.deepEqual(crosstabCellQuery([], ranges, { row: 0 }), [{ 'f:10': '1900<>1909' }]);
   const list = { rows: { code: '10:20', fieldType: 'enum', buckets: [{ value: '414,415' }] } };
@@ -290,8 +293,10 @@ test('Cell click: Selection up to the limit, Show data, None; the selector only 
   await click();
   assert.deepEqual(shown, [crosstabCellQuery([{ t: '12' }], ANSWER, { row: 0 })]);
   assert.deepEqual(kept, ['selection', 'data']);
-  // a text query can not be searched by cell: not clickable
+  // a plain text query is searched by cell; one with OR is not: not clickable
   await widget.setQuery('t:12');
+  assert.ok(host.querySelector('.h-crosstab-clickable'));
+  await widget.setQuery('t:12 OR t:10');
   assert.equal(host.querySelector('.h-crosstab-clickable'), null);
   await widget.destroy();
 
@@ -302,6 +307,27 @@ test('Cell click: Selection up to the limit, Show data, None; the selector only 
   assert.equal(chooser(host2), undefined, 'no selector on a website');
   assert.ok(host2.querySelector('.h-crosstab-clickable'));
   await site.destroy();
+});
+
+test('charts: the pointer cursor and the click only where a cell can be clicked', () => {
+  const data = { labels: ['A', 'B'], datasets: [{ label: 'x', data: [1, 0] }, { label: 'y', data: [2, 3] }] };
+  // elements over the cells row 0 × column 1 and row 1 × column 0
+  const elements = { bar: [{ index: 0, datasetIndex: 1 }, { index: 1, datasetIndex: 0 }], heatmap: [{ index: 2 }, { index: 1 }] };
+  for (const [type, [filled, empty]] of Object.entries(elements)) {
+    const clicks = [];
+    const chart = { canvas: { style: { cursor: '' } } };
+    const { options } = crosstabChartConfig(type, data, { onClick: (...cell) => clicks.push(cell), canClick: (row, column) => data.datasets[column].data[row] > 0 });
+    options.onHover({}, [filled], chart);
+    assert.equal(chart.canvas.style.cursor, 'pointer', type);
+    options.onHover({}, [empty], chart);
+    assert.equal(chart.canvas.style.cursor, '', type);
+    options.onHover({}, [filled], chart);
+    options.onHover({}, [], chart);
+    assert.equal(chart.canvas.style.cursor, '', type);
+    for (const item of [filled, empty]) options.onClick({}, [item]);
+    assert.deepEqual(clicks, [[0, 1]], type);
+    assert.equal(crosstabChartConfig(type, data).options.onHover, undefined);
+  }
 });
 
 test('Cell click of the configuration: the website mode only, None on a published page', async () => {

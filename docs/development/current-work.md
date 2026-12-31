@@ -4,6 +4,12 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2026-12-31: Plan 44 Story map, Map and Timeline on website pages** (Artem's 13 tasks, graded): phases A-D implemented: story
+navigation on a page, story band in every map document, controls locked during a story, *Filter by the timeline* off / reset /
+permanent, map document options and sync of the timeline, current result over a map document, compact mode (*Merge close
+items*); large timelines are much faster. Tests pass, checked in headless Edge with `demo_4`; built, not deployed, not
+committed. Next: check by Artem. Deferred items 2.2, 2.3, 2.5 are in `ideas.md`.
+
 **2026-12-29: stage A is finished except plan 41.** Plans 03a, 21a, 21b, 27n2, 27q4, 27q5, 42 and 43 are DONE: committed (explorer
 `b731490`, heurist `2491dc543`), deployed locally, checked by Artem in the browser. **The notes *not committed*, *not deployed*
 and *no browser check* in the entries of 2026-12-28 and earlier are out of date.** Open: the content of the demo website
@@ -146,6 +152,9 @@ and website built, not deployed, not committed. To do by Artem: check in the edi
 **2026-12-18: Graph, control panel options** (Artem, item 18; plan 29 §20): *Expansion controls*, *Nodes and edges*,
 *Layout selector* (several layouts: selector in the panel); no control panel: all nodes and edges to the deepest level; in
 Explorer the panel is always on. Tests pass; graph, explorer and website built, not deployed, not committed.
+
+**2026-12-30: Crosstabs, Cell click with a text query** (`27q2`, Change 2026-12-18): cells are clickable also when the query of
+the crosstab is a plain text (`t:1114`); pointer cursor on charts. Tests pass; not committed.
 
 **2026-12-18: Crosstabs, Cell click** (Artem, item 17; `27q2`, Change 2026-12-18): None / Selection / Show data — selector
 on the toolbar of the Explorer pane, option of the website element (*Visitors*), off on published pages; no circular

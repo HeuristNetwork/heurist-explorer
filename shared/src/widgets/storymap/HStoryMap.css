@@ -121,11 +121,19 @@
   display: none;
 }
 
-/* the toolbar above the list (Story map tool of Explorer, 2026-12-10): the style of .h-presentation-form-switches,
-   Go to on the left, Add story element after it */
+/* the toolbar above the list (Story map tool of Explorer, 2026-12-10; a website page, plan 44, where
+   .h-presentation-form-switches is not loaded): Go to on the left, Add story element after it */
 .h-storymap-toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
   justify-content: flex-start;
   align-items: center;
+  gap: 4px 12px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--h-color-border);
+  background: var(--h-color-surface);
+  font-size: var(--h-font-size);
 }
 
 .h-storymap-goto {

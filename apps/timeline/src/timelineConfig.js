@@ -90,7 +90,9 @@ export function createHeuristTimelineConfig(bootstrap, { bridge = null, containe
     behaviour: normalized.options.behaviour,
     documents: {
       query: normalized.options.mapDocuments.allowed,
-      initiallyActive: normalized.options.mapDocuments.initiallyActive
+      initiallyActive: normalized.options.mapDocuments.initiallyActive,
+      syncWithMap: normalized.options.mapDocuments.syncWithMap,
+      resultOverlay: normalized.options.mapDocuments.resultOverlay
     },
     // heurist-explorer's "Interface for dummies": the control panel starts collapsed (2026-10-14)
     simplified: runtime.simplifiedUI === true,

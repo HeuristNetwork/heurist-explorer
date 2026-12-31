@@ -50,8 +50,9 @@ export function normalizeTimelineConfigurationSettings(value = {}) {
       timeline: normalizeTimeline(timeline, defaults.options.timeline),
       mapDocuments: {
         allowed: nullableList(options.mapDocuments?.allowed, { numeric: true }),
-        initiallyActive: nullableIdentifier(options.mapDocuments?.initiallyActive, { allowDynamic: true })
-          ?? defaults.options.mapDocuments.initiallyActive,
+        initiallyActive: initialDocument(options.mapDocuments?.initiallyActive),
+        syncWithMap: boolean(options.mapDocuments?.syncWithMap, defaults.options.mapDocuments.syncWithMap),
+        resultOverlay: boolean(options.mapDocuments?.resultOverlay, defaults.options.mapDocuments.resultOverlay),
       },
       behaviour: {
         zoomToExtent: boolean(options.behaviour?.zoomToExtent, defaults.options.behaviour.zoomToExtent),
@@ -87,6 +88,12 @@ export function normalizeTimelineConfigurationMode(value) {
   return CONFIGURATION_MODES.includes(mode) ? mode : "preferences";
 }
 
+/** The document of the start; null (also `dynamic` of older settings): the Workspace / Filtered Result. */
+function initialDocument(value) {
+  const id = nullableIdentifier(value, { allowDynamic: true });
+  return id === "dynamic" ? null : id;
+}
+
 /** Normalize `options.ui` (control panel icons, header, language). */
 function normalizeUi(ui, defaults) {
   return {
@@ -94,6 +101,8 @@ function normalizeUi(ui, defaults) {
     enabled: boolean(ui.enabled, defaults.enabled),
     initiallyExpanded: boolean(ui.initiallyExpanded, defaults.initiallyExpanded),
     showSourceHeader: boolean(ui.showSourceHeader, defaults.showSourceHeader),
+    showCurrentDocument: boolean(ui.showCurrentDocument, defaults.showCurrentDocument),
+    showMapDocuments: boolean(ui.showMapDocuments, defaults.showMapDocuments),
     showOptions: boolean(ui.showOptions, defaults.showOptions),
     showPublish: boolean(ui.showPublish, defaults.showPublish),
     showHelp: boolean(ui.showHelp, defaults.showHelp),
@@ -108,6 +117,7 @@ function normalizeTimeline(timeline, defaults) {
     labelPosition: enumValue(timeline.labelPosition, LABEL_POSITIONS, defaults.labelPosition),
     orientation: enumValue(timeline.orientation, ORIENTATIONS, defaults.orientation),
     stack: boolean(timeline.stack, defaults.stack),
+    compact: boolean(timeline.compact, defaults.compact),
     showToolbar: boolean(timeline.showToolbar, defaults.showToolbar),
     dateMode: enumValue(timeline.dateMode, DATE_MODES, defaults.dateMode),
     zoomMax: Number(timeline.zoomMax) > 0 ? boundedNumber(timeline.zoomMax, defaults.zoomMax, 1, defaults.zoomMax) : defaults.zoomMax,

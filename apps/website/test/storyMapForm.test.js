@@ -41,3 +41,33 @@ test('a single story: the fields of the topic are hidden and not stored', async 
   await new Promise((resolve) => setTimeout(resolve, 900));
   assert.deepEqual(results.at(-1), { preset: 2, map: 'm1' });
 });
+
+test('the story on the Timeline element: a band, the panel locked, a click selects the element (plan 44)', async () => {
+  const { pageTimelineSync } = await import('../src/siteStoryMap.js');
+  const calls = [];
+  const events = new EventTarget();
+  const api = {
+    addEventListener: (...args) => events.addEventListener(...args),
+    removeEventListener: (...args) => events.removeEventListener(...args),
+    setControlsLocked: (value) => calls.push(['lock', value]),
+    addLayer: async (layer) => calls.push(['add', layer.title, layer.fit]),
+    removeLayer: async () => calls.push(['remove']),
+    setSelection: async (ids) => calls.push(['select', ids])
+  };
+  const story = { source: { id: 1 }, elements: [{ id: 5 }, { id: 6 }] };
+  const clicked = [];
+  const click = () => events.dispatchEvent(new CustomEvent('heurist-timeline-selection-changed', { detail: { recordIds: [6] } }));
+  const timeline = pageTimelineSync(async () => api, 't1', 'StoryMap: War', () => [story, { kind: 'element', element: { id: 5 } }],
+    (ids) => clicked.push(ids));
+  await flush();
+  assert.deepEqual(calls, [['lock', true], ['add', 'StoryMap: War', true], ['select', [5]]]);
+  click();
+  assert.deepEqual(clicked, [[6]]);
+  calls.length = 0;
+  timeline.sync(null, null);
+  await flush();
+  assert.deepEqual(calls, [['lock', false], ['remove']]);
+  timeline.destroy();
+  click();
+  assert.equal(clicked.length, 1);
+});

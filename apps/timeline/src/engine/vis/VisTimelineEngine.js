@@ -18,6 +18,7 @@ import { DataSet } from "vis-data";
 import "vis-timeline/styles/vis-timeline-graph2d.min.css";
 import { TIMELINE_ZOOM_UNITS } from "../../ui/config/timelineConfigurationDefaults.js";
 import { isCentralDate } from "../../ui/timelineDates.js";
+import { clusterDates, clusterItemIds, expandClusters } from "./mergedItems.js";
 
 /** Locales of vis-timeline (and its moment.js) by the Heurist language code; others: English. */
 const VIS_LOCALES = Object.freeze({
@@ -74,6 +75,7 @@ export class VisTimelineEngine {
       verticalScroll: true,
       groupOrder: 'order',
       stack: settings.stack !== false,
+      ...this._clusterOptions(),
       margin: 1,
       // scroll and zoom limits (2026-12-03); the start window = the years when given
       ...this._limitOptions(),
@@ -82,9 +84,9 @@ export class VisTimelineEngine {
       template: (item) => this._itemElement(item),
     });
 
-    this.timeline.on("select", (params) =>
-      this.onSelectionChange?.(this._recordsForItems(params.items || [])),
-    );
+    this.timeline.on("select", (params) => this._onSelect(params.items || []));
+    // zoomed, scrolled: other items are merged now
+    this.timeline.on("changed", () => this._markMerged());
     this.timeline.on("rangechanged", (params) =>
       this.onRangeChange?.({
         start: params.start,
@@ -131,22 +133,47 @@ export class VisTimelineEngine {
   remeasure() {
     if (!this.timeline) return;
     const selection = this.timeline.getSelection();
-    this.timeline.setItems(this.items);
+    this._fill(() => this.timeline.setItems(this.items));
     if (selection.length) this.timeline.setSelection(selection, { focus: false });
     this.timeline.redraw();
     if (this._fitWhenShown) {
       this._fitWhenShown = false;
-      this.zoomToAll();
+      this._fit();
+    }
+  }
+
+  /**
+   * Gives vis-timeline new items. It draws and measures every item by itself as soon as it is added, each time with a
+   * new layout of the page: 1000 items took 8 seconds, 5000 more than half a minute (2026-12-31). So it is hidden
+   * while they are added, then all items are measured together.
+   *
+   * @private
+   * @param {function(): void} change Adds the items.
+   */
+  _fill(change) {
+    const root = this.timeline.dom?.root;
+    const display = root?.style.display;
+    if (root) root.style.display = "none";
+
+    try {
+      change();
+    } finally {
+      if (root) root.style.display = display;
+      // remembered while hidden (width 0 = infinite): without a new zoom no item would be in the visible range
+      if (this.timeline.range) this.timeline.range.millisecondsPerPixelCache = undefined;
+      this.timeline.itemSet?.markDirty({ refreshItems: true, restackGroups: true });
+      this.timeline.redraw();
     }
   }
 
   /**
    * Replaces the data sources used by the timeline.
    *
-   * @param {{ groups?: Array<object>, items?: Array<object> }} options - New groups and items.
+   * @param {{ groups?: Array<object>, items?: Array<object>, fit?: boolean, fitGroups?: Array<string>|null }} options -
+   *        New groups and items; `fit`: zoom to the items, only to those of `fitGroups` when given and not empty.
    * @returns {Promise<void>}
    */
-  async setData({ groups = [], items = [], fit = true }) {
+  async setData({ groups = [], items = [], fit = true, fitGroups = null }) {
     this.recordItemIds.clear();
 
     for (const item of items) {
@@ -155,15 +182,18 @@ export class VisTimelineEngine {
       this.recordItemIds.get(id).push(item.id);
     }
 
-    this.groups.clear();
-    this.items.clear();
-    this.groups.add(groups);
-    this.items.add(items);
-    this.timeline.setGroups(this.groups);
-    this.timeline.setItems(this.items);
-    // the extent of the items changed: new scroll limits before the fit (the years widen to the items, 2026-12-07)
-    this.timeline.setOptions(this._limitOptions());
-    if (fit && items.length) this.zoomToAll();
+    this._fill(() => {
+      this.groups.clear();
+      this.items.clear();
+      this.groups.add(groups);
+      this.items.add(items);
+      this.timeline.setGroups(this.groups);
+      this.timeline.setItems(this.items);
+      // the extent of the items changed: new scroll limits before the fit (the years widen to the items, 2026-12-07)
+      this.timeline.setOptions({ ...this._limitOptions(), ...this._clusterOptions() });
+    });
+    if (fit) this._fitGroups = fitGroups;
+    if (fit && items.length) this._fit();
     // hidden: no width to fit to, so again when shown
     this._fitWhenShown = fit && items.length > 0 && !isShown(this.container);
   }
@@ -185,8 +215,37 @@ export class VisTimelineEngine {
     ];
 
     this.timeline.setSelection(itemIds, { focus: false });
+    this._markMerged();
     if (options.zoom && itemIds.length) this.zoomToSelection();
-    else if (options.scroll && itemIds.length) this.timeline.focus(itemIds, { zoom: false, animation: { duration: 500 } });
+    else if (options.scroll && itemIds.length) this._scrollTo(itemIds);
+  }
+
+  /**
+   * Moves items to the centre, the zoom stays. vis-timeline can not scroll to an item that is not drawn (outside the
+   * visible years, or merged in compact mode): it has no height, the scroll position became invalid and all bands
+   * stayed empty (2026-12-31). So first to its date, then to its row once it is drawn.
+   *
+   * @private
+   * @param {Array<string>} itemIds
+   */
+  _scrollTo(itemIds) {
+    const drawn = () => {
+      const item = this.timeline?.itemSet?.items?.[itemIds[0]];
+      return item?.displayed === true && Number.isFinite(item.top) && Number.isFinite(item.height);
+    };
+    const animation = { duration: 500 };
+
+    if (drawn()) {
+      this.timeline.focus(itemIds, { zoom: false, animation });
+      return;
+    }
+    const ids = new Set(itemIds);
+    const { first, last } = this._itemDates((item) => ids.has(item.id));
+    if (!Number.isFinite(first) || !Number.isFinite(last)) return;
+    this.timeline.moveTo(new Date((first + last) / 2), { animation }, () => {
+      const selected = this.timeline?.getSelection().includes(itemIds[0]);
+      if (selected && drawn()) this.timeline.focus(itemIds, { zoom: false, animation: false });
+    });
   }
 
   getRange() {
@@ -214,6 +273,18 @@ export class VisTimelineEngine {
    */
   zoomOut() {
     this.timeline.zoomOut(0.5);
+  }
+
+  /**
+   * The fit asked for by setData: to the items of some groups (the story of a story map), else to all.
+   *
+   * @private
+   */
+  _fit() {
+    const groups = new Set((this._fitGroups || []).map(String));
+    const extent = groups.size ? this._itemExtent((item) => groups.has(String(item.group))) : null;
+    if (extent) this.timeline.setWindow(extent.min, extent.max, { animation: false });
+    else this.zoomToAll();
   }
 
   /**
@@ -261,12 +332,67 @@ export class VisTimelineEngine {
       orientation: this.settings.orientation || "both",
       template: (item) => this._itemElement(item),
       ...this._limitOptions(),
+      ...this._clusterOptions(),
     });
     // Re-bind the items so vis-timeline re-runs the template and re-measures
     // every item width for stacking. A bare redraw() keeps the cached widths,
     // so switching e.g. hidden -> full leaves the items jammed together.
-    this.timeline.setItems(this.items);
-    this.timeline.redraw();
+    this._fill(() => this.timeline.setItems(this.items));
+  }
+
+  /**
+   * Compact mode (plan 44 D): vis-timeline merges the items of a band that are close at the current zoom. The option
+   * goes with every setOptions call, without it vis-timeline switches the merging off.
+   *
+   * @private
+   * @returns {{cluster?: object}}
+   */
+  _clusterOptions() {
+    return this.settings?.compact === true ? { cluster: { maxItems: 1, showStipes: false, fitOnDoubleClick: true } } : {};
+  }
+
+  /**
+   * The merged items shown now (vis-timeline has no public method for them).
+   *
+   * @private
+   * @returns {Array<object>}
+   */
+  _clusters() {
+    return this.settings?.compact === true ? this.timeline?.itemSet?.clusters || [] : [];
+  }
+
+  /**
+   * A click: a merged item stands for all its records. Its items are selected instead of itself, so the selection
+   * stays when they are split by a zoom.
+   *
+   * @private
+   * @param {Array<string>} ids Ids of items and merged items.
+   */
+  _onSelect(ids) {
+    const items = expandClusters(ids, this._clusters());
+
+    if (this.settings?.compact === true) {
+      this.timeline.setSelection(items, { focus: false });
+      this._markMerged();
+    }
+    this.onSelectionChange?.(this._recordsForItems(items));
+  }
+
+  /**
+   * Draws the merged items that contain a selected record as selected.
+   *
+   * @private
+   */
+  _markMerged() {
+    const clusters = this._clusters();
+    if (!clusters.length) return;
+    const selection = new Set(this.timeline.getSelection());
+
+    for (const cluster of clusters) {
+      const selected = clusterItemIds(cluster).some((id) => selection.has(id));
+      if (selected && !cluster.selected) cluster.select();
+      else if (!selected && cluster.selected) cluster.unselect();
+    }
   }
 
   /**
@@ -308,23 +434,37 @@ export class VisTimelineEngine {
   /**
    * The first and last date of the items with a margin of 5% (labels at the edges stay visible).
    *
+   * @param {function(object): boolean} [taken] Which items, default all.
    * @returns {{min: Date, max: Date}|null}
    */
-  _itemExtent() {
+  _itemExtent(taken = () => true) {
+    const { first, last } = this._itemDates(taken);
+    if (!Number.isFinite(first) || !Number.isFinite(last)) return null;
+    // a single date: one year around it
+    const margin = Math.max((last - first) * 0.05, TIMELINE_ZOOM_UNITS.years / 2);
+    return { min: new Date(first - margin), max: new Date(last + margin) };
+  }
+
+  /**
+   * The first and last date of items, infinite when they have none.
+   *
+   * @private
+   * @param {function(object): boolean} taken Which items.
+   * @returns {{first: number, last: number}} Milliseconds.
+   */
+  _itemDates(taken) {
     let first = Infinity;
     let last = -Infinity;
 
     this.items.forEach((item) => {
+      if (!taken(item)) return;
       const start = new Date(item.start).valueOf();
       const end = item.end != null ? new Date(item.end).valueOf() : start;
       if (Number.isFinite(start)) first = Math.min(first, start);
       if (Number.isFinite(end)) last = Math.max(last, end);
     });
 
-    if (!Number.isFinite(first) || !Number.isFinite(last)) return null;
-    // a single date: one year around it
-    const margin = Math.max((last - first) * 0.05, TIMELINE_ZOOM_UNITS.years / 2);
-    return { min: new Date(first - margin), max: new Date(last + margin) };
+    return { first, last };
   }
 
   /**
@@ -404,6 +544,11 @@ export class VisTimelineEngine {
    * @returns {string} HTML string for the item content.
    */
   _template(item) {
+    if (item.isCluster) {
+      return `<span class="htl-item htl-merged" title="${escapeHtml(clusterDates(item, this.settings.language))}">` +
+               `${(item.uiItems || []).length}</span>`;
+    }
+
     const kind = item.temporalKind || "exact";
     const scaled = kind === "range" || kind === "fuzzy-range";
     const labelMode = this.settings.labelMode || "full";

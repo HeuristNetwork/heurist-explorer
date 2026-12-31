@@ -706,6 +706,10 @@ Replaces decision 8 (no drill-down in Explorer) and the checkbox *A click shows 
   a module*). What they find is not sent back to the crosstab.
 - **Publish**: no field; the page always gets `cellClick: 'none'` (it has no other module).
 - **Limit**: 1,000 records for *Selection* (a list of ids), a message above it; *Show data* sends the query, no limit.
+- **Text queries, 2026-12-30** (changes the first point): a crosstab whose query is a plain `key:value` text (`t:1114`) has
+  clickable cells too; the text is converted for the query of the cell (`strictTextToJson`). Text with OR, brackets, bare
+  words or links stays not clickable. Charts show the pointer cursor over what can be clicked; a cell without records can
+  not be clicked, as in the table.
 - **Older crosstabs** with `visitor.drill`: a website element without its own *Cell click* works as *Show data*. The
   designer keeps the value but does not show it; no server change.
 

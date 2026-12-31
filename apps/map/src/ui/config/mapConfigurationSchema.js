@@ -33,6 +33,7 @@ import {
   nullableZoom,
   serializeConfigurationSettings,
   stringValue,
+  timeFilterMode,
   unwrapSettings
 } from './configurationUtils.js';
 
@@ -122,7 +123,8 @@ function normalizeOptions(source, defaults) {
       allowed: nullableList(documents.allowed, { numeric: true }),
       initiallyActive: documents.initiallyActive === undefined
         ? defaults.mapDocuments.initiallyActive
-        : nullableIdentifier(documents.initiallyActive, { numeric: true, allowDynamic: true })
+        : nullableIdentifier(documents.initiallyActive, { numeric: true, allowDynamic: true }),
+      resultOverlay: boolean(documents.resultOverlay, defaults.mapDocuments.resultOverlay)
     },
     baseMaps: {
       allowed: nullableList(baseMaps.allowed),
@@ -135,7 +137,7 @@ function normalizeOptions(source, defaults) {
       zoomOnSelection: boolean(interaction.zoomOnSelection, defaults.interaction.zoomOnSelection),
       zoomToSelection: boolean(interaction.zoomToSelection, defaults.interaction.zoomToSelection),
       zoomToResult: boolean(interaction.zoomToResult, defaults.interaction.zoomToResult),
-      timeFilter: boolean(interaction.timeFilter, defaults.interaction.timeFilter)
+      timeFilter: timeFilterMode(interaction.timeFilter, defaults.interaction.timeFilter)
     }
   };
 }

@@ -170,3 +170,57 @@ test('a new current result is zoomed to with Zoom to extent, the same result aga
   await app.setDynamicDataSources({ currentDataSource: source(2) });
   assert.equal(renders.at(-1).fit, false);
 });
+
+test('a band of the host is the first one of every document, loaded once, and leads the zoom (plan 44)', async () => {
+  const { app, calls, renders } = fixture();
+  await app.setDynamicDataSources({ currentDataSource: source(1) });
+  await app.addLayer({ id: 'story', title: 'StoryMap: War', query: [{ ids: '7,8' }], fit: true });
+  assert.deepEqual(app.getLayers().map((layer) => layer.id), ['story', 'current-results']);
+  assert.deepEqual([renders.at(-1).fit, renders.at(-1).fitGroups], [true, ['story']]);
+  await app.activateMapDocument(5);
+  assert.deepEqual(app.getLayers().map((layer) => layer.id), ['story', 'map-layer-10-0']);
+  assert.deepEqual(renders.at(-1).fitGroups, ['story']);
+  assert.equal(calls.filter((query) => Array.isArray(query) && query[0]?.ids).length, 1);
+  // the same story: only its title
+  await app.addLayer({ id: 'story', title: 'Other', query: [{ ids: '7,8' }] });
+  assert.equal(calls.filter((query) => Array.isArray(query) && query[0]?.ids).length, 1);
+  assert.equal(app.getLayers()[0].title, 'Other');
+  // the query of a website page is one band more; the state has no band of the host
+  await app.setQuery('t:3');
+  assert.deepEqual(app.getLayers().map((layer) => layer.id), ['story', 'current', 'map-layer-10-0']);
+  assert.deepEqual(app.getState().contexts.map((context) => context.id), ['current', 'map-layer-10-0']);
+  assert.equal(await app.removeLayer('story'), true);
+  assert.deepEqual(app.getLayers().map((layer) => layer.id), ['current', 'map-layer-10-0']);
+  await app.activateMapDocument('dynamic');
+  assert.deepEqual(app.getLayers().map((layer) => layer.id), ['current-results']);
+  assert.equal(await app.removeLayer('story'), false);
+});
+
+test('the controls are locked while a story map leads the timeline (plan 44)', () => {
+  const { app } = fixture();
+  let changed = 0;
+  app.addEventListener('heurist-timeline-documents-changed', () => changed++);
+  assert.equal(app.setControlsLocked(true), true);
+  assert.equal(app.setControlsLocked(true), false);
+  assert.equal(app.controlsLocked, true);
+  assert.equal(changed, 1);
+});
+
+test('resultOverlay: the current result is a band of the map document shown (plan 44)', async () => {
+  const { app, calls, renders } = fixture();
+  app.config.documents = { resultOverlay: true };
+  await app.setDynamicDataSources({ currentDataSource: source(1) });
+  await app.activateMapDocument(5);
+  assert.deepEqual(app.getLayers().map((layer) => layer.id), ['current-results', 'map-layer-10-0']);
+  assert.equal(calls.filter((query) => query === 't:1').length, 1, 'not loaded again');
+  await app.setDynamicDataSources({ currentDataSource: source(2) });
+  assert.equal(app.activeDocumentId, '5');
+  assert.equal(calls.at(-1), 't:2');
+  assert.deepEqual(renders.at(-1).fitGroups, ['current-results']);
+  await app.addLayer({ id: 'story', title: 'S', query: [{ ids: '7' }] });
+  assert.deepEqual(app.getLayers().map((layer) => layer.id), ['story', 'current-results', 'map-layer-10-0']);
+  // off again: only the bands of the document
+  app.config.documents = {};
+  await app.removeLayer('story');
+  assert.deepEqual(app.getLayers().map((layer) => layer.id), ['map-layer-10-0']);
+});

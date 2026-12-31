@@ -267,3 +267,81 @@ test('story map: the topic follows the selection made in its module, of any modu
   await tick();
   assert.deepEqual(calls, [['late', [7]]], 'mounted later: the last selection in its module');
 });
+
+/** A Map / Timeline API that shows a map document and tells it. */
+function documentApi(type, calls, document, layers = []) {
+  const api = fakeApi(type, calls);
+  let active = document;
+  return {
+    ...api,
+    getActiveMapDocument: () => (active === 'dynamic' ? { id: `${type}-dyn`, persistent: false } : { id: active }),
+    getDynamicDocument: () => ({ id: `${type}-dyn` }),
+    getLayers: () => layers,
+    activateMapDocument: async (id) => {
+      active = id === `${type}-dyn` ? 'dynamic' : id;
+      calls.push([type, 'document', String(active)]);
+      api.events.dispatchEvent(new CustomEvent(`heurist-${type}-document-activated`, {
+        detail: { document: active === 'dynamic' ? { id, persistent: false, active: true } : { id: active, active: true } }
+      }));
+    }
+  };
+}
+
+test('map document of the page (plan 44): the map decides at the start, without a shared selection; own document of a timeline', async () => {
+  const sync = new PageSync();
+  const calls = [];
+  const links = { from: [], selection: false };
+  // the timeline first, then the map; a timeline mounted later
+  sync.register('t1', 'timeline', documentApi('timeline', calls, 'dynamic'), links);
+  const map = documentApi('map', calls, 25);
+  sync.register('m1', 'map', map, links);
+  await tick();
+  assert.deepEqual(calls, [['timeline', 'document', '25']]);
+  calls.length = 0;
+  sync.register('t2', 'timeline', documentApi('timeline', calls, 'dynamic'), links);
+  await tick();
+  assert.deepEqual(calls, [['timeline', 'document', '25']]);
+  // one with records of its own keeps them at the start; one with its own document neither takes nor gives
+  calls.length = 0;
+  sync.register('t3', 'timeline', documentApi('own', calls, 'dynamic', [{ id: 'current-results' }]), links);
+  const alone = documentApi('timeline', [], 7);
+  sync.register('t4', 'timeline', alone, instanceLinks({ type: 'timeline', records: { from: [] }, selection: false,
+    settings: { options: { mapDocuments: { syncWithMap: false } } } }));
+  sync.register('m2', 'map', documentApi('map2', calls, 30), links);
+  await tick();
+  assert.deepEqual(calls, []);
+  await alone.activateMapDocument(8);
+  await tick();
+  assert.deepEqual(calls, []);
+  await map.activateMapDocument(26);
+  await tick();
+  assert.deepEqual(calls.map(([type, , id]) => `${type} ${id}`), ['map 26', 'timeline 26', 'timeline 26', 'own 26'], 'not the other map');
+});
+
+test('resultOverlay (plan 44): a search does not replace the map document, also not by the other module', async () => {
+  const sync = new PageSync();
+  const calls = [];
+  const over = instanceLinks({ type: 'map', records: { from: ['links'] }, settings: { options: { mapDocuments: { resultOverlay: true } } } });
+  assert.equal(over.resultOverlay, true);
+  sync.register('m1', 'map', documentApi('map', calls, 25), over);
+  sync.register('t1', 'timeline', documentApi('timeline', calls, 25), { from: ['links'] });
+  await tick();
+  calls.length = 0;
+  await sync.setRequest(request('10'));
+  await tick();
+  assert.deepEqual(calls.filter(([type]) => type === 'map'), [['map', 'records', '10']]);
+  assert.deepEqual(calls.filter(([type]) => type === 'timeline'), [['timeline', 'document', 'dynamic'], ['timeline', 'records', '10']]);
+});
+
+test('a search for the map and the timeline: each one shows its result itself, no second document change (plan 44)', async () => {
+  const sync = new PageSync();
+  const calls = [];
+  sync.register('m1', 'map', documentApi('map', calls, 25), { from: ['links'] });
+  sync.register('t1', 'timeline', documentApi('timeline', calls, 25), { from: ['links'] });
+  await tick();
+  calls.length = 0;
+  await sync.setRequest(request('10'));
+  await tick();
+  const documents = calls.filter(([, what]) => what === 'document');
+  assert.deepEqual(documents.map(([type]) => type).sort(), ['map', 'timeline'], 'one change each');
+});

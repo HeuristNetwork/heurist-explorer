@@ -43,7 +43,9 @@ export const HEURIST_MAP_OPTIONS_DEFAULTS = Object.freeze({
   }),
   mapDocuments: Object.freeze({
     allowed: null,
-    initiallyActive: null
+    initiallyActive: null,
+    // website page: the current result as one more layer of the map document shown (plan 44)
+    resultOverlay: false
   }),
   baseMaps: Object.freeze({
     allowed: null,
@@ -58,7 +60,8 @@ export const HEURIST_MAP_OPTIONS_DEFAULTS = Object.freeze({
     zoomToSelection: false,
     // zoom to the result of the current Query Source when it is loaded (2026-12-18)
     zoomToResult: false,
-    timeFilter: true
+    // off | reset | permanent (plan 44; a checkbox before)
+    timeFilter: 'reset'
   })
 });
 

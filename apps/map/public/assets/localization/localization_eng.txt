@@ -131,7 +131,9 @@
 #Enable popups#Enable popups
 #Zoom on selection#Zoom on selection
 #Filter by the timeline#Filter by the timeline
-#Show only the features whose record time overlaps the visible range of the timeline. Features without a date are always shown. Switch the filter on with the clock button on the map; another map document or a new search switches it off.#Show only the features whose record time overlaps the visible range of the timeline. Features without a date are always shown. Switch the filter on with the clock button on the map; another map document or a new search switches it off.
+#Show only the features whose record time overlaps the visible range of the timeline. Features without a date are always shown. Reset by a new result: the clock button on the map switches the filter on; another map document or a new search switches it off. Permanent: the filter is on from the start and stays on; the clock button switches it off.#Show only the features whose record time overlaps the visible range of the timeline. Features without a date are always shown. Reset by a new result: the clock button on the map switches the filter on; another map document or a new search switches it off. Permanent: the filter is on from the start and stays on; the clock button switches it off.
+#Reset by a new result#Reset by a new result
+#Permanent#Permanent
 #Filtered by the timeline#Filtered by the timeline
 #hidden#hidden
 #Click to show all#Click to show all
@@ -412,3 +414,6 @@
 #Add new#Add new
 #Replace ranges of#Replace ranges of
 #or add new?#or add new?
+#Controlled by the story map#Controlled by the story map
+#Show the current result over the map document#Show the current result over the map document
+#A search of the page is shown together with the map document. Off: it replaces the map document.#A search of the page is shown together with the map document. Off: it replaces the map document.

@@ -61,6 +61,7 @@ export class HStoryMap extends HBaseWidget {
    * @param {string} [options.title] Name of the story map: `{title}` of a single story.
    * @param {string} [options.language] Language of the cards and texts.
    * @param {(index: number, item: object) => void} [options.onCurrent] The current element changed.
+   * @param {() => void} [options.onEmpty] There is no story, or it has no elements (plan 44).
    * @param {(recordId: number, options: {pageIds: number[]}) => Promise<{saved?: boolean}|*>} [options.editRecord] Edit a
    *        story element (the Story map editor of Explorer, plan 27q4 §6): the pen and a double click on its card; `pageIds`
    *        = the elements of the story (Prev / Next of the editor); the story is read again after a save.
@@ -227,6 +228,7 @@ export class HStoryMap extends HBaseWidget {
       await this._clearStory();
       await this.options.binding?.clearStory?.().catch(() => {});
       this._showMessage('intro');
+      this.options.onEmpty?.();
       if (this._backgroundByStory()) await this.showBackground();
       return;
     }
@@ -253,6 +255,7 @@ export class HStoryMap extends HBaseWidget {
     if (!story.elements.length) {
       await this.options.binding?.clearStory?.().catch(() => {});
       this._showMessage('empty');
+      this.options.onEmpty?.();
       return;
     }
     this._showMessage(null);

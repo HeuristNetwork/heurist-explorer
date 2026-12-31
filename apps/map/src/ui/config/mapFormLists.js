@@ -15,8 +15,7 @@
  * @since       8.0
  */
 import { getDefaultBaseMaps } from "../../basemaps/defaultBasemaps.js";
-import { MapDocumentListProvider } from "#shared/data/MapDocumentListProvider.js";
-import { RecordTypeProvider } from "#shared/data/RecordTypeProvider.js";
+import { mapDocumentFormLists } from "#shared/data/mapDocumentFormLists.js";
 
 /**
  * The lists of the Map documents and Base maps sections (`termsSource` of the form) and the
@@ -28,22 +27,12 @@ import { RecordTypeProvider } from "#shared/data/RecordTypeProvider.js";
  *          fields: Object<string, object>}>}
  */
 export async function mapFormLists({ apiClient = null } = {}) {
-  let documents = [];
-  let typeId = 0;
-  if (apiClient?.get) {
-    try {
-      const result = await new MapDocumentListProvider({ apiClient, recordTypes: new RecordTypeProvider({ apiClient }) }).search();
-      documents = result?.items || [];
-      typeId = Number(result?.recordTypeId) || 0;
-    } catch {
-      documents = []; // the list cannot be read: the section shows no documents
-    }
-  }
+  const { terms, fields } = await mapDocumentFormLists({ apiClient });
   return {
     terms: {
-      mapDocuments: documents.map((item) => ({ id: Number(item.id), label: item.title || `Map document ${item.id}` })),
+      ...terms,
       baseMaps: getDefaultBaseMaps().map((item) => ({ id: String(item.id), label: item.title || String(item.id) })),
     },
-    fields: typeId > 0 ? { "options.mapDocuments.allowed": { targetTypes: [typeId] } } : {},
+    fields,
   };
 }

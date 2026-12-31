@@ -14,7 +14,7 @@
  */
 
 import { $HR } from '#shared/ui';
-import { sourceAction, showDataAction } from '#shared/ui/documents/SourceActions.js';
+import { CONTROLS_LOCKED, sourceAction, showDataAction } from '#shared/ui/documents/SourceActions.js';
 import { showTimelineMessage } from './timelineMessages.js';
 
 /** Tooltip of a Workspace band whose query has `$X$` values not defined yet. */
@@ -60,7 +60,9 @@ export class TimelineLayerPanel {
         control = element('input', 'h-checkbox');
         control.type = 'checkbox';
         control.checked = layer.visible;
-        control.disabled = layer.parametersRequired || (empty && layer.id !== 'current-results');
+        const locked = this.api.areControlsLocked?.() === true;
+        control.disabled = locked || layer.parametersRequired || (empty && layer.id !== 'current-results');
+        if (locked) control.title = $HR(CONTROLS_LOCKED);
         control.setAttribute('aria-label', `${$HR('Show')} ${layer.title}`);
         control.addEventListener('change', () => Promise.resolve(this.api.setLayerVisibility(layer.id, control.checked)).catch(report));
       }

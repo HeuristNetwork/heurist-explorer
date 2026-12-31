@@ -21,12 +21,14 @@ import {
   normalizeTimelineConfigurationSettings,
   serializeTimelineConfigurationSettings,
 } from "./ui/config/timelineConfigurationSchema.js";
+import { timelineFormLists } from "./ui/config/timelineFormLists.js";
 
-/** The configuration of heurist-timeline: form JSON, defaults, normalizer and serializer. */
+/** The configuration of heurist-timeline: form JSON, defaults, normalizer, serializer and the list of map documents. */
 export const timelineConfiguration = Object.freeze({
   type: "timeline",
   form,
   defaults: createTimelineConfigurationDefaults,
   normalize: normalizeTimelineConfigurationSettings,
   serialize: serializeTimelineConfigurationSettings,
+  formLists: timelineFormLists,
 });

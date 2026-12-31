@@ -151,6 +151,8 @@
 #Top#En haut
 #Bottom#En bas
 #Stack overlapping items#Empiler les éléments qui se chevauchent
+#Merge close items#Regrouper les éléments proches
+#On: items of a band that are close to each other at the current zoom are shown as one item with their number. Zoom in to see them separately.#Activé : les éléments d’une bande proches les uns des autres au zoom actuel sont affichés comme un seul élément avec leur nombre. Zoomez pour les voir séparément.
 #Show record type icon#Afficher l’icône du type d’enregistrement
 #Off: the items have no icon before the label.#Désactivé : les éléments n’ont pas d’icône avant le libellé.
 #Hide band labels#Masquer les libellés des bandes
@@ -234,3 +236,13 @@
 #Use strict century#Utiliser le siècle strict
 #On: the 20th century is 1901-2000. Off: 1900-1999. The same for millennia; also for the map filter by the timeline.#Activé : le XXe siècle va de 1901 à 2000. Désactivé : de 1900 à 1999. De même pour les millénaires ; s’applique aussi au filtre de la carte par la chronologie.
 #Edit time fields#Modifier les champs temporels
+#Controlled by the story map#Géré par la carte narrative
+#Map documents#Documents cartographiques
+#Allowed map documents#Documents cartographiques autorisés
+#None: all map documents#Aucun : tous les documents cartographiques
+#Default document#Document par défaut
+#Workspace/Filtered Result#Espace de travail/Résultat filtré
+#Show the same map document as the map#Afficher le même document cartographique que la carte
+#The timeline follows the map document of the Map element of the page, and the map follows the timeline.#La chronologie suit le document cartographique de l’élément Carte de la page, et la carte suit la chronologie.
+#Show the current result over the map document#Afficher le résultat courant par-dessus le document cartographique
+#A search of the page is shown together with the map document. Off: it replaces the map document.#Une recherche de la page est affichée avec le document cartographique. Désactivé : elle le remplace.

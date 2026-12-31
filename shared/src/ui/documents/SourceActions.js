@@ -15,6 +15,9 @@
 
 import { $HR } from '#shared/ui';
 
+/** Tooltip of the controls a story map keeps disabled (setControlsLocked of Map and Timeline, plan 44). */
+export const CONTROLS_LOCKED = 'Controlled by the story map';
+
 /**
  * Build a small icon-only action button that reports async failures to `onError`.
  *

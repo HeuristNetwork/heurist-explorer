@@ -58,3 +58,28 @@ test('a clear while a layer is added: nothing stays', async () => {
   await shown;
   assert.equal(api.onMap.size, 0);
 });
+
+test('lockControls: the panel of the map is locked while a story is shown, also after its background (plan 44)', async () => {
+  const locks = [];
+  let active = 'dynamic';
+  const api = {
+    ...slowMap(),
+    getActiveMapDocument: () => ({ id: active }),
+    getMapDocuments: () => [{ id: 25 }],
+    activateMapDocument: async (id) => { active = id; },
+    setControlsLocked: (value) => locks.push(value)
+  };
+  const settings = { map: { duration: 0, animation: { steps: [] } } };
+  const binding = new StoryMapBinding({ getMap: () => api, settings, lockControls: true });
+  await binding.showElement(place(1));
+  await binding.showBackground({ mapDocument: 25 });
+  assert.deepEqual(locks, [true], 'another background does not unlock it');
+  await binding.clearStory();
+  await binding.showElement(place(1));
+  await binding.clear();
+  assert.deepEqual(locks, [true, false, true, false]);
+  // Explorer: not locked
+  locks.length = 0;
+  await new StoryMapBinding({ getMap: () => api, settings }).showElement(place(1));
+  assert.deepEqual(locks, []);
+});

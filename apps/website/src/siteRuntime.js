@@ -1242,7 +1242,7 @@ async function moduleStart(instance, config) {
   }
   if (!request && links.own) request = await instanceSourceRequest(instance, config.runtime || {});
   if (!request) request = sync?.latest(links.from) ?? null;
-  return { state: request ? filterInstanceState(instance.type, state, request) : state, request };
+  return { state: request ? filterInstanceState(instance.type, state, request, instance.settings?.options?.mapDocuments) : state, request };
 }
 
 /**
@@ -1253,9 +1253,11 @@ async function moduleStart(instance, config) {
  * @param {string} type Module type.
  * @param {object|null} state The stored state.
  * @param {{dataSource: object, raw: object, values: object, missing: string[]}} request pageFilterRequest.
+ * @param {{resultOverlay?: boolean, initiallyActive?: *}|null} [documents] Map document settings of Map / Timeline: with
+ *        `resultOverlay` the module starts with its map document, the records are shown over it (plan 44).
  * @returns {object}
  */
-export function filterInstanceState(type, state, request) {
+export function filterInstanceState(type, state, request, documents = null) {
   const base = state && typeof state === 'object' ? { ...state } : {};
   const { dataSource } = request;
   const query = dataSource.request.q;
@@ -1265,7 +1267,7 @@ export function filterInstanceState(type, state, request) {
     case 'data':
       return { ...base, querySourceId: null, query, dataSource, title: dataSource.title, fields: dataSource.presentation?.data?.fields || [] };
     case 'map':
-      return { ...base, query, activeDocumentId: 'dynamic' };
+      return { ...base, query, ...(documents?.resultOverlay === true ? {} : { activeDocumentId: 'dynamic' }) };
     case 'graph':
       return { ...base, query, querySourceId: null, querySourceTitle: dataSource.title,
         ...(dataSource.request.rules?.length ? { expansions: { rules: dataSource.request.rules } } : { expansions: null }) };
@@ -1273,7 +1275,8 @@ export function filterInstanceState(type, state, request) {
       // the stored snapshot and bands would win over the query
       delete base.moduleState;
       delete base.contexts;
-      return { ...base, query, currentDataSource: dataSource, activeDocumentId: 'dynamic' };
+      return { ...base, query, currentDataSource: dataSource,
+        activeDocumentId: (documents?.resultOverlay === true ? base.activeDocumentId ?? documents.initiallyActive : null) ?? 'dynamic' };
     }
     default:
       return base;

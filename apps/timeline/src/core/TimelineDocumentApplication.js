@@ -36,8 +36,10 @@ export class TimelineDocumentApplication extends TimelineApplication {
     this.activeDocumentId = 'dynamic';
     this.currentDataSource = null;
     this.workspaceDataSources = [];
-    // bands of the host after the Workspace ones (the story of a Story map, 27q3 review 6)
+    // bands of the host by id, first in whichever document is shown (the story of a Story map, 27q3 review 6, plan 44)
     this.hostLayers = new Map();
+    // a story map leads the timeline: its panel is disabled (plan 44)
+    this.controlsLocked = false;
     this.activeDataSourceKey = null;
     this.activeLayerId = null;
     this.documentBands = new Map();
@@ -54,11 +56,12 @@ export class TimelineDocumentApplication extends TimelineApplication {
    */
   async setContexts(contexts, { preserveSelection = false } = {}) {
     this.cancelBandLoads();
-    this.contexts = (contexts || []).filter((context) => context.query || context.ids?.length).map((context, index) => ({
+    this.contexts = (contexts || []).filter((context) => (context.query || context.ids?.length) && !context.hostLayer).map((context, index) => ({
       ...context, id: String(context.id ?? `context-${index + 1}`), title: context.title || `Band ${index + 1}`,
       visible: context.visible !== false, options: context.options || {}, items: [], loadState: 'deferred'
     }));
     this.documentBands.set(this.activeDocumentId, this.contexts);
+    this.placeHostBands();
     if (!preserveSelection) this.selection = [];
     await this.loadVisibleBands({ fit: true });
     return this.getState();
@@ -187,12 +190,14 @@ export class TimelineDocumentApplication extends TimelineApplication {
       this.cancelBandLoads();
       this.activeDocumentId = id;
       this.contexts = this.documentBands.get(id) || [];
+      this.placeHostBands();
       entry.activating = false;
       entry.loadState = 'loaded';
       this.dispatch('heurist-timeline-document-activated', { document: this.getActiveMapDocument() });
       await this.renderBands();
       this.applySavedVisibility();
-      await this.loadVisibleBands({ fit: true });
+      // the story of a story map keeps the view
+      await this.loadVisibleBands({ fit: true, fitBands: this.fittedHostBands() });
       return this.getActiveMapDocument();
     } catch (error) {
       if (serial !== this.activationSerial || controller.signal.aborted) return null;
@@ -238,11 +243,7 @@ export class TimelineDocumentApplication extends TimelineApplication {
     const current = previous.find((band) => band.id === 'current-results');
     const desired = [this.bandFromSource(this.currentDataSource, 'current-results', {
       visible: current?.visible ?? true, emptyStub: !this.currentDataSource
-    }), ...this.workspaceDataSources.map((source) => this.bandFromSource(source, `workspace-${stableHash(source.reference.key)}`, { workspaceEntry: true })),
-    ...[...this.hostLayers].map(([id, layer]) => ({
-      id, title: layer.title, query: layer.query, request: { q: layer.query }, timefields: null, fields: [], visible: true,
-      options: {}, loadState: 'deferred', items: [], hostLayer: true
-    }))];
+    }), ...this.workspaceDataSources.map((source) => this.bandFromSource(source, `workspace-${stableHash(source.reference.key)}`, { workspaceEntry: true }))];
     const bands = desired.map((band) => {
       const old = previous.find((item) => item.id === band.id);
       if (old && JSON.stringify([old.request, old.timefields, old.fields]) === JSON.stringify([band.request, band.timefields, band.fields])) {
@@ -255,19 +256,53 @@ export class TimelineDocumentApplication extends TimelineApplication {
     });
     this.documentBands.set('dynamic', bands);
     if (this.activeDocumentId === 'dynamic') this.contexts = bands;
+    this.placeHostBands();
   }
 
   /**
-   * Add a band of the host to the dynamic document, after the Workspace bands (27q3 review 6: the story of a Story map
-   * in Explorer's timeline). Not a DataSource: no Show data, no Workspace action. The same id replaces the band.
+   * Put the bands of the host first in the active document and take them out of the others (plan 44): they stay, loaded,
+   * when another map document is shown. With `mapDocuments.resultOverlay` (a website page) the band of the current
+   * result follows them.
    *
-   * @param {{id?: string, title?: string, query: *}} layer
+   * @returns {void}
+   * @private
+   */
+  placeHostBands() {
+    const result = this.config.documents?.resultOverlay === true && this.activeDocumentId !== 'dynamic' && this.currentDataSource
+      ? (this.documentBands.get('dynamic') || []).find((band) => band.id === 'current-results') : null;
+    for (const [id, bands] of this.documentBands) {
+      const own = bands.filter((band) => !band.hostLayer && (id === 'dynamic' || band.id !== 'current-results'));
+      this.documentBands.set(id, id === this.activeDocumentId ? [...this.hostLayers.values(), ...(result ? [result] : []), ...own] : own);
+    }
+    this.contexts = this.documentBands.get(this.activeDocumentId) || this.contexts;
+  }
+
+  /** @private @returns {Array<string>} Ids of the bands of the host the timeline zooms to (`fit` of addLayer). */
+  fittedHostBands() {
+    return [...this.hostLayers.values()].filter((band) => band.fit).map((band) => band.id);
+  }
+
+  /**
+   * Add a band of the host, the first one of whichever document is shown (27q3 review 6, plan 44: the story of a Story
+   * map). Not a DataSource: no Show data, no Workspace action. The same id replaces the band.
+   *
+   * @param {{id?: string, title?: string, query: *, fit?: boolean}} layer `fit`: zoom to the items of the band, now and
+   *        when another document is shown.
    * @returns {Promise<string>} Id of the band.
    */
-  async addLayer({ id = null, title = '', query } = {}) {
+  async addLayer({ id = null, title = '', query, fit = false } = {}) {
     const key = String(id || `host-layer-${this.hostLayers.size + 1}`);
-    this.hostLayers.set(key, { title: String(title || 'Layer'), query });
-    await this.refreshDynamicBands();
+    const old = this.hostLayers.get(key);
+    const name = String(title || 'Layer');
+    if (old && JSON.stringify(old.query) === JSON.stringify(query)) Object.assign(old, { title: name, fit: fit === true });
+    else {
+      this.abortControllers.get(key)?.abort();
+      this.hostLayers.set(key, {
+        id: key, title: name, query, request: { q: query }, timefields: null, fields: [], visible: old?.visible ?? true,
+        options: {}, loadState: 'deferred', items: [], hostLayer: true, fit: fit === true
+      });
+    }
+    await this.refreshHostBands({ fit: fit === true });
     return key;
   }
 
@@ -279,19 +314,30 @@ export class TimelineDocumentApplication extends TimelineApplication {
    */
   async removeLayer(id) {
     if (!this.hostLayers.delete(String(id))) return false;
-    await this.refreshDynamicBands();
+    this.abortControllers.get(String(id))?.abort();
+    await this.refreshHostBands();
     return true;
   }
 
-  /** @private The dynamic bands again and, when the dynamic document is shown, drawn and loaded. */
-  async refreshDynamicBands() {
-    if (this.activeDocumentId === 'dynamic') this.cancelBandLoads();
-    this.rebuildDynamicBands();
+  /** @private The bands of the host changed: drawn and loaded in the active document. */
+  async refreshHostBands({ fit = false } = {}) {
+    this.placeHostBands();
     this.dispatch('heurist-timeline-documents-changed', {});
-    if (this.activeDocumentId === 'dynamic') {
-      await this.renderBands();
-      await this.loadVisibleBands();
-    }
+    await this.renderBands();
+    await this.loadVisibleBands({ fit, fitBands: this.fittedHostBands() });
+  }
+
+  /**
+   * Disable the choice of the map document and of the bands in the panel, while a story map leads the timeline (plan 44).
+   *
+   * @param {boolean} locked
+   * @returns {boolean} Whether it changed.
+   */
+  setControlsLocked(locked) {
+    if (this.controlsLocked === Boolean(locked)) return false;
+    this.controlsLocked = Boolean(locked);
+    this.dispatch('heurist-timeline-documents-changed', {});
+    return true;
   }
 
   /**
@@ -345,6 +391,10 @@ export class TimelineDocumentApplication extends TimelineApplication {
     if (this.activeDocumentId === 'dynamic') {
       await this.renderBands();
       await this.loadVisibleBands({ fit: newResult && this.config.behaviour?.zoomToExtent !== false });
+    } else if (this.contexts.some((band) => band.id === 'current-results')) {
+      // the current result over a map document (plan 44)
+      await this.renderBands();
+      await this.loadVisibleBands({ fit: newResult && this.config.behaviour?.zoomToExtent !== false, fitBands: ['current-results'] });
     }
     return this.getDynamicDocument();
   }
@@ -364,14 +414,15 @@ export class TimelineDocumentApplication extends TimelineApplication {
   /**
    * Load every visible, not-yet-loaded band of the active document, then re-render.
    *
-   * @param {{fit?: boolean}} [options] Set `fit` to zoom the viewport to the newly rendered items.
+   * @param {{fit?: boolean, fitBands?: Array<string>|null}} [options] Set `fit` to zoom the viewport to the newly
+   *        rendered items; `fitBands`: only to the items of these bands, when they have some.
    * @returns {Promise<void>} Resolves once loading and rendering complete.
    */
-  async loadVisibleBands({ fit = false } = {}) {
+  async loadVisibleBands({ fit = false, fitBands = null } = {}) {
     const generation = this.generation;
     await Promise.all(this.contexts.filter((band) => band.visible && !band.emptyStub && band.loadState === 'deferred').map((band) => this.loadBand(band)));
     if (this.starting && this.config.behaviour?.zoomToExtent === false) fit = false;
-    if (generation === this.generation) await this.renderBands({ fit });
+    if (generation === this.generation) await this.renderBands({ fit, fitBands });
   }
 
   /**
@@ -423,15 +474,15 @@ export class TimelineDocumentApplication extends TimelineApplication {
   /**
    * Push the active document's visible, loaded bands and their items into the rendering engine.
    *
-   * @param {{fit?: boolean}} [options] Set `fit` to zoom the viewport to the rendered items.
+   * @param {{fit?: boolean, fitBands?: Array<string>|null}} [options] As loadVisibleBands.
    * @returns {Promise<void>} Resolves once the engine has rendered the update.
    */
-  async renderBands({ fit = false } = {}) {
+  async renderBands({ fit = false, fitBands = null } = {}) {
     const visible = this.contexts.filter((band) => band.visible && band.items?.length);
     await this.engine.setData({
       groups: visible.map((band, order) => ({ id: band.id,
         content: `<span data-timeline-band="${escapeHtml(band.id)}">${escapeHtml(band.title)}</span>`, order })),
-      items: visible.flatMap((band) => band.items), fit
+      items: visible.flatMap((band) => band.items), fit, ...(fit && fitBands?.length ? { fitGroups: fitBands } : {})
     });
     await this.engine.setSelection(this.selection, { zoom: false });
     this.dispatch('heurist-timeline-layer-state-changed', {});
@@ -448,7 +499,7 @@ export class TimelineDocumentApplication extends TimelineApplication {
       || this.contexts.find((band) => band.id !== 'current-results' && band.options?.dataSource?.reference.key === this.activeDataSourceKey);
     return this.contexts.map((band) => ({
       id: band.id, title: band.title, recordId: band.recordId, visible: band.visible, loadState: band.loadState,
-      error: band.error, count: band.items?.length || 0, emptyStub: band.emptyStub,
+      error: band.error, count: band.items?.length || 0, emptyStub: band.emptyStub, hostLayer: band.hostLayer === true,
       partial: band.response?.pagination?.hasMore === true || band.response?.pagination?.isPartial === true
         || Number(band.response?.pagination?.total) > Number(band.response?.records?.length),
       options: band.options, workspaceEntry: band.workspaceEntry, parametersRequired: band.parametersRequired === true,
@@ -609,7 +660,9 @@ export class TimelineDocumentApplication extends TimelineApplication {
    * @returns {object} Current application state.
    */
   getState() {
-    return { ...super.getState(), activeDocumentId: this.activeDocumentId, currentDataSource: this.currentDataSource,
+    const state = super.getState();
+    // the bands of the host are not a part of the timeline (a published page has its own story map)
+    return { ...state, contexts: state.contexts.filter((context) => !this.hostLayers.has(context.id)), activeDocumentId: this.activeDocumentId, currentDataSource: this.currentDataSource,
       workspaceDataSources: this.workspaceDataSources, activeDataSourceKey: this.activeDataSourceKey,
       bandVisibility: { ...this.savedBandVisibility, ...Object.fromEntries([...this.documentBands].map(([id, bands]) => [id, Object.fromEntries(bands.map((band) => [band.id, band.visible]))])) },
       range: this.engine.getRange?.() };

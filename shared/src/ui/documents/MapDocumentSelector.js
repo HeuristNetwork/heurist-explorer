@@ -14,6 +14,10 @@
  */
 
 import { $HR } from '#shared/ui';
+import { CONTROLS_LOCKED } from './SourceActions.js';
+
+/** Selectors made so far: every one has its own group of radio buttons (a page can have a map and a timeline, plan 44). */
+let selectorCount = 0;
 
 /** Renders the list of MapDocuments available to the current map, with selection and edit controls. */
 export class MapDocumentSelector {
@@ -26,6 +30,7 @@ export class MapDocumentSelector {
     this.dynamicExtent = dynamicExtent;
     this.api = api;
     this.container = container;
+    this.radioName = `heurist-map-document-${++selectorCount}`;
   }
 
   /**
@@ -35,20 +40,21 @@ export class MapDocumentSelector {
    * @param {*} activeId Id of the currently active document.
    * @param {Function} [createActiveContent] Returns extra content to render for the active document.
    * @param {{editingEnabled?: boolean, onEditDocument?: Function|null, onActivateDocument?: Function|null,
-   *        onSwitchOff?: Function|null}} [options] `onSwitchOff`: the list starts with the choice *Off*.
+   *        onSwitchOff?: Function|null, locked?: boolean}} [options] `onSwitchOff`: the list starts with the choice *Off*;
+   *        `locked`: the choice is shown but disabled (a story map leads the module, plan 44).
    * @returns {void}
    */
-  render(documents, activeId, createActiveContent, { editingEnabled = false, onEditDocument = null, onActivateDocument = null, onSwitchOff = null } = {}) {
+  render(documents, activeId, createActiveContent, { editingEnabled = false, onEditDocument = null, onActivateDocument = null, onSwitchOff = null, locked = false } = {}) {
     this.container.replaceChildren();
     if (onSwitchOff && documents.length) {
-      this.container.append(createOffBlock(!documents.some((item) => String(item.id) === String(activeId)), onSwitchOff));
+      this.container.append(createOffBlock(!documents.some((item) => String(item.id) === String(activeId)), onSwitchOff, locked, this.radioName));
     }
     for (const item of documents) {
       const active = String(item.id) === String(activeId);
       const block = document.createElement('div');
       block.className = `heurist-map-document-block${active ? ' active' : ''}`;
       block.append(createRow(item, active, this.api, {
-        editingEnabled, onEditDocument, onActivateDocument, zoomable: this.dynamicExtent || item.persistent !== false
+        editingEnabled, onEditDocument, onActivateDocument, locked, radioName: this.radioName, zoomable: this.dynamicExtent || item.persistent !== false
       }));
       if (active && createActiveContent) {
         const content = createActiveContent(item);
@@ -65,21 +71,24 @@ export class MapDocumentSelector {
  *
  * @param {boolean} checked Whether no document of the list is shown now.
  * @param {Function} onSwitchOff Called when it is selected.
+ * @param {boolean} [locked] Shown but disabled.
+ * @param {string} [radioName] Name of the radio group.
  * @returns {HTMLElement} The block element.
  */
-function createOffBlock(checked, onSwitchOff) {
+function createOffBlock(checked, onSwitchOff, locked = false, radioName = 'heurist-map-document') {
   const block = document.createElement('div');
   block.className = 'heurist-map-document-block';
   const row = document.createElement('div');
   row.className = 'heurist-map-document-row';
   const label = document.createElement('label');
   label.className = 'heurist-map-row-main';
-  label.title = $HR('Hide the map document');
+  label.title = $HR(locked ? CONTROLS_LOCKED : 'Hide the map document');
   const selector = document.createElement('input');
   selector.type = 'radio';
   selector.className = 'h-checkbox';
-  selector.name = 'heurist-map-document';
+  selector.name = radioName;
   selector.checked = checked;
+  selector.disabled = locked;
   selector.addEventListener('change', () => { if (selector.checked) onSwitchOff(); });
   const title = document.createElement('span');
   title.className = 'heurist-map-document-title';
@@ -97,11 +106,13 @@ function createOffBlock(checked, onSwitchOff) {
  * @param {boolean} active Whether this document is currently active.
  * @param {object} api Map's public API.
  * @param {{editingEnabled?: boolean, onEditDocument?: Function|null, onActivateDocument?: Function|null,
- *        zoomable?: boolean}} [options] `zoomable`: with the button *Zoom to map document extent*.
+ *        locked?: boolean, zoomable?: boolean, radioName?: string}} [options] `locked`: the radio button is disabled; `zoomable`: with the
+ *        button *Zoom to map document extent*.
  * @returns {HTMLElement} The row element.
  */
 function createRow(item, active, api, {
-  editingEnabled = false, onEditDocument = null, onActivateDocument = null, zoomable = true
+  editingEnabled = false, onEditDocument = null, onActivateDocument = null, locked = false, zoomable = true,
+  radioName = 'heurist-map-document'
 } = {}) {
   const row = document.createElement('div');
   row.className = 'heurist-map-document-row';
@@ -120,8 +131,10 @@ function createRow(item, active, api, {
     selector = document.createElement('input');
     selector.type = 'radio';
     selector.classList.add('h-checkbox');
-    selector.name = 'heurist-map-document';
+    selector.name = radioName;
     selector.checked = active;
+    selector.disabled = locked;
+    if (locked) selector.title = $HR(CONTROLS_LOCKED);
     selector.setAttribute('aria-label', `${$HR('Activate')} ${item.title}`);
     selector.addEventListener('change', () => {
       if (selector.checked) {

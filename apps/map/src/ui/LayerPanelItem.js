@@ -15,7 +15,7 @@
 
 import { createLayerLegend } from './legend/LegendRenderer.js';
 import { $HR } from '#shared/ui';
-import { showDataAction } from '#shared/ui/documents/SourceActions.js';
+import { CONTROLS_LOCKED, showDataAction } from '#shared/ui/documents/SourceActions.js';
 import { showMapMessage } from './mapMessages.js';
 
 /** Tooltip of a Workspace layer whose query has `$X$` values not defined yet. */
@@ -42,6 +42,8 @@ export class LayerPanelItem {
     this.onEditLayer = onEditLayer;
     this.showLegend = showLegend !== false;
     this.showWorkspaceActions = showWorkspaceActions !== false;
+    // a story map leads the map (plan 44): the visibility and the thematic map can not be changed
+    this.locked = api.areControlsLocked?.() === true;
     this.element = this.create();
   }
 
@@ -251,6 +253,7 @@ export class LayerPanelItem {
     radio.classList.add('h-checkbox');
     radio.name = `heurist-map-layer-theme-${this.layer.id}`;
     radio.checked = checked;
+    radio.disabled = this.locked === true;
     radio.value = themeIndex == null ? 'default' : String(themeIndex);
     radio.addEventListener('change', () => {
       if (!radio.checked) return;
@@ -261,6 +264,7 @@ export class LayerPanelItem {
     text.className = 'h-i18n';
     text.textContent = /^Theme \d+$/.test(labelText)
       ? labelText.replace('Theme', $HR('Theme')) : $HR(labelText);
+    if (this.locked) label.title = $HR(CONTROLS_LOCKED);
     label.append(radio, text);
     return label;
   }
@@ -305,13 +309,14 @@ export class LayerPanelItem {
     checkbox.classList.add('h-checkbox');
     checkbox.checked = this.layer.visible;
     const parametersRequired = this.layer.options?.parametersRequired === true;
-    checkbox.disabled = this.layer.options?.emptyCurrentResult === true || parametersRequired
+    checkbox.disabled = this.locked === true || this.layer.options?.emptyCurrentResult === true || parametersRequired
       || (this.empty && String(this.layer.id) !== 'current-results');
     checkbox.title = this.layer.loadState === 'deferred'
       ? $HR('Layer has not been loaded')
       : $HR('Layer loaded');
     if (this.empty) checkbox.title = getLayerPresentation(this.layer).title;
     if (parametersRequired) checkbox.title = $HR(PARAMETERS_REQUIRED);
+    if (this.locked) checkbox.title = $HR(CONTROLS_LOCKED);
     checkbox.addEventListener('change', async () => {
       const requested = checkbox.checked;
       try {

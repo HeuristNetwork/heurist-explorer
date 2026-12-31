@@ -6,9 +6,11 @@
 .heurist-timeline-toolbar+ :is(#heurist-timeline,.heurist-timeline-host){height:calc(100% - 34px)}
 .heurist-timeline-toolbar .heurist-icon-button{width:30px;height:28px}
 
-/* central date / current range beside the toolbar (timeline.dateMode) */
-.heurist-timeline-toolbar .htl-date-mode{margin-left:8px}
-.htl-date{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* central date / current range beside the toolbar (timeline.dateMode): its button and the date in one box */
+.htl-date-box{display:inline-flex;align-items:center;flex:0 1 auto;min-width:0;height:28px;margin-left:8px;padding-right:8px;
+  box-sizing:border-box;border:1px solid var(--h-color-border);border-radius:4px;background:var(--h-color-bg)}
+.heurist-timeline-toolbar .htl-date-mode{height:26px}
+.htl-date{flex:0 1 auto;min-width:0;font-weight:bold;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* line in the centre, as .vis-current-time (today) of vis-timeline */
 .htl-center-line .vis-panel.vis-background.vis-vertical::after{
   content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;z-index:1;
@@ -85,6 +87,12 @@
 .htl-grad-1{background:radial-gradient(var(--htl-bar-color),var(--htl-bar-color-soft) 73%)}
 .htl-grad-2{background:linear-gradient(to left,var(--htl-bar-color),var(--htl-bar-color-soft) 60%)}
 .htl-grad-3{background:linear-gradient(to right,var(--htl-bar-color),var(--htl-bar-color-soft) 60%)}
+
+/* ---- merged items (compact mode, a cluster of vis-timeline) ------------------ */
+.vis-item.vis-cluster:not(.vis-selected){background-color:var(--htl-bar-color-soft)!important;border:1px solid var(--htl-bar-color)!important}
+.vis-item.vis-cluster{box-sizing:border-box;min-width:24px;height:18px;border-radius:9px;cursor:pointer}
+.vis-item.vis-cluster .vis-item-content{display:block}
+.htl-merged{display:block;padding:0 6px;text-align:center;line-height:16px;font-size:var(--h-font-size-small);font-weight:bold;color:#1a1a1a}
 
 /* ---- shared: marker + label -------------------------------------------------- */
 .htl-lead{display:inline-flex;align-items:center;white-space:nowrap;height:16px}

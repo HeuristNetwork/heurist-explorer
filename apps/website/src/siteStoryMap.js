@@ -10,7 +10,8 @@
  *        visitor choose the topic in `topicRange` (Story topics, All <type>, the Current result published from Explorer,
  *        or the records of the page's Saved filter actions); `map` / `timeline`: a Map / Timeline element of the page or
  *        `none` (27q3 review 7: no own map and timeline in the element any more, they are configured in the CMS editor);
- *        `ui.showSourceHeader` (the name of the story map above it), `ui.language`.
+ *        `ui.showSourceHeader` (the name of the story map above it), `ui.language`; `navigation`: Play and Go to above
+ *        the story (plan 44).
  *
  * @project     Heurist academic knowledge management system
  * @package     heurist-website
@@ -32,7 +33,7 @@ import { StoryMapBinding } from '#shared/widgets/storymap/storyMapBinding.js';
 import { storyMapConfiguration } from '#shared/widgets/storymap/storyMapConfiguration.js';
 import { RANGE_LIMIT, storyTopicType, withType } from '#shared/widgets/storymap/storyMapModel.js';
 import { StoryMapService } from '#shared/widgets/storymap/storyMapService.js';
-import { storyTimelineSync } from '#shared/widgets/storymap/storyMapTimeline.js';
+import { storyTimelineLayer } from '#shared/widgets/storymap/storyMapTimeline.js';
 import { storyTopicInputOptions } from '#shared/widgets/storymap/storyTopicInput.js';
 // the source header (.heurist-source-header) as the other modules
 import '#shared/ui/heurist-module.css';
@@ -88,10 +89,16 @@ export async function mountStoryMap(host, instance, config, { findModule }) {
   const pageTimeline = settings.timeline === GEO_NONE ? null : settings.timeline;
   // the background map document comes from the settings (map.background, plan 27q1 §15)
   const getMap = pageMap ? () => findModule(String(pageMap)) : null;
-  const binding = getMap ? new StoryMapBinding({ getMap, settings: preset.settings, title: preset.title }) : null;
+  const binding = getMap ? new StoryMapBinding({ getMap, settings: preset.settings, title: preset.title, lockControls: true }) : null;
   let widget = null;
   let current = null;
-  const timeline = pageTimeline ? pageTimelineSync(findModule, pageTimeline, () => [widget?.story || null, current]) : null;
+  const timeline = pageTimeline
+    ? pageTimelineSync(findModule, pageTimeline, `StoryMap: ${preset.title || ''}`, () => [widget?.story || null, current], (ids) => {
+      // a click on the timeline: that element of the story is the current one (plan 44)
+      const id = (widget?.story?.elements || []).map((entry) => Number(entry.id)).find((entry) => ids.includes(entry));
+      if (id && !(current?.kind === 'element' && Number(current.element?.id) === id)) widget.goTo(id);
+    })
+    : null;
   widget = new HStoryMap().attach(container, {
     service,
     binding,
@@ -100,13 +107,27 @@ export async function mountStoryMap(host, instance, config, { findModule }) {
     title: preset.title,
     language,
     design: Boolean(runtime.design),
+    toolbar: settings.navigation === true,
     onCurrent: timeline
       ? (index, item) => {
         current = item;
         timeline.sync(widget?.story || null, item);
       }
+      : undefined,
+    onEmpty: timeline
+      ? () => {
+        current = null;
+        timeline.sync(null, null);
+      }
       : undefined
   }).render();
+  if (timeline) {
+    const destroy = widget.destroy.bind(widget);
+    widget.destroy = async () => {
+      timeline.destroy();
+      return destroy();
+    };
+  }
   // the selection of the page (PageSync) shows a story only for a record of the topic type (27q3 review 8): a click on
   // the map or the timeline selects an element of the story, which is not a topic; the story stays
   const topicType = storyTopicType(preset.settings, preset.query);
@@ -151,23 +172,41 @@ export async function mountStoryMap(host, instance, config, { findModule }) {
 }
 
 /**
- * The Timeline element of the page that shows the story (27q3 §13): found once it is mounted, then synced as the own one.
+ * The Timeline element of the page that shows the story (27q3 §13), found once it is mounted. The story is a band of its
+ * own above those of the map document (plan 44); the panel of the timeline is disabled while a story is shown.
  *
  * @param {(instanceId: string) => Promise<object|null>} findModule
  * @param {string} instanceId
+ * @param {string} title Title of the band.
  * @param {function(): Array} state `[story, current item]` now (a timeline found later shows them).
- * @returns {{sync: function(object|null, object|null): void, reset: function(): void}}
+ * @param {function(Array<number>): void} onSelect The records the visitor selected in the timeline.
+ * @returns {{sync: function(object|null, object|null): void, destroy: function(): void}}
  */
-function pageTimelineSync(findModule, instanceId, state) {
+export function pageTimelineSync(findModule, instanceId, title, state, onSelect) {
   let api = null;
-  const sync = storyTimelineSync(() => api);
+  let closed = false;
+  const band = storyTimelineLayer(() => api, () => title, { fit: true });
+  const selected = (event) => onSelect((event.detail?.recordIds || []).map(Number));
+  const sync = (story, item) => {
+    if (closed || !api) return;
+    api.setControlsLocked?.(Boolean(story?.elements?.length));
+    void band.sync(story, item);
+  };
   void Promise.resolve(findModule(String(instanceId))).then((found) => {
-    api = found || null;
-    if (!api) return;
-    sync.reset();
-    sync.sync(...state());
+    if (closed || !found) return;
+    api = found;
+    api.addEventListener?.('heurist-timeline-selection-changed', selected);
+    sync(...state());
   }).catch(() => {});
-  return sync;
+  return {
+    sync,
+    destroy: () => {
+      closed = true;
+      api?.removeEventListener?.('heurist-timeline-selection-changed', selected);
+      api?.setControlsLocked?.(false);
+      void band.reset();
+    }
+  };
 }
 
 /**

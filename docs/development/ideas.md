@@ -9,6 +9,9 @@ gets a plan and a row in `roadmap.md` and is removed here. Open items of finishe
 | 2 | Keep the last polygons of a story map | Story map | `27q4 DONE Story-Map-Patterns-and-Animation-Plan.md` §31 |
 | 3 | An expansion level as a Map layer or Timeline group | Map, Timeline | `09 Expansion-Levels-Graph-and-Data-Plan.md` §8 |
 | 4 | *Edit order* of a workspace in the docked Explorer list | Explorer | `21b DONE Query-Source-Workspaces-Plan.md`, *Implementation notes* |
+| 5 | Pairs of maps and timelines on one page | Website | `44 Story-Map-and-Timeline-on-Websites-Plan.md`, item 2.2 |
+| 6 | Popup template of the timeline | Timeline | plan 44, item 2.3 |
+| 7 | Thematic colours of the map on the timeline | Map, Timeline | plan 44, item 2.5 |
 
 ## 1. Timeline filter for Graph and Data
 
@@ -36,3 +39,17 @@ editor. A button *Edit order* in the panel header would allow dragging in the li
 
 The widget of the editor (`WorkspaceTreeEditor`) can be used. Still needed: an edit mode of the panel, a check of the rights
 on the record, and a check that nobody else changed the workspace meanwhile.
+
+## 5. Pairs of maps and timelines on one page
+
+A timeline works with every map of the page. With several maps and timelines an author could choose which map a timeline
+filters and shares its map document with. Rare, so deferred (plan 44).
+
+## 6. Popup template of the timeline
+
+The Map can show a popup with an own template; the timeline has only the tooltip. The shared `RecordPopupContent` can be used.
+
+## 7. Thematic colours of the map on the timeline
+
+The items of a timeline band could have the colours of the thematic map of the same layer. The thematic code must move from
+`apps/map` to `shared`, and the colour of a bar now means the certainty of its date: that needs another sign first.

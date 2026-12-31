@@ -24,6 +24,7 @@ import { hasQueryParameters } from '#shared/data/queryParameters.js';
 import { normalizeMapLayer, reapplyMapLayerDefaults } from './MapLayer.js';
 import { createMapEnvironment } from './createMapEnvironment.js';
 import { normalizeMapConfigurationSettings } from '../ui/config/mapConfigurationSchema.js';
+import { timeFilterMode } from '../ui/config/configurationUtils.js';
 import { applySimplifiedMapSettings } from '../ui/config/simplifiedMapSettings.js';
 import { getDefaultBaseMaps } from '../basemaps/defaultBasemaps.js';
 import { activateThematicMap } from '../thematic/thematicAttributes.js';
@@ -90,6 +91,14 @@ export class MapApplication {
     this.activeDataSourceLayerId = null;
     // key and request of the current result: a new search switches the timeline filter off
     this.currentResultRequest = null;
+    // the range of the timeline and whether its filter is off, also while a story map has its own time filter (plan 44)
+    this.timelineRange = null;
+    this.timelineFilterPaused = null;
+    // a story map leads the map: its panel is disabled, no filter by the timeline (plan 44)
+    this.controlsLocked = false;
+    // the current result over a map document (plan 44): the request that runs, and one put off until a document is open
+    this.resultOverlayController = null;
+    this.resultOverlayWaits = false;
     this.dataSourceUpdateQueue = Promise.resolve();
     this.workspaceDataSources = [];
     this.hasExplorerDataSourceSnapshot = false;
@@ -372,6 +381,7 @@ export class MapApplication {
         activationPublished = true;
       };
 
+      this.placeResultOverlay(id);
       const document = await this.loadMapDocument(id, { signal, onEnvironmentReady: publishActivation });
       if (activationSerial !== this.documentActivationSerial) {
         throw new DOMException('Stale MapDocument activation', 'AbortError');
@@ -386,6 +396,8 @@ export class MapApplication {
       item.error = null;
       this.dispatch('heurist-map-document-state-changed', { document: clonePlain(item) });
       this.dispatch('heurist-map-documents-changed', { documents: this.getMapDocuments() });
+      // a new result came while the document was opened
+      if (this.resultOverlayWaits) await this.updateResultOverlay();
       return document;
     } catch (error) {
       if (activationSerial === this.documentActivationSerial) {
@@ -424,6 +436,7 @@ export class MapApplication {
       this.replaceExplorerDynamicLayerDefinitions();
     }
 
+    this.placeResultOverlay(this.dynamicDocumentId);
     const activationSerial = ++this.documentActivationSerial;
     this.mapDocumentHidden = false;
     this.cancelPendingRequests('Superseded by dynamic MapDocument activation');
@@ -530,6 +543,22 @@ export class MapApplication {
    * @returns {boolean} `true` when its layers are hidden.
    */
   isMapDocumentHidden() { return this.mapDocumentHidden; }
+
+  /**
+   * Disable the choice of the map document, of the layers and of the thematic maps in the panel, and the filter by the
+   * timeline, while a story map leads the map (plan 44).
+   *
+   * @param {boolean} locked
+   * @returns {boolean} Whether it changed.
+   */
+  setControlsLocked(locked) {
+    this.assertActive();
+    if (this.controlsLocked === Boolean(locked)) return false;
+    this.controlsLocked = Boolean(locked);
+    if (this.timeRange) this.applyTimeFilter();
+    this.dispatch('heurist-map-documents-changed', { documents: this.getMapDocuments() });
+    return true;
+  }
 
   /**
    * Whether a layer is hidden because its MapDocument is switched off.
@@ -735,8 +764,10 @@ export class MapApplication {
   /**
    * Filter the features by a time range (the visible range of a timeline, the time of a story element; plan 41 §4):
    * features whose record time does not overlap the range are hidden, features without a date stay. Runtime only.
-   * Off when the configuration has `interaction.timeFilter: false` or the user paused it with the clock button.
-   * The range of a timeline is only offered: the user switches the filter on with the clock button (2026-12-21).
+   * Off when the configuration has `interaction.timeFilter: 'off'` or the user paused it with the clock button.
+   * The range of a timeline is only offered: the user switches the filter on with the clock button (2026-12-21); with
+   * the mode `permanent` it is on from the start (plan 44). While a story map has its own filter the range of the
+   * timeline is only remembered: the story moves the timeline too. Without the filter of the story it counts again.
    *
    * @param {{start: Date|string|number, end: Date|string|number}|null} range null removes the filter.
    * @param {{source?: string|null}} [options] `timeline`: the range of a timeline; otherwise the filter applies at once.
@@ -744,13 +775,51 @@ export class MapApplication {
    */
   setTimeFilter(range, { source = null } = {}) {
     this.assertActive();
-    if (source !== this.timeFilterSource) {
-      this.timeFilterSource = source;
-      this.timeFilterPaused = source === 'timeline';
+    const next = normalizeTimeRange(range);
+    const ownFilter = this.timeFilterSource !== 'timeline' && Boolean(this.timeRange);
+    if (source === 'timeline') {
+      this.timelineRange = next;
+      if (ownFilter) return this.timeFilterHidden || 0;
+      this.useTimelineRange();
+      return this.applyTimeFilter();
+    }
+    if (!next && this.timelineRange) {
+      this.useTimelineRange();
+      return this.applyTimeFilter();
     }
 
-    this.timeRange = normalizeTimeRange(range);
+    if (this.timeFilterSource === 'timeline') {
+      this.timelineFilterPaused = this.timeFilterPaused;
+      this.timeFilterPaused = false;
+    }
+    this.timeFilterSource = source;
+    this.timeRange = next;
     return this.applyTimeFilter();
+  }
+
+  /**
+   * The range of the timeline becomes the time filter, on or off as it was before; the first one is on only with the
+   * mode `permanent`.
+   *
+   * @returns {void}
+   * @private
+   */
+  useTimelineRange() {
+    if (this.timeFilterSource !== 'timeline') {
+      this.timeFilterSource = 'timeline';
+      this.timeFilterPaused = this.timelineFilterPaused ?? this.timeFilterMode() !== 'permanent';
+    }
+    this.timeRange = this.timelineRange;
+  }
+
+  /**
+   * The mode of the filter by the timeline: off | reset | permanent.
+   *
+   * @returns {string}
+   * @private
+   */
+  timeFilterMode() {
+    return timeFilterMode(this.config.interaction?.timeFilter);
   }
 
   /**
@@ -767,14 +836,19 @@ export class MapApplication {
 
   /**
    * Switch the filter by the timeline off: the map shows other data (another document, a new search; 2026-12-21).
-   * The filter of a story map stays.
+   * The filter of a story map stays, and with the mode `permanent` also the one by the timeline (plan 44).
    *
    * @param {{apply?: boolean}} [options] `apply: false`: the map is created again and applies it then.
    * @returns {void}
    * @private
    */
   switchOffTimeFilter({ apply = true } = {}) {
-    if (this.timeFilterSource !== 'timeline' || this.timeFilterPaused) return;
+    if (this.timeFilterMode() === 'permanent') return;
+    if (this.timeFilterSource !== 'timeline') {
+      if (this.timelineRange) this.timelineFilterPaused = true;
+      return;
+    }
+    if (this.timeFilterPaused) return;
     this.timeFilterPaused = true;
     if (apply) this.applyTimeFilter();
   }
@@ -786,13 +860,13 @@ export class MapApplication {
    * @private
    */
   applyTimeFilter() {
-    const enabled = this.config.interaction?.timeFilter !== false;
+    const enabled = this.timeFilterMode() !== 'off' && !(this.controlsLocked && this.timeFilterSource === 'timeline');
     const active = enabled && Boolean(this.timeRange) && this.timeFilterPaused !== true;
     const hidden = this.mapEngine.setTimeFilter?.(active ? this.timeRange : null) || 0;
     const changed = active !== this.timeFilterActive || hidden !== this.timeFilterHidden;
     this.timeFilterActive = active;
     this.timeFilterHidden = hidden;
-    this.mapEngine.setTimeFilterControl?.(enabled && this.timeRange ? {
+    this.mapEngine.setTimeFilterControl?.(enabled && this.timeRange && !this.controlsLocked ? {
       active,
       title: active
         ? `${$HR('Filtered by the timeline')}: ${hidden} ${$HR('hidden')}. ${$HR('Click to show all')}`
@@ -1915,7 +1989,7 @@ export class MapApplication {
     // a website page gives the DataSource: its place fields and connections go with the query
     const sourceFields = options.dataSource ? dataSourceLayerFields(options.dataSource) : null;
     let stored = findStoredLayer(document, layerId);
-    if (String(this.activeMapDocumentId) === this.dynamicDocumentId
+    if ((String(this.activeMapDocumentId) === this.dynamicDocumentId || this.hasResultOverlay())
       && !sameJson(stored?.mapLayer.source?.query, normalizedQuery)) this.switchOffTimeFilter();
 
     if (!normalizedQuery) {
@@ -1925,6 +1999,7 @@ export class MapApplication {
       if (String(this.activeMapDocumentId) === this.dynamicDocumentId && this.layers.has(layerId)) {
         await this.removeRuntimeLayer(layerId);
       }
+      await this.updateResultOverlay();
       this.dispatch('heurist-map-query-layer-changed', {
         documentId: this.dynamicDocumentId, layerId, query: null
       });
@@ -1944,17 +2019,115 @@ export class MapApplication {
         style: {},
         options: { runtimeId: layerId }
       }, { documentId: this.dynamicDocumentId, signal: options.signal });
+      await this.updateResultOverlay();
       await this.zoomToResult({ query: normalizedQuery });
       return added;
     }
 
+    // the layer has the name of this result, not of the first one (2026-12-31)
+    if (options.title || options.dataSource) stored.mapLayer.title = options.title || 'Filtered Result';
     const layer = await this.setQueryForLayer(layerId, normalizedQuery, {
       ...options,
       ...(sourceFields ? { source: sourceFields } : {}),
       reload: options.reload !== false
     });
+    await this.updateResultOverlay();
     await this.zoomToResult({ query: normalizedQuery });
     return layer;
+  }
+
+  /**
+   * Whether the current result is shown as one more layer of a map document (`mapDocuments.resultOverlay` of a website
+   * page, plan 44). In Explorer the result belongs to the Workspace.
+   *
+   * @param {string|number|null} [documentId] Default: the active document.
+   * @returns {boolean}
+   * @private
+   */
+  hasResultOverlay(documentId = this.activeMapDocumentId) {
+    return this.config.documents?.resultOverlay === true && documentId != null
+      && String(documentId) !== this.dynamicDocumentId && this.host.getHostContext?.()?.name !== 'heurist-explorer';
+  }
+
+  /**
+   * Put the definition of the current result into a map document as a run-time layer and take it out of the others; its
+   * visibility and opacity stay. The document is drawn by the caller.
+   *
+   * @param {string|number} documentId
+   * @returns {?Object} The stored definition, `null` without the option or without a result.
+   * @private
+   */
+  placeResultOverlay(documentId) {
+    if (this.config.documents?.resultOverlay !== true) return null;
+    this.resultOverlayController?.abort(new DOMException('The current result is placed again', 'AbortError'));
+    this.resultOverlayController = null;
+    this.resultOverlayWaits = false;
+    let previous = null;
+    for (const document of this.mapDocuments.values()) {
+      if (String(document.id) === this.dynamicDocumentId) continue;
+      const index = findStoredLayerIndex(document, 'current-results');
+      if (index >= 0) [previous] = document.layerDefinitions.splice(index, 1);
+    }
+
+    const dynamic = this.getDynamicDocumentEntry();
+    const source = dynamic ? findStoredLayer(dynamic, 'current-results') : null;
+    if (!this.hasResultOverlay(documentId) || !source?.mapLayer.source?.query) return null;
+
+    const document = this.resolveMutableDocument(documentId);
+    const visible = (previous || source).mapLayer.visible !== false;
+    const stored = {
+      mapLayer: { ...clonePlain(source.mapLayer), visible },
+      reference: { ...clonePlain(source.reference), visible, order: nextDocumentLayerOrder(document) },
+      runtimeAdded: true,
+      ...(previous?.runtimeOpacity != null ? { runtimeOpacity: previous.runtimeOpacity } : {})
+    };
+    document.layerDefinitions.push(stored);
+    return stored;
+  }
+
+  /**
+   * Draw the current result again over the active map document after its query changed. A newer query or another
+   * document stops it; while a document is being opened it waits for that.
+   *
+   * @returns {Promise<void>}
+   * @private
+   */
+  async updateResultOverlay() {
+    if (!this.hasResultOverlay()) return;
+    if ([...this.mapDocuments.values()].some((item) => item.activating)) {
+      this.resultOverlayWaits = true;
+      return;
+    }
+
+    const layerId = 'current-results';
+    const stored = this.placeResultOverlay(this.activeMapDocumentId);
+    const controller = new AbortController();
+    this.resultOverlayController = controller;
+    try {
+      if (!stored || stored.mapLayer.visible === false || this.isDynamicQueryLayer(stored.mapLayer)) {
+        if (this.layers.has(layerId)) await this.removeRuntimeLayer(layerId);
+        if (stored && !controller.signal.aborted) {
+          const { mapLayer, reference } = stored;
+          this.dynamicRequestKeys.delete(layerId);
+          this.registerDeferredLayer(mapLayer, reference, mapLayer.visible === false ? undefined : { preserveVisible: true });
+          if (mapLayer.visible !== false) await this.refreshDynamicLayer();
+        }
+      } else {
+        // the old result stays until the new one is there
+        const runtimeLayer = await this.createRuntimeLayer(stored.mapLayer, stored.reference, controller.signal);
+        if (controller.signal.aborted) return;
+        if (this.layers.has(layerId)) await this.removeRuntimeLayer(layerId);
+        if (controller.signal.aborted) return;
+        await this.renderRuntimeLayer(runtimeLayer);
+        if (stored.runtimeOpacity != null) await this.setLayerOpacity(layerId, stored.runtimeOpacity);
+      }
+    } catch (error) {
+      if (controller.signal.aborted || isAbortError(error)) return;
+      throw error;
+    } finally {
+      if (this.resultOverlayController === controller) this.resultOverlayController = null;
+    }
+    this.dispatch('heurist-map-documents-changed', { documents: this.getMapDocuments() });
   }
 
   /**
@@ -2034,7 +2207,7 @@ export class MapApplication {
   /**
    * Zoom to the result of the current Query Source after it was loaded, with the option *Zoom to result*
    * (`interaction.zoomToResult`, 2026-12-18). The other Workspace layers are not taken into account. Nothing happens when
-   * its layer is hidden, empty or failed, or when another map document is shown.
+   * its layer is hidden, empty or failed, or when another map document is shown (unless the result is a layer of it).
    *
    * @param {Object} [options={}]
    * @param {*} [options.query] The query of the result: the first result with the query of a restored state keeps the
@@ -2045,7 +2218,8 @@ export class MapApplication {
     const restoredQuery = this.restoredViewQuery;
     this.restoredViewQuery = null;
     if (this.config.interaction?.zoomToResult !== true) return false;
-    if (String(this.activeMapDocumentId) !== this.dynamicDocumentId) return false;
+    const overlay = this.hasResultOverlay();
+    if (String(this.activeMapDocumentId) !== this.dynamicDocumentId && !overlay) return false;
     if (restoredQuery != null && sameJson(restoredQuery, query)) return false;
 
     const layer = this.activeDataSourceKey
@@ -2055,7 +2229,7 @@ export class MapApplication {
     const layerId = layer.id;
 
     // a layer loaded by map extent has only the features of the present view: load it once without the extent
-    const stored = findStoredLayer(this.getDynamicDocumentEntry(), layerId);
+    const stored = findStoredLayer(overlay ? this.resolveMutableDocument() : this.getDynamicDocumentEntry(), layerId);
     const byExtent = this.isDynamicQueryLayer(stored?.mapLayer);
     if (byExtent) await this.refreshDynamicLayer(null, { whole: true });
 
@@ -3011,12 +3185,20 @@ export class MapApplication {
       query: normalized.options.mapDocuments.allowed,
       initiallyActive: normalized.options.mapDocuments.initiallyActive == null
         ? this.dynamicDocumentId
-        : normalized.options.mapDocuments.initiallyActive
+        : normalized.options.mapDocuments.initiallyActive,
+      resultOverlay: normalized.options.mapDocuments.resultOverlay
     };
     this.config.ui = { ...(this.config.ui || {}), ...normalized.options.ui };
     this.config.nativeControls = { ...(this.config.nativeControls || {}), ...normalized.options.nativeControls };
     this.config.interaction = { ...(this.config.interaction || {}), ...normalized.options.interaction };
-    if (previousInteraction.timeFilter !== nextInteraction.timeFilter) this.applyTimeFilter();
+    if (previousInteraction.timeFilter !== nextInteraction.timeFilter) {
+      // permanent: on at once
+      if (nextInteraction.timeFilter === 'permanent') {
+        this.timelineFilterPaused = false;
+        if (this.timeFilterSource === 'timeline') this.timeFilterPaused = false;
+      }
+      this.applyTimeFilter();
+    }
     this.config.defaults = clonePlain(nextDefaults);
     this.config.dynamicDocument = {
       ...(this.config.dynamicDocument || {}),
@@ -3225,6 +3407,8 @@ export class MapApplication {
           selectable: true
         });
       }
+    } else if (state.query && this.hasResultOverlay()) {
+      await this.setQuery(state.query);
     }
 
     // Restore visibility first. Making a deferred layer visible can load/recreate it

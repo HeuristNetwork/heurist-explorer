@@ -59,10 +59,11 @@ const STORY_LAYER_ID = 'storymap-story';
  * @param {function(): (object|null|Promise<object|null>)} getTimeline The timeline public API (`addLayer`,
  *        `removeLayer`, `setSelection`), null: none.
  * @param {function(): string} getTitle Title of the band ("StoryMap: <name>").
+ * @param {{fit?: boolean}} [options] `fit`: the timeline zooms to the elements of a new story (a website page, plan 44).
  * @returns {{sync: function(object|null, object|null): Promise<void>, reset: function(): Promise<void>}} `reset()`
  *          removes the band (the own timeline is on, the story is closed).
  */
-export function storyTimelineLayer(getTimeline, getTitle) {
+export function storyTimelineLayer(getTimeline, getTitle, { fit = false } = {}) {
   let shown = '';
   let added = null;
   // a reset during a sync: the sync stops (its band would stay after Close and clear, 8a 2026-12-03)
@@ -93,7 +94,7 @@ export function storyTimelineLayer(getTimeline, getTitle) {
           await remove();
         } else {
           added = timeline;
-          await Promise.resolve(timeline.addLayer({ id: STORY_LAYER_ID, title: getTitle(), query: [{ ids: ids.join(',') }] }))
+          await Promise.resolve(timeline.addLayer({ id: STORY_LAYER_ID, title: getTitle(), query: [{ ids: ids.join(',') }], ...(fit ? { fit: true } : {}) }))
             .catch((error) => console.warn('Story map: timeline', error));
         }
       }

@@ -1023,3 +1023,7 @@
 #Add new#Add new
 #Replace ranges of#Replace ranges of
 #or add new?#or add new?
+#Story navigation and playback#Story navigation and playback
+#A bar above the story: play the story and go to a story element#A bar above the story: play the story and go to a story element
+#Play the story#Play the story
+#Go to story element#Go to story element

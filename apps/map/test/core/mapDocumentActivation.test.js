@@ -293,6 +293,70 @@ test('the filter by the timeline starts off and goes off with another MapDocumen
   assert.equal(control.active, true);
 });
 
+test('the filter by the timeline: permanent, off, and the own filter of a story map (plan 44)', async () => {
+  let control = null;
+  let applied = null;
+  const create = (timeFilter) => new MapApplication({
+    container: { dispatchEvent() {} },
+    config: { mapDocument: {}, baseMaps: [], readonly: true, interaction: { timeFilter } },
+    mapEngine: {
+      async initialize() {},
+      async destroy() {},
+      setTimeFilter(range) { applied = range ? new Date(range.start).getUTCFullYear() : null; return range ? 3 : 0; },
+      setTimeFilterControl(state) { control = state; },
+      getCapabilities() { return {}; }
+    },
+    host: { supportsEditing() { return false; } }
+  });
+  const century = (year) => ({ start: `${year}-01-01`, end: `${year + 99}-12-31` });
+  const timeline = { source: 'timeline' };
+
+  const permanent = create('permanent');
+  assert.equal(permanent.setTimeFilter(century(1900), timeline), 3, 'on from the start');
+  permanent.switchOffTimeFilter();
+  assert.equal(control.active, true, 'a new result does not switch it off');
+  control.onToggle();
+  permanent.setTimeFilter(century(1800), timeline);
+  assert.equal(control.active, false, 'the visitor can');
+
+  const off = create(false);
+  assert.equal(off.setTimeFilter(century(1900), timeline), 0);
+  assert.equal(control, null);
+
+  // the story moves the timeline: its range does not replace the filter of the story element
+  const story = create('reset');
+  story.setTimeFilter(century(1900), timeline);
+  assert.equal(applied, null);
+  story.setTimeFilter(century(1700));
+  assert.equal(applied, 1700);
+  story.setTimeFilter(century(1600), timeline);
+  assert.equal(applied, 1700, 'only remembered');
+  assert.equal(control.active, true);
+  story.setTimeFilter(null);
+  assert.equal(control.active, false, 'the timeline is offered again, off as before');
+  control.onToggle();
+  assert.equal(applied, 1600);
+  story.setTimeFilter(century(1700));
+  story.setTimeFilter(null);
+  assert.equal(applied, 1600, 'on as before the story');
+  story.setTimeFilter(century(1700));
+  story.switchOffTimeFilter();
+  story.setTimeFilter(null);
+  assert.equal(applied, null, 'a new search during the story');
+
+  // the controls locked by a story map: no clock button, no filter by the timeline, only the one of the story
+  control.onToggle();
+  assert.equal(applied, 1600);
+  assert.equal(story.setControlsLocked(true), true);
+  assert.deepEqual([applied, control], [null, null]);
+  story.setTimeFilter(century(1700));
+  assert.deepEqual([applied, control], [1700, null]);
+  story.setTimeFilter(null);
+  story.setControlsLocked(false);
+  assert.equal(applied, 1600);
+  assert.equal(control.active, true);
+});
+
 test('refresh of the MapDocument list keeps the active document', async () => {
   const { application } = createApplication();
   let items = [{ id: 2, title: 'Two renamed' }, { id: 3, title: 'Three' }];

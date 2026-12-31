@@ -2154,7 +2154,9 @@ export function openStoryMapForm({ settings = {}, presets = [], maps = [], timel
       terms: geoTerms(maps, value.map), help: 'The Map element of the page that shows the current element' },
     { name: 'timeline', type: 'enum', label: 'Timeline', mode: 'select', max: 1, clearable: false,
       terms: geoTerms(timelines, value.timeline),
-      help: 'The Timeline element of the page that shows the elements of the story' }
+      help: 'The Timeline element of the page that shows the elements of the story' },
+    { name: 'navigation', type: 'boolean', label: 'Story navigation and playback', mode: 'checkbox', max: 1, clearable: false,
+      help: 'A bar above the story: play the story and go to a story element' }
   ];
   return showEditForm({
     title: 'Story map',
@@ -2168,6 +2170,7 @@ export function openStoryMapForm({ settings = {}, presets = [], maps = [], timel
       topicFrom: storedFrom || 'any',
       map: value.map,
       timeline: value.timeline,
+      navigation: value.navigation === true,
       ui: { showSourceHeader: value.ui?.showSourceHeader === true }
     },
     apiClient,
@@ -2218,7 +2221,7 @@ export function openStoryMapForm({ settings = {}, presets = [], maps = [], timel
       topicRange: range === 'story' && value.topicRange === 'current' ? 'current' : range,
       ui: { ...settings.ui, showSourceHeader: values.ui?.showSourceHeader === true }
     });
-  }, { inline, sections: { source: ['preset', 'topicSelect', 'topicRange', 'topic', 'topicBySelection', 'topicFrom'], behaviour: ['map', 'timeline'] } });
+  }, { inline, sections: { source: ['preset', 'topicSelect', 'topicRange', 'topic', 'topicBySelection', 'topicFrom'], behaviour: ['map', 'timeline', 'navigation'] } });
 }
 
 /** Help of the crosstabs form (plan 27q2 §10). */

@@ -369,6 +369,17 @@ export class HeuristMapPublicApi extends HeuristModulePublicApi {
   isMapDocumentHidden() { return this.application.isMapDocumentHidden(); }
 
   /**
+   * Disable the choice of the map document, layers and thematic maps, while a story map leads the map (plan 44).
+   *
+   * @param {boolean} locked
+   * @returns {boolean} Whether it changed.
+   */
+  setControlsLocked(locked) { return this.application.setControlsLocked(locked); }
+
+  /** @returns {boolean} Whether the controls are disabled (setControlsLocked). */
+  areControlsLocked() { return this.application.controlsLocked === true; }
+
+  /**
    * Return the active lightweight MapDocument entry.
    *
    * @returns {object|null} The active MapDocument entry, or `null`.

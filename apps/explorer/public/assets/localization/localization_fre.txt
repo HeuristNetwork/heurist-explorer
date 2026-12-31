@@ -1077,6 +1077,8 @@
 #Top#En haut
 #Bottom#En bas
 #Stack overlapping items#Empiler les éléments qui se chevauchent
+#Merge close items#Regrouper les éléments proches
+#On: items of a band that are close to each other at the current zoom are shown as one item with their number. Zoom in to see them separately.#Activé : les éléments d’une bande proches les uns des autres au zoom actuel sont affichés comme un seul élément avec leur nombre. Zoomez pour les voir séparément.
 #Interaction#Interaction
 #Enable edit#Activer la modification
 #Edit of map documents and layers#Modification des documents cartographiques et des couches
@@ -1160,7 +1162,10 @@
 #Enable popups#Activer les fenêtres contextuelles
 #Zoom on selection#Zoomer sur la sélection
 #Filter by the timeline#Filtrer par la frise chronologique
-#Show only the features whose record time overlaps the visible range of the timeline. Features without a date are always shown. Switch the filter on with the clock button on the map; another map document or a new search switches it off.#N'afficher que les objets dont la date de l'enregistrement chevauche la période visible de la frise chronologique. Les objets sans date sont toujours affichés. Activez le filtre avec le bouton horloge sur la carte ; un autre document cartographique ou une nouvelle recherche le désactive.
+#Show only the features whose record time overlaps the visible range of the timeline. Features without a date are always shown. Reset by a new result: the clock button on the map switches the filter on; another map document or a new search switches it off. Permanent: the filter is on from the start and stays on; the clock button switches it off.#N'afficher que les objets dont la date de l'enregistrement chevauche la période visible de la frise chronologique. Les objets sans date sont toujours affichés. Réinitialisé par un nouveau résultat : le bouton horloge sur la carte active le filtre ; un autre document cartographique ou une nouvelle recherche le désactive. Permanent : le filtre est actif dès le début et le reste ; le bouton horloge le désactive.
+#Reset by a new result#Réinitialisé par un nouveau résultat
+#Permanent#Permanent
+#Off#Désactivé
 #Filtered by the timeline#Filtré par la frise chronologique
 #hidden#masqués
 #Click to show all#Cliquer pour tout afficher
@@ -2074,3 +2079,7 @@
 #Paste field ranges#Coller les plages du champ
 #Replace ranges of#Remplacer les plages de
 #or add new?#ou ajouter un nouveau ?
+#Show the same map document as the map#Afficher le même document cartographique que la carte
+#The timeline follows the map document of the Map element of the page, and the map follows the timeline.#La chronologie suit le document cartographique de l’élément Carte de la page, et la carte suit la chronologie.
+#Show the current result over the map document#Afficher le résultat courant par-dessus le document cartographique
+#A search of the page is shown together with the map document. Off: it replaces the map document.#Une recherche de la page est affichée avec le document cartographique. Désactivé : elle le remplace.

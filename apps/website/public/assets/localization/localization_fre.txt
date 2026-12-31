@@ -1039,3 +1039,7 @@
 #Add new#Ajouter
 #Replace ranges of#Remplacer les plages de
 #or add new?#ou ajouter un nouveau ?
+#Story navigation and playback#Navigation et lecture du récit
+#A bar above the story: play the story and go to a story element#Une barre au-dessus du récit : lire le récit et aller à un élément
+#Play the story#Lire le récit
+#Go to story element#Aller à l'élément du récit

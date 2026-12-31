@@ -26,3 +26,10 @@ test('the Workspace document of a map has no zoom button; a saved document and t
   assert.deepEqual(buttonTitles({ dynamicExtent: false }), [[], [zoom]]);
   assert.deepEqual(buttonTitles({}), [[zoom], [zoom]]);
 });
+
+test('locked: the choice of the document is disabled (plan 44)', () => {
+  const container = document.createElement('div');
+  new MapDocumentSelector({ api: {}, container })
+    .render([{ id: 1, title: 'One' }, { id: 2, title: 'Two' }], 1, null, { locked: true, onSwitchOff: () => {} });
+  assert.deepEqual(container.querySelectorAll('input').map((input) => input.disabled), [true, true, true]);
+});

@@ -204,3 +204,12 @@ test('Saved filter phase C: the URL without the filter, the records for the moun
     globalThis.fetch = fetchBefore;
   }
 });
+
+test('Saved filter site runtime: records over a map document start with that document (plan 44)', () => {
+  const request = { dataSource: { title: 'People', request: { q: { t: '10' } } }, raw: {}, values: {}, missing: [] };
+  const over = { resultOverlay: true, initiallyActive: 25 };
+  assert.deepEqual(filterInstanceState('map', null, request, over), { query: { t: '10' } });
+  assert.equal(filterInstanceState('timeline', null, request, over).activeDocumentId, 25);
+  assert.equal(filterInstanceState('timeline', { activeDocumentId: 7 }, request, over).activeDocumentId, 7);
+  assert.equal(filterInstanceState('timeline', { activeDocumentId: 7 }, request, {}).activeDocumentId, 'dynamic');
+});
