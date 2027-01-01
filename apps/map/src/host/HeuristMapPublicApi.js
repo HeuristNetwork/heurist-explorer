@@ -820,13 +820,13 @@ export class HeuristMapPublicApi extends HeuristModulePublicApi {
   }
 
   /**
-   * Load the data of one layer again; style, selection and view stay (plan 42).
+   * Load one layer again, with the query of its Query Source as it is now; style, selection and view stay (plan 42).
    *
    * @param {*} layerId Layer id.
    * @returns {Promise<object|null>} The layer, or `null` when there is none.
    */
   refreshLayer(layerId) {
-    return this.application.refreshLayer(layerId);
+    return this.application.refreshLayer(layerId, { definition: true });
   }
 
   /**

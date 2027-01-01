@@ -31,7 +31,7 @@ export const TIMELINE_ZOOM_UNITS = Object.freeze({
 });
 
 /** Allowed values of the record limit per band (the same as the map). */
-export const TIMELINE_FEATURE_LIMITS = Object.freeze([500, 1000, 2000, 5000]);
+export const TIMELINE_FEATURE_LIMITS = Object.freeze([500, 1000, 2000, 5000, 7500]);
 
 export const HEURIST_TIMELINE_OPTIONS_DEFAULTS = Object.freeze({
   ui: Object.freeze({

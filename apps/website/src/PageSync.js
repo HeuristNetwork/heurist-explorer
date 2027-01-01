@@ -16,7 +16,8 @@
  * Links between modules (plan 27l1): *Show data* of a module (a Map layer, a Timeline band, the Data list, the Graph
  * levels) goes as `module:<id>` to the modules that take from it (only those modules get the bridge method). *On
  * selection*: a target with `select:<id>` runs its query (`$SELECTED$`) or expansion rules on the selection of that
- * module and shows the result; an empty selection changes nothing.
+ * module and shows the result; an empty selection changes nothing. A selection made in another module of the group
+ * counts only with the records the source itself has (plan 44 review 5): none of them = nothing changes.
  *
  * The page RequestMonitor collects the requests of all modules (their monitors register through the small host bridge
  * given to direct mounts), so the page can stop them (Stop of the Filter widget).
@@ -47,9 +48,10 @@ export const SELECT_DELAY = 300;
  * @param {object|null} instance Instance configuration.
  * @param {object} [instances] The instances of the page.
  * @returns {{from: string[], selection: boolean, own: object|null, select: object, topicFrom?: string,
- *          syncDocument?: boolean, resultOverlay?: boolean}} A story map: `topicFrom` — its topic follows the selection
+ *          syncDocument?: boolean, resultOverlay?: boolean, keepDocument?: boolean}} A story map: `topicFrom` — its topic follows the selection
  *          of that module, or of any (`any`), 27l1 §11. `syncDocument` false: a timeline with its own map document;
- *          `resultOverlay`: a search does not replace the map document (plan 44).
+ *          `resultOverlay`: a search does not replace the map document (plan 44); `keepDocument`: nor does it here, and it is
+ *          not shown (keepsMapDocument).
  */
 export function instanceLinks(instance, instances = {}) {
   const links = cmsInstanceRecords(instance || {}, instances);
@@ -59,11 +61,27 @@ export function instanceLinks(instance, instances = {}) {
     return {
       ...links,
       ...(instance.type === 'timeline' && documents.syncWithMap === false ? { syncDocument: false } : {}),
-      ...(documents.resultOverlay === true ? { resultOverlay: true } : {})
+      ...(documents.resultOverlay === true ? { resultOverlay: true } : {}),
+      ...(keepsMapDocument(instance) ? { keepDocument: true } : {})
     };
   }
   if (instance?.type !== 'storymap') return links;
   return { ...links, topicFrom: String(instance.settings?.topicFrom ?? '').trim() };
+}
+
+/**
+ * Whether a Map or Timeline stays on its map document when the page is searched (2027-01-01): it has a *Default document*
+ * and *Workspace/Filtered Result* is off. A timeline that follows the map takes the document of the map.
+ *
+ * @param {object|null} instance Instance configuration.
+ * @returns {boolean}
+ */
+export function keepsMapDocument(instance) {
+  const options = instance?.settings?.options || {};
+  const initial = options.mapDocuments?.initiallyActive;
+  return ['map', 'timeline'].includes(instance?.type) && options.ui?.showCurrentDocument === false
+    && initial != null && initial !== '' && initial !== 'dynamic'
+    && !(instance.type === 'timeline' && options.mapDocuments.syncWithMap !== false);
 }
 
 /**
@@ -90,9 +108,12 @@ export class PageSync extends EventTarget {
    * @param {object} [options]
    * @param {number} [options.selectDelay=300] Milliseconds a selection waits before the targets run their query
    *        (plan 27l1 §3.7: only the last one of fast clicks runs).
+   * @param {Function} [options.matching] `(request, ids) => Promise<number[]|null>`: which records are in the result of a
+   *        query (matchingRecords), for a Data list, which knows only its page.
    */
-  constructor({ selectDelay = SELECT_DELAY } = {}) {
+  constructor({ selectDelay = SELECT_DELAY, matching = null } = {}) {
     super();
+    this._matching = matching;
     this.engine = new SyncEngine();
     this.monitor = new RequestMonitor({ source: 'page' });
     // the latest search of the page: {dataSource, raw?, values?, missing?} (the Filter widget: run its active item?)
@@ -102,12 +123,15 @@ export class PageSync extends EventTarget {
     this._seq = 0;
     this._members = new Map();
     this.selectDelay = selectDelay;
-    // source module id => its last selection that was not empty (a target mounted later runs it)
+    // source module id => {ids, origin}: its last selection that was not empty and the module where it was made (a target
+    // mounted later runs it)
     this._selections = new Map();
     // module id => the last selection made in that module itself (a story map with `topicFrom`, 27l1 §11)
     this._ownSelections = new Map();
     // target id => timer of its waiting selection query
     this._selectTimers = new Map();
+    // target id => its newest selection query (an older one that is still checked does not run)
+    this._selectRuns = new Map();
     // visible range of the page timeline {start, end} (ISO): every map of the page filters by it (plan 41 §4.1)
     this._timeRange = null;
     // the map document shown by the map of the page, for its timelines (plan 44); null: no map yet
@@ -183,7 +207,8 @@ export class PageSync extends EventTarget {
    * @param {object|null} [start] The search it started with (sent on to the modules that take from it).
    * @returns {object|null} The member, null for a module that does not take part.
    */
-  register(instanceId, type, api, { from = [], selection = true, select = {}, topicFrom = '', syncDocument = true, resultOverlay = false } = {}, start = null) {
+  register(instanceId, type, api, { from = [], selection = true, select = {}, topicFrom = '', syncDocument = true, resultOverlay = false,
+    keepDocument = false } = {}, start = null) {
     this.unregister(instanceId);
     if (!api) return null;
     let member = null;
@@ -194,7 +219,7 @@ export class PageSync extends EventTarget {
     } else if (type === 'crosstabs') {
       member = new CrosstabsMember(instanceId, api, from);
     } else if (SYNC_MODULE_TYPES.includes(type)) {
-      member = new ModuleMember(instanceId, type, api, from, selection, select, { syncDocument, resultOverlay });
+      member = new ModuleMember(instanceId, type, api, from, selection, select, { syncDocument, resultOverlay, keepDocument });
       // On selection (plan 27l1 §3.7): its selection goes to the modules that run a query on it, shared or not
       member._onSelect = (event) => this._selectionChanged(instanceId, event.detail?.selection);
       member.addEventListener('selectionchange', member._onSelect);
@@ -218,8 +243,8 @@ export class PageSync extends EventTarget {
     }
     // a target mounted later: the last selection of its sources
     for (const sourceId of Object.keys(member.select || {})) {
-      const ids = this._selections.get(sourceId);
-      if (ids?.length) this._scheduleSelect(member, sourceId, ids);
+      const kept = this._selections.get(sourceId);
+      if (kept) this._scheduleSelect(member, sourceId, kept.ids, { origin: kept.origin });
     }
     if (start?.dataSource) void this._send(start, `module:${instanceId}`, [instanceId]);
     // a search sent while it was mounting (modules mount side by side): the newest one of its sources
@@ -265,7 +290,7 @@ export class PageSync extends EventTarget {
     for (const target of this._members.values()) {
       if (target === source || !target.hasDocuments || !target.syncDocument) continue;
       if (source.type === target.type && !(source.selection && target.selection)) continue;
-      if (source.searching && target.resultOverlay) continue;
+      if (source.searching && (target.resultOverlay || target.keepDocument)) continue;
       // both got the search: each one goes to the current result by itself, a second change at the same time breaks it
       if (source.searching && target.searching) continue;
       if (target.type === 'map') this._mapDocument = String(documentId);
@@ -289,6 +314,7 @@ export class PageSync extends EventTarget {
     if (member._onDocument) member.removeEventListener('mapdocumentchange', member._onDocument);
     clearTimeout(this._selectTimers.get(instanceId));
     this._selectTimers.delete(instanceId);
+    this._selectRuns.delete(instanceId);
     member.destroy();
     this._members.delete(instanceId);
   }
@@ -313,7 +339,8 @@ export class PageSync extends EventTarget {
    * The selection of a module changed (plan 27l1 §3.7): the modules with an action on it run their query. When it
    * shares the selection, the other modules of that group have it too, so their targets run as well — except the module
    * where the selection was made (a child sharing the selection with its parent does not run on its own selection). An empty
-   * selection changes nothing (the targets keep their last records, Artem 2026-11-28).
+   * selection changes nothing (the targets keep their last records, Artem 2026-11-28), nor do records the source has not
+   * (_ownRecords).
    *
    * @private
    * @param {string} sourceId
@@ -333,12 +360,14 @@ export class PageSync extends EventTarget {
     if (shared || this._members.get(sourceId)?.selection) {
       for (const member of this._members.values()) if (member.selection) sources.add(member.id);
     }
-    for (const id of sources) this._selections.set(id, selection);
+    for (const id of sources) this._selections.set(id, { ids: selection, origin: sourceId });
     for (const target of this._members.values()) {
       // a target that shares the selection with its source: its own selection does not run its rule (27l1 §10)
       if (target.id === sourceId) continue;
       const sourceIdOfTarget = Object.keys(target.select || {}).find((id) => id !== target.id && sources.has(id));
-      if (sourceIdOfTarget) this._scheduleSelect(target, sourceIdOfTarget, selection, shared ? [sourceId] : []);
+      if (sourceIdOfTarget) {
+        this._scheduleSelect(target, sourceIdOfTarget, selection, { origin: sourceId, path: shared ? [sourceId] : [] });
+      }
     }
   }
 
@@ -346,16 +375,42 @@ export class PageSync extends EventTarget {
    * Run the action of a target on a selection after the delay; a newer selection replaces a waiting one.
    *
    * @private
-   * @param {string[]} [path] Instance ids the found records are not sent to (besides the source).
+   * @param {object} [options]
+   * @param {string} [options.origin] The module where the selection was made (default: the source).
+   * @param {string[]} [options.path] Instance ids the found records are not sent to (besides the source).
    */
-  _scheduleSelect(target, sourceId, ids, path = []) {
+  _scheduleSelect(target, sourceId, ids, { origin = sourceId, path = [] } = {}) {
     clearTimeout(this._selectTimers.get(target.id));
-    const run = () => {
+    const key = {};
+    this._selectRuns.set(target.id, key);
+    const run = async () => {
       this._selectTimers.delete(target.id);
-      if (this._members.get(target.id) === target) void this._runSelect(target, sourceId, ids, path);
+      const own = origin === sourceId ? ids : await this._ownRecords(sourceId, ids);
+      if (own.length && this._selectRuns.get(target.id) === key) await this._runSelect(target, sourceId, own, path);
     };
     if (this.selectDelay > 0) this._selectTimers.set(target.id, setTimeout(run, this.selectDelay));
-    else run();
+    else void run();
+  }
+
+  /**
+   * The records of a selection made in another module that the source has (2027-01-01): an event selected in the graph is
+   * no selection in a list of persons. Record View shows any selected record, so it has all of them.
+   *
+   * @private
+   * @param {string} sourceId
+   * @param {number[]} ids
+   * @returns {Promise<number[]>} All of them when it is not known.
+   */
+  async _ownRecords(sourceId, ids) {
+    const source = this._members.get(sourceId);
+    const api = source?.handle?.api;
+    if (!api?.shownRecords || source.type === 'recordview') return ids;
+    const shown = api.shownRecords(ids, { levels: false });
+    if (source.type !== 'data' || shown.length === ids.length || !this._matching) return shown;
+    // the list knows only its page: ask for the whole result
+    const state = api.getState?.();
+    const request = state?.dataSource?.request || (state?.query ? { q: state.query } : null);
+    return request ? await this._matching(request, ids) ?? ids : shown;
   }
 
   /**
@@ -465,7 +520,7 @@ export class PageSync extends EventTarget {
 
 /** A record module of the page (a ModuleHandle with an id, its sources and whether it shares the selection). */
 class ModuleMember extends EventTarget {
-  constructor(id, type, api, from, selection, select = {}, { syncDocument = true, resultOverlay = false } = {}) {
+  constructor(id, type, api, from, selection, select = {}, { syncDocument = true, resultOverlay = false, keepDocument = false } = {}) {
     super();
     this.id = id;
     this.type = type;
@@ -476,6 +531,8 @@ class ModuleMember extends EventTarget {
     // the map document (plan 44): shared with the other modules; a search is shown over it
     this.syncDocument = syncDocument !== false;
     this.resultOverlay = resultOverlay === true;
+    // it stays on its map document, a search is not shown
+    this.keepDocument = keepDocument === true;
     // counts the searches it is given now
     this._searches = 0;
     // the SyncEngine of the page gives it the selection only (PageSync gives the records, the map document and the time)
@@ -489,14 +546,14 @@ class ModuleMember extends EventTarget {
 
   /**
    * Map / Timeline show the document of the current result with it (as the Saved filter of the URL), unless they show
-   * results over a map document (plan 44). A module that fails does not stop the others: logged.
+   * results over a map document (plan 44) or keep their document. A module that fails does not stop the others: logged.
    *
    * @returns {Promise<*>} False when it did not take the records.
    */
   async setDataSource(source) {
     this._searches += 1;
     try {
-      const over = this.resultOverlay && !['dynamic', null].includes(this.documentId());
+      const over = (this.resultOverlay || this.keepDocument) && !['dynamic', null].includes(this.documentId());
       return await this.handle.setDataSource(source, { showDynamic: !over });
     } catch (error) {
       console.warn(`Page result: ${this.type} (${this.id}) did not take the records`, error);

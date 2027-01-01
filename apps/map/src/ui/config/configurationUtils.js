@@ -110,7 +110,7 @@ export function nullableZoom(value) {
  */
 export function allowedFeatureLimit(value, fallback) {
   const number = Number(value);
-  return [500, 1000, 2000, 5000].includes(number) ? number : fallback;
+  return [500, 1000, 2000, 5000, 7500].includes(number) ? number : fallback;
 }
 
 /**

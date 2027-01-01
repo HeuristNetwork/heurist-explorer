@@ -987,6 +987,9 @@
 #Can not collapse#Ne peut pas être replié
 #Can collapse, open at start#Peut être replié, ouvert au début
 #Can collapse, collapsed at start#Peut être replié, replié au début
+#Open at start#Ouvrir au démarrage
+#At the first visit#À la première visite
+#Always#Toujours
 #The first element that is not an overlay is the base (a map, timeline, image ...): it fills the group. Make the other groups in it Panels or Popups (Layers of each group). On narrow screens the panels are shown below the base.#Le premier élément qui n’est pas une superposition est la base (une carte, une frise chronologique, une image ...) : il remplit le groupe. Faites des autres groupes qu’il contient des panneaux ou des fenêtres contextuelles (Calques de chaque groupe). Sur les écrans étroits, les panneaux sont affichés sous la base.
 #This group has no base yet: add an element that is not an overlay.#Ce groupe n’a pas encore de base : ajoutez un élément qui n’est pas une superposition.
 #Only the first element that is not an overlay is the base; the others are shown over it.#Seul le premier élément qui n’est pas une superposition est la base ; les autres sont affichés par-dessus.

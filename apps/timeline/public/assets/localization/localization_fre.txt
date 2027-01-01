@@ -245,4 +245,5 @@
 #Show the same map document as the map#Afficher le même document cartographique que la carte
 #The timeline follows the map document of the Map element of the page, and the map follows the timeline.#La chronologie suit le document cartographique de l’élément Carte de la page, et la carte suit la chronologie.
 #Show the current result over the map document#Afficher le résultat courant par-dessus le document cartographique
-#A search of the page is shown together with the map document. Off: it replaces the map document.#Une recherche de la page est affichée avec le document cartographique. Désactivé : elle le remplace.
+#A search of the page is shown together with the map document. Off: it replaces the map document; with a default document and Workspace/Filtered Result off it is not shown.#Une recherche de la page est affichée avec le document cartographique. Désactivé : elle le remplace ; avec un document par défaut et sans Espace de travail/Résultat filtré, elle n'est pas affichée.
+#The settings are used now, but they are not saved as your preferences.#Les paramètres sont utilisés maintenant, mais ils ne sont pas enregistrés dans vos préférences.

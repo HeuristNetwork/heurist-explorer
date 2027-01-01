@@ -551,6 +551,10 @@
             {
               "id": 5000,
               "label": "5000"
+            },
+            {
+              "id": 7500,
+              "label": "7500"
             }
           ],
           "default": 1000,
@@ -618,7 +622,7 @@
           "name": "options.mapDocuments.resultOverlay",
           "type": "boolean",
           "label": "Show the current result over the map document",
-          "help": "A search of the page is shown together with the map document. Off: it replaces the map document.",
+          "help": "A search of the page is shown together with the map document. Off: it replaces the map document; with a default document and Workspace/Filtered Result off it is not shown.",
           "req": "recommended",
           "default": false,
           "mode": "checkbox",

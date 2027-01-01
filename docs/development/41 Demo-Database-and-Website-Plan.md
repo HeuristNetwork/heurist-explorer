@@ -817,7 +817,7 @@ The content is changed by Artem in the designer, directly in `demo_4` (website 1
 | Royal family (12853) | Graph, Timeline, Story map | done |
 | Mammals (12858) | Graph, faceted search; Crosstabs that show the selected records on click | Crosstabs: Artem, to do |
 | Empires (12856) | morphing animation; demo story with the various types of paths and animations | morphing done; demo story: Artem, to do |
-| Charts (12860) | Crosstabs; Plague outbreaks and Migration merged into it, without map and timeline | to do |
+| Charts (12860) | Crosstabs; Plague outbreaks and Migration merged into it, without map and timeline | done 2027-01-01 (§16) |
 | Artists (*Life paths*, 12859) | table, map with network, graph (!), 2 timelines, 3 tables: shows how the widgets are linked | Artem, to do |
 | Explore (12861) | selected queries | to do |
 | Expedition (12855), Plague outbreaks (12854), Migration (12857) | separate pages are removed | to do |
@@ -869,3 +869,64 @@ the data, and the functions and triggers from `admin/setup/dbcreate`.
   password on the server if it should differ.
 - 17 unsaved drafts (temporary records) are in the database; they are not shown to visitors.
 
+## 16. Charts page (Artem, 2027-01-01)
+
+One accordion with a section per dataset, one open at a time:
+
+| Section | Crosstabs |
+|---|---|
+| Plague outbreaks | *per decade* (12826, one field), *country × century* (12825) |
+| Carnivora | *family × IUCN status* (12829) |
+| Migration | *year × destination* (12827), new *origin × destination × year* (14232, the first one with pages: a page for each year) |
+
+- Migration by single years, not decades: the data has 1990, 1995 ... 2020, 2023 only (estimated migrants of that year, routes under
+  1,000 left out), so a decade would add up two years.
+- Made with `tests/DemoChartsPage.php` (+ `tests/demo/website/charts.mjs`); the page before the change:
+  `D:/xampp/demo_4_transfer/page_12860_original_2026-12-04.json` (`--restore=<file>`).
+- Later, if wanted: Habsburg life events (type × century × gender, 1,033 records); Carnivora with the century of description as pages.
+
+## 17. "What to look at" (Artem, 2027-01-01)
+
+- Each of the eight content pages has one or two sentences about its data, then the button *What to look at*: a popup in the centre of the
+  window with the Heurist features of the page. It opens by itself at the first visit (`data-h-open="first"`, plan 27o §10; needs the
+  website build of 2027-01-01 or later), and closes with ×, Esc or a click outside.
+- Each feature was tried on the page first. Not in the lists, because it is switched off on the page (Artem: leave the settings): playback on
+  *Empires*, event types in the map legend on *Life paths*. Also left out: colours by century on the plague map (no legend there).
+- Corrected: text of *Age of Migration* (was the copy of Life paths), its card on the home page, *About the data* (Lewis and Clark removed;
+  the borders of the Age of Migration added to Cliopatria). Artem, 2027-01-01: the territories of the tribes, the event paths
+  and the texts are own work (texts generated with AI tools, then edited by hand): a row in the table; below the table a disclaimer common to
+  all datasets, as in the Nation records.
+- New choice 7500 of *Maximum allowed features* (map and timeline; Artem, 2027-01-01) for the 6,837 outbreaks of page 12854. The builds are deployed
+  (2027-01-01 20:07; an older build reads 7500 as its default, 1000). Set on the page
+  2027-01-01: 6,837 items on the timeline; the page before: `page_12854_before_limit_7500_2027-01-01.json`.
+- Artem removes the Khazars from the story map: the texts say 17 peoples.
+- Made with `tests/DemoLookAt.php` (+ `tests/demo/website/lookat.mjs`); the pages before:
+  `D:/xampp/demo_4_transfer/pages_lookat_2027-01-01_193010.json` (`--restore=<file> [--page=<id>]`).
+
+## 18. Page "Layout" (Artem, 2027-01-01)
+
+New page 14233, in the menu and on the home page between *Charts* and *Explore*. It shows what the page designer can do, with five cats of the
+Mammals data (lion, tiger, leopard, snow leopard, cheetah):
+
+| Part | Content |
+|---|---|
+| Tabs | the six styles in two columns, and vertical |
+| Accordions | one section at a time (first open); several at a time with own title colours |
+| Layers | map with the ranges; fixed panel (blue), collapsible panel open (green) and closed (dark green), popup next to its button (orange), popup in the centre closed by a click outside (purple) |
+| Action menus | the same four actions in ten forms |
+| Media gallery | thumbnails with viewer, carousel, slideshow (photos: Wikimedia Commons, a row in *About the data*) |
+| Record cards | template 13060 as a list and in tabs |
+
+- The colours are own styles of this page only (contrast at least 6.9 : 1).
+- Different from the agreed table: the closed panel is at the right, not at the bottom right (there it covered the sources of the map); the two
+  popups are outside the stage, so the menus lower on the page open them in the visible part of the window.
+- Made with `tests/DemoLayoutPage.php` (+ `tests/demo/website/layout.mjs`); `--write` again replaces the content of the same page, also changes
+  made by hand in the designer. The pages before: `D:/xampp/demo_4_transfer/pages_before_layout_2027-01-01_202850.json`.
+- Checked in Edge at 1400 and 400 px: tabs, accordions, panels, every menu, viewer, slideshow; not in the designer.
+
+Two faults of the program found here, corrected 2027-01-01 (Artem):
+
+1. **Record cards as tabs** were always horizontal with the default style on the website: `PageRenderer::publicSettings` did not give the setting
+   `tabs` to the page (test in `WebsiteRenderTest`).
+2. **Panels on narrow screens** were not full width (27o §3.5): `justify-self` of the anchor works on blocks in new browsers. Now
+   `justify-self: stretch` in the narrow rule of `apps/website/src/style.css`. Needs the deploy of the website build.

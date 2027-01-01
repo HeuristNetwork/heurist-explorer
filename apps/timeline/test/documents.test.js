@@ -224,3 +224,46 @@ test('resultOverlay: the current result is a band of the map document shown (pla
   await app.removeLayer('story');
   assert.deepEqual(app.getLayers().map((layer) => layer.id), ['map-layer-10-0']);
 });
+
+test('a band of a map document takes the date fields of its layer or Query Source (2027-01-01)', async () => {
+  const { app } = fixture();
+  const requests = [];
+  app.provider = { load: async (band) => { requests.push(band.timefields); return response; } };
+  let timeline = { enabled: true, fields: ['48:9'] };
+  app.apiClient = { get: async (url) => (url.includes('/document/')
+    ? { format: 'heurist-map-document', version: 1, title: 'Document', layers: [{ id: 10 }] }
+    : { format: 'heurist-map-layer', version: 1, id: 10, title: 'Layer', source: { type: 'heurist-query', query: 't:48' }, timeline }) };
+  await app.activateMapDocument(5);
+  assert.deepEqual(requests, [['48:9']]);
+
+  // none selected: every date field
+  timeline = { enabled: false, fields: [] };
+  await app.activateMapDocument(6);
+  assert.equal(requests[1], null);
+});
+
+test('Refresh of a band of a map document reads its layer and Query Source again (2027-01-01)', async () => {
+  const { app, calls } = fixture();
+  let layer = { format: 'heurist-map-layer', version: 1, id: 10, title: 'Layer', source: { type: 'heurist-query', query: 't:10' } };
+  let fail = false;
+  app.apiClient = { get: async (url) => {
+    if (url.includes('/document/')) return { format: 'heurist-map-document', version: 1, title: 'Document', layers: [{ id: 10 }] };
+    if (fail) throw new Error('server');
+    return layer;
+  } };
+  await app.activateMapDocument(5);
+  const { id } = app.getLayers()[0];
+  layer = { ...layer, title: 'New title', source: { type: 'heurist-query', query: 't:12' }, timeline: { fields: ['12:9'] } };
+  await app.reloadLayer(id);
+  assert.deepEqual(calls, ['t:10', 't:12']);
+  assert.deepEqual(app.contexts[0].timefields, ['12:9']);
+  assert.equal(app.getLayers()[0].title, 'New title');
+  assert.equal(app.getLayers()[0].loadState, 'loaded');
+
+  fail = true;
+  await app.reloadLayer(id);
+  assert.equal(app.getLayers()[0].loadState, 'error');
+  fail = false;
+  await app.reloadLayer(id);
+  assert.equal(app.getLayers()[0].loadState, 'loaded');
+});

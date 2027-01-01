@@ -46,8 +46,6 @@ export function createHeuristTimelineConfig(bootstrap, { bridge = null, containe
   const runtime = bootstrap.runtime || {};
   const rawSettings = bootstrap.settings || {};
   // the persisted settings envelope (plan 29): options.ui, options.timeline, options.mapDocuments
-  const normalized = normalizeTimelineConfigurationSettings(rawSettings);
-  const settings = normalized.options.timeline;
   const source = bootstrap.source ?? bootstrap.state ?? {};
   const contexts = normalizeContexts(source.contexts);
 
@@ -61,8 +59,13 @@ export function createHeuristTimelineConfig(bootstrap, { bridge = null, containe
     });
   }
 
-  return {
+  // as the other modules: a host without settings (Explorer) leaves them to the preferences of the user
+  const hasPersistedSettings = Boolean(rawSettings.format || rawSettings.options || rawSettings.config);
+  const runtimeMode = String(runtime.runtimeMode || "main").toLowerCase();
+
+  return applyTimelineSettings({
     containerId,
+    loadPreferencesOnInit: !hasPersistedSettings && !["website", "standalone", "publish", "published"].includes(runtimeMode),
     runtimeMode: runtime.runtimeMode || "standalone",
     // configuration-only start (plan 29 §12)
     viewerMode: runtime.viewerMode === "configuration" ? "configuration" : "timeline",
@@ -83,30 +86,41 @@ export function createHeuristTimelineConfig(bootstrap, { bridge = null, containe
           bridge,
         }
       : null,
-    settings,
     explorerHost: bridge?.getHostContext?.()?.name === 'heurist-explorer',
     initialState: bootstrap.state?.moduleState || bootstrap.state || null,
-    interaction: normalized.options.interaction,
-    behaviour: normalized.options.behaviour,
-    documents: {
-      query: normalized.options.mapDocuments.allowed,
-      initiallyActive: normalized.options.mapDocuments.initiallyActive,
-      syncWithMap: normalized.options.mapDocuments.syncWithMap,
-      resultOverlay: normalized.options.mapDocuments.resultOverlay
-    },
     // heurist-explorer's "Interface for dummies": the control panel starts collapsed (2026-10-14)
     simplified: runtime.simplifiedUI === true,
     // Base style settings of Explorer (2026-11-20): colours and fonts of the UI
     baseStyle: normalizeBaseStyle(runtime.baseStyle),
-    ui: {
-      ...normalized.options.ui,
-      ...(runtime.simplifiedUI === true ? { initiallyExpanded: false } : {})
-    },
     source: {
       contexts,
       selection: normalizeIds(source.selection),
     },
-  };
+  }, rawSettings);
+}
+
+/**
+ * Put persisted settings into a timeline configuration: the ones of the bootstrap, or the preferences of the user read at
+ * the start (`loadPreferencesOnInit`).
+ *
+ * @param {object} config Timeline configuration (changed in place).
+ * @param {object} rawSettings Settings `{options, config}` or an envelope.
+ * @returns {object} The configuration.
+ */
+export function applyTimelineSettings(config, rawSettings) {
+  const { options } = normalizeTimelineConfigurationSettings(rawSettings);
+  return Object.assign(config, {
+    settings: options.timeline,
+    interaction: options.interaction,
+    behaviour: options.behaviour,
+    documents: {
+      query: options.mapDocuments.allowed,
+      initiallyActive: options.mapDocuments.initiallyActive,
+      syncWithMap: options.mapDocuments.syncWithMap,
+      resultOverlay: options.mapDocuments.resultOverlay
+    },
+    ui: { ...options.ui, ...(config.simplified === true ? { initiallyExpanded: false } : {}) },
+  });
 }
 
 /**

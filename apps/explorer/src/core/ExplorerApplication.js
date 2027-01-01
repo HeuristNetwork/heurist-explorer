@@ -23,6 +23,7 @@ import {
   cloneDataSource, dataSourceKey, dataSourceRequest, dataSourceRole, isSameRun, normalizeDataSource
 } from '#shared/data/DataSource.js';
 import { changesByKind, noteChanges, RecordChanges, resultDifference } from '#shared/sync/RecordChanges.js';
+import { matchingRecords } from '#shared/data/matchingRecords.js';
 import { DataSourceFavorites } from './DataSourceFavorites.js';
 import { DataSourceHistory } from './DataSourceHistory.js';
 import { ExplorerWorkspace, SELECTED_LIMIT } from './ExplorerWorkspace.js';
@@ -78,9 +79,6 @@ import { OWN_MAP_SETTINGS, OWN_TIMELINE_SETTINGS } from '#shared/widgets/storyma
 import { memoryStorage, normalizePublishedFilter, publishedModuleSettings, publishedUiConfig } from './publishedView.js';
 import { filterItemCaptions, querySourceInfo } from '#shared/site/cmsFilterWidget.js';
 import { cmsFilterFormValues } from '#shared/site/cmsSavedFilter.js';
-
-/** More changed records than this are not looked up one by one, only counted (length of the request). */
-const MAX_CHECKED_RECORDS = 200;
 
 /** Explorer's top-level application controller: modules, layout, datasource, and synchronization. */
 export class ExplorerApplication {
@@ -2354,18 +2352,8 @@ export class ExplorerApplication {
    * @param {number[]} ids Record ids.
    * @returns {Promise<number[]|null>} Null when it is not known (too many records, a filter in the old text format, an error).
    */
-  async _matchingRecords(request, ids) {
-    if (!ids.length) return [];
-    const own = request?.filter;
-    if (ids.length > MAX_CHECKED_RECORDS || (own && typeof own !== 'object')) return null;
-    const only = { ids: ids.join(',') };
-    const filter = own ? [...(Array.isArray(own) ? own : [own]), only] : only;
-    try {
-      const payload = await this.apiClient.get('/records', { query: { q: request.q, filter, fields: 'rec_ID', limit: ids.length } });
-      return (payload?.records || []).map((record) => Number(record.rec_ID));
-    } catch {
-      return null;
-    }
+  _matchingRecords(request, ids) {
+    return matchingRecords(this.apiClient, request, ids);
   }
 
   /**

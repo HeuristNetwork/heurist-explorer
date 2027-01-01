@@ -229,6 +229,46 @@ test('On selection: a selection shared by the group runs the targets of every mo
   assert.deepEqual(queries, [[{ ids: '2' }]]);
 });
 
+test('On selection: a selection made in another module counts only with the records of the source (plan 44 review 5)', async () => {
+  const asked = [];
+  const sync = new PageSync({ selectDelay: 0, matching: async (request, ids) => {
+    asked.push([request.q, ids]);
+    return ids.filter((id) => id < 10);
+  } });
+  const queries = [];
+  const graph = fakeApi('graph', []);
+  // persons 1-9, only 1 and 2 on the page
+  const persons = { ...fakeApi('persons', []), shownRecords: (ids) => ids.filter((id) => id < 3),
+    getState: () => ({ dataSource: { request: { q: 't:10' } } }) };
+  const events = { ...fakeApi('events', []), setDataSource: async (s) => queries.push(s.request.q) };
+  const links = { from: ['select:d1'], select: { d1: { query: [{ ids: '$SELECTED$' }] } } };
+  sync.register('g1', 'graph', graph, { from: ['links'] });
+  sync.register('d1', 'data', persons, { from: ['links'] });
+  sync.register('d2', 'data', events, links);
+  const select = async (...selection) => {
+    graph.events.dispatchEvent(new CustomEvent('heurist-graph-selection-changed', { detail: { selection } }));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  };
+  await select(1);
+  assert.deepEqual(queries, [[{ ids: '1' }]]);
+  assert.deepEqual(asked, [], 'on the page: no request');
+  await select(50);
+  assert.deepEqual(queries, [[{ ids: '1' }]], 'not a person: the events stay');
+  await select(5);
+  assert.deepEqual(queries[1], [{ ids: '5' }], 'a person of another page of the list');
+  assert.deepEqual(asked, [['t:10', [50]], ['t:10', [5]]]);
+  await select(2, 50);
+  assert.deepEqual(queries[2], [{ ids: '2' }], 'only the person of both');
+  // the graph as source has what it shows
+  const nodes = { ...fakeApi('g2', []), shownRecords: () => [] };
+  sync.register('g2', 'graph', nodes, { from: ['links'] });
+  sync.register('d3', 'data', { ...fakeApi('d3', []), setDataSource: async (s) => queries.push(s.request.q) },
+    { from: ['select:g2'], selection: false, select: { g2: { query: [{ ids: '$SELECTED$' }] } } });
+  queries.length = 0;
+  await select(3);
+  assert.deepEqual(queries, [[{ ids: '3' }]], 'only d2');
+});
+
 test('On selection: a target that shares the selection with its source does not run on its own selection (27l1 §10)', async () => {
   const sync = new PageSync({ selectDelay: 0 });
   const queries = [];
@@ -344,4 +384,27 @@ test('a search for the map and the timeline: each one shows its result itself, n
   await tick();
   const documents = calls.filter(([, what]) => what === 'document');
   assert.deepEqual(documents.map(([type]) => type).sort(), ['map', 'timeline'], 'one change each');
+});
+
+test('a default document with Workspace/Filtered Result off: a search does not change it (2027-01-01)', async () => {
+  const settings = (documents, showCurrentDocument = false) => ({ options: { ui: { showCurrentDocument }, mapDocuments: documents } });
+  const timeline = (documents, current) => ({ type: 'timeline', records: { from: ['links'] }, settings: settings(documents, current) });
+  const own = instanceLinks(timeline({ initiallyActive: '25', syncWithMap: false }));
+  assert.equal(own.keepDocument, true);
+  // the result can be chosen in the list, no default document, or the document of the map: as before
+  assert.equal(instanceLinks(timeline({ initiallyActive: '25', syncWithMap: false }, true)).keepDocument, undefined);
+  assert.equal(instanceLinks(timeline({ initiallyActive: null, syncWithMap: false })).keepDocument, undefined);
+  assert.equal(instanceLinks(timeline({ initiallyActive: '25', syncWithMap: true })).keepDocument, undefined);
+  assert.equal(instanceLinks({ type: 'map', settings: settings({ initiallyActive: 25 }) }).keepDocument, true);
+
+  const sync = new PageSync();
+  const calls = [];
+  sync.register('m1', 'map', documentApi('map', calls, 25), { from: ['links'] });
+  sync.register('t1', 'timeline', documentApi('timeline', calls, 25), own);
+  await tick();
+  calls.length = 0;
+  await sync.setRequest(request('10'));
+  await tick();
+  assert.deepEqual(calls.filter(([type]) => type === 'timeline'), [['timeline', 'records', '10']]);
+  assert.deepEqual(calls.filter(([type]) => type === 'map'), [['map', 'document', 'dynamic'], ['map', 'records', '10']]);
 });

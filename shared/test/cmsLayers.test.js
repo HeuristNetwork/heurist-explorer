@@ -47,7 +47,7 @@ test('Map with panels (plan 27o): a stage filling the window, a map as its base,
   assert.match(html, /data-h-layers="window"/);
   assert.equal(doc.layers(stage), 'window');
   assert.equal(doc.instance(doc.find(map).node.attrs.find(([name]) => name === 'data-h-instance')[1]).type, 'map');
-  assert.deepEqual(doc.overlay(panel), { kind: 'panel', anchor: 'top-right', collapse: 'open' });
+  assert.deepEqual(doc.overlay(panel), { kind: 'panel', anchor: 'top-right', collapse: 'open', open: '' });
   assert.equal(doc.caption(panel).text, 'Panel');
   assert.match(html, /<section [^>]*data-h-overlay="panel"[^>]*aria-labelledby=/, 'a section labelled by its caption');
   assert.deepEqual(doc.nodeStyle(panel), { width: '20em' });
@@ -69,7 +69,13 @@ test('overlay settings (plan 27o): defaults not stored, a panel only in a stage,
   // a popup: at its button by default, no collapse; data-h-hidden is not needed
   doc.setHidden(panel, true);
   assert.equal(doc.setOverlay(panel, { kind: 'popup-auto', collapse: 'open' }), true);
-  assert.deepEqual(doc.overlay(panel), { kind: 'popup-auto', anchor: 'button', collapse: '' });
+  assert.deepEqual(doc.overlay(panel), { kind: 'popup-auto', anchor: 'button', collapse: '', open: '' });
+  // opens by itself (§10): only popups, known values only
+  assert.equal(doc.setOverlay(panel, { kind: 'popup-auto', open: 'first' }), true);
+  assert.match(doc.html('content'), /data-h-open="first"/);
+  assert.equal(doc.overlay(panel).open, 'first');
+  doc.setOverlay(panel, { kind: 'popup-auto', open: 'never' });
+  assert.doesNotMatch(doc.html('content'), /data-h-open/);
   assert.equal(doc.hidden(panel), false);
   assert.equal(doc.setOverlay(panel, { kind: 'popup', anchor: 'center' }), true);
   assert.equal(doc.overlay(panel).anchor, 'center');

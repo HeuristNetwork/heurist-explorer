@@ -1214,6 +1214,8 @@ html.h-site [data-h-overlay] > :is(h1, h2, h3, h4, h5, h6)[data-h-text]:first-ch
   }
 
   html.h-site [data-h-control][data-h-layers] > [data-h-overlay="panel"] {
+    /* !important: before the anchors; justify-self works on blocks too in new browsers */
+    justify-self: stretch !important;
     width: auto;
     max-width: none;
     max-height: none;

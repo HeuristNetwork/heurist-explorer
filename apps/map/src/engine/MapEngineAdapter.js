@@ -92,6 +92,11 @@ export class MapEngineAdapter {
     return [];
   }
 
+  /** Resolve rendered feature IDs that other records get through one record (individual linked features). */
+  getFeatureIdsByLinkedRecord() {
+    return [];
+  }
+
   /** Replace the current base map. */
   async setBaseMap() {
     throw new Error('MapEngineAdapter.setBaseMap() is not implemented');

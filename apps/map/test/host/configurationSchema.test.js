@@ -142,7 +142,7 @@ test('configuration zoom limits are restricted to Leaflet 0-22 range', () => {
 });
 
 test('maximum allowed features accepts only configured choices', () => {
-  for (const limit of [500, 1000, 2000, 5000]) {
+  for (const limit of [500, 1000, 2000, 5000, 7500]) {
     const value = normalizeMapConfigurationSettings({ config: { defaults: { maxAllowedFeatures: limit } } });
     assert.equal(value.config.defaults.maxAllowedFeatures, limit);
   }

@@ -19,6 +19,7 @@ import markerIconUrl from 'leaflet/dist/images/marker-icon.png';
 import markerIconRetinaUrl from 'leaflet/dist/images/marker-icon-2x.png';
 import markerShadowUrl from 'leaflet/dist/images/marker-shadow.png';
 import { normalizeBounds as normalizeGeographicBounds } from '../utils/normalizeBounds.js';
+import { linkedRecordIds } from '../utils/normalizeGeoJson.js';
 import { MapEngineAdapter } from './MapEngineAdapter.js';
 import { createImageFilterCss, transparentColorToRgb } from '../utils/normalizeImageFilter.js';
 import { normalizeZoomLimit } from '../utils/normalizeZoomLimit.js';
@@ -808,6 +809,20 @@ export class LeafletMapAdapter extends MapEngineAdapter {
   }
 
   /**
+   * Resolve the rendered features that another record gets through this one (Individual Linked Map Features, 2027-01-01):
+   * the places of an event or the place itself in the life path of a person. Lines and arrows belong to the record only.
+   *
+   * @param {string|number} layerId Runtime layer identifier.
+   * @param {number} recordId Record ID on the path to the geometry, or the one that holds it.
+   * @returns {Array<string>} Feature IDs.
+   * @throws {Error} When the layer is not registered.
+   */
+  getFeatureIdsByLinkedRecord(layerId, recordId) {
+    const entry = this.getLayerEntry(layerId);
+    return [...(entry.linkedFeatureIds?.get(Number(recordId)) || [])];
+  }
+
+  /**
    * Return bounds of selected native features.
    *
    * @param {string|number} layerId Runtime layer identifier.
@@ -1249,6 +1264,7 @@ export class LeafletMapAdapter extends MapEngineAdapter {
     const featureLayers = new Map();
     const featureRecordIds = new Map();
     const recordFeatureIds = new Map();
+    const linkedFeatureIds = new Map();
     const featurePopupLayers = new Map();
     const featureWhen = new Map();
     const selectionBaseStyles = new WeakMap();
@@ -1264,6 +1280,10 @@ export class LeafletMapAdapter extends MapEngineAdapter {
         if (metadata.recordId != null) {
           if (!recordFeatureIds.has(metadata.recordId)) recordFeatureIds.set(metadata.recordId, new Set());
           recordFeatureIds.get(metadata.recordId).add(metadata.featureId);
+        }
+        for (const id of linkedRecordIds(metadata.popupProperties, metadata.recordId)) {
+          if (!linkedFeatureIds.has(id)) linkedFeatureIds.set(id, new Set());
+          linkedFeatureIds.get(id).add(metadata.featureId);
         }
         rememberSelectionBaseStyle(nativeLayer, selectionBaseStyles);
 
@@ -1300,6 +1320,7 @@ export class LeafletMapAdapter extends MapEngineAdapter {
     entry.featureLayers = featureLayers;
     entry.featureRecordIds = featureRecordIds;
     entry.recordFeatureIds = recordFeatureIds;
+    entry.linkedFeatureIds = linkedFeatureIds;
     entry.featurePopupLayers = featurePopupLayers;
     entry.selectionBaseStyles = selectionBaseStyles;
     entry.selectionSymbol = definition.style?.selectSymbol || null;
@@ -1508,7 +1529,7 @@ export class LeafletMapAdapter extends MapEngineAdapter {
   registerLayer(definition, layer) {
     const visible = definition.visible !== false;
     const paneName = definition.id === '__base__' ? null : this.ensureOperationalLayerPane(definition);
-    const entry = { definition, layer, paneName, visible, zoomVisible: true, opacity: 1, baseOpacity: new WeakMap(), featureLayers: null, featureRecordIds: null, recordFeatureIds: null, selectionBaseStyles: new WeakMap(), selectedFeatureIds: new Set() };
+    const entry = { definition, layer, paneName, visible, zoomVisible: true, opacity: 1, baseOpacity: new WeakMap(), featureLayers: null, featureRecordIds: null, recordFeatureIds: null, linkedFeatureIds: null, selectionBaseStyles: new WeakMap(), selectedFeatureIds: new Set() };
 
     this.layers.set(definition.id, entry);
     this.refreshOperationalLayerOrder();

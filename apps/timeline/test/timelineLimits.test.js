@@ -22,7 +22,7 @@ test("the new options have their defaults", () => {
 test("values are kept when valid, invalid ones fall back", () => {
   const { options } = normalizeTimelineConfigurationSettings({ options: {
     timeline: { showRectypeIcon: false, minYear: "-500", maxYear: 1.5, limitToExtent: true,
-      zoomInLimit: "days", zoomOutLimit: "weeks", maxAllowedFeatures: "5000" },
+      zoomInLimit: "days", zoomOutLimit: "weeks", maxAllowedFeatures: "7500" },
     behaviour: { zoomToExtent: false },
   } });
   assert.equal(options.timeline.showRectypeIcon, false);
@@ -31,7 +31,7 @@ test("values are kept when valid, invalid ones fall back", () => {
   assert.equal(options.timeline.limitToExtent, true);
   assert.equal(options.timeline.zoomInLimit, "days");
   assert.equal(options.timeline.zoomOutLimit, "");
-  assert.equal(options.timeline.maxAllowedFeatures, 5000);
+  assert.equal(options.timeline.maxAllowedFeatures, 7500);
   assert.equal(options.behaviour.zoomToExtent, false);
 
   const odd = normalizeTimelineConfigurationSettings({ options: { timeline: { maxAllowedFeatures: 300 } } });

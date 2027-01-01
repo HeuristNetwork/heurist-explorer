@@ -20,6 +20,9 @@ import {
   serializeTimelineConfigurationSettings,
 } from '../ui/config/timelineConfigurationSchema.js';
 
+/** The options of the form were applied but not stored (a guest). */
+const SETTINGS_NOT_SAVED = 'The settings are used now, but they are not saved as your preferences.';
+
 /**
  * Public API facade that exposes timeline operations to callers and host applications. The
  * configuration API (plan 29 §12) comes from HeuristModulePublicApi.
@@ -124,7 +127,7 @@ export class HeuristTimelinePublicApi extends HeuristModulePublicApi {
   }
 
   /**
-   * Open the configuration form (plan 29): `configuration` applies the settings;
+   * Open the configuration form (plan 29): `configuration` applies the settings and keeps them as the user's preferences;
    * `publication` (Explorer only) gives Explorer the page settings and the state, and
    * Explorer's form writes the page.
    *
@@ -144,21 +147,16 @@ export class HeuristTimelinePublicApi extends HeuristModulePublicApi {
         : { mode: 'configuration', title, value: this.getConfiguration(),
           simplified: this.application.config?.simplified === true });
       if (!result || publication) return result;
-      return this.setConfiguration(result);
+      return this.#applyAndSave(result);
     }
     // without Explorer: no publication (the page is written by Explorer's form)
     if (publication) return null;
-    const [{ ModuleConfigurationDialog }, { timelineConfiguration }, { termsOf }, { patchFormFields }] = await Promise.all([
+    const [{ ModuleConfigurationDialog }, { timelineConfiguration }] = await Promise.all([
       import('#shared/ui/config/ModuleConfigurationDialog.js'),
       import('../configuration.js'),
-      import('#shared/ui/config/moduleConfigurationDialogFactory.js'),
-      import('#shared/data/moduleConfigurationForm.js'),
     ]);
-    // the map documents of the section Map documents
-    const lists = await timelineConfiguration.formLists({ apiClient: this.application.apiClient });
     return new ModuleConfigurationDialog({
-      form: patchFormFields(timelineConfiguration.form, lists.fields),
-      termsProviders: termsOf(lists.terms),
+      form: timelineConfiguration.form,
       formId: 'timeline',
       mode,
       title,
@@ -167,10 +165,27 @@ export class HeuristTimelinePublicApi extends HeuristModulePublicApi {
       normalize: timelineConfiguration.normalize,
       simplified: this.application.config?.simplified === true,
       onSave: async (settings) => {
-        await this.setConfiguration(settings);
+        await this.#applyAndSave(settings);
         return true;
       },
     }).open();
+  }
+
+  /**
+   * Apply the settings of the form and keep them as the user's preferences; not saved (a guest): they are used until the
+   * page is closed.
+   *
+   * @param {object} settings
+   * @returns {Promise<object>} The applied settings.
+   */
+  async #applyAndSave(settings) {
+    const applied = await this.setConfiguration(settings);
+    try {
+      await this.saveSettings(applied);
+    } catch {
+      this.application.dispatch('heurist-timeline-warning', { message: SETTINGS_NOT_SAVED });
+    }
+    return applied;
   }
 
   /** @returns {Promise<object|null>} The configuration form (Options icon). */

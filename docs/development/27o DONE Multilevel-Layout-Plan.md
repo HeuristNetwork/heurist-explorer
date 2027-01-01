@@ -289,3 +289,12 @@ the window, a collapsible panel top left, an action menu panel bottom right open
 popup in the centre; page 210301 in website 210003). The rendered page has the attributes and the two Show / hide
 links (checked with curl). **Next: browser check** (map dragged outside the panels, collapse redraws the map, popups
 at the button / centre, narrow screens, the designer preview).
+
+## 10. A popup that opens by itself (2027-01-01, for the demo website, plan 41 §17)
+
+- New attribute of a popup `data-h-open`: `first` (at the first visit of the page) or `always`; none = only by its button. Designer: *Open at
+  start* in the Layers section of a popup. StoredText keeps these two values only.
+- "First visit" is kept in localStorage per database, page (header and footer: website) and popup; without localStorage such a popup does
+  not open by itself. Never in the designer. Only one popup opens: the first of the page.
+- Navigation modes: swap = when the page is shown; scroll = once, when the page becomes the current one.
+- Outside a stage a popup does not use *width* of its Own style (it fits its content); *max-width* works.

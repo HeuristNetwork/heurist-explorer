@@ -416,4 +416,4 @@
 #or add new?#ou ajouter un nouveau ?
 #Controlled by the story map#Géré par la carte narrative
 #Show the current result over the map document#Afficher le résultat courant par-dessus le document cartographique
-#A search of the page is shown together with the map document. Off: it replaces the map document.#Une recherche de la page est affichée avec le document cartographique. Désactivé : elle le remplace.
+#A search of the page is shown together with the map document. Off: it replaces the map document; with a default document and Workspace/Filtered Result off it is not shown.#Une recherche de la page est affichée avec le document cartographique. Désactivé : elle le remplace ; avec un document par défaut et sans Espace de travail/Résultat filtré, elle n'est pas affichée.

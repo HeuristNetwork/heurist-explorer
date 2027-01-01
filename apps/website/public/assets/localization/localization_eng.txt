@@ -971,6 +971,9 @@
 #Can not collapse#Can not collapse
 #Can collapse, open at start#Can collapse, open at start
 #Can collapse, collapsed at start#Can collapse, collapsed at start
+#Open at start#Open at start
+#At the first visit#At the first visit
+#Always#Always
 #The first element that is not an overlay is the base (a map, timeline, image ...): it fills the group. Make the other groups in it Panels or Popups (Layers of each group). On narrow screens the panels are shown below the base.#The first element that is not an overlay is the base (a map, timeline, image ...): it fills the group. Make the other groups in it Panels or Popups (Layers of each group). On narrow screens the panels are shown below the base.
 #This group has no base yet: add an element that is not an overlay.#This group has no base yet: add an element that is not an overlay.
 #Only the first element that is not an overlay is the base; the others are shown over it.#Only the first element that is not an overlay is the base; the others are shown over it.

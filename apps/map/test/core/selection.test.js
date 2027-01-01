@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MapApplication } from '../../src/core/MapApplication.js';
+import { linkedRecordIds } from '../../src/utils/normalizeGeoJson.js';
 
 function createSelectionApplication() {
   const nativeSelections = [];
@@ -192,4 +193,30 @@ test('selectRecord sends all record geometries in one selection update', async (
   assert.deepEqual(nativeSelections, [
     { layerId: 'layer-a', featureIds: ['a1', 'a1-secondary'] }
   ]);
+});
+
+test('an event or a place on the path of a person selects its own places only (plan 44 review 6)', async () => {
+  const { application } = createSelectionApplication();
+  // persons 101 and 102 were in place 900; event 800 of 101 and the record 201 of the other layer are on paths too
+  const linked = { 'layer-a:900': ['a1', 'a2'], 'layer-a:800': ['a1'], 'layer-a:201': ['a2'] };
+  application.mapEngine.getFeatureIdsByLinkedRecord = (layerId, id) => linked[`${layerId}:${id}`] || [];
+  const selected = async (ids) => {
+    await application.setSelection(ids);
+    return application.getSelection()?.features.map((item) => [item.featureId, item.recordId]) ?? null;
+  };
+  assert.deepEqual(await selected([800]), [['a1', 800]], 'an event: not the other places of the person');
+  assert.deepEqual(await selected([900]), [['a1', 900], ['a2', 900]], 'a place of two persons');
+  assert.deepEqual(await selected([800, 101]), [['a1', 101], ['a1-secondary', 101]], 'with the person: the whole path');
+  assert.deepEqual(await selected([101, 800]), [['a1', 101], ['a1-secondary', 101]]);
+  assert.deepEqual(await selected([201]), [['b1', 201]], 'the layer with the record itself first');
+  assert.equal(await selected([999]), null, 'an event without a place');
+  // a click on the place: the person, as before
+  await application.handleFeatureClick({ layerId: 'layer-a', featureId: 'a1', recordId: 101, selectable: true, additive: false });
+  assert.deepEqual(application.getSelection().features.map((item) => item.recordId), [101, 101]);
+});
+
+test('records on the path of an individual linked feature, without its own record', () => {
+  assert.deepEqual([...linkedRecordIds({ _path: { recordIDs: ['2477', '2469', '2400'] }, _geoRecordID: '2400' }, 2477)], [2469, 2400]);
+  assert.deepEqual([...linkedRecordIds({ role: 'line', rec_ID: '2477' }, 2477)], [], 'a line');
+  assert.deepEqual([...linkedRecordIds({}, 5)], []);
 });

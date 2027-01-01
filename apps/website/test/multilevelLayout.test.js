@@ -19,7 +19,7 @@ import assert from 'node:assert/strict';
 import { installFakeDom } from '../../../shared/test/helpers/fakeDom.js';
 
 const document = installFakeDom();
-const { closePopup, enhanceOverlays, onAction, toggleElement } = await import('../src/siteRuntime.js');
+const { closePopup, enhanceOverlays, onAction, openStartPopup, toggleElement } = await import('../src/siteRuntime.js');
 
 /** An element with attributes and children. */
 function element(tag, attributes = {}, ...children) {
@@ -169,4 +169,25 @@ test('overlays in the preview of the designer (plan 27o): no buttons; the header
   header.getBoundingClientRect = () => ({ top: 0, bottom: 800, left: 0, right: 240, width: 240, height: 800 });
   enhanceOverlays(root, { design: true });
   assert.equal(doc.documentElement.style['--h-site-header-size'], '0px');
+});
+
+test('a popup that opens by itself (plan 27o §10): once per browser and page, or always; never in the designer', () => {
+  const popup = (open) => element('div', { 'data-h-node': 'h1', 'data-h-overlay': 'popup-auto', 'data-h-open': open });
+  const open = (node, pageId, storage, runtime = { database: 'db' }) => {
+    const root = element('div', {}, node);
+    const doc = Object.assign(pageDocument(), { querySelector: () => node, querySelectorAll: () => [] });
+    const opened = openStartPopup(root, { runtime, site: { pageId } }, { storage, doc });
+    assert.equal(node.classList.contains('h-site-shown'), Boolean(opened));
+    closePopup(node, doc);
+    return Boolean(opened);
+  };
+  const kept = new Map();
+  const storage = { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value) };
+  assert.equal(open(popup('first'), 1, storage, { database: 'db', design: true }), false, 'designer');
+  assert.equal(open(popup('first'), 1, storage), true);
+  assert.equal(open(popup('first'), 1, storage), false, 'the second visit');
+  assert.equal(open(popup('first'), 2, storage), true, 'another page');
+  assert.equal(open(popup('always'), 1, storage), true);
+  assert.equal(open(popup('first'), 3, null), false, 'no storage');
+  assert.equal(open(popup('first'), 3, { getItem: () => null, setItem() { throw new Error('full'); } }), false, 'not kept');
 });

@@ -90,6 +90,8 @@ export function dataSourceFromLayerDefinition(definition) {
   const reference = linked?.type === 'source' && Number.isInteger(sourceId) && sourceId > 0
     ? { type: 'source', id: sourceId, key: `source:${sourceId}` }
     : { type: 'query', id: null, key: `query:map-${stableHash(JSON.stringify(definition.source.query))}` };
+  // date fields of the layer or of its Query Source; without them every date field is shown
+  const timeFields = (definition.timeline?.fields || []).filter(Boolean);
   return {
     reference,
     title: definition.source.title || definition.title || 'Map layer',
@@ -107,7 +109,7 @@ export function dataSourceFromLayerDefinition(definition) {
         visible: definition.visible !== false
       },
       graph: null,
-      timeline: null,
+      timeline: timeFields.length ? { fields: clonePlain(timeFields) } : null,
       filterForm: null
     }
   };

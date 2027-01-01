@@ -570,3 +570,13 @@ test('resultOverlay: the result of a page is one more layer of the map document,
   await application.setQuery('t:4');
   assert.equal(application.getLayer('current-results'), null);
 });
+
+test('a website page starts with the place fields of its DataSource (2027-01-01)', async () => {
+  const { application } = createApplication();
+  const page = { title: 'Artists by ID', request: { q: 't:10' }, presentation: { map: { geoFields: ['10:lt134:12:28'] } } };
+  await application.restoreMapState({ activeDocumentId: 'dynamic', query: 't:10', currentDataSource: page });
+  const layer = application.getDocumentLayer('current-results', 'dynamic');
+  assert.equal(layer.title, 'Artists by ID');
+  assert.equal(layer.source.query, 't:10');
+  assert.deepEqual(layer.source.geoFields, ['10:lt134:12:28']);
+});

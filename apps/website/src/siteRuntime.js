@@ -37,9 +37,11 @@ import { mountBreadcrumbs, recordTrail, showTrail } from './siteBreadcrumbs.js';
 import { sectionTree } from '#shared/site/cmsMenu.js';
 import { QuerySource } from '#shared/data/QuerySource.js';
 import { CMS_FILTER_KINDS, CMS_FILTER_MODULES, cmsFilterRequest, parseCmsFilterQuery } from '#shared/site/cmsSavedFilter.js';
-import { PageSync, instanceLinks } from './PageSync.js';
+import { PageSync, instanceLinks, keepsMapDocument } from './PageSync.js';
 import { editingBridge, pageEditing } from './siteEditing.js';
 import { normalizeDataSource } from '#shared/data/DataSource.js';
+import { matchingRecords } from '#shared/data/matchingRecords.js';
+import { HeuristApiClient } from '#shared/api';
 import { cmsInstanceDataSource } from '#shared/site/cmsDocument.js';
 import { CMS_RECORDS_MODULES } from '#shared/site/cmsRecords.js';
 import { publishedModuleSettings } from '#shared/site/cmsModuleSettings.js';
@@ -89,6 +91,7 @@ export function readSiteConfig(doc = document) {
  */
 export async function startSite({ root, config, loaders = MODULE_LOADERS }) {
   enhanceControls(root, config.runtime);
+  openStartPopup(root, config);
   const jobs = [];
   // written by the server, so they are here already; a preview of the designer opens nothing; with the navigation
   // modes swap / scroll other pages come later (one listener on the root serves them too)
@@ -272,7 +275,11 @@ export function pageSyncOf(config) {
   const key = config.runtime && typeof config.runtime === 'object' ? config.runtime : config;
   let sync = PAGE_SYNCS.get(key);
   if (!sync) {
-    sync = new PageSync();
+    const runtime = config.runtime || {};
+    const apiClient = new HeuristApiClient({
+      apiBaseUrl: runtime.apiBaseUrl || `${String(runtime.baseUrl || '/').replace(/\/?$/, '/')}api`, database: runtime.database || ''
+    });
+    sync = new PageSync({ matching: (request, ids) => matchingRecords(apiClient, request, ids) });
     PAGE_SYNCS.set(key, sync);
   }
   return sync;
@@ -458,6 +465,41 @@ export function closePopup(node, doc = node?.ownerDocument || globalThis.documen
   const link = OPEN_POPUPS.get(node)?.link || null;
   toggleElement(node.getAttribute('data-h-node'), doc);
   if (focus) link?.focus?.();
+}
+
+/** localStorage key prefix of the popups a visitor has seen, per database, page (website: header and footer) and popup. */
+const POPUP_SEEN_KEY = 'heurist.site.popup';
+
+/**
+ * Open the popup that opens by itself (`data-h-open`, plan 27o §10): `always`, or `first` = until the visitor of this
+ * browser has seen it once. Only one: the first of the page. Not in the designer; `first` never without localStorage
+ * (else it would open at each visit).
+ *
+ * @param {HTMLElement} root The page or its section.
+ * @param {object} config The configuration block of the page.
+ * @param {{storage?: Storage|null, doc?: Document}} [options] Tests pass their own.
+ * @returns {HTMLElement|null} The popup opened.
+ */
+export function openStartPopup(root, config, { storage = safeLocalStorage(), doc = root.ownerDocument || globalThis.document } = {}) {
+  const runtime = config?.runtime || {};
+  if (runtime.design) return null;
+  for (const node of root.querySelectorAll?.('[data-h-open]') || []) {
+    if (!isCmsPopup(node.getAttribute('data-h-overlay')) || node.classList.contains('h-site-shown')) continue;
+    const id = node.getAttribute('data-h-node');
+    if (node.getAttribute('data-h-open') !== 'always') {
+      const site = config?.site || {};
+      const place = node.closest?.('.h-site-header, .h-site-footer') ? `site${runtime.site || site.id || 0}` : site.pageId || 0;
+      const key = `${POPUP_SEEN_KEY}.${runtime.database || ''}.${place}.${id}`;
+      try {
+        if (!storage || storage.getItem(key)) continue;
+        storage.setItem(key, '1');
+      } catch {
+        continue;
+      }
+    }
+    if (toggleElement(id, doc)) return node;
+  }
+  return null;
 }
 
 /** Documents with the listeners of the popups (a click outside, Esc). */
@@ -1242,32 +1284,35 @@ async function moduleStart(instance, config) {
   }
   if (!request && links.own) request = await instanceSourceRequest(instance, config.runtime || {});
   if (!request) request = sync?.latest(links.from) ?? null;
-  return { state: request ? filterInstanceState(instance.type, state, request, instance.settings?.options?.mapDocuments) : state, request };
+  const documents = { ...(instance.settings?.options?.mapDocuments || {}), keepDocument: keepsMapDocument(instance) };
+  return { state: request ? filterInstanceState(instance.type, state, request, documents) : state, request };
 }
 
 /**
  * The start state of a module with a Saved filter (plan 27j), in the keys each module reads at start: Explorer
- * `pageRequest` (it asks for missing values in its filter form), Data `dataSource` + `query`, Map `query` in its
- * Filtered Result document, Graph `query`, Timeline `query` + `currentDataSource`.
+ * `pageRequest` (it asks for missing values in its filter form), Data `dataSource` + `query`, Map `query` + `currentDataSource`
+ * (its place fields) in its Filtered Result document, Graph `query`, Timeline `query` + `currentDataSource`.
  *
  * @param {string} type Module type.
  * @param {object|null} state The stored state.
  * @param {{dataSource: object, raw: object, values: object, missing: string[]}} request pageFilterRequest.
- * @param {{resultOverlay?: boolean, initiallyActive?: *}|null} [documents] Map document settings of Map / Timeline: with
- *        `resultOverlay` the module starts with its map document, the records are shown over it (plan 44).
+ * @param {{resultOverlay?: boolean, keepDocument?: boolean, initiallyActive?: *}|null} [documents] Map document settings of
+ *        Map / Timeline: with `resultOverlay` the module starts with its map document, the records are shown over it (plan 44);
+ *        with `keepDocument` (keepsMapDocument) too, the records are not shown.
  * @returns {object}
  */
 export function filterInstanceState(type, state, request, documents = null) {
   const base = state && typeof state === 'object' ? { ...state } : {};
   const { dataSource } = request;
   const query = dataSource.request.q;
+  const ownDocument = documents?.resultOverlay === true || documents?.keepDocument === true;
   switch (type) {
     case 'explorer':
       return { ...base, pageRequest: request };
     case 'data':
       return { ...base, querySourceId: null, query, dataSource, title: dataSource.title, fields: dataSource.presentation?.data?.fields || [] };
     case 'map':
-      return { ...base, query, ...(documents?.resultOverlay === true ? {} : { activeDocumentId: 'dynamic' }) };
+      return { ...base, query, currentDataSource: dataSource, ...(ownDocument ? {} : { activeDocumentId: 'dynamic' }) };
     case 'graph':
       return { ...base, query, querySourceId: null, querySourceTitle: dataSource.title,
         ...(dataSource.request.rules?.length ? { expansions: { rules: dataSource.request.rules } } : { expansions: null }) };
@@ -1276,7 +1321,7 @@ export function filterInstanceState(type, state, request, documents = null) {
       delete base.moduleState;
       delete base.contexts;
       return { ...base, query, currentDataSource: dataSource,
-        activeDocumentId: (documents?.resultOverlay === true ? base.activeDocumentId ?? documents.initiallyActive : null) ?? 'dynamic' };
+        activeDocumentId: (ownDocument ? base.activeDocumentId ?? documents.initiallyActive : null) ?? 'dynamic' };
     }
     default:
       return base;

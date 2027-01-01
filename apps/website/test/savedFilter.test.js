@@ -112,7 +112,8 @@ test('Saved filter site runtime: the start state of each module', () => {
   };
   const stored = { activeDocumentId: 55, selection: [1] };
   assert.deepEqual(filterInstanceState('explorer', stored, request), { ...stored, pageRequest: request });
-  assert.deepEqual(filterInstanceState('map', stored, request), { activeDocumentId: 'dynamic', selection: [1], query: { t: '10' } });
+  assert.deepEqual(filterInstanceState('map', stored, request), { activeDocumentId: 'dynamic', selection: [1], query: { t: '10' },
+    currentDataSource: request.dataSource });
   const data = filterInstanceState('data', { querySourceId: 9 }, request);
   assert.equal(data.querySourceId, null);
   assert.deepEqual(data.query, { t: '10' });
@@ -208,8 +209,15 @@ test('Saved filter phase C: the URL without the filter, the records for the moun
 test('Saved filter site runtime: records over a map document start with that document (plan 44)', () => {
   const request = { dataSource: { title: 'People', request: { q: { t: '10' } } }, raw: {}, values: {}, missing: [] };
   const over = { resultOverlay: true, initiallyActive: 25 };
-  assert.deepEqual(filterInstanceState('map', null, request, over), { query: { t: '10' } });
+  assert.deepEqual(filterInstanceState('map', null, request, over), { query: { t: '10' }, currentDataSource: request.dataSource });
   assert.equal(filterInstanceState('timeline', null, request, over).activeDocumentId, 25);
   assert.equal(filterInstanceState('timeline', { activeDocumentId: 7 }, request, over).activeDocumentId, 7);
   assert.equal(filterInstanceState('timeline', { activeDocumentId: 7 }, request, {}).activeDocumentId, 'dynamic');
+});
+
+test('Saved filter site runtime: a module that keeps its map document starts with it (2027-01-01)', () => {
+  const request = { dataSource: { title: 'People', request: { q: { t: '10' } } }, raw: {}, values: {}, missing: [] };
+  const keep = { keepDocument: true, initiallyActive: '25' };
+  assert.equal(filterInstanceState('map', null, request, keep).activeDocumentId, undefined);
+  assert.equal(filterInstanceState('timeline', null, request, keep).activeDocumentId, '25');
 });

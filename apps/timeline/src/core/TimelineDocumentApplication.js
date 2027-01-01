@@ -550,14 +550,51 @@ export class TimelineDocumentApplication extends TimelineApplication {
   }
 
   /**
-   * Reload one band's temporal records and re-render.
+   * Reload one band's temporal records and re-render. The band of a map layer: its record and Query Source are read
+   * again first, they may be changed elsewhere (2027-01-01).
    *
    * @param {*} id Band id.
    * @returns {Promise<void>} Resolves once the band has reloaded.
    */
   async reloadLayer(id) {
     const band = this.contexts.find((item) => item.id === id);
-    if (band) { band.loadState = 'deferred'; await this.loadBand(band); await this.renderBands(); }
+    if (!band) return;
+    if (band.recordId && !(await this.reloadBandDefinition(band))) return;
+    band.loadState = 'deferred';
+    await this.loadBand(band);
+    await this.renderBands();
+  }
+
+  /**
+   * Read the map layer of a band again: query, date fields and title; its visibility stays.
+   *
+   * @param {object} band Band of a map layer (changed in place).
+   * @returns {Promise<boolean>} False when it failed (the band shows the error) or the band is not shown any more.
+   * @private
+   */
+  async reloadBandDefinition(band) {
+    this.abortControllers.get(band.id)?.abort();
+    const controller = new AbortController();
+    this.abortControllers.set(band.id, controller);
+    band.loadState = 'loading';
+    this.dispatch('heurist-timeline-layer-state-changed', {});
+    try {
+      const layer = await loadMapRecord(this.apiClient, 'layer', band.recordId, { signal: controller.signal });
+      if (controller.signal.aborted) return false;
+      const source = layer.options?.dataSource || dataSourceFromLayerDefinition(layer);
+      if (!source) throw new Error('This map layer has no query');
+      const { title, query, request, timefields, fields, options } = this.bandFromSource(source, band.id, { title: layer.title || source.title });
+      Object.assign(band, { title, query, request, timefields, fields, options });
+      return this.contexts.includes(band);
+    } catch (error) {
+      if (controller.signal.aborted) return false;
+      band.loadState = 'error';
+      band.error = { message: error.message };
+      this.dispatch('heurist-timeline-layer-state-changed', {});
+      return false;
+    } finally {
+      if (this.abortControllers.get(band.id) === controller) this.abortControllers.delete(band.id);
+    }
   }
 
   /**

@@ -18,7 +18,7 @@ import { HeuristApiError } from '#shared/api';
 import { activeNetwork } from '#shared/widgets/storymap/networkSettings.js';
 
 const DEFAULT_LIMIT = 1000;
-const MAX_LIMIT = 5000;
+const MAX_LIMIT = 7500;
 
 /** Loads GeoJSON from the public `/map` endpoints, with paging, POST fallback, and validation. */
 export class QueryGeoDataProvider {

@@ -17,6 +17,7 @@ import { HeuristApiClient, createModuleRequestMonitor } from "#shared/api";
 import { applyBaseStyle } from "#shared/ui/baseStyle.js";
 import { createHostAdapter } from "./host/createHostAdapter.js";
 import { validateTimelineConfig } from "./validateTimelineConfig.js";
+import { applyTimelineSettings } from "./timelineConfig.js";
 import { showTimelineMessage } from "./ui/timelineMessages.js";
 
 /**
@@ -28,6 +29,14 @@ import { showTimelineMessage } from "./ui/timelineMessages.js";
  */
 export async function initHeuristTimeline(config) {
   const { config: safeConfig, container } = validateTimelineConfig(config);
+  const host = createHostAdapter(safeConfig.host);
+  // the options of the user (2027-01-01, as in the other modules); without them the defaults
+  if (safeConfig.loadPreferencesOnInit && typeof host?.loadPreferences === "function") {
+    try {
+      const saved = await host.loadPreferences();
+      if (saved) applyTimelineSettings(safeConfig, saved);
+    } catch { /* the defaults */ }
+  }
   // Base style settings of Explorer (runtime.baseStyle, 2026-11-20); kept when there are none (a direct module in
   // Explorer's own page)
   applyBaseStyle(document, config.baseStyle, { removeEmpty: false });
@@ -62,7 +71,7 @@ export async function initHeuristTimeline(config) {
     container,
     config: safeConfig,
     engine: new VisTimelineEngine(),
-    host: createHostAdapter(safeConfig.host),
+    host,
     provider: new TemporalDataProvider({ apiClient }),
   });
 

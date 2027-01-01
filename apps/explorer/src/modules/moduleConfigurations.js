@@ -74,8 +74,8 @@ export async function openModuleConfiguration(request = {}, context = {}) {
   const target = client ? await publishTarget(client, configuration.type, context) : null;
   let publication = null;
   const services = (await context.formServices?.().catch?.(() => null)) || {};
-  // the lists of the module (the timeline: map documents) when it sends none (plan 44)
-  const lists = !request.terms && configuration.formLists
+  // the lists of the module (the timeline: map documents, a website only) when it sends none (plan 44)
+  const lists = mode === 'website' && !request.terms && configuration.formLists
     ? await configuration.formLists({ apiClient: context.apiClient || services.apiClient || null }).catch(() => null)
     : null;
   const settings = await new ModuleConfigurationDialog({

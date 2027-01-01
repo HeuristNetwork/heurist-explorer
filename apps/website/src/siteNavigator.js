@@ -28,7 +28,7 @@
  */
 
 import { CMS_LAYOUT_CACHE } from '#shared/site/cmsDocument.js';
-import { MODULE_LOADERS, applyPageFilter, enhanceControls, mountHosts, splitFilterUrl, unmountInstance } from './siteRuntime.js';
+import { MODULE_LOADERS, applyPageFilter, enhanceControls, mountHosts, openStartPopup, splitFilterUrl, unmountInstance } from './siteRuntime.js';
 
 /** Part of the window height above which a section is the current one (scroll mode). */
 const CURRENT_LINE = 0.3;
@@ -117,7 +117,7 @@ export class SiteNavigator {
       if (isAlone(view)) section.classList.add('h-site-page-alone');
       this.entries.set(view.key, {
         section, mounted: own, config, styles: doc.getElementById('h-page-styles'), title: doc.title,
-        seo: seoTags(doc), used: ++this.clock, view,
+        seo: seoTags(doc), used: ++this.clock, view, popupOpened: true,
         // opened with a Saved filter (plan 27j phase C)
         filter: splitFilterUrl(this.key(this.absolute(win?.location?.href || ''))).search
       });
@@ -264,6 +264,8 @@ export class SiteNavigator {
           mounted: new Map(), used: ++this.clock, view, filter: view.filter || ''
         };
         this.entries.set(key, entry);
+        // scroll mode: the page at the top of the window already
+        if (this.current === key) this.openPopup(entry);
         entry.mounted = await mountHosts(section, parts.config, this.loaders);
         return entry;
       } catch (error) {
@@ -320,6 +322,7 @@ export class SiteNavigator {
     const entry = this.entries.get(view.key);
     this.doc.title = entry?.title || view.page?.title || this.doc.title;
     if (entry) {
+      this.openPopup(entry);
       // a page that hides the header / footer (plan 27f §3)
       const layout = entry.config.site?.layout || {};
       this.doc.body?.classList?.toggle('h-site-hide-header', layout.hideHeader === true);
@@ -341,6 +344,13 @@ export class SiteNavigator {
       }
     }
     markMenus(this.doc, this.key(view.plainUrl || view.url), (href) => splitFilterUrl(this.key(this.absolute(href))).page);
+  }
+
+  /** The popup of a page that opens by itself (plan 27o §10): each time the page is shown, in scroll mode once. */
+  openPopup(entry) {
+    if (this.mode === 'scroll' && entry.popupOpened) return;
+    entry.popupOpened = true;
+    openStartPopup(entry.section, entry.config, { doc: this.doc });
   }
 
   // ------------------------------------------------------------------ scroll mode

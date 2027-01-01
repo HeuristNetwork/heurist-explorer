@@ -173,3 +173,38 @@ document), Explorer with a search, Map, Timeline and the Story map tool (*Empire
 
 The Map and Timeline user manuals are still empty (*under construction*); the new options are described in the website editor
 manual.
+
+**Review 1 (2027-01-01).** A page opened with a Saved filter in its URL (*Life paths*, `?source=14225&v.X1=2533`): the map stayed
+empty until the action was clicked. It started with the query only, without the place fields and connections of the query source.
+Now it gets the whole DataSource (`currentDataSource` in its start state, `restoreMapState`), as the timeline does. The same for a
+map with its own query source.
+
+**Review 2 (2027-01-01).** A timeline band of a map document showed the items of every date field, not those chosen in its Query
+Source (layer 14229, source 14228). `/map/layer/{id}` gives `timeline.fields` of the layer, without them those of its source
+(`MapPresentationService` in the server repository), and `dataSourceFromLayerDefinition` passes them on. Test:
+`heurist/tests/MapLayerTimeFieldsTest.php` (local).
+
+**Review 3 (2027-01-01).** *Refresh* of a layer in the timeline and on the map used the query remembered when the map document was
+opened; a Query Source changed elsewhere was seen only after *Reload map document*. Now the button reads the map layer with its
+Query Source again, then its data (`reloadLayer` of the timeline, `refreshLayer` with `definition` of the map). On the map style,
+opacity, selection and view stay. Also fixed: after *Edit layer* on the map a later refresh could bring the old query back.
+
+**Review 4 (2027-01-01).**
+- A Map or Timeline of a page with a *Default document* and *Workspace/Filtered Result* off stays on its map document: a search or a
+  Saved filter of the URL is not shown there (`keepsMapDocument` in `PageSync.js`). With *Workspace/Filtered Result* on, or without
+  a default document, a search replaces the map document as before; *Show the current result over the map document* shows both. A
+  timeline that follows the map takes the document of the map.
+- The section *Map documents* of the timeline is only in the website form: in Explorer the timeline follows the map.
+- The timeline did not store its options at all. Now they are user preferences (`heurist-timeline`), saved by the form and read at the
+  start, as in the other modules. A guest gets a message that they are not saved.
+
+**Review 5 (2027-01-01).**
+- *Selection in a module* (27l1): a selection made in another module of the shared group counts only with the records the source
+  module has (`PageSync._ownRecords`). An event selected in the graph takes the selection off the list of persons, but the events
+  of the last person stay, as with an empty selection. A Data list knows only its page, so for other records it asks
+  `/records` with its query and the ids (`shared/src/data/matchingRecords.js`, moved from Explorer, plan 42).
+
+**Review 6 (2027-01-01).**
+- With *Individual Linked Map Features* an event or a place selected in another module selects its own places on the map, also when
+  they belong to the life path of a person (`getFeatureIdsByLinkedRecord`, from `_path` and `_geoRecordID`). The lines go with the
+  person only. A layer with the record itself goes first. A click on the map still selects the person with the whole path.

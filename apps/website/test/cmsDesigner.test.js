@@ -1153,10 +1153,14 @@ test('designer: Layers of a group (plan 27o §3.6): layout of a stage, overlay k
   selects = host.querySelectorAll('select');
   selects[1].value = 'popup-auto';
   selects[1].fire('change');
-  assert.deepEqual(doc().overlay(panel), { kind: 'popup-auto', anchor: 'bottom-left', collapse: '' });
+  assert.deepEqual(doc().overlay(panel), { kind: 'popup-auto', anchor: 'bottom-left', collapse: '', open: '' });
   selects = host.querySelectorAll('select');
-  assert.equal(selects.length, 3);
+  assert.equal(selects.length, 4);
   assert.equal(selects[2].children[0].value, 'button', 'a popup may be placed next to its button');
+  // opens by itself (§10)
+  selects[3].value = 'first';
+  selects[3].fire('change');
+  assert.equal(doc().overlay(panel).open, 'first');
   assert.ok(host.querySelectorAll('.h-cms-layers-warning').some((item) => /name/.test(item.textContent)));
   // two overlays at one place
   let other = null;

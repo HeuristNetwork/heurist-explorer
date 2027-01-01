@@ -1151,11 +1151,10 @@ export class MapApplication {
     const candidates = [...this.layers.values()]
       .filter((layer) => layer.visible !== false && layer.selectable !== false && layer.loadState === 'loaded'
         && !this.isLayerSuppressed(layer.id));
-    for (const layer of candidates) {
-      const hasMatch = ids.some((id) => this.mapEngine.getFeatureIdsByRecord(layer.id, id).length > 0);
-      if (hasMatch) return this.selectRecords(layer.id, ids, { replace: true, zoom });
-    }
-    return this.clearSelection();
+    // a layer with the records themselves before one that only has them on the path of other records
+    const layer = candidates.find(({ id }) => ids.some((recordId) => this.mapEngine.getFeatureIdsByRecord(id, recordId).length > 0))
+      || candidates.find(({ id }) => ids.some((recordId) => linkedFeatureIds(this.mapEngine, id, recordId).length > 0));
+    return layer ? this.selectRecords(layer.id, ids, { replace: true, zoom }) : this.clearSelection();
   }
 
   /**
@@ -1284,12 +1283,7 @@ export class MapApplication {
       this.selectedFeatures.clear();
     }
 
-    for (const recordId of ids) {
-      const featureIds = this.mapEngine.getFeatureIdsByRecord(layerId, recordId);
-      for (const featureId of featureIds) {
-        this.selectedFeatures.set(String(featureId), recordId);
-      }
-    }
+    addRecordFeatures(this.selectedFeatures, this.mapEngine, layerId, ids);
 
     if (this.selectedFeatures.size === 0) {
       this.selectionLayerId = null;
@@ -2883,10 +2877,13 @@ export class MapApplication {
    * switched on.
    *
    * @param {string|number} layerId Runtime layer identifier.
+   * @param {Object} [options={}]
+   * @param {boolean} [options.definition=false] The button Refresh: the MapLayer record and its Query Source are read
+   *        again first (query, place fields, zoom range), they may be changed elsewhere (2027-01-01).
    * @returns {Promise<?Object>} Public layer description, or `null` when there is no such layer.
    * @throws {Error} When the data cannot be loaded; the layer row then shows the error with a retry.
    */
-  async refreshLayer(layerId) {
+  async refreshLayer(layerId, { definition = false } = {}) {
     const key = this.findRuntimeLayerKey(layerId);
     const state = this.layers.get(key);
     if (!state) return null;
@@ -2896,6 +2893,16 @@ export class MapApplication {
     if (!stored || (state.loadState === 'error' && state.recordId)) return this.reloadLayer(key);
     // not loaded yet: the data is read when it is switched on
     if (this.findDeferredLayerKey(key) !== null) return this.getLayer(key);
+
+    if (definition && state.recordId) {
+      const fresh = await this.providers.mapLayer.getById(state.recordId, { defaults: this.config.defaults });
+      // another document, or the layer was removed or replaced meanwhile
+      if (this.layers.get(key) !== state) return null;
+      stored.mapLayer = {
+        ...stored.mapLayer, title: fresh.title, source: fresh.source, timeline: fresh.timeline,
+        options: { ...stored.mapLayer.options, ...fresh.options }
+      };
+    }
 
     const { mapLayer, reference } = stored;
     this.dynamicRequestKeys.delete(String(key));
@@ -2973,11 +2980,7 @@ export class MapApplication {
   /** Mark the records selected before a refresh in the new features; not a change of the user, no event. */
   async #restoreFeatureSelection(layerId, recordIds) {
     this.selectedFeatures.clear();
-    for (const recordId of recordIds) {
-      for (const featureId of this.mapEngine.getFeatureIdsByRecord(layerId, recordId)) {
-        this.selectedFeatures.set(String(featureId), recordId);
-      }
-    }
+    addRecordFeatures(this.selectedFeatures, this.mapEngine, layerId, recordIds);
     this.selectionLayerId = this.selectedFeatures.size ? layerId : null;
     if (this.selectionLayerId != null) await this.mapEngine.setFeatureSelection(layerId, [...this.selectedFeatures.keys()]);
   }
@@ -3062,6 +3065,10 @@ export class MapApplication {
     };
     const mapLayer = await this.providers.mapLayer.getById(current.recordId, { signal, defaults: this.config.defaults });
     const shouldBeVisible = current.visible !== false;
+    // a later refresh of its data uses the new definition
+    const document = this.mapDocuments.get(this.activeMapDocumentId);
+    const stored = document ? findStoredLayer(document, layerId) : null;
+    if (stored) stored.mapLayer = { ...mapLayer, visible: shouldBeVisible };
     await this.removeRuntimeLayer(layerId);
 
     if (!shouldBeVisible) {
@@ -3377,7 +3384,8 @@ export class MapApplication {
   /**
    * Restore a previously captured published/initial map state.
    *
-   * @param {Object} [state={}] Serialized map state from {@link MapApplication#captureMapState}.
+   * @param {Object} [state={}] Serialized map state from {@link MapApplication#captureMapState}; a website page adds
+   *        `currentDataSource`, the DataSource of `query`.
    * @returns {Promise<boolean>} Resolves with whether the state was applied.
    */
   async restoreMapState(state = {}) {
@@ -3395,7 +3403,11 @@ export class MapApplication {
     // The saved query belongs only to the Filtered Result document. A published
     // persisted MapDocument may still carry state.query for later switching, but
     // it must not create/reload current-results while that document is active.
-    if (state.query && String(this.activeMapDocumentId) === this.dynamicDocumentId) {
+    if (state.query && state.currentDataSource
+      && (String(this.activeMapDocumentId) === this.dynamicDocumentId || this.hasResultOverlay())) {
+      // a website page starts with its DataSource: place fields and connections as for a later search (2027-01-01)
+      await this.setQuery(state.query, { title: state.currentDataSource.title, dataSource: state.currentDataSource });
+    } else if (state.query && String(this.activeMapDocumentId) === this.dynamicDocumentId) {
       const existing = this.getDocumentLayer('current-results', this.dynamicDocumentId);
       if (existing) {
         await this.setQueryForLayer('current-results', state.query, { reload: true });
@@ -4589,6 +4601,32 @@ function popupRecordOf(recordId, properties) {
   const id = positiveIntegerOrNull(recordId ?? properties?.rec_ID);
   if (!id) return null;
   return { id, rty: positiveIntegerOrNull(properties?.rec_RecTypeID), title: String(properties?.rec_Title || '') };
+}
+
+/** The features other records get through this one (an event or a place of a life path, Individual Linked Map Features). */
+function linkedFeatureIds(mapEngine, layerId, recordId) {
+  return mapEngine.getFeatureIdsByLinkedRecord?.(layerId, recordId) || [];
+}
+
+/**
+ * Add the features of records to a selection: their own ones, for a record without any those it is on the path of
+ * (2027-01-01). A feature selected with its own record stays with it.
+ *
+ * @param {Map<string, number>} selected Feature id => record id.
+ * @param {Object} mapEngine
+ * @param {string|number} layerId
+ * @param {Array<number>} recordIds
+ * @returns {void}
+ */
+function addRecordFeatures(selected, mapEngine, layerId, recordIds) {
+  for (const recordId of recordIds) {
+    const own = mapEngine.getFeatureIdsByRecord(layerId, recordId);
+    for (const featureId of own) selected.set(String(featureId), recordId);
+    if (own.length) continue;
+    for (const featureId of linkedFeatureIds(mapEngine, layerId, recordId)) {
+      if (!selected.has(String(featureId))) selected.set(String(featureId), recordId);
+    }
+  }
 }
 
 /**

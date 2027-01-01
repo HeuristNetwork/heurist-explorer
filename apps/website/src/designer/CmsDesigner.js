@@ -151,6 +151,9 @@ const OVERLAY_LABELS = Object.freeze([['', 'None'], ['panel', 'Panel (always sho
 const ANCHOR_LABELS = Object.freeze({ button: 'Next to its button', 'top-left': 'Top left', top: 'Top', 'top-right': 'Top right',
   left: 'Left', center: 'Centre', right: 'Right', 'bottom-left': 'Bottom left', bottom: 'Bottom', 'bottom-right': 'Bottom right' });
 
+/** When a popup opens by itself (plan 27o §10, CMS_POPUP_OPEN): value, label. */
+const POPUP_OPEN_LABELS = [['', 'No'], ['first', 'At the first visit'], ['always', 'Always']];
+
 /** Collapse of a panel (plan 27o, CMS_COLLAPSE): value, label. */
 const COLLAPSE_LABELS = Object.freeze([['', 'Can not collapse'], ['open', 'Can collapse, open at start'],
   ['closed', 'Can collapse, collapsed at start']]);
@@ -3826,6 +3829,10 @@ export class CmsDesigner {
           + ' (with the collapse button); width and height: Own style.'));
         if (overlay.collapse && !doc.caption(id)) box.append(note('A panel collapses to its caption: give it a caption.', true));
       } else if (isCmsPopup(overlay.kind)) {
+        const open = lookSelect(POPUP_OPEN_LABELS, overlay.open);
+        open.addEventListener('change', () => change('open', (current) => current.setOverlay(id,
+          { ...current.overlay(id), open: open.value })));
+        box.append(field('Open at start', open));
         box.append(note('A popup is hidden until a Show / hide action of an action menu opens it; it has a close button.'
           + ' Next to its button: below the button that opened it. Outside a group with layers the other places are'
           + ' places of the window. On narrow screens a popup is shown at the bottom of the window.'));

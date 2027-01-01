@@ -416,4 +416,4 @@
 #or add new?#or add new?
 #Controlled by the story map#Controlled by the story map
 #Show the current result over the map document#Show the current result over the map document
-#A search of the page is shown together with the map document. Off: it replaces the map document.#A search of the page is shown together with the map document. Off: it replaces the map document.
+#A search of the page is shown together with the map document. Off: it replaces the map document; with a default document and Workspace/Filtered Result off it is not shown.#A search of the page is shown together with the map document. Off: it replaces the map document; with a default document and Workspace/Filtered Result off it is not shown.

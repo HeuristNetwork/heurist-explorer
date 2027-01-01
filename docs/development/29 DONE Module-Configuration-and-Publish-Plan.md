@@ -175,7 +175,7 @@ Files: `apps/map/src/ui/config/mapConfigurationDefaults.js`, `mapConfigurationSc
 | config.defaults.markerClustering | Marker clustering | boolean | | | false | x | | | |
 | config.defaults.markerClusterGridPixels | Grid pixels | integer 0–100 | | | 20 | x | | | showWhen markerClustering |
 | config.defaults.markerClusterMaxLevel | Stop at | enum | 1 "Level 1 (worldwide)" … 18 | | 12 | x | | Zoom level where clustering stops | showWhen markerClustering |
-| config.defaults.maxAllowedFeatures | Maximum allowed features | enum | 500, 1000, 2000, 5000 | | 1000 | x | | | |
+| config.defaults.maxAllowedFeatures | Maximum allowed features | enum | 500, 1000, 2000, 5000, 7500 | | 1000 | x | | | |
 | config.defaults.popupTemplate | Popup template | enum | none, basic, builtin, standard + *termsSource* smartyTemplates | x | null (= basic) | x | | | |
 | — | Map documents | group | | x | x | x | | | |
 | options.mapDocuments.allowed | Allowed map documents | special:recordPicker | Map document records; "Allow all" | x | null (= all) | x | | | rewritten by *Show only active document* |

@@ -8,7 +8,7 @@
  * hidden by the Show / hide action) or a `popup-auto` (also closed by a click outside or Esc). `data-h-anchor` places an
  * overlay at one of nine points of its stage; a popup also next to the button that opened it (`button`, its default) and,
  * outside a stage, at a point of the window. `data-h-collapse` (`open` / `closed`) is the start state of a panel that can
- * collapse. No CSS here: the designer and the site runtime both import it. StoredText (PHP) allows the same values.
+ * collapse. `data-h-open` (`first` / `always`) opens a popup by itself when the page opens. No CSS here: the designer and the site runtime both import it. StoredText (PHP) allows the same values.
  *
  * @project     Heurist academic knowledge management system
  * @package     heurist-client-core
@@ -35,6 +35,9 @@ export const CMS_BUTTON_ANCHOR = 'button';
 
 /** Start states of a panel that can collapse (`data-h-collapse`); none = it can not collapse. */
 export const CMS_COLLAPSE = Object.freeze(['open', 'closed']);
+
+/** When a popup opens by itself (`data-h-open`): at the first visit of the page or always; none = only by its button. */
+export const CMS_POPUP_OPEN = Object.freeze(['first', 'always']);
 
 /**
  * Whether an overlay kind is a popup.

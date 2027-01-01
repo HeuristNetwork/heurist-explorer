@@ -117,3 +117,16 @@ function firstNonEmptyString(...values) {
   }
   return '';
 }
+
+/**
+ * The records on the path of an individual linked feature, and the one that holds its geometry, without its own record.
+ *
+ * @param {object} [properties] Feature properties (`_path`, `_geoRecordID`).
+ * @param {number|null} [recordId] The record of the feature.
+ * @returns {Set<number>} Record IDs; empty for other features.
+ */
+export function linkedRecordIds(properties = {}, recordId = null) {
+  const path = Array.isArray(properties._path?.recordIDs) ? properties._path.recordIDs : [];
+  return new Set([...path, properties._geoRecordID].map(Number)
+    .filter((id) => Number.isInteger(id) && id > 0 && id !== recordId));
+}

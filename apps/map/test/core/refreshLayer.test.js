@@ -80,6 +80,16 @@ test('the result with the same query is loaded again; opacity and selection stay
   assert.equal(application.getLayer('current-results').loadState, 'loaded');
 });
 
+test('a selected place of a life path stays selected after Refresh', async () => {
+  const { application, calls } = await shownMap();
+  application.mapEngine.getFeatureIdsByLinkedRecord = (id, recordId) => (id === 'current-results' && recordId === 900 ? ['f2'] : []);
+  await application.setSelection([900]);
+  calls.length = 0;
+  await application.refreshResult();
+  assert.deepEqual(calls.filter(([kind]) => kind === 'select'), [['select', ['f2']]]);
+  assert.deepEqual(application.getSelection().features, [{ featureId: 'f2', recordId: 900 }]);
+});
+
 test('changed records: only the layers with a feature of them', async () => {
   const { application, loads } = await shownMap();
   assert.deepEqual(await application.refreshRecords([77]), []);
@@ -115,4 +125,35 @@ test('a failed refresh: the old layer stays, its row shows the error, Retry load
   state.fail = false;
   await application.refreshLayer('current-results');
   assert.equal(application.getLayer('current-results').loadState, 'loaded');
+});
+
+test('Refresh of a layer of a map document reads its record and Query Source again (2027-01-01)', async () => {
+  const { application, loads } = mapWith();
+  const definition = (query) => ({ id: 10, title: `Layer ${query}`, visible: true, selectable: true, source: { type: 'heurist-query', query },
+    style: {}, timeline: { enabled: false, fields: [] }, options: {} });
+  let query = 't:1';
+  Object.assign(application.providers, { mapDocument: {}, queryGeoData: {} });
+  Object.assign(application.config, { apiBaseUrl: '/api', database: 'test' });
+  application.providers.mapLayer = { getById: async () => definition(query) };
+  application.mapDocuments.set(5, { id: 5, kind: 'record', layerDefinitions: [] });
+  application.activeMapDocumentId = 5;
+  const reference = { id: 10, recordId: 10, order: 1, visible: true };
+  const mapLayer = definition(query);
+  application.mapDocuments.get(5).layerDefinitions.push({ mapLayer, reference });
+  await application.renderRuntimeLayer({ ...(await application.createRuntimeLayer(mapLayer, reference)), recordId: 10 });
+  loads.length = 0;
+
+  query = 't:2';
+  await application.refreshLayer(10);
+  assert.deepEqual(loads, ['t:1'], 'changed records: only the data');
+  application.layers.get(10).recordId = 10;
+  await application.refreshLayer(10, { definition: true });
+  assert.deepEqual(loads, ['t:1', 't:2']);
+
+  // after an edit of the layer a refresh of the data keeps the new query
+  query = 't:1';
+  application.layers.get(10).recordId = 10;
+  await application.reloadLayer(10);
+  await application.refreshLayer(10);
+  assert.deepEqual(loads.slice(2), ['t:1', 't:1']);
 });

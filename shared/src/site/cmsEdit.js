@@ -35,7 +35,7 @@
 
 import { checkCmsDocument, CMS_CONFIG_VERSION, CMS_NAME, CMS_SCHEMA, cmsInstanceDataSource, parseCmsConfig } from './cmsDocument.js';
 import { CMS_MEDIA_DEFAULTS } from './cmsMedia.js';
-import { CMS_COLLAPSE, CMS_LAYERS, CMS_OVERLAYS, cmsAnchorsOf, cmsOverlayAnchor, isCmsPopup } from './cmsLayers.js';
+import { CMS_COLLAPSE, CMS_LAYERS, CMS_OVERLAYS, CMS_POPUP_OPEN, cmsAnchorsOf, cmsOverlayAnchor, isCmsPopup } from './cmsLayers.js';
 import { ITEM_COLORS } from './cmsMenu.js';
 import { addBlogFeed, addPageName, buildTemplatePage, CMS_TEAM_TEMPLATE, CMS_TEMPLATE_PAGES, oneColumn } from './cmsPageTemplates.js';
 import { normalizeCmsFilterValues } from './cmsSavedFilter.js';
@@ -1084,18 +1084,21 @@ export class CmsRecordDocument {
 
   /**
    * The overlay settings of a group (plan 27o): kind ('' = not an overlay), anchor (the default of the kind when not
-   * stored), collapse (panels: '' = can not collapse, `open`, `closed`).
+   * stored), collapse (panels: '' = can not collapse, `open`, `closed`), open (popups: '' = only by the button, `first`,
+   * `always`).
    *
    * @param {string} id
-   * @returns {{kind: string, anchor: string, collapse: string}}
+   * @returns {{kind: string, anchor: string, collapse: string, open: string}}
    */
   overlay(id) {
     const node = this._layerGroup(id)?.node;
     const kind = CMS_OVERLAYS.includes(attr(node, 'data-h-overlay')) ? attr(node, 'data-h-overlay') : '';
-    if (!kind) return { kind: '', anchor: '', collapse: '' };
+    if (!kind) return { kind: '', anchor: '', collapse: '', open: '' };
     const collapse = attr(node, 'data-h-collapse');
+    const open = attr(node, 'data-h-open');
     return { kind, anchor: cmsOverlayAnchor(kind, attr(node, 'data-h-anchor')),
-      collapse: kind === 'panel' && CMS_COLLAPSE.includes(collapse) ? collapse : '' };
+      collapse: kind === 'panel' && CMS_COLLAPSE.includes(collapse) ? collapse : '',
+      open: isCmsPopup(kind) && CMS_POPUP_OPEN.includes(open) ? open : '' };
   }
 
   /**
@@ -1103,10 +1106,10 @@ export class CmsRecordDocument {
    * stored; a popup is hidden at start by its kind (no `data-h-hidden`).
    *
    * @param {string} id
-   * @param {{kind: string, anchor?: string, collapse?: string}} settings Kind '' removes the overlay.
+   * @param {{kind: string, anchor?: string, collapse?: string, open?: string}} settings Kind '' removes the overlay.
    * @returns {boolean} Whether something changed.
    */
-  setOverlay(id, { kind = '', anchor = '', collapse = '' } = {}) {
+  setOverlay(id, { kind = '', anchor = '', collapse = '', open = '' } = {}) {
     const found = this._layerGroup(id);
     if (!found) return false;
     const before = JSON.stringify(this.overlay(id));
@@ -1121,6 +1124,8 @@ export class CmsRecordDocument {
     if (value === cmsAnchorsOf(kind)[0]) removeAttr(found.node, 'data-h-anchor'); else setAttr(found.node, 'data-h-anchor', value);
     if (kind === 'panel' && CMS_COLLAPSE.includes(collapse)) setAttr(found.node, 'data-h-collapse', collapse);
     else removeAttr(found.node, 'data-h-collapse');
+    if (isCmsPopup(kind) && CMS_POPUP_OPEN.includes(open)) setAttr(found.node, 'data-h-open', open);
+    else removeAttr(found.node, 'data-h-open');
     if (isCmsPopup(kind)) removeAttr(found.node, 'data-h-hidden');
     return JSON.stringify(this.overlay(id)) !== before || this.hidden(id) !== hiddenBefore;
   }
@@ -1766,7 +1771,7 @@ function removeAttr(node, name) {
 
 /** Remove the overlay settings of a group (plan 27o). */
 function removeOverlay(node) {
-  for (const name of ['data-h-overlay', 'data-h-anchor', 'data-h-collapse']) removeAttr(node, name);
+  for (const name of ['data-h-overlay', 'data-h-anchor', 'data-h-collapse', 'data-h-open']) removeAttr(node, name);
 }
 
 function decodeEntities(text) {
