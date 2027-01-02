@@ -56,7 +56,7 @@ html.heurist-map-configuration-mode .h-module-config-dialog::backdrop {
 /* Phase 4 feature selection. Native Leaflet objects remain private; this class
    is toggled by the adapter for marker/icon highlights. */
 .heurist-map-feature-selected {
-  filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 5px #ff0000);
+  filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 5px var(--heurist-map-selection-color, #ff0000));
   z-index: 1000 !important;
 }
 

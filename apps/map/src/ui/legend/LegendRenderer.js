@@ -32,39 +32,74 @@ export function createSymbolPreview(symbol = {}) {
   return preview;
 }
 
+/** Headings of the styles by role. */
+const ROLE_LABELS = Object.freeze({ begin: 'Begin', transition: 'Transition', end: 'End', line: 'Line' });
+
 /**
- * Create the legend for the currently selected layer symbology.
+ * Create the legend of a layer: the selected symbology of the layer, then the styles by role of its Query Source (27q4
+ * §24.5). The layer symbology is left out when nothing on the map uses it.
  *
  * @param {object} layer Normalized runtime layer.
- * @returns {HTMLElement|null} The legend element, or `null` when the layer is not loaded or its active thematic map is hidden in the legend.
+ * @returns {HTMLElement|null} The legend element, or `null` when the layer is not loaded or there is nothing to list.
  */
 export function createLayerLegend(layer) {
   if (layer?.loadState !== 'loaded') return null;
 
-  const style = layer?.style || {};
-  const thematic = Array.isArray(style.thematic) ? style.thematic : [];
-  const activeTheme = thematic.find((theme) => theme?.active === true) || null;
-  // "Hide in legend" (2026-12-17): the thematic map can be selected, its symbols are not listed
-  if (activeTheme?.hideInLegend === true) return null;
-  const geometryTypes = normalizeGeometryTypes(layer?.geometryTypes);
-
   const legend = document.createElement('div');
   legend.className = 'heurist-map-layer-legend';
+  const context = { iconContext: layer.iconContext, recordTypeId: firstRecordTypeId(layer) };
 
-  if (!activeTheme) {
-    legend.append(createLegendRow({
-      label: thematic.length ? $HR('Default') : '',
-      symbol: style.symbol || {},
-      geometryTypes,
-      iconContext: layer?.iconContext,
-      recordTypeId: firstRecordTypeId(layer)
-    }));
-    return legend;
+  const roleStyles = layer.roleStyles ?? null;
+  const layerTypes = roleStyles ? roleStyles.layerGeometryTypes : layer.geometryTypes;
+  if (!roleStyles || layerTypes) {
+    legend.append(...createStyleRows(layer.style || {}, normalizeGeometryTypes(layerTypes), context));
   }
 
+  const items = roleStyles?.items || [];
+  // one style for everything needs no heading
+  const headed = items.length > 1 || Boolean(layerTypes);
+  for (const { roles, style, geometryTypes } of items) {
+    const rows = createStyleRows(style, normalizeGeometryTypes(geometryTypes), context, { defaultLabel: '' });
+    if (!rows.length) continue;
+    const section = document.createElement('div');
+    section.className = 'heurist-map-legend-role';
+    if (headed) {
+      const heading = document.createElement('div');
+      heading.className = 'heurist-map-legend-role-title';
+      heading.textContent = roles.map((role) => $HR(ROLE_LABELS[role] || role)).join(', ');
+      section.append(heading);
+    }
+    section.append(...rows);
+    legend.append(section);
+  }
+  return legend.childElementCount ? legend : null;
+}
+
+/**
+ * The legend parts of one style: its symbol, or the ranges of its active thematic map by field. The ranges are listed
+ * only with *Show in legend* (2027-01-02); without it the thematic map has no rows.
+ *
+ * @param {object} style Normalized style (`symbol`, `thematic`).
+ * @param {{point: boolean, line: boolean, polygon: boolean}} geometryTypes Geometry families drawn with it.
+ * @param {{iconContext: object, recordTypeId: number|null}} context Record-type icon resolution.
+ * @param {object} [options]
+ * @param {string} [options.defaultLabel='Default'] Label of the symbol when thematic maps can be selected instead.
+ * @returns {HTMLElement[]}
+ */
+function createStyleRows(style, geometryTypes, context, { defaultLabel = 'Default' } = {}) {
+  const thematic = Array.isArray(style.thematic) ? style.thematic : [];
+  const activeTheme = thematic.find((theme) => theme?.active === true) || null;
+
+  if (!activeTheme) {
+    const label = thematic.length && defaultLabel ? $HR(defaultLabel) : '';
+    return [createLegendRow({ label, symbol: style.symbol || {}, geometryTypes, ...context })];
+  }
+  if (activeTheme.showInLegend !== true) return [];
+
+  const sections = [];
   const fields = Array.isArray(activeTheme.fields) ? activeTheme.fields : [];
   for (const field of fields) {
-    // a field of a hidden thematic map joined into this one (the layers of a story map, plan 44)
+    // a field of a thematic map without Show in legend, joined into this one (combinedThematicSymbology)
     if (field?.hideInLegend === true) continue;
     const ranges = Array.isArray(field?.ranges) ? field.ranges : [];
     if (!ranges.length) continue;
@@ -82,24 +117,17 @@ export function createLayerLegend(layer) {
         label: getRangeLabel(range),
         symbol: mergeThematicSymbol(activeTheme.symbol || {}, range?.symbol || {}),
         geometryTypes,
-        iconContext: layer?.iconContext,
-        recordTypeId: firstRecordTypeId(layer)
+        ...context
       }));
     }
-    legend.append(section);
+    sections.push(section);
   }
+  if (sections.length) return sections;
 
   // A thematic definition without ranges is still represented by its base symbol.
-  if (!legend.childElementCount) {
-    legend.append(createLegendRow({
-      label: activeTheme.title || 'Theme',
-      symbol: activeTheme.symbol || style.symbol || {},
-      geometryTypes,
-      iconContext: layer?.iconContext,
-      recordTypeId: firstRecordTypeId(layer)
-    }));
-  }
-  return legend;
+  return [createLegendRow({
+    label: activeTheme.title || 'Theme', symbol: activeTheme.symbol || style.symbol || {}, geometryTypes, ...context
+  })];
 }
 
 /**
@@ -166,6 +194,7 @@ function createPointSample(symbol, { iconContext = null, recordTypeId = null } =
     const icon = document.createElement('span');
     icon.className = normalizeIconFontClass(symbol.iconFont);
     icon.style.color = symbol.color || symbol.fillColor || '';
+    icon.style.opacity = String(numberOr(symbol.opacity, 1));
     const size = pointSize(symbol);
     icon.style.fontSize = `${size}px`;
     icon.style.width = `${size}px`;
@@ -184,6 +213,7 @@ function createPointSample(symbol, { iconContext = null, recordTypeId = null } =
     image.alt = '';
     image.style.width = `${pointSize(symbol)}px`;
     image.style.height = `${pointSize(symbol)}px`;
+    image.style.opacity = String(numberOr(symbol?.opacity, 1));
     if (symbol?.color) image.style.filter = hexToCssFilter(symbol.color);
     wrapper.append(image);
     return wrapper;

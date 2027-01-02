@@ -349,7 +349,7 @@ Asked for the barbarian migrations demo (plan 41 §13).
 - Own places of 2-1090 (`places`) are not used in ordinary layers: the server reads the default place fields.
 - A layer loaded by the map extent (`dynamicRequests`) filters top records by their own geo, so story elements (no own
   geo) are not in it.
-- The legend shows the layer style only, not the role styles.
+- The legend shows the layer style only, not the role styles (changed 2027-01-02, §24.5).
 
 ### 12.4 Browser check (open)
 
@@ -708,8 +708,36 @@ editor: order of the fields, *Animation* section, dropdown, samples.
   layer without a position, drawn like a line (`createUnclusteredLayer`; a feature group does not do, the plugin unpacks it).
   The layer opacity reaches the layers inside a group (`applyChildOpacity`). At a low zoom the end place may be in a cluster while its
   arrow stays at the end of the line.
-- *Show raw* of *Mapping location fields* also shows the stored text of the hidden field 2-1090 (the network), read only.
-  Generic: special `rawExtra(context)` returns `{label, value}` or null.
+- *Show raw* of *Mapping location fields* shows the field paths only, no styles or other JSON (Artem, item 10; first the
+  stored text of 2-1090 was shown under it). With transition or end places (stored in 2-1090) the text has all paths, one per
+  line, read only, so that they are not saved as begin places; with begin places only it is the input. Generic: special
+  `rawText(value, context)` returns a text or null.
+
+### 24.5 Common symbology, styles in the legend (Artem 2027-01-02, item 9) — implemented, built, not deployed, not committed
+
+Decisions:
+
+- The styles of the geographic fields win over the symbology and the thematic maps of the layer, as before. The layer style
+  is used only for places and lines without one.
+- **Common symbology** for all places and the line, then the checkbox **Individual symbology**: ticked, the Begin,
+  Transition, End and Line symbology are shown. It is ticked on opening when one of the four is defined; unticked, the four
+  are removed on save.
+- The legend lists the styles by role (information only). The ranges of a thematic map are listed only with **Show in
+  legend**, which replaces *Hide in legend* for all thematic maps, also of Map layers (plan 17, Change 2027-01-02).
+
+Implementation:
+
+- `symbology.common`; `effectiveMap` resolves it level by level: own role, own common, role of the story map (Query Source,
+  layer), its common. The moving symbol does not use it. The three forms share `storyStylesFields`.
+- Server `StoryMapSettings::SYMBOLOGY_ROLES` has `common`: **deploy with the client**, else saving a story map is rejected.
+- `expandStoryFeatures` returns `roleStyles` `{items: [{roles, style, geometryTypes}], layerGeometryTypes}` for
+  `LegendRenderer`. Roles with the same style are one section. Not listed: arrows, own styles of single story elements.
+  `layerGeometryTypes` null = nothing uses the layer style: its symbol is not listed and its thematic map radio buttons are disabled.
+- After *Edit layer symbology* a layer with `roleStyles` is read again: they inherit missing values from the layer symbol.
+
+Checked in headless Edge with `demo_4` (responses changed in the browser, no record written): source 14011 (legend with and
+without *Show in legend*, common only, disabled radio buttons, the dialog), story map 14013 with a common symbology.
+Not checked: saving (needs a login), a Map layer with its own thematic maps.
 
 ## 25. Connection points of polyline begin and end places (Artem 2026-12-18) — implemented, not committed
 

@@ -450,8 +450,8 @@
 #A renderer may use several fields: for example Country can control colour, Population symbol size and City type the marker icon; these changes are combined.#A renderer may use several fields: for example Country can control colour, Population symbol size and City type the marker icon; these changes are combined.
 #A thematic renderer styles layer features according to their attribute values.#A thematic renderer styles layer features according to their attribute values.
 #Fields determine how attribute values change the appearance of map features. Define ranges or categories for a field, then the symbol to use for matching values.#Fields determine how attribute values change the appearance of map features. Define ranges or categories for a field, then the symbol to use for matching values.
-#Hide in legend#Hide in legend
-#The symbols of this thematic map are not shown in the legend. Users can still select the map.#The symbols of this thematic map are not shown in the legend. Users can still select the map.
+#Show in legend#Show in legend
+#The ranges of this thematic map are listed in the legend. Users can select the map in any case.#The ranges of this thematic map are listed in the legend. Users can select the map in any case.
 #Add records...#Add records...
 #Active by default#Active by default
 #Add a thematic renderer#Add a thematic renderer
@@ -1953,7 +1953,7 @@
 #Symbol of the transition places. Thematic map: the symbol by the values of fields of the record.#Symbol of the transition places. Thematic map: the symbol by the values of fields of the record.
 #Symbol of the end places. Thematic map: the symbol by the values of fields of the record.#Symbol of the end places. Thematic map: the symbol by the values of fields of the record.
 #Line between the places. Thematic map: the line by the values of fields of the record.#Line between the places. Thematic map: the line by the values of fields of the record.
-#Empty symbology fields use the values of the Map layer.#Empty symbology fields use the values of the Map layer.
+#An empty individual symbology uses the common one; without a common one, the values of the Map layer.#An empty individual symbology uses the common one; without a common one, the values of the Map layer.
 #Geographic fields of the record or of linked records#Geographic fields of the record or of linked records
 #Network on map#Network on map
 #Connect the places of each record: transition and end places, lines and arrows#Connect the places of each record: transition and end places, lines and arrows
@@ -2064,3 +2064,7 @@
 #The timeline follows the map document of the Map element of the page, and the map follows the timeline.#The timeline follows the map document of the Map element of the page, and the map follows the timeline.
 #Show the current result over the map document#Show the current result over the map document
 #A search of the page is shown together with the map document. Off: it replaces the map document; with a default document and Workspace/Filtered Result off it is not shown.#A search of the page is shown together with the map document. Off: it replaces the map document; with a default document and Workspace/Filtered Result off it is not shown.
+#Common symbology#Common symbology
+#Individual symbology#Individual symbology
+#Symbol of all places and of the line between them. Thematic map: the symbol by the values of fields of the record.#Symbol of all places and of the line between them. Thematic map: the symbol by the values of fields of the record.
+#Separate symbols for the begin, transition and end places and for the line. An empty one uses the common symbology. Off: the separate symbols are removed on save.#Separate symbols for the begin, transition and end places and for the line. An empty one uses the common symbology. Off: the separate symbols are removed on save.

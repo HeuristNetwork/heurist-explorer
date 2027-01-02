@@ -4,6 +4,21 @@ Status of the open development plans: what is done, committed, checked in a brow
 `CLAUDE.md` on 2026-11-18. The Status line at the top of each plan in this folder is the source; update both when a plan
 changes. Newest first.
 
+**2027-01-02: Stroke opacity and selection colour of icon markers** (Artem, item 12; plan 17, Change 2027-01-02): font,
+record type and image markers follow *Stroke opacity* and *Select symbology*. Built, checked in headless Edge, not deployed, not committed.
+
+**2027-01-02: The current workspace is not marked in the list of workspaces** (Artem, item 11; plan 21b, Change 2027-01-02).
+Explorer built, not deployed, not committed, no browser check.
+
+**2027-01-02: Show raw of Mapping location fields shows the field paths only** (Artem, item 10; `27q4` §24.4): no JSON of the
+network. Tests pass; explorer and website built, not deployed, not committed, no browser check.
+
+**2027-01-02: Common symbology, styles of geographic fields in the legend, Show in legend** (Artem, item 9; `27q4` §24.5,
+plan 17 Change 2027-01-02): one *Common symbology* for all places and lines, *Individual symbology* on request; the Map
+legend lists the styles of the Query Source; the ranges of thematic maps are listed only with *Show in legend* (off in
+existing maps). Tests pass, checked in headless Edge; explorer, map, website built; not deployed, not committed. Deploy
+needs the server file `srv/Presentations/StoryMapSettings.php` too.
+
 **2026-12-31: Plan 44 Story map, Map and Timeline on website pages** (Artem's 13 tasks, graded): phases A-D implemented: story
 navigation on a page, story band in every map document, controls locked during a story, *Filter by the timeline* off / reset /
 permanent, map document options and sync of the timeline, current result over a map document, compact mode (*Merge close

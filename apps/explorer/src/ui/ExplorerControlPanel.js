@@ -1197,7 +1197,8 @@ export class ExplorerControlPanel {
   }
 
   /**
-   * The list of workspaces (plan 21b): All Query Sources, Selected, then the saved ones by owner.
+   * The list of workspaces (plan 21b): All Query Sources, Selected, then the saved ones by owner. The current one is not
+   * marked: it looked like a header (2027-01-02).
    *
    * @private
    * @returns {HTMLElement} The generated panel element.
@@ -1206,14 +1207,9 @@ export class ExplorerControlPanel {
     const app = this.application;
     const panel = document.createElement('div');
     panel.className = 'h-explorer-source-panel h-explorer-workspaces';
-    const current = this._chooserFromSelected ? 'selected' : app.workspaces?.currentKey || ALL_SOURCES;
     const row = (key, title, choose, tools = []) => {
       const element = this._sourceRow({ key, title }, { icon: false, activate: choose });
       element.classList.add('h-explorer-workspace-row');
-      if (key === current) {
-        element.classList.add('is-current');
-        element.querySelector('.h-explorer-source-select')?.setAttribute('aria-current', 'true');
-      }
       element.append(...tools);
       return element;
     };
@@ -1286,7 +1282,7 @@ export class ExplorerControlPanel {
     return SOURCES_LISTS.includes(id) ? id : null;
   }
 
-  /** @private Switch to the list of workspaces; it remembers whether it replaces "Selected", to mark it and to go back. */
+  /** @private Switch to the list of workspaces; it remembers whether it replaces "Selected", to go back. */
   _startWorkspaceChooser() {
     const shown = this._sourcesListId() === 'workspace';
     if (!(shown && this._workspaceChooser)) this._chooserFromSelected = shown;

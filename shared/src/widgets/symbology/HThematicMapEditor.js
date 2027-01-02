@@ -6,7 +6,7 @@
  *        (with the field tree to add one); the ranges/categories of the selected
  *        field on the right.
  *
- * A renderer: `{title, active, hideInLegend, symbol, fields: [{code, title, ranges: [{value, symbol}]}]}`.
+ * A renderer: `{title, active, showInLegend, symbol, fields: [{code, title, ranges: [{value, symbol}]}]}`.
  * Only one renderer is active by default. Symbols inherit: built-in → layer parent →
  * layer symbol → renderer base symbol → range symbol; each is stored sparse. The
  * result is the whole DT_SYMBOLOGY value: the layer symbol unchanged, plus the
@@ -146,11 +146,11 @@ export class HThematicMapEditor extends HBaseWidget {
    * @returns {object} DT_SYMBOLOGY value.
    */
   getValue() {
-    const renderers = this.renderers.map(({ hideInLegend, ...renderer }, index) => ({
+    const renderers = this.renderers.map(({ hideInLegend: _older, showInLegend, ...renderer }, index) => ({
       ...renderer,
       title: String(renderer.title || '').trim() || `${$HR('Renderer')} ${index + 1}`,
       active: renderer.active === true,
-      ...(hideInLegend === true ? { hideInLegend: true } : {}),
+      ...(showInLegend === true ? { showInLegend: true } : {}),
       symbol: isFilled(renderer.symbol) ? renderer.symbol : '',
       fields: renderer.fields
         .map((field) => ({ ...field, ranges: this._finalRanges(field) }))
@@ -246,14 +246,14 @@ export class HThematicMapEditor extends HBaseWidget {
       renderer.active = active.checked;
       this._renderRendererList();
     });
-    // the radio button stays in the legend, the symbols of the ranges are not shown (2026-12-17)
-    const hidden = document.createElement('input');
-    hidden.type = 'checkbox';
-    hidden.className = 'h-checkbox h-thematic-hide-in-legend';
-    hidden.checked = renderer.hideInLegend === true;
-    this.listen(hidden, 'change', () => { renderer.hideInLegend = hidden.checked; });
-    const hiddenHelp = element('span', 'h-thematic-help-inline h-muted');
-    hiddenHelp.textContent = $HR('The symbols of this thematic map are not shown in the legend. Users can still select the map.');
+    // off: only the radio button is in the legend, not the symbols of the ranges (2027-01-02, was Hide in legend)
+    const shown = document.createElement('input');
+    shown.type = 'checkbox';
+    shown.className = 'h-checkbox h-thematic-show-in-legend';
+    shown.checked = renderer.showInLegend === true;
+    this.listen(shown, 'change', () => { renderer.showInLegend = shown.checked; });
+    const shownHelp = element('span', 'h-thematic-help-inline h-muted');
+    shownHelp.textContent = $HR('The ranges of this thematic map are listed in the legend. Users can select the map in any case.');
     const activeHelp = element('span', 'h-thematic-help-inline h-muted');
     activeHelp.textContent = $HR('Only one renderer can be active by default. If none is active, the layer opens with its default symbology.');
 
@@ -267,7 +267,7 @@ export class HThematicMapEditor extends HBaseWidget {
     this.settings.replaceChildren(
       settingRow('Title', title),
       settingRow('Active by default', active, activeHelp),
-      settingRow('Hide in legend', hidden, hiddenHelp),
+      settingRow('Show in legend', shown, shownHelp),
       settingRow('Base symbol', preview, reset)
     );
     this.basePreview = preview;
@@ -854,7 +854,7 @@ function normalizeRenderer(renderer) {
     ...value,
     title: String(value.title ?? ''),
     active: value.active === true,
-    hideInLegend: value.hideInLegend === true,
+    showInLegend: value.showInLegend === true,
     symbol: isFilled(value.symbol) ? value.symbol : (parseObject(value.symbol) || ''),
     fields: (Array.isArray(value.fields) ? value.fields : []).map((field) => ({
       ...field,

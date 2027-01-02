@@ -392,11 +392,6 @@
     padding: 0;
 }
 
-.h-explorer-workspace-row.is-current {
-    background: var(--h-color-surface);
-    font-weight: 600;
-}
-
 .h-explorer-workspace-row > .heurist-icon-button {
     flex: 0 0 auto;
     width: 24px;

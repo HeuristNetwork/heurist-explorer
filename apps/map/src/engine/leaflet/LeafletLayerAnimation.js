@@ -85,7 +85,7 @@ function baseOf(child) {
 function setVisibility(children, factor) {
   for (const child of children) {
     const base = baseOf(child);
-    if (child instanceof L.Marker) child.setOpacity(factor);
+    if (child instanceof L.Marker) child.setOpacity(base.opacity * factor);
     else if (typeof child.setStyle === 'function') child.setStyle({ opacity: base.opacity * factor, fillOpacity: base.fillOpacity * factor });
   }
 }

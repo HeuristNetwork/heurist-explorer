@@ -1,10 +1,10 @@
 /**
  * @file storyMapStyles.js
  * @brief The *Animation and styles* form of a story map (plan 27q4 §11): one set of HEditForm fields — the places by
- *        role, the pattern, the animation, the flight and the symbology by role (begin, transition, end, moving
+ *        role, the pattern, the animation, the flight and the symbology (common, or by role: begin, transition, end, moving
  *        symbol, line) — used inline in the Mapping section of the Story map editor (the story map) and in the popup of
  *        the field *Animation and Styles* (2-1090) of one story element (`inherit`: empty = the value of the story map).
- *        The eight fields of places, connection and symbology are also the network of a Query Source (`network`, §24;
+ *        The fields of places, connection and symbology are also the network of a Query Source (`network`, §24;
  *        networkSettings.js); the animation fields are a section of their own (storyAnimationFields).
  *        Pure: the fields, the conversion between the form values and the settings, a short description.
  *
@@ -23,7 +23,7 @@
  */
 
 import {
-  ANIMATION_PRESET_NAMES, SYMBOLOGY_ROLES, connectValue, geoPaths, normalizeAnimation
+  ANIMATION_PRESET_NAMES, DRAWN_ROLES, SYMBOLOGY_ROLES, connectValue, geoPaths, normalizeAnimation
 } from './storyMapPatterns.js';
 import { connectSamples } from './connectSamples.js';
 import { DEFAULT_NETWORK_CONNECT, activeNetwork, normalizeNetwork } from './networkSettings.js';
@@ -54,6 +54,8 @@ export const STYLES_HELP = Object.freeze({
   connect: 'How the places of one record are connected: straight lines (Path), light curves (Arc) or one smooth curve through all places (Smooth path), with or without arrows at the ends. One begin → transitions → one end is one path. Several begin places are connected with the first transition place (or with the single end place); several end places with the last transition place (or with the single begin place). One begin place with several polyline transitions and as many end places: each polyline is a separate route from the begin place to its own end place. Several begin and end places without transitions are connected in pairs; when their numbers differ there is no line. A polygon is connected at its centre.',
   animation: 'What happens on the map when an element becomes current: the flight, then the places appear (without a line the transition places one after another), the places appear and disappear one after another and the end places stay, the line is drawn, a marker follows the path, or the begin polygon changes into the transition polygons one after another and into the end polygon (several begin polygons merge into one, one polygon splits into several end polygons, several into several change in pairs). A story element can have its own values in its field Animation and Styles.',
   duration: 'Duration of each part of the animation, in milliseconds: the move of the map to the element, then the drawing of the path, the marker along the path, each change of the polygon, or each place that fades in and out. Before a path or a change the map moves at most 1500. All paths of one element share this time: a short and a long path take the same time. 0 = no animation.',
+  commonSymbology: 'Symbol of all places and of the line between them. Thematic map: the symbol by the values of fields of the record.',
+  individualSymbology: 'Separate symbols for the begin, transition and end places and for the line. An empty one uses the common symbology. Off: the separate symbols are removed on save.',
   beginSymbology: 'Symbol of the begin places (or the only place). Thematic map: the symbol by the values of fields of the record.',
   transitionSymbology: 'Symbol of the transition places. Thematic map: the symbol by the values of fields of the record.',
   endSymbology: 'Symbol of the end places. Thematic map: the symbol by the values of fields of the record.',
@@ -66,13 +68,14 @@ export const STYLES_HELP = Object.freeze({
 export const INHERIT_NOTE = 'Empty fields use the values of the story map.';
 
 /** The note of the network of a Query Source (popup Geographic fields). */
-export const NETWORK_NOTE = 'Empty symbology fields use the values of the Map layer.';
+export const NETWORK_NOTE = 'An empty individual symbology uses the common one; without a common one, the values of the Map layer.';
 
 /** Form names of the symbology roles. */
 const symbologyName = (role) => `${role}Symbology`;
 
 /** Labels of the symbology roles. */
 const SYMBOLOGY_LABELS = Object.freeze({
+  common: 'Common symbology',
   begin: 'Begin symbology', transition: 'Transition symbology', end: 'End symbology', mover: 'Moving symbol', line: 'Line symbology'
 });
 
@@ -112,8 +115,9 @@ const symbologyField = (role) => ({
 });
 
 /**
- * The places, their connection and the symbology (HEditForm children): the eight fields of a story map, of one story
- * element and of the network of a Query Source (27q4 §24). All but the begin are optional fields (*Optional
+ * The places, their connection and the symbology (HEditForm children): the fields of a story map, of one story
+ * element and of the network of a Query Source (27q4 §24). The symbology: a common one; *Individual symbology* shows
+ * those of the places by role and of the line (§24.5). All but the begin are optional fields (*Optional
  * properties*, *Network on map*).
  *
  * @param {object} [options]
@@ -128,7 +132,10 @@ export function storyStylesFields({ inherit = false } = {}) {
     places('end', 'End'),
     // samples of the rules under the help text, drawn for the chosen connection
     { ...selectField('connect', 'Connect the places', CONNECT_TERMS, inherit), helpPicture: (value) => connectSamples(value) },
-    ...SYMBOLOGY_ROLES.filter((role) => role !== 'mover').map(symbologyField)
+    symbologyField('common'),
+    { name: 'individualSymbology', type: 'boolean', mode: 'checkbox', label: 'Individual symbology', help: STYLES_HELP.individualSymbology,
+      clearable: false, default: false },
+    ...DRAWN_ROLES.map((role) => ({ ...symbologyField(role), showWhen: { individualSymbology: true } }))
   ];
 }
 
@@ -170,6 +177,7 @@ export function stylesFormValues(map) {
   if (source.clearPrevious === true) values.clearPrevious = true;
   for (const role of PLACE_ROLES) values[role] = [...(places[role] || [])];
   for (const role of SYMBOLOGY_ROLES) values[symbologyName(role)] = symbology[role] ? JSON.stringify(symbology[role]) : '';
+  values.individualSymbology = DRAWN_ROLES.some((role) => values[symbologyName(role)] !== '');
   return values;
 }
 
@@ -197,8 +205,10 @@ export function stylesFromValues(values, { inherit = false, previous = null } = 
   const duration = Number(durationValue);
   if (durationValue != null && durationValue !== '' && Number.isFinite(duration) && duration >= 0) result.duration = duration;
   const symbology = {};
+  // *Individual symbology* off: only the common one (the form leaves out its hidden fields too)
+  const commonOnly = one(values?.individualSymbology) === false;
   for (const role of SYMBOLOGY_ROLES) {
-    const value = parseSymbology(values?.[symbologyName(role)]);
+    const value = commonOnly && DRAWN_ROLES.includes(role) ? null : parseSymbology(values?.[symbologyName(role)]);
     if (value || !inherit) symbology[role] = value;
   }
   if (!inherit || Object.keys(symbology).length) result.symbology = symbology;

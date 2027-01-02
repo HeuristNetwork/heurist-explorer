@@ -137,6 +137,10 @@
 
 .heurist-map-layer-legend{flex:0 0 calc(100% - 20px);min-width:0;max-width:calc(100% - 20px);box-sizing:border-box;margin:2px 0 5px 20px;padding:3px 0 1px;font-size:var(--h-font-size-small);color:var(--h-color-icon);overflow:hidden}
 .heurist-map-legend-field+.heurist-map-legend-field{margin-top:4px}
+.heurist-map-legend-role{margin-top:4px}
+.heurist-map-legend-role:first-child{margin-top:0}
+.heurist-map-legend-role-title{margin:1px 0 2px;font-weight:600;color:var(--h-color-text)}
+.heurist-map-legend-role-title~.heurist-map-legend-field{margin-left:8px}
 .heurist-map-legend-field-title{margin:1px 0 2px;font-weight:600;color:var(--h-color-icon)}
 .heurist-map-legend-row{display:flex;align-items:center;gap:6px;min-height:24px}
 .heurist-map-legend-samples{display:inline-flex;align-items:center;gap:3px;min-width:32px;min-height:22px;flex:0 0 auto}

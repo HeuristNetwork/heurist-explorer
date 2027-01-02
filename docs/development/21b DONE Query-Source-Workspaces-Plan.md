@@ -221,3 +221,8 @@ Agreed with Artem:
   (`_addToCurrentWorkspace`). With *All Query Sources*, and after an update, nothing is added. If it cannot be added, it stays saved.
 - *Add new Query Source* is always above a saved workspace; for a workspace that the user cannot change (Website filters without
   membership) the new one is only saved. *Add* in the Query Source manager does not add to a workspace.
+
+## Change 2027-01-02 (Artem, item 11)
+
+- The current workspace is no longer marked in the list of workspaces: the bold row with a background looked like a header or
+  separator. Tests pass; built, not deployed, not committed, no browser check.

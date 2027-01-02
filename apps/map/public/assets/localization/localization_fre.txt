@@ -200,8 +200,8 @@
 #A renderer may use several fields: for example Country can control colour, Population symbol size and City type the marker icon; these changes are combined.#Un rendu peut utiliser plusieurs champs : par exemple Pays pour la couleur, Population pour la taille du symbole et Type de ville pour l'icône ; ces changements se combinent.
 #A thematic renderer styles layer features according to their attribute values.#Un rendu thématique met en forme les entités de la couche selon les valeurs de leurs attributs.
 #Fields determine how attribute values change the appearance of map features. Define ranges or categories for a field, then the symbol to use for matching values.#Les champs déterminent comment les valeurs des attributs changent l'apparence des entités. Définissez des plages ou des catégories pour un champ, puis le symbole des valeurs correspondantes.
-#Hide in legend#Masquer dans la légende
-#The symbols of this thematic map are not shown in the legend. Users can still select the map.#Les symboles de cette carte thématique ne sont pas affichés dans la légende. La carte reste sélectionnable.
+#Show in legend#Afficher dans la légende
+#The ranges of this thematic map are listed in the legend. Users can select the map in any case.#Les plages de cette carte thématique sont listées dans la légende. La carte reste sélectionnable dans tous les cas.
 #Add records...#Ajouter des fiches...
 #Record ID#ID de la fiche
 #Add#Ajouter
@@ -417,3 +417,8 @@
 #Controlled by the story map#Géré par la carte narrative
 #Show the current result over the map document#Afficher le résultat courant par-dessus le document cartographique
 #A search of the page is shown together with the map document. Off: it replaces the map document; with a default document and Workspace/Filtered Result off it is not shown.#Une recherche de la page est affichée avec le document cartographique. Désactivé : elle le remplace ; avec un document par défaut et sans Espace de travail/Résultat filtré, elle n'est pas affichée.
+#Begin#Début
+#Transition#Transition
+#End#Fin
+#Line#Ligne
+#Not used: the places and lines have their own styles in the Query Source#Non utilisé : les lieux et les lignes ont leurs propres styles dans la source de requête

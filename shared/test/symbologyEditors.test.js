@@ -206,23 +206,25 @@ test('HSymbolEditor with files: the picker shows the stored file; a chosen file 
   await plain.destroy();
 });
 
-test('HThematicMapEditor: Hide in legend is stored, also with Active by default (2026-12-17)', async () => {
+test('HThematicMapEditor: Show in legend is stored, also with Active by default; the older Hide in legend is dropped (2027-01-02)', async () => {
   const fields = () => [{ code: '10:1109', title: 'Population', ranges: [{ value: '1<>5', symbol: '' }] }];
   const dbdefs = { fieldGlobal: () => ({ type: 'integer', name: 'Population' }), vocabRoot: () => 0, rectypes: () => [] };
-  const value = { thematic: [{ title: 'A', active: false, fields: fields() }, { title: 'B', active: true, hideInLegend: true, fields: fields() }] };
+  const value = { thematic: [{ title: 'A', active: false, fields: fields() }, { title: 'B', active: true, hideInLegend: true, showInLegend: true, fields: fields() }] };
   const editor = new HThematicMapEditor().attach(document.createElement('div'), { value, dbdefs });
   editor.render();
   await flush();
-  const hidden = () => editor.settings.querySelector('.h-thematic-hide-in-legend');
-  hidden().checked = true;
-  hidden().dispatchEvent(new Event('change'));
-  assert.deepEqual(editor.getValue().thematic.map((item) => item.hideInLegend), [true, true]);
-  const active = editor.settings.querySelectorAll('input').find((node) => node.type === 'checkbox' && node !== hidden());
+  const shown = () => editor.settings.querySelector('.h-thematic-show-in-legend');
+  assert.deepEqual(editor.getValue().thematic.map((item) => item.showInLegend), [undefined, true]);
+  shown().checked = true;
+  shown().dispatchEvent(new Event('change'));
+  assert.deepEqual(editor.getValue().thematic.map((item) => item.showInLegend), [true, true]);
+  assert.equal(editor.getValue().thematic.some((item) => 'hideInLegend' in item), false);
+  const active = editor.settings.querySelectorAll('input').find((node) => node.type === 'checkbox' && node !== shown());
   active.checked = true;
   active.dispatchEvent(new Event('change'));
-  assert.deepEqual([hidden().checked, Boolean(hidden().disabled)], [true, false]);
+  assert.deepEqual([shown().checked, Boolean(shown().disabled)], [true, false]);
   const [first] = editor.getValue().thematic;
-  assert.deepEqual([first.active, first.hideInLegend], [true, true]);
+  assert.deepEqual([first.active, first.showInLegend], [true, true]);
   await editor.destroy();
 });
 

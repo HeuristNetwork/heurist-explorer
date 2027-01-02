@@ -91,6 +91,8 @@ export class GeoJsonLayerLoader {
       geoJson = applyFeatureSymbologies(geoJson, mapLayer.style?.symbol ?? null);
     }
 
+    // the styles by role for the legend (27q4 §24.5)
+    const roleStyles = geoJson?.roleStyles ?? null;
     const id = context.reference.id ?? `map-layer-${context.reference.recordId}`;
     const normalizedGeoJson = normalizeGeoJson(geoJson, {
       layerId: id,
@@ -102,7 +104,7 @@ export class GeoJsonLayerLoader {
       await this.enrichThematicAttributes(mapLayer, normalizedGeoJson, context);
     }
 
-    return createGeoJsonRuntimeLayer(mapLayer, context, normalizedGeoJson, { normalized: true });
+    return createGeoJsonRuntimeLayer(mapLayer, context, normalizedGeoJson, { normalized: true, roleStyles });
   }
 
   /**
@@ -148,10 +150,11 @@ export class GeoJsonLayerLoader {
  * @param {object} mapLayer Normalized public MapLayer.
  * @param {object} context Layer-loading context.
  * @param {object} geoJson Raw or already-normalized GeoJSON.
- * @param {{normalized?: boolean}} [options] Pass `normalized: true` when `geoJson` has already been normalized.
+ * @param {{normalized?: boolean, roleStyles?: object|null}} [options] Pass `normalized: true` when `geoJson` has already
+ *        been normalized; `roleStyles`: the styles by role for the legend (expandStoryFeatures).
  * @returns {object} Engine-neutral runtime GeoJSON layer.
  */
-export function createGeoJsonRuntimeLayer(mapLayer, context, geoJson, { normalized = false } = {}) {
+export function createGeoJsonRuntimeLayer(mapLayer, context, geoJson, { normalized = false, roleStyles = null } = {}) {
   const id = context.reference.id ?? `map-layer-${context.reference.recordId}`;
   return {
     id,
@@ -168,6 +171,7 @@ export function createGeoJsonRuntimeLayer(mapLayer, context, geoJson, { normaliz
       : normalizeGeoJson(geoJson, { layerId: id, sourceType: mapLayer.source.type }),
     resultMeta: normalizeResultMeta(geoJson?.meta),
     geometryTypes: detectGeometryTypes(geoJson),
+    roleStyles,
     recordTypeIds: collectRecordTypeIds(geoJson),
     iconContext: createIconContext(context.application?.config),
     style: mapLayer.style,

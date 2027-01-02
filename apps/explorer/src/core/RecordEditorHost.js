@@ -55,6 +55,7 @@ import { workspaceFilter } from '#shared/data/recordManagerFilters.js';
 import { hasWorkspaces, workspaceIds } from '#shared/data/workspaces.js';
 import { STORY_STYLES_FIELD, storyStylesSpecial } from '../tools/storymap/storyStylesEditors.js';
 import { defaultSourceFields } from '#shared/data/defaultSourceFields.js';
+import { activeNetwork } from '#shared/widgets/storymap/networkSettings.js';
 import { describeNetwork } from '#shared/widgets/storymap/storyMapStyles.js';
 import { quickEditStructure } from './querySourceRecord.js';
 import { hasField, withTemplateSelector } from './templateField.js';
@@ -758,10 +759,12 @@ export class RecordEditorHost {
         icon: 'fa-map-location-dot',
         title: 'Fields used by Map to obtain geometry, including linked geographic fields.',
         describeEmpty: (context) => (storyStyles > 0 && context?.getValue ? describeNetwork(context.getValue(storyStyles), $HR) : ''),
-        // Show raw: also the stored network, its own field is hidden in a Query Source
-        rawExtra: (context) => {
-          const value = storyStyles > 0 && context?.getValue ? context.getValue(storyStyles) : null;
-          return value ? { label: dbdefs.fieldGlobal?.(storyStyles)?.name || '', value: String(value) } : null;
+        // Show raw: the paths only. Transition and end places are stored with the network (2-1090): with them the text has
+        // all paths, read only, so that they are not saved as begin places
+        rawText: (value, context) => {
+          const places = storyStyles > 0 && context?.getValue ? activeNetwork(context.getValue(storyStyles))?.places : null;
+          const others = [...(places?.transition || []), ...(places?.end || [])];
+          return others.length ? [...new Set([...listValues(value), ...others])].join('\n') : null;
         },
         describe: (value, context) => {
           const text = labels(value);

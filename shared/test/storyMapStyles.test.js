@@ -20,9 +20,9 @@ const BLUE = { color: '#0000ff' };
 
 test('symbology by role; the older element and line symbology are read once', () => {
   assert.deepEqual(normalizeSymbology({ elementSymbology: RED, lineSymbology: BLUE }),
-    { begin: RED, transition: RED, end: RED, mover: null, line: BLUE });
+    { common: null, begin: RED, transition: RED, end: RED, mover: null, line: BLUE });
   assert.deepEqual(normalizeSymbology({ symbology: { end: BLUE, mover: {} }, elementSymbology: RED }),
-    { begin: RED, transition: RED, end: BLUE, mover: null, line: null }, 'own role first; an empty symbology is none');
+    { common: null, begin: RED, transition: RED, end: BLUE, mover: null, line: null }, 'own role first; an empty symbology is none');
   const settings = normalizeStoryMapSettings({ map: { elementSymbology: RED } });
   assert.equal('elementSymbology' in settings.map, false, 'the older keys are dropped');
   assert.deepEqual(settings.map.symbology.begin, RED);
@@ -30,7 +30,7 @@ test('symbology by role; the older element and line symbology are read once', ()
 
 test('form fields: the same fields for the story map and an element; the element ones may be empty', () => {
   const names = (fields) => fields.map((field) => field.name);
-  const expected = ['begin', 'transition', 'end', 'connect',
+  const expected = ['begin', 'transition', 'end', 'connect', 'commonSymbology', 'individualSymbology',
     'beginSymbology', 'transitionSymbology', 'endSymbology', 'lineSymbology'];
   assert.deepEqual(names(storyAnimationFields()), ['animation', 'duration', 'moverSymbology'], 'a section of its own (§24)');
   assert.deepEqual(storyStylesFields().filter((field) => field.req).map((field) => field.name), ['begin'], 'the others are optional properties');
@@ -54,11 +54,31 @@ test('story map: form values ↔ settings', () => {
   assert.equal(values.lineSymbology, '');
   const back = stylesFromValues(values);
   assert.deepEqual(back.places, { begin: ['48:28'], transition: [], end: [] });
-  assert.deepEqual(back.symbology, { begin: RED, transition: null, end: null, mover: BLUE, line: null });
+  assert.deepEqual(back.symbology, { common: null, begin: RED, transition: null, end: null, mover: BLUE, line: null });
   assert.equal(back.duration, 800);
   const custom = { preset: 'custom', steps: [{ action: 'fly' }] };
   assert.deepEqual(stylesFromValues({ ...values, animation: 'custom' }, { previous: { animation: custom } }).animation, custom,
     'own steps stay');
+});
+
+test('common symbology: own role, own common, role of the story map, its common (27q4 §24.5)', () => {
+  const GREEN = { color: '#00ff00' };
+  const map = { symbology: { common: RED, line: BLUE } };
+  const of = (own) => effectiveMap(map, own).symbology;
+  assert.deepEqual(of(null), { begin: RED, transition: RED, end: RED, mover: null, line: BLUE }, 'not the moving symbol');
+  assert.deepEqual(of({ symbology: { common: GREEN } }).line, GREEN, 'the common one of the element before the line of the story map');
+  assert.deepEqual(of({ symbology: { common: GREEN, end: BLUE } }), { begin: GREEN, transition: GREEN, end: BLUE, mover: null, line: GREEN });
+  assert.deepEqual(of({ symbology: { end: BLUE } }).begin, RED);
+});
+
+test('Individual symbology: ticked when one is defined; off: only the common one is kept', () => {
+  const symbology = { common: RED, line: BLUE };
+  const values = stylesFormValues({ symbology });
+  assert.equal(values.individualSymbology, true);
+  assert.equal(stylesFormValues({ symbology: { common: RED, mover: BLUE } }).individualSymbology, false);
+  assert.deepEqual(stylesFromValues(values, { inherit: true }).symbology, symbology);
+  assert.deepEqual(stylesFromValues({ ...values, individualSymbology: false }, { inherit: true }).symbology, { common: RED });
+  assert.deepEqual(networkFromValues(networkFormValues([], { symbology }), true).symbology, symbology);
 });
 
 test('element: only what is set; JSON of field 2-1090 and back; the older text is read', () => {

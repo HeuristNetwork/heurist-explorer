@@ -102,11 +102,10 @@ test('the docked panel: list of workspaces, choosing one shows its sources', asy
 
   // the toolbar button (2027-01-02): the list of workspaces, also over Selected; a second click hides it
   const list = ['All Query Sources', 'Selected (1)', 'Towns'];
-  const current = () => host.querySelector('.is-current')?.querySelector('.h-explorer-source-title')?.textContent;
   const press = async () => { panel.openWorkspace(); await flush(); };
   await press();
   assert.deepEqual(titles('.h-explorer-source-title'), list);
-  assert.equal(current(), 'Selected (1)');
+  assert.equal(host.querySelector('.is-current'), null, 'the current workspace is not marked');
   toggle().click();
   assert.equal(host.querySelector('strong').textContent, 'Selected', 'back to where it was opened');
   await press();
@@ -115,7 +114,6 @@ test('the docked panel: list of workspaces, choosing one shows its sources', asy
   await press();
   assert.equal(shown, true);
   assert.deepEqual(titles('.h-explorer-source-title'), list);
-  assert.equal(current(), 'Towns', 'the last chosen workspace');
   toggle().click();
   assert.equal(panel.dockedList, 'query-sources');
   assert.equal(host.querySelector('strong').textContent, 'Towns');

@@ -23,9 +23,10 @@
  */
 
 import { elementFeatures } from '#shared/widgets/storymap/storyMapModel.js';
-import { combinedThematicSymbology, effectiveMap, elementMapSettings } from '#shared/widgets/storymap/storyMapPatterns.js';
+import { DRAWN_ROLES, combinedThematicSymbology, effectiveMap, elementMapSettings } from '#shared/widgets/storymap/storyMapPatterns.js';
 import { activeNetwork } from '#shared/widgets/storymap/networkSettings.js';
 import { arrowStyle, turnedArrows } from '#shared/widgets/storymap/storyMapBinding.js';
+import { detectGeometryTypes } from '../utils/geometryTypes.js';
 import { normalizeLayerStyle } from '../utils/normalizeLayerStyle.js';
 
 /** @returns {boolean} A plain object. */
@@ -71,7 +72,8 @@ const elementOf = (properties, places) => ({
  * @param {object} [options.symbol] Normalised layer symbol: the default of the role symbologies.
  * @param {object|null} [options.network] Network of the Query Source: over the layer's defaults, under the own settings
  *        of a story element.
- * @returns {object} The same collection when it has no story elements, else a new one.
+ * @returns {object} The same collection when it has no story elements, else a new one with `roleStyles` (the legend,
+ *          roleStyleSummary).
  */
 export function expandStoryFeatures(geoJson, { storyStyles = null, symbol = null, network = null } = {}) {
   if (!hasStoryFeatures(geoJson)) return geoJson;
@@ -142,7 +144,37 @@ export function expandStoryFeatures(geoJson, { storyStyles = null, symbol = null
       });
     });
   }
-  return { ...geoJson, features };
+  const shared = effectiveMap(layerMap).symbology;
+  return { ...geoJson, features, roleStyles: roleStyleSummary(features, (role) => styleOf(shared[role], role)) };
+}
+
+/**
+ * What the legend needs of the styles by role (27q4 §24.5): the styles of the Query Source or of the layer's 2-1090 that
+ * are on the map, each once with its roles. Own styles of single story elements are not in it (there may be hundreds),
+ * nor the arrows (they follow the line).
+ *
+ * @param {Array<object>} features Features of expandStoryFeatures.
+ * @param {(role: string) => object|null} styleOf The normalised style of a role for the whole layer.
+ * @returns {{items: Array<{roles: string[], style: object, geometryTypes: object}>, layerGeometryTypes: object|null}}
+ *          `layerGeometryTypes`: the geometries drawn with the style of the layer, null when nothing is.
+ */
+function roleStyleSummary(features, styleOf) {
+  const roleOf = (feature) => symbologyRole(feature.properties?.role);
+  const typesOf = (list) => detectGeometryTypes({ type: 'FeatureCollection', features: list });
+  const drawn = features.filter((feature) => feature.properties?.role !== 'arrow');
+  const items = [];
+  for (const role of DRAWN_ROLES) {
+    const style = styleOf(role);
+    if (!style || !drawn.some((feature) => roleOf(feature) === role && feature.properties._style === style)) continue;
+    const item = items.find((other) => other.style === style);
+    if (item) item.roles.push(role);
+    else items.push({ roles: [role], style });
+  }
+  for (const item of items) {
+    item.geometryTypes = typesOf(drawn.filter((feature) => feature.properties?._style === item.style && item.roles.includes(roleOf(feature))));
+  }
+  const plain = drawn.filter((feature) => !feature.properties?._style);
+  return { items, layerGeometryTypes: plain.length ? typesOf(plain) : null };
 }
 
 /**

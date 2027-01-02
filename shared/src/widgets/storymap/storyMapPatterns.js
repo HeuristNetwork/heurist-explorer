@@ -105,8 +105,14 @@ const ARC_POINTS = 24;
 /** Bend of an arc: the control point lies this part of the segment length beside its middle. */
 const ARC_BEND = 0.2;
 
-/** Roles of the symbology of a story map (review 3 of 27q4, §11): the places by role, the moving symbol, the line. */
-export const SYMBOLOGY_ROLES = Object.freeze(['begin', 'transition', 'end', 'mover', 'line']);
+/**
+ * Roles of the symbology of a story map (review 3 of 27q4, §11): the places by role, the moving symbol, the line;
+ * `common` (§24.5, 2027-01-02) is used for the places and the line without their own.
+ */
+export const SYMBOLOGY_ROLES = Object.freeze(['common', 'begin', 'transition', 'end', 'mover', 'line']);
+
+/** The roles drawn with the common symbology when they have none of their own (the moving symbol is not one of them). */
+export const DRAWN_ROLES = Object.freeze(['begin', 'transition', 'end', 'line']);
 
 /** Roles of the places of an element, in their order on the line. */
 const PLACE_ROLES = Object.freeze(['begin', 'transition', 'end']);
@@ -131,12 +137,12 @@ export function geoPaths(value) {
 }
 
 /**
- * The symbology of a story map by role (27q4 §11): `map.symbology.{begin, transition, end, mover, line}`; the older
+ * The symbology of a story map by role (27q4 §11): `map.symbology.{common, begin, transition, end, mover, line}`; the older
  * `elementSymbology` gives begin, transition and end, the older `lineSymbology` the line. A missing role is null (the
  * default style of the map).
  *
  * @param {object} map `map` of the stored settings.
- * @returns {{begin: object|null, transition: object|null, end: object|null, mover: object|null, line: object|null}}
+ * @returns {{common: object|null, begin: object|null, transition: object|null, end: object|null, mover: object|null, line: object|null}}
  */
 export function normalizeSymbology(map) {
   const stored = isObject(map?.symbology) ? map.symbology : {};
@@ -154,8 +160,8 @@ export function normalizeSymbology(map) {
  * one, so the thematic maps are joined into one active map — their base symbols merged in order, their fields one
  * after another (the Map applies one range per field: e.g. the dash array by Movement type from the first map, the
  * colour by Nation from the second). *Active by default* is not needed. Without thematic maps: the symbology as it is.
- * *Hide in legend* (plan 44, 2026-12-31): the fields of a hidden thematic map are marked, the title is made of the others;
- * all of them hidden: the joined one is hidden. The drawing is the same.
+ * *Show in legend* (§24.5, 2027-01-02; was *Hide in legend*): the joined one is shown when one of them is; the fields of
+ * the others get the mark `hideInLegend` (never stored), the title is made of the shown ones. The drawing is the same.
  *
  * @param {object|null} symbology A role symbology (`{symbol, thematic}` or a plain symbol).
  * @returns {object|null}
@@ -165,12 +171,12 @@ export function combinedThematicSymbology(symbology) {
   const maps = (Array.isArray(symbology.thematic) ? symbology.thematic : [symbology.thematic]).filter(isObject);
   if (!maps.length) return symbology;
   const symbol = Object.assign({}, ...maps.map((theme) => (isObject(theme.symbol) ? theme.symbol : {})));
-  const isHidden = (theme) => theme.hideInLegend === true;
+  const isHidden = (theme) => theme.showInLegend !== true;
   const fields = maps.flatMap((theme) => (Array.isArray(theme.fields) ? theme.fields : [])
     .map((field) => (isHidden(theme) && isObject(field) ? { ...field, hideInLegend: true } : field)));
   const visible = maps.filter((theme) => !isHidden(theme));
   const title = (visible.length ? visible : maps).map((theme) => theme.title).filter(Boolean).join(' + ');
-  return { ...symbology, thematic: [{ ...(title ? { title } : {}), active: true, ...(visible.length ? {} : { hideInLegend: true }), symbol, fields }] };
+  return { ...symbology, thematic: [{ ...(title ? { title } : {}), active: true, ...(visible.length ? { showInLegend: true } : {}), symbol, fields }] };
 }
 
 /**
@@ -574,7 +580,7 @@ export const ELEMENT_MAP_FIELD = '2-1090';
  * The own map settings of one story element from its field *Animation and Styles* (2-1090; plan 27q4 §10, §11): they
  * replace those of the story map for this element. Accepted forms:
  * - JSON of the Animation and styles dialog: `{places: {begin, transition, end}, connect, animation, duration,
- *   symbology: {begin, transition, end, mover, line}, clearPrevious}` (`animation` a preset name or `{preset, steps}`;
+ *   symbology: {common, begin, transition, end, mover, line}, clearPrevious}` (`animation` a preset name or `{preset, steps}`;
  *   `clearPrevious`: the element begins a new part of the story, the places before it are hidden);
  * - the older text: lines or parts separated by `;` or `,`: `connect: arc` / `animation: draw_path` (also `=`).
  * Unknown names are ignored; the JSON of the legacy story map (a list of actions) gives nothing.
@@ -633,7 +639,8 @@ export function elementMapSettings(value) {
 
 /**
  * The map settings for one element: its own values (elementMapSettings) over those of the story map — places as a
- * whole, the symbology per role.
+ * whole, the symbology per role. The common symbology is resolved here, level by level: own role, own common, role of
+ * the story map, its common (§24.5); the result has no `common`.
  *
  * @param {object} map Normalised `map` of the story map.
  * @param {object} [own] `element.map`.
@@ -642,14 +649,16 @@ export function elementMapSettings(value) {
 export function effectiveMap(map, own = null) {
   const base = map || {};
   const symbology = base.symbology || normalizeSymbology(base);
-  if (!own || !Object.keys(own).length) return { ...base, symbology };
-  const mine = own.symbology || {};
+  const mine = own?.symbology || {};
+  const resolved = { mover: mine.mover ?? symbology.mover ?? null };
+  for (const role of DRAWN_ROLES) resolved[role] = mine[role] ?? mine.common ?? symbology[role] ?? symbology.common ?? null;
+  if (!own || !Object.keys(own).length) return { ...base, symbology: resolved };
   return {
     ...base,
     places: own.places || base.places,
     connect: own.connect ?? base.connect,
     animation: own.animation ?? base.animation,
     duration: own.duration ?? base.duration,
-    symbology: Object.fromEntries(SYMBOLOGY_ROLES.map((role) => [role, mine[role] ?? symbology[role] ?? null]))
+    symbology: resolved
   };
 }

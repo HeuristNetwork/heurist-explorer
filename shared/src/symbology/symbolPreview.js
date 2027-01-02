@@ -70,7 +70,7 @@ function pointSample(symbol, options) {
   const size = pointSize(symbol);
   if (type === 'iconfont' && symbol.iconFont) {
     const icon = element('span', iconFontClass(symbol.iconFont));
-    Object.assign(icon.style, { color: symbol.color || symbol.fillColor || '', fontSize: `${size}px`, width: `${size}px`, height: `${size}px` });
+    Object.assign(icon.style, { color: symbol.color || symbol.fillColor || '', opacity: String(numberOr(symbol.opacity, 1)), fontSize: `${size}px`, width: `${size}px`, height: `${size}px` });
     wrapper.append(icon);
     return wrapper;
   }
@@ -80,7 +80,7 @@ function pointSample(symbol, options) {
     const image = element('img', 'h-symbol-preview-image');
     image.alt = '';
     image.src = String(url);
-    Object.assign(image.style, { width: `${size}px`, height: `${size}px` });
+    Object.assign(image.style, { width: `${size}px`, height: `${size}px`, opacity: String(numberOr(symbol.opacity, 1)) });
     const filter = hexToCssFilter(symbol.color);
     if (filter) image.style.filter = filter;
     image.addEventListener('error', () => image.replaceWith(circle(symbol)), { once: true });

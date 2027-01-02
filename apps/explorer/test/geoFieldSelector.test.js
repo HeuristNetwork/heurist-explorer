@@ -24,12 +24,18 @@ function open(profile, options = {}) {
   return { editor, shown };
 }
 
-test('without network: the begin places only; switched on: the eight fields', () => {
+test('without network: the begin places only; switched on: all fields, the individual symbologies when ticked', () => {
   const { editor, shown } = open({ geoFields: ['10:28'], geoOutputMode: 'features', dynamicRequests: true });
   assert.deepEqual(shown(), ['begin']);
   assert.deepEqual(editor.getMapProfile(), { geoFields: ['10:28'], network: null, dynamicRequests: true, minZoom: null, maxZoom: null, geoOutputMode: 'features' });
   editor.headerButtons()[0].onChange(true);
-  assert.deepEqual(shown(), ['begin', 'transition', 'end', 'connect', 'beginSymbology', 'transitionSymbology', 'endSymbology', 'lineSymbology']);
+  assert.deepEqual(shown(), ['begin', 'transition', 'end', 'connect', 'commonSymbology', 'individualSymbology']);
+  editor.form.fields.get('individualSymbology').setValue(true);
+  editor.form._applyVisibility();
+  assert.deepEqual(shown().slice(-4), ['beginSymbology', 'transitionSymbology', 'endSymbology', 'lineSymbology']);
+  editor.form.fields.get('individualSymbology').setValue(false);
+  editor.form._applyVisibility();
+  assert.equal(shown().length, 6);
   assert.equal(editor._dynamic.input.disabled, true, 'all places of a record are needed');
   assert.equal(editor._features.input.disabled === true, false, 'individual features are independent of the network');
   assert.equal(editor.getMapProfile().network.connect, 'path');
@@ -38,7 +44,7 @@ test('without network: the begin places only; switched on: the eight fields', ()
 
 test('a stored network: shown; switched off its values are kept', () => {
   const { editor, shown } = open({ geoFields: ['10:28'], network: JSON.stringify(NETWORK) });
-  assert.equal(shown().length, 8);
+  assert.equal(shown().length, 10, 'a line symbology is defined: Individual symbology is ticked');
   assert.deepEqual(editor.getMapProfile().network, NETWORK);
   editor.setNetworkOn(false);
   assert.deepEqual(shown(), ['begin']);

@@ -675,18 +675,21 @@ export class HEditField extends HBaseWidget {
     raw.title = $HR('Show the stored value');
     host.hidden = true;
     this.listen(raw, 'click', () => {
-      host.hidden = !host.hidden;
-      raw.textContent = host.hidden ? $HR('Show raw') : $HR('Hide raw');
-      raw.setAttribute('aria-expanded', String(!host.hidden));
-      this._syncRawExtra(row);
+      row.rawOpen = !row.rawOpen;
+      raw.textContent = row.rawOpen ? $HR('Hide raw') : $HR('Show raw');
+      raw.setAttribute('aria-expanded', String(row.rawOpen));
+      this._syncRaw(row);
     });
-    // the stored value of another field shown with this one, read only (special `rawExtra`, 2027-01-02)
-    if (typeof special.rawExtra === 'function') {
-      row.rawHost = host;
-      row.rawExtra = document.createElement('div');
-      row.rawExtra.className = 'h-edit-field-special-raw-extra';
-      row.rawExtra.hidden = true;
-      row.element.append(row.rawExtra);
+    row.rawHost = host;
+    row.rawOpen = false;
+    // values of this and of another field together, read only, in place of the raw input (special `rawText`, 2027-01-02)
+    if (typeof special.rawText === 'function') {
+      row.rawView = document.createElement('textarea');
+      row.rawView.className = 'h-input h-edit-field-special-raw-view';
+      row.rawView.rows = 6;
+      row.rawView.readOnly = true;
+      row.rawView.hidden = true;
+      row.element.append(row.rawView);
     }
     // several editors (symbology: Style, Thematic maps), or the one Edit
     const listed = typeof special.actionsFor === 'function' ? special.actionsFor(this.options.context || {}) : special.actions;
@@ -813,15 +816,18 @@ export class HEditField extends HBaseWidget {
     const present = !isEmpty(value);
     if (row.removeButton) row.removeButton.hidden = !present || this.isReadOnly;
     if (row.hiddenButton) row.hiddenButton.hidden = !present || (this.isReadOnly && !row.entry.hidden);
-    this._syncRawExtra(row);
+    this._syncRaw(row);
   }
 
-  /** Stored value of another field under the raw text, shown and hidden with it (special `rawExtra`). */
-  _syncRawExtra(row) {
-    if (!row?.rawExtra) return;
-    const extra = row.rawHost.hidden ? null : this.options.special.rawExtra(this.options.context || {});
-    row.rawExtra.hidden = !extra?.value;
-    row.rawExtra.textContent = extra?.value ? [extra.label, extra.value].filter(Boolean).join(': ') : '';
+  /** The raw input, or the read only text of the special (`rawText`; null: the input), while *Show raw* is on. */
+  _syncRaw(row) {
+    if (!row?.rawHost) return;
+    const text = row.rawOpen && row.rawView
+      ? this.options.special.rawText(row.input.getValue(), this.options.context || {}) ?? null : null;
+    row.rawHost.hidden = !row.rawOpen || text !== null;
+    if (!row.rawView) return;
+    row.rawView.hidden = text === null;
+    row.rawView.value = text ?? '';
   }
 
   /** Remove a value row (the last row only empties). */

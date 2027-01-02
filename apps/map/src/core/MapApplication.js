@@ -1090,7 +1090,9 @@ export class MapApplication {
       await this.setLayerStyle(layerId, value);
       return this.reloadLayer(layerId);
     }
-    return this.setLayerStyle(layerId, value);
+    const result = await this.setLayerStyle(layerId, value);
+    // the styles by role took their missing values from the layer symbol when the data was loaded (27q4 §24.5)
+    return layer.roleStyles ? this.refreshLayer(layerId) : result;
   }
 
   /**
@@ -4513,6 +4515,7 @@ function createLayerState(definition) {
     featureCount: getFeatureCount(definition),
     resultMeta: clonePlain(definition.resultMeta ?? null),
     geometryTypes: clonePlain(definition.geometryTypes ?? null),
+    roleStyles: clonePlain(definition.roleStyles ?? null),
     recordTypeIds: clonePlain(definition.recordTypeIds ?? null),
     iconContext: clonePlain(definition.iconContext ?? null),
     opacity: normalizeRuntimeOpacity(definition.opacity ?? 1),

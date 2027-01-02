@@ -556,35 +556,37 @@ test('a special field shows a readable value, the raw text on request and its ed
   await field.destroy();
 });
 
-test('Show raw also shows the stored value of another field, read only (rawExtra)', async () => {
+test('Show raw with values of another field: a read only text in place of the input (rawText)', async () => {
   const { HEditField } = await import('../src/widgets/edit-form/HEditField.js');
-  const values = { 1090: '{"connect":"arc"}' };
+  const values = { 1090: '10:lt4:12:28' };
   const field = new HEditField().attach(host(), {
     field: { dty: 1161, type: 'freetext', label: 'Mapping', help: '', req: 'optional', max: 1, default: '' },
     state: { values: [], translations: [] },
     special: {
       describe: (value) => value,
-      rawExtra: () => (values[1090] ? { label: 'Styles', value: values[1090] } : null),
-      edit: async (value, context) => { context.setValue(1090, '{"connect":"path"}'); return '10:28'; }
+      rawText: (value) => (values[1090] ? [value, values[1090]].filter(Boolean).join('\n') : null),
+      edit: async () => '10:28'
     },
-    context: { getValue: (dty) => values[dty], setValue: (dty, value) => { values[dty] = value; } }
+    context: {}
   }).render();
-  const extra = field._rows[0].rawExtra;
+  const { rawView, rawHost } = field._rows[0];
+  const shown = () => [!rawView.hidden, !rawHost.hidden];
   const [edit, raw] = field.container.querySelector('.h-edit-field-special-buttons').children;
-  assert.equal(extra.hidden, true, 'hidden at first');
+  assert.deepEqual(shown(), [false, false], 'hidden at first');
   raw.click();
-  assert.equal(extra.hidden, false, 'shown although the field itself is empty');
-  assert.equal(extra.textContent, 'Styles: {"connect":"arc"}');
+  assert.deepEqual(shown(), [true, false]);
+  assert.equal(rawView.value, '10:lt4:12:28');
+  assert.equal(rawView.readOnly, true);
   assert.equal(field.getValue(), null, 'not a value of this field');
   edit.click();
   await flush();
-  assert.equal(extra.textContent, 'Styles: {"connect":"path"}', 'refreshed after Edit');
+  assert.equal(rawView.value, '10:28\n10:lt4:12:28', 'refreshed after Edit');
   assert.equal(field.getValue(), '10:28');
   raw.click();
-  assert.equal(extra.hidden, true, 'hidden by the same button');
+  assert.deepEqual(shown(), [false, false]);
   delete values[1090];
   raw.click();
-  assert.equal(extra.hidden, true, 'nothing stored, nothing shown');
+  assert.deepEqual(shown(), [false, true], 'nothing of the other field: the input');
   await field.destroy();
 });
 

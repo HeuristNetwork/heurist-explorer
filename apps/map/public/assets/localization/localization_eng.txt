@@ -200,8 +200,8 @@
 #A renderer may use several fields: for example Country can control colour, Population symbol size and City type the marker icon; these changes are combined.#A renderer may use several fields: for example Country can control colour, Population symbol size and City type the marker icon; these changes are combined.
 #A thematic renderer styles layer features according to their attribute values.#A thematic renderer styles layer features according to their attribute values.
 #Fields determine how attribute values change the appearance of map features. Define ranges or categories for a field, then the symbol to use for matching values.#Fields determine how attribute values change the appearance of map features. Define ranges or categories for a field, then the symbol to use for matching values.
-#Hide in legend#Hide in legend
-#The symbols of this thematic map are not shown in the legend. Users can still select the map.#The symbols of this thematic map are not shown in the legend. Users can still select the map.
+#Show in legend#Show in legend
+#The ranges of this thematic map are listed in the legend. Users can select the map in any case.#The ranges of this thematic map are listed in the legend. Users can select the map in any case.
 #Add records...#Add records...
 #Record ID#Record ID
 #Add#Add
@@ -417,3 +417,8 @@
 #Controlled by the story map#Controlled by the story map
 #Show the current result over the map document#Show the current result over the map document
 #A search of the page is shown together with the map document. Off: it replaces the map document; with a default document and Workspace/Filtered Result off it is not shown.#A search of the page is shown together with the map document. Off: it replaces the map document; with a default document and Workspace/Filtered Result off it is not shown.
+#Begin#Begin
+#Transition#Transition
+#End#End
+#Line#Line
+#Not used: the places and lines have their own styles in the Query Source#Not used: the places and lines have their own styles in the Query Source

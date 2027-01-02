@@ -450,8 +450,8 @@
 #A renderer may use several fields: for example Country can control colour, Population symbol size and City type the marker icon; these changes are combined.#Un rendu peut utiliser plusieurs champs : par exemple Pays pour la couleur, Population pour la taille du symbole et Type de ville pour l'icône ; ces changements se combinent.
 #A thematic renderer styles layer features according to their attribute values.#Un rendu thématique met en forme les entités de la couche selon les valeurs de leurs attributs.
 #Fields determine how attribute values change the appearance of map features. Define ranges or categories for a field, then the symbol to use for matching values.#Les champs déterminent comment les valeurs des attributs changent l'apparence des entités. Définissez des plages ou des catégories pour un champ, puis le symbole des valeurs correspondantes.
-#Hide in legend#Masquer dans la légende
-#The symbols of this thematic map are not shown in the legend. Users can still select the map.#Les symboles de cette carte thématique ne sont pas affichés dans la légende. La carte reste sélectionnable.
+#Show in legend#Afficher dans la légende
+#The ranges of this thematic map are listed in the legend. Users can select the map in any case.#Les plages de cette carte thématique sont listées dans la légende. La carte reste sélectionnable dans tous les cas.
 #Add records...#Ajouter des fiches...
 #Active by default#Actif par défaut
 #Add a thematic renderer#Ajouter un rendu thématique
@@ -1973,7 +1973,7 @@
 #Symbol of the transition places. Thematic map: the symbol by the values of fields of the record.#Symbole des lieux de transition. Carte thématique : le symbole selon les valeurs des champs de la fiche.
 #Symbol of the end places. Thematic map: the symbol by the values of fields of the record.#Symbole des lieux de fin. Carte thématique : le symbole selon les valeurs des champs de la fiche.
 #Line between the places. Thematic map: the line by the values of fields of the record.#Ligne entre les lieux. Carte thématique : la ligne selon les valeurs des champs de la fiche.
-#Empty symbology fields use the values of the Map layer.#Les champs de symbologie vides prennent les valeurs de la couche de carte.
+#An empty individual symbology uses the common one; without a common one, the values of the Map layer.#Une symbologie individuelle vide prend la symbologie commune ; sans symbologie commune, les valeurs de la couche de carte.
 #Geographic fields of the record or of linked records#Champs géographiques de la fiche ou des fiches liées
 #Network on map#Réseau sur la carte
 #Connect the places of each record: transition and end places, lines and arrows#Relier les lieux de chaque fiche : lieux de transition et de fin, lignes et flèches
@@ -2084,3 +2084,7 @@
 #The timeline follows the map document of the Map element of the page, and the map follows the timeline.#La chronologie suit le document cartographique de l’élément Carte de la page, et la carte suit la chronologie.
 #Show the current result over the map document#Afficher le résultat courant par-dessus le document cartographique
 #A search of the page is shown together with the map document. Off: it replaces the map document; with a default document and Workspace/Filtered Result off it is not shown.#Une recherche de la page est affichée avec le document cartographique. Désactivé : elle le remplace ; avec un document par défaut et sans Espace de travail/Résultat filtré, elle n'est pas affichée.
+#Common symbology#Symbologie commune
+#Individual symbology#Symbologie individuelle
+#Symbol of all places and of the line between them. Thematic map: the symbol by the values of fields of the record.#Symbole de tous les lieux et de la ligne entre eux. Carte thématique : le symbole selon les valeurs des champs de la fiche.
+#Separate symbols for the begin, transition and end places and for the line. An empty one uses the common symbology. Off: the separate symbols are removed on save.#Symboles séparés pour les lieux de début, de transition et de fin et pour la ligne. Un symbole vide prend la symbologie commune. Désactivé : les symboles séparés sont supprimés à l'enregistrement.

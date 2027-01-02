@@ -61,6 +61,12 @@
   montre une explication en haut ; le bouton point d'interrogation la masque ou l'affiche. <strong>Liste</strong> donne les
   champs jusqu'à deux liens avec leur chemin complet ; <strong>Arbre</strong> suit les liens du type d'enregistrement,
   aussi vers des champs plus éloignés et des enregistrements qui pointent vers celui-ci.</p>
+  <p><strong>Réseau sur la carte</strong> (fenêtre des champs géographiques) relie les lieux de chaque enregistrement. Sa
+  <em>Symbologie commune</em> sert pour tous les lieux et les lignes ; cochez <em>Symbologie individuelle</em> pour des symboles
+  séparés des lieux de début, de transition et de fin et de la ligne. Ces styles remplacent la symbologie et les cartes
+  thématiques de la couche ; seuls les lieux et les lignes sans style propre prennent ceux de la couche. La légende de la
+  carte liste ces styles. Les plages d'une carte thématique n'y sont listées que si <em>Afficher dans la légende</em> est
+  coché dans l'éditeur de cartes thématiques.</p>
   <p>Dans un formulaire étroit, les boutons de ces champs (Choisir, Modifier, Style, Cartes thématiques…) ne montrent que
   leur icône ; l'infobulle les nomme.</p>
   <p><strong>Champs par défaut.</strong> Tant que rien n'est choisi, les champs des enregistrements eux-mêmes sont utilisés,
@@ -115,8 +121,9 @@
     <li><strong>Cartographie</strong> : le document cartographique de fond (un pour tous les sujets, ou celui lié à
     l'enregistrement de chaque sujet) ; les lieux d'un élément (début, transition,
     fin) ; comment ils sont reliés ; l'animation ; les lieux de tout le récit gardés sur la carte ; la <em>Durée de
-    l'animation</em> ; la symbologie des lieux de début, de transition et de fin, du symbole mobile
-    (<em>Suivre le chemin</em>) et de la ligne. Une symbologie vide prend le style par défaut de la carte.</li>
+    l'animation</em> ; la <em>Symbologie commune</em> de tous les lieux et de la ligne ; avec <em>Symbologie individuelle</em> aussi
+    celles des lieux de début, de transition et de fin et de la ligne (une symbologie vide prend la commune ; décochée, elles sont
+    supprimées à l'enregistrement) ; le symbole mobile (<em>Suivre le chemin</em>). Sans aucune symbologie, le style par défaut de la carte est utilisé.</li>
     <li><strong>Garder sur la carte</strong> : <em>Seulement l'élément courant</em> ; <em>Jusqu'à l'élément
     courant</em> (les éléments avant l'élément courant restent sur la carte dans leurs propres styles, p. ex. toute une
     campagne ou le chemin parcouru ; en revenant en arrière, les suivants disparaissent) ; <em>Tout le récit</em> (les

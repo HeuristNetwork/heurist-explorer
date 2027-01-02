@@ -202,3 +202,26 @@ test('network: over the settings of the layer, under those of a story element; s
   assert.equal(lines(expandStoryFeatures(collection(own), { network: NETWORK })).length, 0);
   assert.equal(lines(expandStoryFeatures(collection(person(1, 0)), { network: { network: false, ...NETWORK } })).length, 0);
 });
+
+test('roleStyles for the legend: common and individual styles once each, own styles of an element left out (27q4 §24.5)', () => {
+  const settings = (symbology, connect = 'path') => JSON.stringify({ connect, symbology });
+  const RED_ONE = { color: '#ff0000' };
+  const BLUE_ONE = { color: '#0000ff' };
+
+  const common = expandStoryFeatures(collection(element(1)), { storyStyles: settings({ common: RED_ONE }) });
+  assert.deepEqual(common.roleStyles.items.map((item) => item.roles), [['begin', 'end', 'line']]);
+  assert.deepEqual(common.roleStyles.items[0].geometryTypes, { point: true, line: true, polygon: false });
+  assert.equal(common.roleStyles.layerGeometryTypes, null);
+  const colour = (role) => resolveFeatureSymbol(common.features.find((feature) => feature.properties.role === role), {}).color;
+  assert.deepEqual(['begin', 'line', 'arrow'].map(colour), ['#ff0000', '#ff0000', '#ff0000']);
+
+  const mixed = expandStoryFeatures(collection(element(1)), { storyStyles: settings({ common: RED_ONE, line: BLUE_ONE }) });
+  assert.deepEqual(mixed.roleStyles.items.map((item) => item.roles), [['begin', 'end'], ['line']]);
+
+  const partly = expandStoryFeatures(collection(element(1)), { storyStyles: settings({ line: BLUE_ONE }) });
+  assert.deepEqual(partly.roleStyles.items.map((item) => item.roles), [['line']]);
+  assert.deepEqual(partly.roleStyles.layerGeometryTypes, { point: true, line: false, polygon: false });
+
+  const own = expandStoryFeatures(collection(element(1, settings({ common: BLUE_ONE }))), { storyStyles: settings({ common: RED_ONE }) });
+  assert.deepEqual(own.roleStyles, { items: [], layerGeometryTypes: null });
+});

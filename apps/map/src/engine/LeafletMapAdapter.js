@@ -28,6 +28,7 @@ import { hexToCssFilter } from '../utils/hexToCssFilter.js';
 import { createLeafletBaseMapLayer, getLeafletBaseMapCatalog } from './leaflet/LeafletBasemapCatalog.js';
 import { ensureLeafletPixelFilter } from './leaflet/LeafletPixelFilter.js';
 import { animateLeafletLayer } from './leaflet/LeafletLayerAnimation.js';
+import { highlightElement, rememberMarkerIcon, selectMarker } from './leaflet/markerSelection.js';
 import { timeSpansVisible } from '#shared/utils/timeSpan.js';
 import { symbolImageUrl } from '#shared/symbology/symbology.js';
 import { singleParts } from '../draw/DrawGeometryService.js';
@@ -926,7 +927,7 @@ export class LeafletMapAdapter extends MapEngineAdapter {
       return;
     }
     if (typeof nativeLayer.eachLayer === 'function') {
-      nativeLayer.eachLayer((child) => applyChildOpacity(child, value, entry.baseOpacity));
+      nativeLayer.eachLayer((child) => applyChildOpacity(child, value, entry.baseOpacity, entry.selectionBaseStyles));
       if (entry.featureLayers && entry.selectedFeatureIds?.size) {
         for (const [featureId, child] of entry.featureLayers) {
           if (entry.selectedFeatureIds.has(featureId)) {
@@ -1733,18 +1734,27 @@ function createPointLayerFactory(resolveSymbol, { markerClustering = false, icon
   return (feature, latlng) => {
     const symbol = resolveSymbol(feature) || {};
     const imageUrl = resolveImageMarkerUrl(symbol, feature, iconContext);
+    // the stroke opacity of the symbol is the opacity of the whole icon
+    const createIconMarker = (buildIcon) => rememberMarkerIcon(
+      L.marker(latlng, compactOptions({ icon: buildIcon(symbol), opacity: symbol.opacity ?? undefined, pane: paneName })),
+      symbol,
+      buildIcon
+    );
     if (imageUrl) {
-      const cacheKey = imageMarkerCacheKey(symbol, imageUrl);
-      let icon = imageIconCache.get(cacheKey);
-      if (!icon) {
-        icon = createImageMarkerIcon(symbol, imageUrl);
-        imageIconCache.set(cacheKey, icon);
-      }
-      return L.marker(latlng, compactOptions({ icon, pane: paneName }));
+      const buildIcon = (value) => {
+        const cacheKey = imageMarkerCacheKey(value, imageUrl);
+        let icon = imageIconCache.get(cacheKey);
+        if (!icon) {
+          icon = createImageMarkerIcon(value, imageUrl);
+          imageIconCache.set(cacheKey, icon);
+        }
+        return icon;
+      };
+      return createIconMarker(buildIcon);
     }
 
     if (symbol.iconType === 'iconfont') {
-      const marker = L.marker(latlng, compactOptions({ icon: createIconFontIcon(symbol, iconTurn(feature)), pane: paneName }));
+      const marker = createIconMarker((value) => createIconFontIcon(value, iconTurn(feature)));
       // the arrow of a path stays with its line, out of the clusters (2027-01-02)
       return markerClustering && iconTurn(feature) ? createUnclusteredLayer(marker) : marker;
     }
@@ -1753,7 +1763,8 @@ function createPointLayerFactory(resolveSymbol, { markerClustering = false, icon
     // renderer uses CircleMarker for default point symbols, so clustering uses
     // a marker-backed divIcon that preserves the same circle appearance.
     if (markerClustering) {
-      return L.marker(latlng, compactOptions({ icon: createClusterPointIcon(symbol), pane: paneName }));
+      const marker = L.marker(latlng, compactOptions({ icon: createClusterPointIcon(symbol), pane: paneName }));
+      return rememberMarkerIcon(marker, symbol, createClusterPointIcon, { circle: true });
     }
 
     return L.circleMarker(latlng, compactOptions({
@@ -1988,15 +1999,15 @@ function createClusterPointIcon(symbol = {}) {
     `height:${diameter}px`,
     'border-radius:50%',
     `background:${fill ? fillColor : 'transparent'}`,
-    `opacity:${opacity}`,
-    stroke ? `border:${weight}px solid ${strokeColor}` : 'border:0',
+    stroke ? `border:${weight}px solid ${hexOrCssWithOpacity(strokeColor, opacity)}` : 'border:0',
     fill ? `--heurist-map-marker-fill-opacity:${fillOpacity}` : ''
   ].filter(Boolean).join(';');
 
   const background = fill ? hexOrCssWithOpacity(fillColor, fillOpacity) : 'transparent';
   return L.divIcon({
     className: 'heurist-map-cluster-point-icon',
-    html: `<span style="${style};background:${background}"></span>`,
+    // background-clip: the fill does not show through a transparent border
+    html: `<span style="${style};background:${background};background-clip:padding-box"></span>`,
     iconSize: [diameter, diameter],
     iconAnchor: [diameter / 2, diameter / 2]
   });
@@ -2027,14 +2038,15 @@ function finiteNumber(value, fallback) {
 }
 
 /**
- * Convert a `#rrggbb` hex color and opacity to an `rgba()` CSS color string.
+ * Convert a `#rrggbb` or `#rgb` hex color and opacity to an `rgba()` CSS color string.
  *
- * @param {*} color Candidate color; only 6-digit hex colors are converted.
+ * @param {*} color Candidate color; only hex colors are converted.
  * @param {number} opacity Alpha value applied to the resulting color.
  * @returns {string} An `rgba(...)` string, or `color` unchanged when not a hex color.
  */
 function hexOrCssWithOpacity(color, opacity) {
-  const hex = typeof color === 'string' ? color.trim() : '';
+  const text = typeof color === 'string' ? color.trim() : '';
+  const hex = /^#[0-9a-f]{3}$/i.test(text) ? text.replace(/[0-9a-f]/gi, '$&$&') : text;
   const match = /^#([0-9a-f]{6})$/i.exec(hex);
   if (!match) return color;
   const value = match[1];
@@ -2330,8 +2342,10 @@ function applyNativeSelection(layer, selected, storage, opacityMultiplier = 1, s
         : base.radius);
     }
   }
-  const element = typeof layer.getElement === 'function' ? layer.getElement() : null;
-  element?.classList.toggle('heurist-map-feature-selected', selected);
+  if (!selectMarker(layer, selected, symbol, finiteOpacity(base.opacity, 1), opacityMultiplier)) {
+    const element = typeof layer.getElement === 'function' ? layer.getElement() : null;
+    highlightElement(element, selected, symbol.color);
+  }
   if (selected && typeof layer.bringToFront === 'function') layer.bringToFront();
 }
 
@@ -2407,18 +2421,19 @@ function getNativeFeatureBounds(layer) {
  * @param {Object} layer Native Leaflet child layer.
  * @param {number} multiplier Opacity multiplier in the 0-1 range.
  * @param {WeakMap<Object, Object>} baseOpacity Map from native layer to its remembered base opacity.
+ * @param {?WeakMap<Object, Object>} [baseStyles=null] Unselected styles: the options of a selected layer are changed.
  * @returns {void}
  */
-function applyChildOpacity(layer, multiplier, baseOpacity) {
+function applyChildOpacity(layer, multiplier, baseOpacity, baseStyles = null) {
   // a group (an arrow beside the clusters, several geometries): each layer has its own base opacity
   if (typeof layer.eachLayer === 'function') {
-    layer.eachLayer((child) => applyChildOpacity(child, multiplier, baseOpacity));
+    layer.eachLayer((child) => applyChildOpacity(child, multiplier, baseOpacity, baseStyles));
     return;
   }
 
   let base = baseOpacity.get(layer);
   if (!base) {
-    const options = layer.options || {};
+    const options = baseStyles?.get(layer) || layer.options || {};
     base = {
       opacity: finiteOpacity(options.opacity, 1),
       fillOpacity: finiteOpacity(options.fillOpacity, 0.2)

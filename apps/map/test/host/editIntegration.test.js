@@ -286,4 +286,10 @@ test('workspace symbology remains local and never persists a MapLayer record or 
     'workspace-source-17',
     { symbol: { iconType: 'circle', color: '#abcdef' }, thematic: [] }
   ]);
+
+  // styles by role inherit from the layer symbol when the data is loaded: read again (27q4 §24.5)
+  app.refreshLayer = async (layerId) => calls.push(['refresh', layerId]);
+  app.layers.get('workspace-source-17').roleStyles = { items: [], layerGeometryTypes: null };
+  await app.requestEditLayerSymbology('workspace-source-17');
+  assert.deepEqual(calls.slice(-2).map((call) => call[0]), ['style', 'refresh']);
 });

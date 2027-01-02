@@ -21,6 +21,9 @@ import { showMapMessage } from './mapMessages.js';
 /** Tooltip of a Workspace layer whose query has `$X$` values not defined yet. */
 const PARAMETERS_REQUIRED = "Click 'Show data' to define parameters for query";
 
+/** Tooltip of the thematic maps of a layer when nothing on the map uses the style of the layer (27q4 §24.5). */
+const LAYER_STYLE_UNUSED = 'Not used: the places and lines have their own styles in the Query Source';
+
 /** Renders one MapLayer row, its state control, actions, thematic selector, and legend. */
 export class LayerPanelItem {
   /**
@@ -253,7 +256,8 @@ export class LayerPanelItem {
     radio.classList.add('h-checkbox');
     radio.name = `heurist-map-layer-theme-${this.layer.id}`;
     radio.checked = checked;
-    radio.disabled = this.locked === true;
+    const unused = Boolean(this.layer.roleStyles) && !this.layer.roleStyles.layerGeometryTypes;
+    radio.disabled = this.locked === true || unused;
     radio.value = themeIndex == null ? 'default' : String(themeIndex);
     radio.addEventListener('change', () => {
       if (!radio.checked) return;
@@ -264,6 +268,7 @@ export class LayerPanelItem {
     text.className = 'h-i18n';
     text.textContent = /^Theme \d+$/.test(labelText)
       ? labelText.replace('Theme', $HR('Theme')) : $HR(labelText);
+    if (unused) label.title = $HR(LAYER_STYLE_UNUSED);
     if (this.locked) label.title = $HR(CONTROLS_LOCKED);
     label.append(radio, text);
     return label;

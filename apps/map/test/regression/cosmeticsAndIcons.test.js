@@ -30,13 +30,13 @@ test('url and rectype point icons share the image marker path', () => {
   assert.match(source, /type === 'url'.*symbolImageUrl\(symbol, iconContext/s);
   assert.match(source, /type !== 'rectype'/);
   assert.match(source, /searchParams\.set\('icon', String\(recordTypeId\)\)/);
-  assert.match(source, /createImageMarkerIcon\(symbol, imageUrl\)/);
+  assert.match(source, /createImageMarkerIcon\(value, imageUrl\)/);
   assert.match(source, /hexToCssFilter\(symbol\.color\)/);
 });
 
 test('ordinary legend omits Default label when there are no thematic maps', () => {
   const source = fs.readFileSync(new URL('../../src/ui/legend/LegendRenderer.js', import.meta.url), 'utf8');
-  assert.match(source, /label:\s*thematic\.length \? \$HR\('Default'\) : ''/);
+  assert.match(source, /thematic\.length && defaultLabel \? \$HR\(defaultLabel\) : ''/);
 });
 
 test('url and rectype icon types survive symbol normalization', async () => {
@@ -88,8 +88,8 @@ test('image marker icons do not pass null Leaflet anchors', () => {
 
 test('non-circle marker renderers ignore vector fill background styling', () => {
   const source = fs.readFileSync(new URL('../../src/engine/LeafletMapAdapter.js', import.meta.url), 'utf8');
-  assert.match(source, /createImageMarkerIcon\(symbol, imageUrl\)/);
-  assert.match(source, /createIconFontIcon\(symbol, iconTurn\(feature\)\)/);
+  assert.match(source, /createImageMarkerIcon\(value, imageUrl\)/);
+  assert.match(source, /createIconFontIcon\(value, iconTurn\(feature\)\)/);
   assert.match(source, /heurist-map-iconfont-marker[\s\S]*background:none/);
   assert.doesNotMatch(source, /const backgroundStyle = symbol\.fill && symbol\.fillColor/);
 });

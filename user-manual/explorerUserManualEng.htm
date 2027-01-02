@@ -53,6 +53,11 @@
   The columns can also be changed from the Table view of Data: the button <strong>Column fields</strong> next to
   <strong>View</strong>. <strong>Apply</strong> changes only the current result; <strong>Apply and Save</strong> also
   saves the columns in the Query Source.</p>
+  <p><strong>Network on map</strong> (dialog of the geographic fields) connects the places of each record. Its
+  <em>Common symbology</em> is used for all places and lines; tick <em>Individual symbology</em> for separate symbols of the
+  begin, transition and end places and of the line. These styles replace the symbology and the thematic maps of the
+  Map layer; only places and lines without them use the layer. The legend of the Map lists these styles. The ranges of a
+  thematic map are listed only when <em>Show in legend</em> is ticked in the thematic map editor.</p>
   <p>In a narrow form the buttons of these fields (Select, Edit, Style, Thematic maps…) show only their icon; the
   tooltip names them.</p>
   <p>The dialogs of these fields show an explanation at the top; the question mark button hides it and shows it again.
@@ -240,9 +245,10 @@
     <li><strong>Mapping</strong>: the background map document (one for all topics, or the map document linked to each story
     topic record); the places of an element (begin or main, transition,
     end: geographic fields of the element or of linked records); how they are connected; the animation; all places of
-    the story kept on the map; the <em>Animation duration</em>; the symbology of the
-    begin, transition and end places, of the moving symbol (<em>Follow the path</em>) and of the line. An empty
-    symbology uses the default style of the map.</li>
+    the story kept on the map; the <em>Animation duration</em>; the <em>Common symbology</em> of
+    all places and of the line; with <em>Individual symbology</em> ticked also those of the begin, transition and end places and of the
+    line (an empty one uses the common symbology; unticked, they are removed on save); the moving symbol (<em>Follow the path</em>). Without any
+    symbology the default style of the map is used.</li>
     <li><strong>Keep on the map</strong>: <em>Only the current element</em>; <em>Up to the current element</em> (the
     elements before the current one stay on the map in their own styles, e.g. a whole campaign or the route so far;
     going back removes the later ones); <em>The whole story</em> (the places of all elements in grey). Polygons are shown only while their element is

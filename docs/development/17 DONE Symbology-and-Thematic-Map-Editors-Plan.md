@@ -356,6 +356,26 @@ Implemented (client and `heurist/srv`), not committed, no browser check.
   added as a new field. Replace keeps the code and label of the field and takes a copy of the ranges.
   Reason: Begin, Transition, End and Line thematic maps of a story map often have the same ranges.
 
+## Change 2027-01-02: Show in legend instead of Hide in legend (Artem, item 9)
+
+Implemented, built, not deployed, not committed. The ranges of a thematic map are **not** in the legend unless *Show in
+legend* is ticked (renderer `showInLegend: true`), else the legend becomes an endless list. Applies to all thematic maps:
+existing maps show only the radio buttons until it is ticked. The older `hideInLegend` is ignored and dropped at the next
+save. Styles of a Query Source in the legend: `27q4` §24.5.
+
+## Change 2027-01-02: Stroke opacity and selection colour of icon markers (Artem, item 12)
+
+Implemented, built, not deployed, not committed.
+
+- *Stroke opacity* is the opacity of the whole icon for font icons, record type icons and images (only circles had it).
+  *Fill opacity* has no meaning for icons. Existing maps with an opacity below 1 for icons now show it. The same in the
+  legend, in the samples of the editors and after the fades of a story map.
+- A selected icon takes the colour, size and opacity of *Select symbology* (only those that are set there) and has a halo
+  in that colour; without a colour it keeps its own one and the halo is red. Its icon does not change. An image is tinted
+  only if it is tinted normally. `apps/map/src/engine/leaflet/markerSelection.js`.
+- Circles in a clustered layer: the same selection as other circles; stroke opacity is for the border only. The halo of
+  circles, lines and polygons also has the selection colour (it was always red). The halo is kept when a marker comes out of a cluster.
+
 ## Leftovers (@todo)
 
 Collected 2026-10-18.

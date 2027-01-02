@@ -417,13 +417,13 @@ test('role symbology: all thematic maps in force as one active map (dash by move
   assert.deepEqual(combined.thematic[0].symbol, { weight: 4 });
   assert.equal(combinedThematicSymbology({ thematic: { title: 'C', fields: [] } }).thematic[0].active, true);
 
-  // Hide in legend: its fields are marked, the title is of the other one; all hidden: the joined one too (plan 44)
-  const partly = combinedThematicSymbology({ thematic: [{ ...dash, hideInLegend: true }, colour] }).thematic[0];
+  // Show in legend: the fields of the others are marked, the title is of the shown one; none: the joined one neither
+  const partly = combinedThematicSymbology({ thematic: [dash, { ...colour, showInLegend: true }] }).thematic[0];
   assert.deepEqual(partly.fields.map((field) => field.hideInLegend === true), [true, false]);
   assert.equal(partly.title, 'Nation');
-  assert.equal(partly.hideInLegend, undefined);
-  const hidden = combinedThematicSymbology({ thematic: [{ ...dash, hideInLegend: true }, { ...colour, hideInLegend: true }] }).thematic[0];
-  assert.equal(hidden.hideInLegend, true);
+  assert.equal(partly.showInLegend, true);
+  const hidden = combinedThematicSymbology({ thematic: [dash, colour] }).thematic[0];
+  assert.equal(hidden.showInLegend, undefined);
   assert.equal(hidden.title, 'Movement + Nation');
 
   // the binding gives the layer of the role the active thematic map

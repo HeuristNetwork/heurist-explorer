@@ -95,7 +95,7 @@ export const STORY_STYLE = Object.freeze({ color: '#777777', fillColor: '#bbbbbb
 
 /**
  * The style of the features of one role: the symbology of the role (the element's own geometry: the begin one; arrows:
- * the line colour), all its thematic maps in force (no legend to choose one), else the default style. The same for the
+ * the line colour), else the common one, all its thematic maps in force (no legend to choose one), else the default style. The same for the
  * current element and for the kept ones (27q4 §15).
  *
  * @param {string} role `line`, `arrow`, `begin`, `transition`, `end`, `place`.
@@ -103,9 +103,10 @@ export const STORY_STYLE = Object.freeze({ color: '#777777', fillColor: '#bbbbbb
  * @returns {object}
  */
 export function roleStyle(role, symbology) {
-  if (role === 'line') return combinedThematicSymbology(symbology?.line) || DEFAULT_LINE_STYLE;
-  if (role === 'arrow') return arrowStyle(combinedThematicSymbology(symbology?.line));
-  return combinedThematicSymbology(symbology?.[role === 'place' ? 'begin' : role]) || DEFAULT_ELEMENT_STYLE;
+  const of = (name) => combinedThematicSymbology(symbology?.[name] ?? symbology?.common);
+  if (role === 'line') return of('line') || DEFAULT_LINE_STYLE;
+  if (role === 'arrow') return arrowStyle(of('line'));
+  return of(role === 'place' ? 'begin' : role) || DEFAULT_ELEMENT_STYLE;
 }
 
 /** Whether a feature is a polygon (Polygon, MultiPolygon). */
