@@ -312,3 +312,22 @@ test('HThematicMapEditor: ranges by record for pointer fields and the Record ID 
   assert.equal(editor.renderers[0].fields[1].ranges[0].value, '2,96,97');
   await editor.destroy();
 });
+
+test('thematic maps of a parameterized Query Source: no $X$ in the query, its record type without a request (2027-01-02)', async () => {
+  const { SymbologyService } = await import('../src/symbology/SymbologyService.js');
+  let given = null;
+  const service = new SymbologyService({
+    api: {}, loadDbDefs: async () => ({}), loadEditors: async () => ({ editThematicMaps: async (value, options) => { given = options; return null; } })
+  });
+  await service.edit(null, { kind: 'thematic', query: [{ t: '48' }, { 'f:237': '$X1$' }, { 'lf:240': [{ t: '10' }, { 'f:1': '$X7$' }] }] });
+  assert.deepEqual(given.query, [{ t: '48' }]);
+
+  const requests = [];
+  const editor = new HThematicMapEditor().attach(document.createElement('div'), {
+    value: null, query: given.query, api: { get: async (...args) => { requests.push(args); return {}; } },
+    dbdefs: { rectypeName: () => 'Life event', rectypes: () => [{ id: 1, name: 'Other' }] }
+  });
+  assert.deepEqual(await editor._loadRecordTypes(), [{ id: 48, label: 'Life event', count: 0 }]);
+  assert.equal(editor.scopeRectype, 48);
+  assert.equal(requests.length, 0);
+});

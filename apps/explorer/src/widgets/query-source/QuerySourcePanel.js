@@ -49,6 +49,8 @@ export class QuerySourcePanel {
     this.orientation = options.orientation === 'horizontal' ? 'horizontal' : 'vertical';
     /** Last Filter Form values per DataSource key (this session): a reopened form is filled with them. */
     this._lastValues = new Map();
+    // searches of the Filter Forms by their filled query, for the history
+    this._searches = new Map();
   }
 
   /**
@@ -180,6 +182,17 @@ export class QuerySourcePanel {
     return values ? structuredClone(values) : null;
   }
 
+  /**
+   * The Filter Form search that gave a DataSource its filled query.
+   *
+   * @param {object|null} source DataSource that was run.
+   * @returns {{q: *, values: object}|null} The query with its parameters and the values, or null (not from a form).
+   */
+  parameterSearch(source) {
+    const search = this._searches.get(searchKey(source));
+    return search ? structuredClone(search) : null;
+  }
+
   /** Open the Explorer map's extent selector for a geographic filter value. */
   selectExtent(current = null) {
     return this.options.selectExtent?.(current) ?? Promise.resolve(null);
@@ -238,6 +251,7 @@ export class QuerySourcePanel {
         }
         runtimeSource.request.q = query.q;
         if (query.extent) runtimeSource.request.extent = query.extent;
+        this._searches.set(searchKey(runtimeSource), { q: structuredClone(source.request.q), values: structuredClone(submitted || {}) });
         // returned: the form recounts its facets when the search is done
         return this._execute(runtimeSource);
       }
@@ -369,4 +383,10 @@ export class QuerySourcePanel {
     await this.actions?.destroy?.();
     this.container?.replaceChildren();
   }
+}
+
+/** Key of a run DataSource: its saved record or filter, if any, and the filled query. */
+function searchKey(source) {
+  const { type, id } = source?.reference || {};
+  return `${type && type !== 'query' ? `${type}:${id}` : 'query'} ${JSON.stringify(source?.request?.q ?? null)}`;
 }

@@ -46,8 +46,9 @@ export class ExplorerControlPanel {
     this._collapsedOwners = { filters: new Set(), sources: new Set(), workspaces: new Set() };
     this._recordTypeView = { sort: 'usage', groups: false };
     this._querySourceView = { text: '', kinds: [] };
-    // the list of workspaces in place of the query sources (plan 21b)
+    // the list of workspaces in place of the query sources (plan 21b); opened from "Selected"
     this._workspaceChooser = false;
+    this._chooserFromSelected = false;
     this._workspaceView = null;
     this._onDocumentPointerDown = (event) => this._handleOutsidePointer(event);
     this._onWindowBlur = () => {
@@ -145,14 +146,19 @@ export class ExplorerControlPanel {
   }
 
   /**
-   * Opens the Query Sources panel with the per-browser workspace "Selected" (plan 21b).
+   * Opens the list of workspaces (plan 21b; 2027-01-02, before that "Selected"); a second click closes it. Over an open
+   * "Selected" it is shown in its place.
    *
    * @param {HTMLElement|null} [anchor] Element to anchor the flyout to; defaults to the rail's Workspace button.
    */
   openWorkspace(anchor = null) {
     if (this._dockList('workspace')) return;
+    if (this._sourcesListId() === 'workspace' && !this._workspaceChooser) {
+      this._showWorkspaceChooser();
+      return;
+    }
     if (this._toggleIfActive('workspace')) return;
-    this._workspaceChooser = false;
+    this._startWorkspaceChooser();
     this._setActiveTool('workspace');
     this._showToolPanel(
       this._sourcesTitle('workspace'),
@@ -313,10 +319,14 @@ export class ExplorerControlPanel {
     // that list was the one shown before (2026-10-14)
     const reopened = this._reopenSearchPane();
     const formClosed = await this.application.closeCoveringFilterForm?.();
-    if (!formClosed && !reopened && this.dockedList === id && dock.isListShown()) {
+    // the Workspace button is for the list of workspaces: over "Selected" it does not hide the panel
+    const same = this.dockedList === id && (id !== 'workspace' || this._workspaceChooser);
+    if (!formClosed && !reopened && same && dock.isListShown()) {
       // "In panes": a click on the shown list's button keeps it, so the search pane
       // is not collapsed by it (2026-10-15)
       if (this._toolbarPosition !== 'panes') dock.setListShown(false);
+    } else if (id === 'workspace') {
+      this._showWorkspaceChooser();
     } else {
       this._showDockedList(id);
     }
@@ -356,12 +366,13 @@ export class ExplorerControlPanel {
    *
    * @private
    * @param {string} id List id.
+   * @param {{chooser?: boolean}} [options] `chooser`: the list of workspaces ('workspace' only).
    * @returns {void}
    */
-  _showDockedList(id) {
+  _showDockedList(id, { chooser = false } = {}) {
     const dock = this.application.authoringDock;
     const definition = DOCKED_LISTS[id];
-    this._workspaceChooser = false;
+    this._workspaceChooser = chooser;
     const panel = document.createElement('section');
     panel.className = 'h-explorer-pinned-tool h-explorer-docked-list';
     panel.dataset.list = id;
@@ -1126,7 +1137,6 @@ export class ExplorerControlPanel {
    * @returns {HTMLElement} The generated panel element.
    */
   _buildQuerySourcesPanel() {
-    if (this._workspaceChooser) return this._buildWorkspaceChooser();
     const key = this.application.workspaces?.currentKey || ALL_SOURCES;
     if (key !== ALL_SOURCES) return this._buildSavedWorkspacePanel(key);
     const panel = document.createElement('div');
@@ -1196,7 +1206,7 @@ export class ExplorerControlPanel {
     const app = this.application;
     const panel = document.createElement('div');
     panel.className = 'h-explorer-source-panel h-explorer-workspaces';
-    const current = this._sourcesListId() === 'workspace' ? 'selected' : app.workspaces?.currentKey || ALL_SOURCES;
+    const current = this._chooserFromSelected ? 'selected' : app.workspaces?.currentKey || ALL_SOURCES;
     const row = (key, title, choose, tools = []) => {
       const element = this._sourceRow({ key, title }, { icon: false, activate: choose });
       element.classList.add('h-explorer-workspace-row');
@@ -1276,11 +1286,24 @@ export class ExplorerControlPanel {
     return SOURCES_LISTS.includes(id) ? id : null;
   }
 
-  /** @private Change the open panel to one of the two lists of query sources, in its place. */
-  _showSourcesList(id) {
-    this._workspaceChooser = false;
+  /** @private Switch to the list of workspaces; it remembers whether it replaces "Selected", to mark it and to go back. */
+  _startWorkspaceChooser() {
+    const shown = this._sourcesListId() === 'workspace';
+    if (!(shown && this._workspaceChooser)) this._chooserFromSelected = shown;
+    this._workspaceChooser = true;
+  }
+
+  /** @private Show the list of workspaces in place of the open list: always the list of the Workspace button. */
+  _showWorkspaceChooser() {
+    this._startWorkspaceChooser();
+    this._showSourcesList('workspace', { chooser: true });
+  }
+
+  /** @private Change the open panel to one of the two lists of query sources (or the list of workspaces), in its place. */
+  _showSourcesList(id, { chooser = false } = {}) {
+    this._workspaceChooser = chooser;
     if (this.application.isListsDocked?.() === true) {
-      this._showDockedList(id);
+      this._showDockedList(id, { chooser });
       this.syncAuthoringButtons();
       return;
     }
@@ -1509,8 +1532,8 @@ export class ExplorerControlPanel {
     // the icon of what it shows, as on the toolbar
     const [icon, title] = this._workspaceChooser ? [toolIcon('query-sources'), 'Query Sources'] : [toolIcon('workspace'), 'Workspace'];
     buttons.push(this._headerButton(icon, title, () => {
-      this._workspaceChooser = !this._workspaceChooser;
-      this.refreshNavigationLists();
+      if (this._workspaceChooser) this._showSourcesList(this._chooserFromSelected ? 'workspace' : 'query-sources');
+      else this._showWorkspaceChooser();
     }));
     return buttons;
   }
@@ -2119,7 +2142,7 @@ const DOCKED_LISTS = {
   }
 };
 
-/** The two lists of the Query Sources panel: the chosen workspace, and "Selected" (the Workspace button; plan 21b). */
+/** The two lists of the Query Sources panel: the chosen workspace; "Selected" or the list of workspaces (the Workspace button; plan 21b). */
 const SOURCES_LISTS = Object.freeze(['query-sources', 'workspace']);
 
 /** @returns {string} Icon classes of a button of the left toolbar. */
@@ -2151,7 +2174,7 @@ function leftButtons() {
     { id: 'query-sources', icon: 'fa-solid fa-filter', title: 'Sources', hint: 'Saved data sources (filter and presentation settings)', group: 'find' },
     { id: 'favorites', icon: 'fa-solid fa-star', title: 'Favorites', hint: 'Starred filters, record types and sources', group: 'activity' },
     { id: 'history', icon: 'fa-solid fa-clock-rotate-left', title: 'History', hint: 'Recently viewed data sources', group: 'activity' },
-    { id: 'workspace', icon: 'fa-regular fa-object-group', title: 'Workspace', hint: 'Saved working set of data sources', group: 'activity' },
+    { id: 'workspace', icon: 'fa-regular fa-object-group', title: 'Workspace', hint: 'List of workspaces: your sets of Query Sources', group: 'activity' },
     { id: 'subsets', icon: 'fa-solid fa-arrows-left-right-to-line', title: 'Subsets', hint: 'Restrict further searches to a subset of records', group: 'subsets' },
     // the Test edit form (plan 14a) moved to the Options menu (2026-10-25)
     { id: 'add-record', icon: 'fa-solid fa-circle-plus', title: 'Add record', hint: 'Add a new record', group: 'edit' }

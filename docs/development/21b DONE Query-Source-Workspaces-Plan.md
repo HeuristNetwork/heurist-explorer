@@ -12,7 +12,7 @@ Users want to group and order Query Sources (QS) their own way. A folder tree pe
 
 1. **Map and Timeline** always use the per-browser set ("Selected"), as now. A saved workspace is only a list; action *Copy to Selected* puts its sources on the map.
 2. A workspace contains **Query Sources only**. A website Filter element with its own list still accepts saved filters.
-3. The toolbar button **Workspace stays as a shortcut**: it opens the Query Sources panel with *Selected* chosen.
+3. The toolbar button **Workspace stays as a shortcut**: it opens the Query Sources panel with *Selected* chosen. **Changed 2027-01-02 (Artem):** it opens the list of workspaces; a second click closes it. *Selected* is one click further.
 4. **Active on start**: in Explorer it runs when the user chooses the workspace; at start of Explorer the last workspace is only shown and the last query is restored as now. On a website it runs when the page opens, as now.
 
 From the request: tree view is a later phase; removed QS are ignored; *All Query Sources* is built in and always complete.

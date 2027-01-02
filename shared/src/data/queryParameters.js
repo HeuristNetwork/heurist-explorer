@@ -36,6 +36,19 @@ export function hasQueryParameters(query) {
   return queryParameterNames(query).length > 0;
 }
 
+/**
+ * Whether a query lost its parameters: its Filter Form has inputs, the query has no `$NAME$`. The Filter Builder never
+ * gives this; it is the filled query of a Filter Form search, which must not replace the template.
+ *
+ * @param {Array|object|string} query Query.
+ * @param {object|null} filterForm Filter form layout.
+ * @returns {boolean}
+ */
+export function lostQueryParameters(query, filterForm) {
+  const inputs = (filterForm?.groups || []).some((group) => (group.children || []).some((child) => child?.input));
+  return inputs && !hasQueryParameters(query);
+}
+
 /** Infer transient input descriptions from the query and database definitions. */
 export function describeQueryParameters(query, dbdefs) {
   const parameters = {};
@@ -255,7 +268,8 @@ export function resolveQueryParameters(query, values = {}, filterForm = null) {
       }
       TOKEN.lastIndex = 0;
       const names = [...value.matchAll(TOKEN)].map((match) => match[1]);
-      const present = (name) => values[name] != null && values[name] !== '';
+      // a list with several values and nothing picked gives [] - blank as well
+      const present = (name) => [values[name]].flat().some((item) => item != null && item !== '');
       if ((key === 'geo' || key.startsWith('geo:'))
         && present(names[0]) && typeof values[names[0]] === 'object') {
         result[key] = extentToWkt(values[names[0]]);
@@ -287,6 +301,22 @@ export function resolveQueryParameters(query, values = {}, filterForm = null) {
     return Object.keys(result).length ? result : null;
   };
   return { q: resolve(query) || [], extent: null };
+}
+
+/**
+ * The query as with an empty Filter Form, for requests about all records of a source: a template sent to the server as it
+ * is looks for the texts `$NAME$` and finds nothing.
+ *
+ * @param {Array|object|string|null} query Query, also as JSON text.
+ * @returns {Array|object|string|null} Without the conditions with parameters; a query without parameters as given.
+ */
+export function queryWithoutParameters(query) {
+  if (!hasQueryParameters(query)) return query;
+  let value = query;
+  if (typeof value === 'string') {
+    try { value = JSON.parse(value); } catch { return query; }
+  }
+  return resolveQueryParameters(value, {}).q;
 }
 
 /** Marks the facet's own value while its path is located (never sent). */

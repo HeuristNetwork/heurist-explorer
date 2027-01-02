@@ -890,6 +890,8 @@ One accordion with a section per dataset, one open at a time:
 - Each of the eight content pages has one or two sentences about its data, then the button *What to look at*: a popup in the centre of the
   window with the Heurist features of the page. It opens by itself at the first visit (`data-h-open="first"`, plan 27o §10; needs the
   website build of 2027-01-01 or later), and closes with ×, Esc or a click outside.
+- Corrected 2027-01-02 (Artem): the buttons of the map were above the popup (both z-index 1000). Popups of websites outside a stage have now
+  1310 (`apps/website/src/style.css`). Checked in Edge on five pages with a map; deployed locally 2027-01-02.
 - Each feature was tried on the page first. Not in the lists, because it is switched off on the page (Artem: leave the settings): playback on
   *Empires*, event types in the map legend on *Life paths*. Also left out: colours by century on the plague map (no legend there).
 - Corrected: text of *Age of Migration* (was the copy of Life paths), its card on the home page, *About the data* (Lewis and Clark removed;
@@ -929,4 +931,56 @@ Two faults of the program found here, corrected 2027-01-01 (Artem):
 1. **Record cards as tabs** were always horizontal with the default style on the website: `PageRenderer::publicSettings` did not give the setting
    `tabs` to the page (test in `WebsiteRenderTest`).
 2. **Panels on narrow screens** were not full width (27o §3.5): `justify-self` of the anchor works on blocks in new browsers. Now
-   `justify-self: stretch` in the narrow rule of `apps/website/src/style.css`. Needs the deploy of the website build.
+   `justify-self: stretch` in the narrow rule of `apps/website/src/style.css`. Deployed.
+## 19. Query Sources of the page "Explore" (Artem, 2027-01-01)
+
+11 parameterized Query Sources with Filter Forms, one for each dataset, only for the page *Explore* (12861), in their own public workspace
+**Explore page** (14245, a tree with three folders). The page shows the same 11 in the same order; the five old test sources are only off the page.
+
+| Folder | Query Source | Records |
+|---|---|---|
+| People and events | 14234 Members of the Habsburg family | 184 |
+| | 14235 Painters and writers | 10 |
+| | 14236 Events in the lives of people | 1,033 |
+| | 14241 Migration between countries | 430 |
+| History | 14237 Plague outbreaks by time and place | 6,837 |
+| | 14238 Territory of empires over time | 60 |
+| | 14239 Peoples of the Age of Migration | 30 |
+| | 14240 Events of the Age of Migration | 246 |
+| | 14244 Borders and tribal territories | 206 |
+| Nature and places | 14242 Species of Carnivora | 314 |
+| | 14243 Towns and places of events | 1,706 |
+
+- Forms: sliders and from / to for dates and numbers, lists by century or year, terms and short text values as lists, rows or drop-downs with
+  counts, text search, filters on linked records. Each source has Expansion Rules; map (network where there is a route) and timeline fields where
+  the own ones are not enough.
+- Page: limit of map and timeline 7500, marker clustering, one line more in *What to look at*.
+- Different from the agreed list: three fields left out because they have one value or almost none: gender of the painters (all male), other names
+  of towns (1 record), description of the empires (none).
+- Made with `tests/DemoExplorerSources.php`: `--write` again updates the same records and the page, also changes made by hand. The page before:
+  `D:/xampp/demo_4_transfer/page_12861_before_sources_2027-01-01_211602.json`.
+- Checked as a visitor: each field alone and pairs against SQL or the stored values; all forms in Edge at 1400 and 400 px; map, timeline and graph at
+  1600 px; the number of records of every rule. Not checked: the sources in the editor (needs a login).
+
+**Fault of the program, corrected 2027-01-01 (Artem):** an empty list with *several values* of terms was sent as an empty condition, which the
+server reads as "has a value", so an empty form lost records (14242: 268 of 314). `resolveQueryParameters`
+(`shared/src/data/queryParameters.js`) now takes an empty array as no value (test in `queryParameters.test.js`). The forms do not need
+`exact` on lists of terms any more; it was removed. Needs the deploy of the explorer and website builds.
+
+**Fault of the program, corrected 2027-01-02 (Artem):** after a Filter Form search and a reload of the browser, Explorer opened the *filled* query of
+the history in the editor, attached to the same Query Source; *Update* then wrote it over the query with parameters (14236 lost them so).
+
+- The history keeps the query with parameters and the values of the search (`search` of an entry, `DataSourceHistory`); a start and the History list
+  open the Filter Form with these values. Entries stored before have the filled query only: the saved query is read from the record, form empty.
+- Save refuses a query without parameters that has a Filter Form with inputs (`lostQueryParameters`, `querySourceDetails`).
+- 14236: only the query was lost; restored from `DemoExplorerSources.php`. The damaged record:
+  `D:/xampp/demo_4_transfer/source_14236_before_restore_2027-01-02.json`. No other Query Source of demo_4 or osmak_mapping was damaged.
+- Checked in Edge with the new build (guest, search, reload, old entry); save as a user only in tests. Deployed locally 2027-01-02.
+
+**Fault of the program, corrected 2027-01-02 (Artem):** *Add field* of the thematic map editor did not work for a parameterized Query Source (14236):
+the record types were asked from the server with the literal `$X1$` ... `$X10$`, and this query did not answer in 25 s ("Loading").
+
+- The editor takes the record type from the query when it names one (`singleRecordType`), without a request.
+- The symbology editors use a parameterized query as with an empty form (`queryWithoutParameters`, `SymbologyService.edit`), also for
+  *Generate ranges* and the values of a field. Checked in Edge (field tree, a field added). Needs the deploy of explorer, map and website.
+- Open (server): 14236 with a value in every field of the form takes 19.5 s (count); with the person or the place only 0.3 s.

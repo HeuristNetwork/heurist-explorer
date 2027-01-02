@@ -21,6 +21,8 @@
  * @since       8.0
  */
 
+import { $HR } from '#shared/ui';
+import { lostQueryParameters } from '#shared/data/queryParameters.js';
 import { normalizeNetwork } from '#shared/widgets/storymap/networkSettings.js';
 
 /** Title of a source saved without one. */
@@ -32,7 +34,8 @@ export const DEFAULT_SOURCE_TITLE = 'New Query Source';
  * @param {object} source DataSource (`title`, `request: {q, rules}`, `presentation: {filterForm, data, map, timeline}`).
  * @param {object} dbdefs HDbDefs (`dbconst`: field ids and the Yes/No terms).
  * @returns {{title: string, details: Object<string, Array>}} Title and `details` of the record.
- * @throws {Error} When a definition the source needs is missing.
+ * @throws {Error} When a definition the source needs is missing, or the query is the filled one of a Filter Form search
+ *         (it would replace the saved query with its parameters).
  */
 export function querySourceDetails(source, dbdefs) {
   const id = (name) => Number(dbdefs?.dbconst?.(name)) || 0;
@@ -43,6 +46,9 @@ export function querySourceDetails(source, dbdefs) {
   };
   const request = source?.request || {};
   const presentation = source?.presentation || {};
+  if (request.q != null && lostQueryParameters(request.q, presentation.filterForm)) {
+    throw new Error($HR('The query has lost the parameters of its Filter Form and is not saved. Open the Query Source again from the list.'));
+  }
 
   const title = String(source?.title || '').trim() || DEFAULT_SOURCE_TITLE;
   put('DT_NAME', [title]);

@@ -22,8 +22,12 @@ not built, not committed, no browser check.
 **2026-12-28: Story places editor, places dragged between Begin / Transition / End** (Artem; `27q5` §17). Tests pass; not
 built, not committed, no browser check.
 
+**2027-01-01: Query Sources of the page "Explore"** (Artem; plan `41` §19): 11 sources with Filter Forms in the workspace *Explore page*
+(14245), written and checked in Edge. Fault corrected in `resolveQueryParameters`:
+an empty list with several values of terms was sent as a condition. Open: deploy of the explorer and website builds.
+
 **2027-01-01: page "Layout" of the demo website** (Artem; plan `41` §18): page 14233 written and checked in Edge; two program faults
-(vertical tabs of Record cards, panel width on narrow screens) corrected, limit 7500 set on page 12854. Open: deploy of the website build.
+(vertical tabs of Record cards, panel width on narrow screens) corrected, limit 7500 set on page 12854..
 
 **2027-01-01: "What to look at" popup on the demo pages** (Artem; plan `41` §17, `27o` §10): popups can open at the first visit; pages written,
 website build not deployed, nothing committed.

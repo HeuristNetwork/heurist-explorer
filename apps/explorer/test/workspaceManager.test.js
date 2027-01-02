@@ -99,6 +99,26 @@ test('the docked panel: list of workspaces, choosing one shows its sources', asy
   assert.equal(panel.dockedList, 'workspace');
   const tools = [...host.querySelectorAll('.heurist-icon-button')].map((button) => button.title);
   assert.ok(tools.includes('Save as workspace') && tools.includes('Clear Selected'));
+
+  // the toolbar button (2027-01-02): the list of workspaces, also over Selected; a second click hides it
+  const list = ['All Query Sources', 'Selected (1)', 'Towns'];
+  const current = () => host.querySelector('.is-current')?.querySelector('.h-explorer-source-title')?.textContent;
+  const press = async () => { panel.openWorkspace(); await flush(); };
+  await press();
+  assert.deepEqual(titles('.h-explorer-source-title'), list);
+  assert.equal(current(), 'Selected (1)');
+  toggle().click();
+  assert.equal(host.querySelector('strong').textContent, 'Selected', 'back to where it was opened');
+  await press();
+  await press();
+  assert.equal(shown, false);
+  await press();
+  assert.equal(shown, true);
+  assert.deepEqual(titles('.h-explorer-source-title'), list);
+  assert.equal(current(), 'Towns', 'the last chosen workspace');
+  toggle().click();
+  assert.equal(panel.dockedList, 'query-sources');
+  assert.equal(host.querySelector('strong').textContent, 'Towns');
 });
 
 test('the list by owner: own, groups, other users with their names; the pen by the rights', async (t) => {

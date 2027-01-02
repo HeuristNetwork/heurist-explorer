@@ -758,6 +758,11 @@ export class RecordEditorHost {
         icon: 'fa-map-location-dot',
         title: 'Fields used by Map to obtain geometry, including linked geographic fields.',
         describeEmpty: (context) => (storyStyles > 0 && context?.getValue ? describeNetwork(context.getValue(storyStyles), $HR) : ''),
+        // Show raw: also the stored network, its own field is hidden in a Query Source
+        rawExtra: (context) => {
+          const value = storyStyles > 0 && context?.getValue ? context.getValue(storyStyles) : null;
+          return value ? { label: dbdefs.fieldGlobal?.(storyStyles)?.name || '', value: String(value) } : null;
+        },
         describe: (value, context) => {
           const text = labels(value);
           const network = storyStyles > 0 && context?.getValue ? describeNetwork(context.getValue(storyStyles), $HR) : '';

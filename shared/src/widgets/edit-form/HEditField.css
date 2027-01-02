@@ -180,6 +180,18 @@
   font-style: italic;
 }
 
+/* the stored value of another field under the raw text, read only (2027-01-02) */
+.h-edit-field-special-raw-extra {
+  margin-left: calc(var(--h-form-input-actions-width, 16px) + 4px);
+  color: var(--h-color-text-muted);
+  font-size: var(--h-font-size-small);
+  overflow-wrap: anywhere;
+}
+
+.h-edit-field-special-raw-extra[hidden] {
+  display: none;
+}
+
 /* Edit (icon and caption), Show raw, clear, visibility (2026-10-18) */
 .h-edit-field-special-buttons {
   display: flex;

@@ -50,7 +50,7 @@ playback*.
 **A3 (1.5).** `siteStoryMap.js`: listen to `heurist-timeline-selection-changed` of the linked timeline; when the record is an
 element of the story and not the current one, call `widget.goTo(id)`. Remove the listener on destroy. `goTo` stops Play.
 
-**A4 (2.4).** `TimelineToolbar.js` and `style.css`: the date button and `.htl-date` in one box with a border, the date bold.
+**A4 (2.4).** `TimelineToolbar.js` and `style.css`: the date button and `.htl-date` in one box with a border, the date bold. **2027-01-02 (Artem):** one button with the icon and the date, a click anywhere in it changes the mode.
 Colours from the `--h-color-*` variables.
 
 **A5 (3.2).** `options.interaction.timeFilter` of the Map becomes `off | reset | permanent`; stored `true` is read as `reset`,

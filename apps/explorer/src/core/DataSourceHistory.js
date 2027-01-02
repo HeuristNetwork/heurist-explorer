@@ -13,6 +13,7 @@
  * @since       8.0
  */
 
+import { hasQueryParameters } from '#shared/data/queryParameters.js';
 import { cloneDataSource, dataSourceKey, dataSourceTitle, normalizeDataSource } from '#shared/data/DataSource.js';
 
 const DEFAULT_LIMIT = 12;
@@ -45,9 +46,11 @@ export class DataSourceHistory {
    * Record a datasource as most-recently-used, moving it to the front.
    *
    * @param {object} source Legacy or canonical datasource-like input.
-   * @returns {{key: string, title: string, dataSource: object, usedAt: number}|null} The stored entry, or `null` when `source` is invalid.
+   * @param {{q: *, values: object}|null} [search] The Filter Form search that gave this request: the query with its
+   *        parameters and the values, so the entry opens the form again and not the filled query.
+   * @returns {{key: string, title: string, dataSource: object, search?: object, usedAt: number}|null} The stored entry, or `null` when `source` is invalid.
    */
-  add(source) {
+  add(source, search = null) {
     let dataSource;
     try {
       dataSource = normalizeDataSource(source);
@@ -62,6 +65,7 @@ export class DataSourceHistory {
       key,
       title: dataSourceTitle(dataSource, requestTitle(dataSource, this.describe)),
       dataSource: cloneDataSource(dataSource),
+      ...storedSearch(search),
       usedAt: Number(this.clock()) || Date.now()
     };
     const request = requestKey(dataSource);
@@ -132,6 +136,7 @@ export class DataSourceHistory {
           key,
           title: (stored !== UNTITLED && stored) || dataSourceTitle(dataSource, requestTitle(dataSource, this.describe)),
           dataSource,
+          ...storedSearch(item?.search),
           usedAt: finiteNumber(item?.usedAt)
         });
       } catch { /* ignore invalid or obsolete entries */ }
@@ -151,6 +156,11 @@ export class DataSourceHistory {
   _write(entries) {
     safeSet(this.storage, this.storageKey, JSON.stringify(entries));
   }
+}
+
+/** The `search` property of an entry, or nothing when it has no parameterized query. */
+function storedSearch(search) {
+  return search && hasQueryParameters(search.q) ? { search: clone({ q: search.q, values: search.values || {} }) } : {};
 }
 
 /** Derive a fallback title: the query in words, else its text, else a generic placeholder. */

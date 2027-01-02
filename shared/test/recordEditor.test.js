@@ -556,6 +556,38 @@ test('a special field shows a readable value, the raw text on request and its ed
   await field.destroy();
 });
 
+test('Show raw also shows the stored value of another field, read only (rawExtra)', async () => {
+  const { HEditField } = await import('../src/widgets/edit-form/HEditField.js');
+  const values = { 1090: '{"connect":"arc"}' };
+  const field = new HEditField().attach(host(), {
+    field: { dty: 1161, type: 'freetext', label: 'Mapping', help: '', req: 'optional', max: 1, default: '' },
+    state: { values: [], translations: [] },
+    special: {
+      describe: (value) => value,
+      rawExtra: () => (values[1090] ? { label: 'Styles', value: values[1090] } : null),
+      edit: async (value, context) => { context.setValue(1090, '{"connect":"path"}'); return '10:28'; }
+    },
+    context: { getValue: (dty) => values[dty], setValue: (dty, value) => { values[dty] = value; } }
+  }).render();
+  const extra = field._rows[0].rawExtra;
+  const [edit, raw] = field.container.querySelector('.h-edit-field-special-buttons').children;
+  assert.equal(extra.hidden, true, 'hidden at first');
+  raw.click();
+  assert.equal(extra.hidden, false, 'shown although the field itself is empty');
+  assert.equal(extra.textContent, 'Styles: {"connect":"arc"}');
+  assert.equal(field.getValue(), null, 'not a value of this field');
+  edit.click();
+  await flush();
+  assert.equal(extra.textContent, 'Styles: {"connect":"path"}', 'refreshed after Edit');
+  assert.equal(field.getValue(), '10:28');
+  raw.click();
+  assert.equal(extra.hidden, true, 'hidden by the same button');
+  delete values[1090];
+  raw.click();
+  assert.equal(extra.hidden, true, 'nothing stored, nothing shown');
+  await field.destroy();
+});
+
 test('a hidden special field (filter form of a query) is not shown but saved', async () => {
   const { editor } = await openEditor({ specialEditors: { 12: { json: false, hidden: true } } });
   assert.equal(editor.editForm.getFieldWidget(12).container.hidden, true);

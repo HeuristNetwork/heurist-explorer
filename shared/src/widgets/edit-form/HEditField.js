@@ -678,7 +678,16 @@ export class HEditField extends HBaseWidget {
       host.hidden = !host.hidden;
       raw.textContent = host.hidden ? $HR('Show raw') : $HR('Hide raw');
       raw.setAttribute('aria-expanded', String(!host.hidden));
+      this._syncRawExtra(row);
     });
+    // the stored value of another field shown with this one, read only (special `rawExtra`, 2027-01-02)
+    if (typeof special.rawExtra === 'function') {
+      row.rawHost = host;
+      row.rawExtra = document.createElement('div');
+      row.rawExtra.className = 'h-edit-field-special-raw-extra';
+      row.rawExtra.hidden = true;
+      row.element.append(row.rawExtra);
+    }
     // several editors (symbology: Style, Thematic maps), or the one Edit
     const listed = typeof special.actionsFor === 'function' ? special.actionsFor(this.options.context || {}) : special.actions;
     const actions = Array.isArray(listed)
@@ -804,6 +813,15 @@ export class HEditField extends HBaseWidget {
     const present = !isEmpty(value);
     if (row.removeButton) row.removeButton.hidden = !present || this.isReadOnly;
     if (row.hiddenButton) row.hiddenButton.hidden = !present || (this.isReadOnly && !row.entry.hidden);
+    this._syncRawExtra(row);
+  }
+
+  /** Stored value of another field under the raw text, shown and hidden with it (special `rawExtra`). */
+  _syncRawExtra(row) {
+    if (!row?.rawExtra) return;
+    const extra = row.rawHost.hidden ? null : this.options.special.rawExtra(this.options.context || {});
+    row.rawExtra.hidden = !extra?.value;
+    row.rawExtra.textContent = extra?.value ? [extra.label, extra.value].filter(Boolean).join(': ') : '';
   }
 
   /** Remove a value row (the last row only empties). */

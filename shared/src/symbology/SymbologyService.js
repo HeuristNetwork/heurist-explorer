@@ -21,6 +21,7 @@
  * @since       8.0
  */
 
+import { queryWithoutParameters } from '../data/queryParameters.js';
 import { RecordEditClient } from '../data/RecordEditClient.js';
 import { buildSymbology, effectiveSymbol, parseSymbology, splitSymbology } from './symbology.js';
 import { DEFAULT_MAP_SYMBOL } from './normalizeMapSymbol.js';
@@ -55,7 +56,8 @@ export class SymbologyService {
    * @param {'style'|'thematic'|'image'} [options.kind='style'] Symbol editor, thematic maps or image filters.
    * @param {'symbol'|'draw'|'range'} [options.mode='symbol'] Mode of the symbol editor.
    * @param {object} [options.parentSymbol] Effective parent symbol (symbol mode).
-   * @param {Array|object|string} [options.query] Layer query (thematic maps, record type previews).
+   * @param {Array|object|string} [options.query] Layer query (thematic maps, record type previews); a parameterized one is
+   *        used as with an empty Filter Form.
    * @param {boolean} [options.complete=false] A complete value (configuration): keep the icon type.
    * @param {number} [options.rectypeId] Record type of the record type icon preview.
    * @returns {Promise<object|null>} The new value, or null on Cancel.
@@ -67,7 +69,7 @@ export class SymbologyService {
     if (kind === 'thematic') {
       const dbdefs = await this.loadDbDefs?.();
       return editors.editThematicMaps(current, {
-        api: this.api, dbdefs, query, parentSymbol, iconUrl: this.iconUrl, files: await this._files(dbdefs),
+        api: this.api, dbdefs, query: queryWithoutParameters(query), parentSymbol, iconUrl: this.iconUrl, files: await this._files(dbdefs),
         browseRecords: this.browseRecords
       });
     }

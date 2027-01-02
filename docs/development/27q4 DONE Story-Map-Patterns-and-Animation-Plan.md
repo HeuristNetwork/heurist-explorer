@@ -702,6 +702,15 @@ Query source 34240 (persons): *Network on map*, transition = birth/event places,
 off and on: click a place and a line. The same source in a Map layer. The popup of 2-1090 and *Mapping* of the story map
 editor: order of the fields, *Animation* section, dropdown, samples.
 
+### 24.4 Arrows and marker clusters, Show raw (Artem 2027-01-02, items 6 and 8) — implemented, not committed
+
+- With marker clustering the arrow of a path is no longer counted in a cluster: it is given to Leaflet.markercluster in a
+  layer without a position, drawn like a line (`createUnclusteredLayer`; a feature group does not do, the plugin unpacks it).
+  The layer opacity reaches the layers inside a group (`applyChildOpacity`). At a low zoom the end place may be in a cluster while its
+  arrow stays at the end of the line.
+- *Show raw* of *Mapping location fields* also shows the stored text of the hidden field 2-1090 (the network), read only.
+  Generic: special `rawExtra(context)` returns `{label, value}` or null.
+
 ## 25. Connection points of polyline begin and end places (Artem 2026-12-18) — implemented, not committed
 
 Story elements and *Network on map*: a polyline **begin** place is connected at its last point, a polyline **end** place at

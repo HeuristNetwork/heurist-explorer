@@ -1072,7 +1072,9 @@ html.h-site [data-h-control][data-h-layers] > [data-h-overlay][data-h-anchor="bo
    button) */
 html.h-site :not([data-h-layers]) > [data-h-overlay^="popup"] {
   position: fixed;
-  z-index: 1000;
+  /* above the header and the controls of the modules (map buttons 1000, Explorer up to 1250, Back to top 1300), below the
+     full-screen menu (2000) and the dialogs (10000); 2027-01-02 */
+  z-index: 1310;
   inset: 0;
   width: fit-content;
   height: fit-content;
@@ -1107,7 +1109,7 @@ html.h-site :not([data-h-layers]) > [data-h-overlay^="popup"]:is([data-h-anchor=
 /* a popup placed next to the button that opened it (siteRuntime placeNear: top, left and max-height inline) */
 html.h-site [data-h-overlay^="popup"][data-h-node].h-site-overlay-placed {
   position: fixed;
-  z-index: 1000;
+  z-index: 1310;
   inset: auto;
   width: auto;
   height: auto;
@@ -1234,7 +1236,7 @@ html.h-site [data-h-overlay] > :is(h1, h2, h3, h4, h5, h6)[data-h-text]:first-ch
   /* !important: before the anchors of the stage and the window */
   html.h-site [data-h-overlay^="popup"][data-h-node] {
     position: fixed !important;
-    z-index: 1000;
+    z-index: 1310;
     inset: auto 0 0 0 !important;
     width: auto !important;
     height: auto !important;

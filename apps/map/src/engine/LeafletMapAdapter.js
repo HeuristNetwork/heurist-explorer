@@ -1744,7 +1744,9 @@ function createPointLayerFactory(resolveSymbol, { markerClustering = false, icon
     }
 
     if (symbol.iconType === 'iconfont') {
-      return L.marker(latlng, compactOptions({ icon: createIconFontIcon(symbol, iconTurn(feature)), pane: paneName }));
+      const marker = L.marker(latlng, compactOptions({ icon: createIconFontIcon(symbol, iconTurn(feature)), pane: paneName }));
+      // the arrow of a path stays with its line, out of the clusters (2027-01-02)
+      return markerClustering && iconTurn(feature) ? createUnclusteredLayer(marker) : marker;
     }
 
     // Leaflet.markercluster is designed for Marker instances. The normal
@@ -1790,6 +1792,23 @@ function createPathStyle(symbol = {}, paneName = null, geometryType = null) {
     stroke: symbol.stroke,
     dashArray: symbol.dashArray
   });
+}
+
+/**
+ * Put a marker in a layer that Leaflet.markercluster draws as it is, like a line. The plugin clusters everything with
+ * `getLatLng` and unpacks every `LayerGroup`, so a feature group would not do.
+ *
+ * @param {Object} marker Leaflet marker.
+ * @returns {Object} Leaflet layer with the marker as its only child (`eachLayer`).
+ */
+function createUnclusteredLayer(marker) {
+  const Unclustered = L.Layer.extend({
+    onAdd(map) { map.addLayer(marker); },
+    onRemove(map) { map.removeLayer(marker); },
+    eachLayer(callback, context) { callback.call(context, marker); return this; },
+    getBounds() { return L.latLngBounds([marker.getLatLng()]); }
+  });
+  return new Unclustered();
 }
 
 /**
@@ -2391,6 +2410,12 @@ function getNativeFeatureBounds(layer) {
  * @returns {void}
  */
 function applyChildOpacity(layer, multiplier, baseOpacity) {
+  // a group (an arrow beside the clusters, several geometries): each layer has its own base opacity
+  if (typeof layer.eachLayer === 'function') {
+    layer.eachLayer((child) => applyChildOpacity(child, multiplier, baseOpacity));
+    return;
+  }
+
   let base = baseOpacity.get(layer);
   if (!base) {
     const options = layer.options || {};

@@ -13,7 +13,7 @@
  * @since       8.0
  */
 
-import { hasQueryParameters } from '#shared/data/queryParameters.js';
+import { hasQueryParameters, lostQueryParameters } from '#shared/data/queryParameters.js';
 import { HeuristApiClient, RequestMonitor } from '#shared/api';
 import { extentFromWkt, isExtent } from '#shared/utils';
 import { HostAdapter } from '#shared/host';
@@ -866,7 +866,7 @@ export class ExplorerApplication {
       return this.sync.setPresentation(kind, value, { dataModuleId: this.layout?.findCurrentResultDataModule?.()?.id ?? null });
     });
     // the last query is opened from the history at the next start
-    this.history?.add(this.sync.dataSource);
+    this._addToHistory(this.sync.dataSource);
     await Promise.all(applying);
   }
 
@@ -987,7 +987,8 @@ export class ExplorerApplication {
    * contents of this one data view; they do not create additional data panes.
    *
    * @param {object} source DataSource emitted by a Filter Form search, saved filter, or a presentation.
-   * @param {object} [syncOptions] Options forwarded to `SyncEngine#setDataSource`.
+   * @param {object} [syncOptions] Options forwarded to `SyncEngine#setDataSource`; `values`: what the Filter Form of a
+   *        parameterized query is filled with.
    * @returns {Promise<object|null>} Reusable data module.
    */
   async activateDataSource(source, syncOptions = {}) {
@@ -1012,7 +1013,7 @@ export class ExplorerApplication {
     if (hasQueryParameters(requestedSource.request?.q) && this.publishedFilter) return null;
     if (hasQueryParameters(requestedSource.request?.q) && panelBefore) {
       // opens the Filter Form, which reveals the pane
-      panelBefore.setDataSource(requestedSource);
+      panelBefore.setDataSource(requestedSource, { values: syncOptions.values || null });
       return null;
     }
 
@@ -1052,7 +1053,7 @@ export class ExplorerApplication {
     }
 
     if (!this._dbDefs && !dataSource.title) await this._ensureDbDefs().catch(() => null);
-    this.history.add(dataSource);
+    this._addToHistory(dataSource);
     this.controlPanel?.refreshNavigationLists?.();
 
     this.layout.activateModule(dataModule.id);
@@ -1660,14 +1661,34 @@ export class ExplorerApplication {
   }
 
   /**
-   * Activate a datasource from a history entry.
+   * Put a DataSource that was run on top of the history; the result of a Filter Form with its parameterized query.
+   *
+   * @private
+   * @param {object} source DataSource.
+   * @returns {void}
+   */
+  _addToHistory(source) {
+    this.history?.add(source, this.querySourcePanel?.parameterSearch?.(source) || null);
+  }
+
+  /**
+   * Activate a datasource from a history entry. A Filter Form search opens its form with the same values: the filled
+   * query never comes into the editor, where Update would write it over the saved one (2027-01-02).
    *
    * @param {{dataSource?: object}} entry History entry; see `DataSourceHistory#list`.
    * @returns {Promise<object|null>} Reusable data module, or `null` when the entry has no datasource.
    */
   async activateHistoryEntry(entry) {
     const dataSource = entry?.dataSource;
-    return dataSource ? this.activateDataSource(dataSource) : null;
+    if (!dataSource) return null;
+    const { q, values = null } = entry.search || {};
+    if (hasQueryParameters(q)) {
+      return this.activateDataSource({ ...dataSource, request: { ...dataSource.request, q } }, { values });
+    }
+    // an entry stored before 2027-01-02 has the filled query only: the saved one is read
+    const template = lostQueryParameters(dataSource.request?.q, dataSource.presentation?.filterForm)
+      ? await this._parameterizedTemplate(dataSource) : null;
+    return this.activateDataSource(template || dataSource);
   }
 
   /**
@@ -3949,7 +3970,7 @@ export class ExplorerApplication {
     for (const saved of kinds) this._changedSettings?.unsaved.delete(saved);
     if (this._isDraftOfCurrent()) this.querySourcePanel.markSettingsSaved(kinds);
     // the last query is opened from the history at the next start
-    this.history?.add(source);
+    this._addToHistory(source);
     HMsg.showMsgFlash?.($HR('Saved'), { showDelay: 1000 });
     await Promise.resolve(applying).catch(() => {});
     await this.querySources.load().catch(() => {});

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  queryParameterNames, describeQueryParameters, resolveQueryParameters, parameterOperatorLabel
+  queryParameterNames, describeQueryParameters, resolveQueryParameters, queryWithoutParameters, parameterOperatorLabel
 } from '../src/data/queryParameters.js';
 
 test('multiple query paths with the same detail type retain distinct parameters', () => {
@@ -125,6 +125,13 @@ test('ranges picked from a list fill the template; several become an OR group', 
   assert.equal(describe([{ 'f:10': '<>$D$/$D_to$' }]).D.rangeOperator, '<>');
 });
 
+test('a list of terms with nothing picked ([]) leaves no condition and drops its linked branch', () => {
+  const query = [{ t: '10' }, { 'f:20': '$A$' }, { 'lt:240': [{ t: '48' }, { 'f:237': '$B$' }] }];
+  assert.deepEqual(resolveQueryParameters(query, { A: [], B: [] }).q, [{ t: '10' }]);
+  assert.deepEqual(resolveQueryParameters(query, { A: [''], B: [5410, 5411] }).q,
+    [{ t: '10' }, { 'lt:240': [{ t: '48' }, { 'f:237': '5410,5411' }] }]);
+});
+
 test('linked facet request: main query without the branch, and the branch path with its other values', async () => {
   const { linkedFacetRequest } = await import('../src/data/queryParameters.js');
   const query = [{ t: '10' }, { 'f:1': '$N$' }, { 'lt:240': [{ t: '48' }, { 'f:237': '$X1$' }, { 'f:10': '$D$' }] }];
@@ -179,4 +186,14 @@ test('an enum sub-part parameter (f:20:code) is a text input, not a term list (2
   assert.equal(X1.type, 'text');
   assert.equal(X1.fieldId, null);
   assert.equal(X1.enumPart, 'code');
+});
+
+test('a parameterized query as with an empty form; other queries as they are (2027-01-02)', () => {
+  const template = [{ t: '48' }, { 'f:237': '$X1$' }, { 'lf:240': [{ t: '10' }, { 'f:1': '$X7$' }] }, { sortby: 'f:9' }];
+  assert.deepEqual(queryWithoutParameters(template), [{ t: '48' }, { sortby: 'f:9' }]);
+  assert.deepEqual(queryWithoutParameters(JSON.stringify(template)), [{ t: '48' }, { sortby: 'f:9' }]);
+  const plain = [{ t: '48' }, { 'f:237': '6304' }];
+  assert.equal(queryWithoutParameters(plain), plain);
+  assert.equal(queryWithoutParameters('t:48'), 't:48');
+  assert.equal(queryWithoutParameters(null), null);
 });

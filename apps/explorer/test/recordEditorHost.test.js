@@ -209,6 +209,8 @@ test('geo fields: the dialog also sets the network (2-1090), hidden in a Query S
   assert.deepEqual(JSON.parse(values[1090]), network);
   assert.match(specials[1161].describe('10:28', context), /network: Arc/);
   assert.equal(specials[1161].describeEmpty(context), 'network: Arc');
+  assert.equal(specials[1161].rawExtra(context).value, values[1090], 'Show raw gives the stored network too');
+  assert.equal(specials[1161].rawExtra({ ...context, getValue: () => null }), null);
   delete values[1090];
   await specials[1161].edit('10:28', { ...context, hasField: (dty) => dty !== 1090 });
   assert.equal(1090 in values, false, 'the record type has no field for it');

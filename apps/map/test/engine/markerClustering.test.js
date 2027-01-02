@@ -43,3 +43,13 @@ test('Leaflet adapter enables clustering with chunked bulk loading', () => {
   assert.match(adapter, /createPointLayerFactory\(resolveSymbol, \{[\s\S]*markerClustering,[\s\S]*iconContext: definition\.iconContext,[\s\S]*paneName[\s\S]*\}\)/);
   assert.match(adapter, /maxClusterRadius:\s*finiteNonNegativeNumber\(gridPixels, 20\)/);
 });
+
+test('the arrow of a path is in a layer without a position, which Leaflet.markercluster does not cluster', () => {
+  const adapter = fs.readFileSync(new URL('../../src/engine/LeafletMapAdapter.js', import.meta.url), 'utf8');
+  const plugin = fs.readFileSync(new URL('../../../../node_modules/leaflet.markercluster/src/MarkerClusterGroup.js', import.meta.url), 'utf8');
+
+  assert.match(adapter, /return markerClustering && iconTurn\(feature\) \? createUnclusteredLayer\(marker\) : marker;/);
+  // added in bulk: a LayerGroup is unpacked (its markers are clustered), a layer without getLatLng is not clustered
+  assert.match(adapter, /const Unclustered = L\.Layer\.extend\(/);
+  assert.match(plugin, /if \(!m\.getLatLng\) \{\s*npg\.addLayer\(m\);/);
+});

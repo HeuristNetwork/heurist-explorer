@@ -6,11 +6,11 @@
 .heurist-timeline-toolbar+ :is(#heurist-timeline,.heurist-timeline-host){height:calc(100% - 34px)}
 .heurist-timeline-toolbar .heurist-icon-button{width:30px;height:28px}
 
-/* central date / current range beside the toolbar (timeline.dateMode): its button and the date in one box */
-.htl-date-box{display:inline-flex;align-items:center;flex:0 1 auto;min-width:0;height:28px;margin-left:8px;padding-right:8px;
-  box-sizing:border-box;border:1px solid var(--h-color-border);border-radius:4px;background:var(--h-color-bg)}
-.heurist-timeline-toolbar .htl-date-mode{height:26px}
-.htl-date{flex:0 1 auto;min-width:0;font-weight:bold;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* central date / current range beside the toolbar (timeline.dateMode): one button with its icon and the date */
+.heurist-timeline-toolbar .htl-date-box{display:inline-flex;align-items:center;gap:8px;flex:0 1 auto;width:auto;min-width:0;margin-left:8px;
+  padding:0 8px;box-sizing:border-box;border:1px solid var(--h-color-border)}
+.heurist-timeline-toolbar .htl-date-box:not(:hover){background:var(--h-color-bg)}
+.htl-date{flex:0 1 auto;min-width:0;color:var(--h-color-text);font:bold var(--h-font-size) var(--h-font-family);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* line in the centre, as .vis-current-time (today) of vis-timeline */
 .htl-center-line .vis-panel.vis-background.vis-vertical::after{
   content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;z-index:1;

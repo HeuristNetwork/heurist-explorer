@@ -67,3 +67,14 @@ function memoryStorage() {
     removeItem: (key) => values.delete(key)
   };
 }
+
+test('a Filter Form search keeps its parameterized query and values, also after a reload', () => {
+  const storage = memoryStorage();
+  const source = { type: 'source', id: 7, query: { q: [{ t: '10' }, { 'f:1': 'Goya' }] } };
+  const search = { q: [{ t: '10' }, { 'f:1': '$X1$' }], values: { X1: 'Goya' } };
+  new DataSourceHistory({ database: 'demo', storage }).add(source, search);
+  const history = new DataSourceHistory({ database: 'demo', storage });
+  assert.deepEqual(history.list()[0].search, search);
+  history.add(source);
+  assert.equal('search' in history.list()[0], false, 'a run without a form has none');
+});

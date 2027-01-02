@@ -68,23 +68,21 @@ export class TimelineToolbar {
       button.addEventListener("click", () => {
         Promise.resolve().then(handler).catch(error => showTimelineMessage(error, { error: true }));
       });
+      bar.append(button);
       if (icon === "fa-grip-lines-vertical") this.dateButton = button;
-      else bar.appendChild(button);
       if (icon === "fa-tag") this.labelButton = button;
     }
 
-    // the date button and the date in one box (plan 44)
-    const dateBox = document.createElement("span");
-    dateBox.className = "htl-date-box";
-    this.dateButton.classList.add("htl-date-mode");
+    // one button with the icon and the date (plan 44; 2027-01-02)
+    this.dateButton.classList.add("htl-date-box");
     this.dateLabel = document.createElement("span");
     this.dateLabel.className = "htl-date";
-    dateBox.append(this.dateButton, this.dateLabel);
-    bar.appendChild(dateBox);
+    this.dateIcon = document.createElement("i");
+    this.dateButton.replaceChildren(this.dateIcon, this.dateLabel);
 
     this._syncLabelButton(this.settings.labelMode || "full");
     this._syncDateMode(this.settings.dateMode);
-    container.parentElement?.insertBefore(bar, container);
+    container.before(bar);
     this.element = bar;
     this.optionsHandler = event => {
       this._syncLabelButton(event.detail.labelMode);
@@ -133,7 +131,7 @@ export class TimelineToolbar {
   }
 
   /**
-   * Updates the icon and tooltip of the date button for the mode, and the date beside it.
+   * Updates the icon and tooltip of the date button for the mode, and the date in it.
    *
    * @private
    * @param {string} mode - `center` (central date) or `range` (current range).
@@ -141,10 +139,8 @@ export class TimelineToolbar {
   _syncDateMode(mode) {
     this.dateMode = mode === "range" ? "range" : "center";
     const range = this.dateMode === "range";
-    const title = $HR(range ? "Current range — click to show the central date" : "Central date — click to show the current range");
-    this.dateButton.title = title;
-    this.dateButton.setAttribute("aria-label", title);
-    this.dateButton.firstElementChild.className = `fa-solid ${range ? "fa-arrows-left-right-to-line" : "fa-grip-lines-vertical"}`;
+    this.dateHint = $HR(range ? "Current range — click to show the central date" : "Central date — click to show the current range");
+    this.dateIcon.className = `fa-solid ${range ? "fa-arrows-left-right-to-line" : "fa-grip-lines-vertical"}`;
     this._showRange(this.range);
   }
 
@@ -158,7 +154,10 @@ export class TimelineToolbar {
     this.range = range;
     const text = timelineRangeText(range, this.dateMode, this.language, this.strictCentury());
     this.dateLabel.textContent = text;
-    this.dateLabel.title = text;
+    // the whole date (it can be cut on a narrow toolbar), then what a click does
+    const title = [text, this.dateHint].filter(Boolean).join("\n");
+    this.dateButton.title = title;
+    this.dateButton.setAttribute("aria-label", title);
   }
 
   /**

@@ -39,6 +39,7 @@ import { renderSymbolPreview } from '../../symbology/symbolPreview.js';
 import {
   MAX_CATEGORY_VALUES, THEMATIC_FIELD_TYPES, fieldCodeDty, fieldCodeType, fieldValues, isRecordType, layerRecordTypes
 } from '../../symbology/thematicFields.js';
+import { singleRecordType } from '../../data/defaultSourceFields.js';
 import { HSymbolEditor } from './HSymbolEditor.js';
 import { openRangeGenerator } from './HRangeGenerator.js';
 import { HRangeList } from './HRangeList.js';
@@ -360,8 +361,10 @@ export class HThematicMapEditor extends HBaseWidget {
   async _loadRecordTypes() {
     if (this.recordTypes) return this.recordTypes;
     const dbdefs = this.options.dbdefs;
-    let types = [];
-    if (this.options.api && this.options.query) {
+    // the query names its record type: no request (2027-01-02)
+    const single = singleRecordType(this.options.query, dbdefs);
+    let types = single ? [{ id: single, label: dbdefs?.rectypeName?.(single) || String(single), count: 0 }] : [];
+    if (!types.length && this.options.api && this.options.query) {
       try {
         types = await layerRecordTypes(this.options.api, this.options.query);
       } catch {

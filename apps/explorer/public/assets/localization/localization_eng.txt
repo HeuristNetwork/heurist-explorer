@@ -110,7 +110,7 @@
 #History#History
 #Recently viewed data sources#Recently viewed data sources
 #Workspace#Workspace
-#Saved working set of data sources#Saved working set of data sources
+#List of workspaces: your sets of Query Sources#List of workspaces: your sets of Query Sources
 #Subsets#Subsets
 #Restrict further searches to a subset of records#Restrict further searches to a subset of records
 #List, cards or tabular presentation of records#List, cards or tabular presentation of records
@@ -438,6 +438,7 @@
 #thematic maps#thematic maps
 #Symbology defined#Symbology defined
 #The Query Source could not be saved#The Query Source could not be saved
+#The query has lost the parameters of its Filter Form and is not saved. Open the Query Source again from the list.#The query has lost the parameters of its Filter Form and is not saved. Open the Query Source again from the list.
 #Query Source record type is not available#Query Source record type is not available
 #Show the search pane#Show the search pane
 #Hide the search pane#Hide the search pane
